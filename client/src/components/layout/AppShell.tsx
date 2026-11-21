@@ -1,9 +1,11 @@
 import {
+  ChevronsUpDown,
   ClipboardCheck,
   Cpu,
   Database,
   FileBarChart,
   FileUp,
+  KeyRound,
   LayoutDashboard,
   Lightbulb,
   LogOut,
@@ -16,7 +18,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { useAuth, type Permission } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
@@ -123,6 +127,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 function UserFooter() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [passwordOpen, setPasswordOpen] = useState(false);
   if (!user) return null;
   const initials = user.fullName
     .split(' ')
@@ -131,29 +136,47 @@ function UserFooter() {
     .join('')
     .toUpperCase();
   return (
-    <div className="border-t border-sidebar-border p-3">
-      <div className="flex items-center gap-2.5">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent text-xs font-semibold text-white">{initials}</div>
-        <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[13px] font-medium text-white">{user.fullName}</div>
-          <div className="truncate text-[11px] text-sidebar-foreground/80">
-            {user.roleName}
-            {user.teamName ? ` · ${user.teamName}` : ''}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={async () => {
-            await logout();
-            navigate('/login', { replace: true });
-          }}
-          className="rounded-md p-1.5 text-sidebar-foreground hover:bg-sidebar-accent hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-          aria-label="Sign out"
-          title="Sign out"
-        >
-          <LogOut className="size-4" />
-        </button>
-      </div>
+    <div className="border-t border-sidebar-border p-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="flex w-full items-center gap-2.5 rounded-md p-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent"
+            aria-label={`Account menu for ${user.fullName}`}
+          >
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent text-xs font-semibold text-white">{initials}</div>
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="truncate text-[13px] font-medium text-white">{user.fullName}</div>
+              <div className="truncate text-[11px] text-sidebar-foreground/80">
+                {user.roleName}
+                {user.teamName ? ` · ${user.teamName}` : ''}
+              </div>
+            </div>
+            <ChevronsUpDown className="size-4 shrink-0 text-sidebar-foreground/70" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-52">
+          <DropdownMenuLabel className="font-normal">
+            <div className="truncate text-sm font-medium">{user.fullName}</div>
+            <div className="truncate text-xs text-muted-foreground">{user.username}</div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
+            <KeyRound />
+            Change password
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={async () => {
+              await logout();
+              navigate('/login', { replace: true });
+            }}
+          >
+            <LogOut />
+            Sign out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
     </div>
   );
 }

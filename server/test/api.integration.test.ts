@@ -70,11 +70,16 @@ describe('authentication', () => {
     expect((await call('POST', '/auth/login', { body: { username: 'x', password: 'y' }, csrf: false })).status).toBe(403);
   });
   it('returns the same error for unknown users and wrong passwords', async () => {
-    const a = await call('POST', '/auth/login', { body: { username: 'nobody-here', password: 'x' } });
-    const b = await call('POST', '/auth/login', { body: { username: 'cm.bayu', password: 'wrong-password' } });
-    expect(a.status).toBe(401);
-    expect(b.status).toBe(401);
-    expect(a.json.error).toBe(b.json.error);
+    try {
+      const a = await call('POST', '/auth/login', { body: { username: 'nobody-here', password: 'x' } });
+      const b = await call('POST', '/auth/login', { body: { username: 'cm.bayu', password: 'wrong-password' } });
+      expect(a.status).toBe(401);
+      expect(b.status).toBe(401);
+      expect(a.json.error).toBe(b.json.error);
+    } finally {
+      // A failed attempt counts towards the lockout; reset it so repeated test runs never lock the demo account.
+      await prisma.user.update({ where: { username: 'cm.bayu' }, data: { failedLoginCount: 0, lockedUntil: null } });
+    }
   });
 });
 
@@ -168,5 +173,55 @@ describe('data integrity', () => {
   it('contains no inventory tables', async () => {
     const tables = await prisma.$queryRaw<{ t: string }[]>`SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE '%inventor%'`;
     expect(tables).toEqual([]);
+  });
+});
+
+describe('self-service password change and account unlock', () => {
+  async function login(username: string, password: string) {
+    const res = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ username, password }),
+    });
+    return { status: res.status, cookie: (res.headers.get('set-cookie') ?? '').split(';')[0] };
+  }
+
+  it('lets a user change their own password, with checks', async () => {
+    const original = await prisma.user.findUniqueOrThrow({ where: { username: 'cm.bayu' } });
+    const oldPw = process.env.SEED_CAPACITY_PASSWORD ?? '';
+    const newPw = 'Integration#Test2026';
+    try {
+      const s = await login('cm.bayu', oldPw);
+      expect(s.status).toBe(200);
+      cookies['cm.bayu'] = s.cookie;
+      const change = (currentPassword: string, newPassword: string) => call('POST', '/auth/change-password', { as: 'cm.bayu', body: { currentPassword, newPassword } });
+      expect((await change('wrong-password', newPw)).status).toBe(400);
+      expect((await change(oldPw, 'short')).status).toBe(400);
+      expect((await change(oldPw, oldPw)).status).toBe(400);
+      expect((await change(oldPw, newPw)).status).toBe(200);
+      // The old session was revoked; the old password no longer works, the new one does.
+      expect((await call('GET', '/auth/me', { as: 'cm.bayu' })).status).toBe(401);
+      expect((await login('cm.bayu', oldPw)).status).toBe(401);
+      expect((await login('cm.bayu', newPw)).status).toBe(200);
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'PASSWORD_CHANGED', userId: original.id }, orderBy: { id: 'desc' } });
+      expect(audit).not.toBeNull();
+    } finally {
+      await prisma.user.update({ where: { id: original.id }, data: { passwordHash: original.passwordHash, failedLoginCount: 0, lockedUntil: null } });
+    }
+  });
+
+  it('lets an administrator unlock a locked account', async () => {
+    const original = await prisma.user.findUniqueOrThrow({ where: { username: 'viewer.audit' } });
+    try {
+      await prisma.user.update({ where: { id: original.id }, data: { lockedUntil: new Date(Date.now() + 10 * 60_000) } });
+      expect((await login('viewer.audit', process.env.SEED_VIEWER_PASSWORD ?? '')).status).toBe(423);
+      expect((await call('PATCH', `/users/${original.id}`, { as: 'cm.rina', body: { unlock: true } })).status).toBe(403);
+      expect((await call('PATCH', `/users/${original.id}`, { as: 'admin', body: { unlock: true } })).status).toBe(200);
+      expect((await login('viewer.audit', process.env.SEED_VIEWER_PASSWORD ?? '')).status).toBe(200);
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'USER_UNLOCK', entityId: String(original.id) }, orderBy: { id: 'desc' } });
+      expect(audit).not.toBeNull();
+    } finally {
+      await prisma.user.update({ where: { id: original.id }, data: { lockedUntil: null, failedLoginCount: 0 } });
+    }
   });
 });

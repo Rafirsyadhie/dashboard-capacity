@@ -55,7 +55,7 @@ Keep it running with a service manager (Windows: NSSM or a scheduled task; Linux
 ## 6. Go-live checklist
 
 - [ ] HTTPS with `COOKIE_SECURE=true`
-- [ ] Demo accounts removed; administrator password changed
+- [ ] Demo accounts removed; administrator password changed (your name at the bottom-left → Change password)
 - [ ] Recommendation thresholds reviewed and agreed by the team (Settings → Recommendation rules)
 - [ ] Value mappings reviewed against the real workbook (Settings → Value mappings → unmapped values)
 - [ ] Real workbook imported through Data Import; validation results reviewed

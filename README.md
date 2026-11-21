@@ -22,7 +22,7 @@ Internal web application for the **Capacity Management** team to monitor, analys
 | **Follow-up management** | Views for overdue, requires attention, escalated, due soon and completed; update status, target date, owner, progress and remarks with field-level history. Overdue is derived, never stored. |
 | **Data import** | Upload XLSX/CSV → choose sheet → automatic column mapping (incl. the repeated `IP_Address` header and the long Ya/Tidak headers) → row validation and diff against existing records → transactional commit → downloadable results. No column is ever discarded. |
 | **Reports** | Ten report types (summary, OS, DB, Hardware, upcoming, overdue, critical, progress, risk, follow-up & escalation) in Excel, CSV and PDF, with filters, summary statistics and charts. |
-| **Security** | Server-side sessions, scrypt password hashing, role-based authorisation on every API route, CSRF protection, login lockout, audit trail with previous/new values. |
+| **Security** | Server-side sessions, scrypt password hashing, role-based authorisation on every API route, CSRF protection, login lockout (administrators can unlock), self-service password change, audit trail with previous/new values. |
 
 ## Roles
 

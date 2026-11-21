@@ -106,13 +106,15 @@ const changePasswordSchema = z.object({
   newPassword: z.string().min(1).max(200),
 });
 
-authRouter.post('/change-password', requireAuth, async (req, res) => {
+// Same limiter as login: a stolen session must not be usable to guess the current password.
+authRouter.post('/change-password', loginLimiter, requireAuth, async (req, res) => {
   const me = currentUser(req);
   const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id } });
   if (!(await verifyPassword(currentPassword, user.passwordHash))) throw badRequest('Current password is incorrect');
   const policy = passwordPolicyError(newPassword);
   if (policy) throw badRequest(policy);
+  if (newPassword === currentPassword) throw badRequest('The new password must be different from the current password');
   await prisma.user.update({ where: { id: me.id }, data: { passwordHash: await hashPassword(newPassword), passwordChangedAt: new Date() } });
   await revokeAllSessionsForUser(me.id);
   await createSession(res, req, me.id);

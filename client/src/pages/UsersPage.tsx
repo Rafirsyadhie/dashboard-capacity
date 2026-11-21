@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, LockOpen, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/common/DataTable';
@@ -158,9 +158,20 @@ function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | 
   );
 }
 
+const isLocked = (u: UserRow) => !!u.lockedUntil && new Date(u.lockedUntil) > new Date();
+
 export function UsersPage() {
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ['users'], queryFn: () => api.get<UsersData>('/users') });
   const [editing, setEditing] = useState<UserRow | null | 'new'>(null);
+  const unlock = useMutation({
+    mutationFn: (u: UserRow) => api.patch(`/users/${u.id}`, { unlock: true }),
+    onSuccess: async (_r, u) => {
+      await qc.invalidateQueries({ queryKey: ['users'] });
+      toast.success(`${u.fullName} can sign in again`);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   return (
     <>
       <PageHeader
@@ -199,10 +210,14 @@ export function UsersPage() {
                 key: 'status',
                 header: 'Status',
                 cell: (u) => (
-                  <span className={cn('text-xs', u.isActive ? 'text-st-completed' : 'text-muted-foreground')}>
-                    {u.isActive ? 'Active' : 'Deactivated'}
-                    {u.lockedUntil && new Date(u.lockedUntil) > new Date() ? ' · locked' : ''}
-                  </span>
+                  <div className="text-xs">
+                    <span className={u.isActive ? 'text-st-completed' : 'text-muted-foreground'}>{u.isActive ? 'Active' : 'Deactivated'}</span>
+                    {isLocked(u) && (
+                      <div className="text-sev-critical">
+                        Locked after failed sign-ins until {new Date(u.lockedUntil!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    )}
+                  </div>
                 ),
               },
               { key: 'login', header: 'Last sign-in', cell: (u) => <span className="num text-xs">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Never'}</span> },
@@ -210,9 +225,17 @@ export function UsersPage() {
                 key: 'edit',
                 header: <span className="sr-only">Edit</span>,
                 cell: (u) => (
-                  <Button variant="outline" size="xs" onClick={() => setEditing(u)}>
-                    Edit
-                  </Button>
+                  <div className="flex justify-end gap-1.5">
+                    {isLocked(u) && (
+                      <Button variant="outline" size="xs" disabled={unlock.isPending && unlock.variables?.id === u.id} onClick={() => unlock.mutate(u)}>
+                        <LockOpen />
+                        Unlock
+                      </Button>
+                    )}
+                    <Button variant="outline" size="xs" onClick={() => setEditing(u)}>
+                      Edit
+                    </Button>
+                  </div>
                 ),
               },
             ]}

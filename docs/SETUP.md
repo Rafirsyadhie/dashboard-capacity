@@ -102,6 +102,8 @@ Demo accounts (development only — change passwords or disable before sharing t
 | `cm.rina`, `cm.bayu` | Capacity Management | `SEED_CAPACITY_PASSWORD` |
 | `viewer.ops`, `viewer.audit` | Viewer (read-only) | `SEED_VIEWER_PASSWORD` |
 
+Change a password in the app: click your name at the bottom-left → **Change password**. An administrator can reset any password or unlock an account that was locked after five failed sign-ins in **User Management**.
+
 ## 7. Run the application
 
 ```powershell

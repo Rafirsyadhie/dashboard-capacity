@@ -134,8 +134,9 @@ usersRouter.patch('/:id', async (req, res) => {
   // Access changes take effect immediately.
   if (body.isActive === false || (body.roleId && body.roleId !== existing.roleId) || body.password) await revokeAllSessionsForUser(id);
   const roleChanged = changes.some((c) => c.field === 'role');
+  const unlockOnly = changes.length === 1 && changes[0].field === 'lockedUntil';
   await writeAudit(prisma, auditContext(req), {
-    action: roleChanged ? 'USER_ROLE_CHANGE' : body.isActive === false ? 'USER_DEACTIVATE' : 'USER_UPDATE',
+    action: roleChanged ? 'USER_ROLE_CHANGE' : body.isActive === false ? 'USER_DEACTIVATE' : unlockOnly ? 'USER_UNLOCK' : 'USER_UPDATE',
     entityType: 'user',
     entityId: id,
     summary: `Updated user "${existing.username}": ${changes.map((c) => c.field).join(', ')}`,
