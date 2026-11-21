@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Runtime storage (uploaded Excel files, generated exports)
+server/storage/
+
+# Real company data must never be committed.
+# reference-data/ holds screenshots of the company workbook used for schema design only.
+reference-data/
+*.xlsx
+*.xls
+*.csv
+!database/samples/*.xlsx
+!database/samples/*.csv
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Tooling folders installed by the user's skills
+.agents/
+.claude/
+skills-lock.json
