@@ -1,0 +1,121 @@
+# Data model and ERD
+
+Database: **MySQL 8.x**, schema `eos_monitoring`, character set `utf8mb4` / collation `utf8mb4_0900_ai_ci` (case- and accent-insensitive search).
+Schema source of truth: [`server/prisma/schema.prisma`](../server/prisma/schema.prisma); SQL migrations in [`server/prisma/migrations`](../server/prisma/migrations); consolidated SQL in [`database/02_schema.sql`](../database/02_schema.sql).
+Column-by-column mapping from the workbook: [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
+
+> This is an EOS **monitoring** schema. An EOS record describes the support lifecycle of an asset that already exists; it is not an inventory item or transaction. There are no inventory tables.
+
+## How the workbook was analysed
+
+The source is one workbook with the sheets `OS-Isi Disini`, `DB-Isi Disini` and `HW-Isi Disini` (plus `Follow up`, `Monitoring`, `Detail2` and others that are reports, not source data). Only screenshots were available during design, so:
+
+* Headers were taken from the screenshots and the project brief. Where they differ, the import wizard lets the user map the real header, and the choice is saved in `source_column_mappings`.
+* The OS sheet shows columns that are not in the brief: **Lokasi Server**, **Jenis Jaringan** and six Ya/Tidak decision columns between *Timeline* and *Remark* (*Ada ESU/Eksepsi?*, *Terminate?*, *Menunggu Proyek?*, *Upgrade?*, *Manage?*, *Tidak ada kejelasan?*). The DB and HW sheets have exactly six hidden columns in the same position, so the decision columns are modelled for all three categories.
+* Hidden columns that could not be read (e.g. DB columns A–C, K–N, Q–U) are not guessed. Whatever they contain is preserved in `eos_record_source_values` on import and can be mapped later.
+
+## Entity-relationship diagram
+
+```mermaid
+erDiagram
+    roles ||--o{ role_permissions : grants
+    permissions ||--o{ role_permissions : ""
+    roles ||--o{ users : has
+    teams ||--o{ users : has
+    users ||--o{ user_sessions : opens
+
+    infrastructure_assets ||--o{ eos_records : "has EOS records"
+    applications ||--o{ eos_records : supports
+    eos_records ||--o| os_details : "OS columns"
+    eos_records ||--o| database_details : "DB columns"
+    eos_records ||--o{ eos_actions : "follow-up"
+    eos_actions ||--o{ eos_action_history : "field history"
+    eos_records ||--o| eos_recommendations : "engine output"
+    eos_records ||--o{ eos_status_snapshots : "dated snapshots"
+    eos_records ||--o{ eos_record_source_values : "original cells"
+    eos_records ||--o{ eos_record_notes : notes
+
+    import_batches ||--o{ import_column_mappings : "mapping used"
+    import_batches ||--o{ import_logs : "validation messages"
+    import_batches ||--o{ import_row_results : "row outcomes"
+    import_batches ||--o{ eos_records : "created / last updated"
+    users ||--o{ import_batches : imports
+    users ||--o{ report_history : generates
+    users ||--o{ audit_logs : performs
+    audit_logs ||--o{ audit_log_changes : "old/new values"
+
+    infrastructure_assets {
+        int id PK
+        varchar asset_name
+        varchar ip_address "original text"
+        varchar ip_address_normalized
+        varchar identity_key
+    }
+    eos_records {
+        int id PK
+        enum category "OS | DB | HW"
+        int asset_id FK
+        int application_id FK
+        varchar record_key "duplicate detection"
+        varchar criticality
+        varchar support_group
+        varchar pic
+        date eos_date
+        smallint eos_year "derived"
+        tinyint eos_quarter "derived"
+        varchar tahun_eos "source label"
+        varchar kategori_nota_tahun
+        varchar eos_near_status
+        varchar esu_exception_flag "Ya/Tidak"
+        enum origin "IMPORT | MANUAL | SEED"
+    }
+    eos_actions {
+        int id PK
+        int eos_record_id FK
+        bool is_primary
+        enum mitigation_type
+        varchar tindak_lanjut_raw
+        date target_date "Timeline"
+        enum status "standard"
+        varchar source_status "Summary Status"
+        varchar escalation_trigger
+    }
+    eos_recommendations {
+        int eos_record_id PK
+        enum priority
+        enum phase
+        enum recommended_action
+        date suggested_start_date
+        date recommended_target_date
+        text reasons
+        int rules_version
+    }
+    eos_status_snapshots {
+        int id PK
+        int eos_record_id FK
+        date snapshot_date "2026-06-17"
+        varchar source_column
+        varchar status_value
+    }
+```
+
+Configuration tables (no foreign keys to records): `recommendation_thresholds`, `value_mappings`, `source_column_mappings`, `app_settings`.
+
+## Key design decisions
+
+| Decision | Reason |
+|---|---|
+| **One `eos_records` row per worksheet row**, with `os_details` / `database_details` for sheet-specific columns | Shared filters (application, criticality, PIC, EOS year…) live on one indexed table; category-only columns stay normalised. |
+| **Both IP columns are stored**: `ip_address` (original text) and `ip_address_normalized` | Some original cells were converted by Excel into numbers like `10,120,160,137`; the original is kept exactly, the normalised value is used for matching. |
+| **`infrastructure_assets` links records of one asset** only when the identity key matches exactly (name + IP, or serial + IP) | An IP alone is never treated as unique, so unrelated rows are never merged. Rows with only an IP get their own asset. |
+| **Follow-up columns live on the primary `eos_actions` row** (Tindak Lanjut, Timeline, Remark, Escalation Trigger, Waktu Pelaporan, Summary Status) | Follow-up has its own history (`eos_action_history`) and additional actions can be added per record. |
+| **Original values are always kept next to standardised ones** (`source_status` → `status`, `tindak_lanjut_raw` → `mitigation_type`, `criticality` → level) | Mappings are configurable in `value_mappings`; nothing is lost when a mapping changes. |
+| **"Overdue" is never stored** | It is derived from `target_date < today` at query time, so a passed date never changes a stored status by itself. |
+| **Dated snapshots in `eos_status_snapshots`** | "Backup Summary Status per 170626" keeps its meaning (status as of 17 Jun 2026); future snapshot columns need no schema change. |
+| **Every original cell in `eos_record_source_values`** (header text + raw value) | Unknown, hidden or unmapped columns are never silently discarded. |
+| **Recommendations materialised in `eos_recommendations`** with `rules_version` and `computed_at` | Priority can be filtered and aggregated in SQL; each result is traceable to the rule configuration that produced it. |
+| **Server-side sessions** (`user_sessions`, token hash only) and **`audit_logs` + `audit_log_changes`** | Revocable sessions; audit entries keep old/new values per field in relational form, not JSON. |
+
+## Indexes
+
+Frequently filtered columns are indexed: `(category, eos_date)`, `(category, eos_year, eos_quarter)`, `(category, record_key)`, `application_id`, `criticality`, `support_group`, `pic`, `server_location`, `environment`, `hardware_vendor`, `hardware_model`, `serial_number`, `kategori_nota_tahun`; on actions `(eos_record_id, is_primary)`, `status`, `target_date`, `mitigation_type`, `escalation_trigger`; on recommendations `priority`, `phase`, `is_overdue`. Text search uses `LIKE '%term%'`, which scans but stays fast at tens of thousands of rows.

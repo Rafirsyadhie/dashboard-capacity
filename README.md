@@ -1,0 +1,98 @@
+# EOS Monitoring System
+
+Internal web application for the **Capacity Management** team to monitor, analyse and follow up **End of Support (EOS)** across three infrastructure categories: **Operating Systems**, **Databases** and **Hardware**. It replaces fragmented Excel monitoring with one structured, auditable source and answers five questions:
+
+1. Which assets are approaching or have reached EOS?
+2. Which need immediate attention?
+3. What should be done, and when should it start?
+4. What is the risk if nothing is done?
+5. How far has mitigation progressed?
+
+> Scope: EOS **monitoring** only. There is no inventory module, inventory table or inventory menu — inventory is a separate, later project.
+
+## Features
+
+| Area | What it does |
+|---|---|
+| **Executive dashboard** | KPI figures with OS/DB/HW breakdowns; EOS by year, quarter, criticality, application, support group, mitigation and action status; year × category heatmap (cells open the matching records); next-12-months timeline; mitigation progress. Every number comes from the database and every chart follows the filters. |
+| **EOS OS / DB / Hardware** | Server-side search, multi-filter, sort and pagination; filters persist and are shareable via URL; filtered export to Excel/CSV. |
+| **Record detail** | General info, specifications, EOS information and classification, recommended mitigation, action timeline, risk assessment, escalation, monitoring history, remarks and notes, related records, and every original Excel cell. |
+| **Recommendation engine** | Deterministic, explainable rules: phase windows per category, lead times, priority score with a written reason for every point. Thresholds are configurable by administrators; nothing assumes an upgrade by default. |
+| **Risk assessment** | Category-level general risks kept strictly apart from facts recorded for the asset. |
+| **Follow-up management** | Views for overdue, requires attention, escalated, due soon and completed; update status, target date, owner, progress and remarks with field-level history. Overdue is derived, never stored. |
+| **Data import** | Upload XLSX/CSV → choose sheet → automatic column mapping (incl. the repeated `IP_Address` header and the long Ya/Tidak headers) → row validation and diff against existing records → transactional commit → downloadable results. No column is ever discarded. |
+| **Reports** | Ten report types (summary, OS, DB, Hardware, upcoming, overdue, critical, progress, risk, follow-up & escalation) in Excel, CSV and PDF, with filters, summary statistics and charts. |
+| **Security** | Server-side sessions, scrypt password hashing, role-based authorisation on every API route, CSRF protection, login lockout, audit trail with previous/new values. |
+
+## Roles
+
+| Role | Access |
+|---|---|
+| **Administrator** | Everything, including User Management and Settings. |
+| **Capacity Management** | View everything, import data, edit records, update follow-up, reports and exports, audit log. |
+| **Viewer** (other teams) | Read-only: dashboard, records, recommendations, risks, follow-up progress. Reports only if an administrator allows it (Settings → Viewer access). |
+
+## Technology
+
+React 19 · TypeScript · Vite · Tailwind CSS 4 · shadcn/ui · Recharts · Lucide — Node.js · Express 5 · Prisma 6 — **MySQL 8.x** (managed with DBeaver) — ExcelJS (XLSX/CSV), pdfmake (PDF).
+
+```
+├── client/                 React app (Vite)
+│   └── src/
+│       ├── pages/          Dashboard, monitoring, record detail, recommendations, follow-up, import, reports, users, settings, audit
+│       ├── components/     ui/ (shadcn), common/, dashboard/, records/, import/, layout/
+│       └── lib/            API client, auth, filters, formatting
+├── server/                 Express API
+│   ├── prisma/             schema.prisma, migrations/ (SQL), seed.ts
+│   ├── src/
+│   │   ├── auth/           sessions, password hashing, permissions, middleware
+│   │   ├── domain/         field catalog, matching keys, value mappings, recommendation engine, record writer
+│   │   ├── modules/        records, actions, dashboard, imports, reports, exports, settings, users, audit
+│   │   └── lib/            dates, IP normalisation, audit, cache
+│   └── test/               unit + API integration tests
+├── database/               create-database SQL, consolidated schema SQL, sample import files
+├── docs/                   setup, data model/ERD, data dictionary, business rules, architecture, deployment
+└── scripts/                start/stop the portable MySQL instance
+```
+
+## Quick start (development)
+
+Prerequisites: Node.js 20.19+ and a running MySQL 8.x server. Full instructions, including DBeaver: **[docs/SETUP.md](docs/SETUP.md)**.
+
+```powershell
+# 1. Create the database and user (run as MySQL root, e.g. in DBeaver)
+#    database/01_create_database.sql   (replace CHANGE_ME)
+# 2. Configure
+copy server\.env.example server\.env      # set DATABASE_URL / SHADOW_DATABASE_URL
+npm install
+# 3. Schema and dummy data
+npm run db:deploy
+npm run db:seed
+# 4. Run
+npm run dev                               # http://localhost:5173 (API on :4000)
+```
+
+Demo accounts are created by the seed (`admin`, `cm.rina`, `cm.bayu`, `viewer.ops`, `viewer.audit`) with the passwords set in `server/.env` (`SEED_*_PASSWORD`). The seed contains **fictional data only**.
+
+## Useful commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | API (watch mode) + web app |
+| `npm run build` / `npm start` | Production build / serve API + built web app |
+| `npm test` | Unit tests and API integration tests (needs the seeded database) |
+| `npm run typecheck` | TypeScript checks for server and client |
+| `npm run db:migrate` | Create a new migration after editing `schema.prisma` |
+| `npm run db:seed -- --fresh` | Replace EOS records with fresh dummy data (`--scale=12000` for load testing) |
+| `npm run samples -w server` | Regenerate the fictional sample import files in `database/samples/` |
+| `npm run docs:dictionary -w server` | Regenerate `docs/DATA_DICTIONARY.md` from the field catalog |
+| `npm run recommendations:recompute -w server` | Recompute all recommendations (also runs daily and after rule changes) |
+
+## Documentation
+
+- [docs/SETUP.md](docs/SETUP.md) — install MySQL, connect DBeaver, migrate, seed, run
+- [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — ERD and design decisions
+- [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) — every workbook column → database column
+- [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) — recommendation, status, matching and import rules; open questions
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — modules, API endpoints, security model
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — production build, configuration, backups, checklist
