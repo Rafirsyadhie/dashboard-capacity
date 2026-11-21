@@ -58,21 +58,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [qc]);
 
+  // Drops the previous user's cached data but keeps the ['auth', 'me'] query itself.
+  // Removing that query (e.g. with qc.clear()) detaches this provider's observer, so the
+  // new value set below would never reach the UI and login would bounce back to /login.
+  const dropOtherUsersData = useCallback(() => qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' }), [qc]);
+
   const login = useCallback(
     async (username: string, password: string) => {
       const { user } = await api.post<{ user: AuthUser }>('/auth/login', { username, password });
-      qc.clear();
+      dropOtherUsersData();
       qc.setQueryData(['auth', 'me'], user);
       return user;
     },
-    [qc],
+    [qc, dropOtherUsersData],
   );
 
   const logout = useCallback(async () => {
     await api.post('/auth/logout').catch(() => undefined);
-    qc.clear();
+    dropOtherUsersData();
     qc.setQueryData(['auth', 'me'], null);
-  }, [qc]);
+  }, [qc, dropOtherUsersData]);
 
   const value = useMemo<AuthState>(() => {
     const user = me.data ?? null;
