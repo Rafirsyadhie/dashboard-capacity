@@ -1,0 +1,558 @@
+/**
+ * Seed script: roles, permissions, demo users, default configuration and FICTIONAL
+ * EOS records for development. No real company data is used: host names use the
+ * reserved example.local domain, applications/PICs/locations are invented, and
+ * product lifecycle dates are public approximations.
+ *
+ * Usage:  npm run db:seed            (adds dummy records only when the table is empty)
+ *         npm run db:seed -- --fresh (deletes all EOS records first, then reseeds)
+ *         npm run db:seed -- --fresh --scale=12000 (performance test volume)
+ */
+import { randomUUID } from 'node:crypto';
+import { PrismaClient, type EosCategory } from '@prisma/client';
+import '../src/config/env';
+import { hashPassword } from '../src/auth/password';
+import { PERMISSION_DESCRIPTIONS, ROLE_DEFINITIONS, type RoleCode } from '../src/auth/permissions';
+import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS, DEFAULT_VALUE_MAPPINGS } from '../src/domain/defaults';
+import { FIELD_BY_KEY, sourceHeaderFor } from '../src/domain/fields';
+import { getValueMaps, invalidateValueMaps } from '../src/domain/mappings';
+import { recomputeRecommendations } from '../src/domain/recommendation/service';
+import { createRecord, WriterCache, type RecordInput } from '../src/domain/records/writer';
+import { addDaysUtc, quarterOf, todayUtc, utcDate } from '../src/lib/dates';
+
+const prisma = new PrismaClient();
+const FRESH = process.argv.includes('--fresh');
+/** --config-only: roles, permissions, teams and default settings; no demo users, no dummy records (production). */
+const CONFIG_ONLY = process.argv.includes('--config-only');
+/** --scale=N generates about N records (default 460) — used for performance testing. */
+const SCALE = Number(process.argv.find((a) => a.startsWith('--scale='))?.split('=')[1] ?? 460);
+
+// --- Deterministic random helpers ------------------------------------------------
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261120);
+const chance = (p: number) => rand() < p;
+const int = (min: number, max: number) => min + Math.floor(rand() * (max - min + 1));
+const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)];
+function weighted<T>(items: readonly (readonly [T, number])[]): T {
+  const total = items.reduce((s, [, w]) => s + w, 0);
+  let r = rand() * total;
+  for (const [v, w] of items) {
+    if ((r -= w) <= 0) return v;
+  }
+  return items[items.length - 1][0];
+}
+const d = (iso: string) => {
+  const [y, m, day] = iso.split('-').map(Number);
+  return utcDate(y, m - 1, day)!;
+};
+
+// --- Fictional organisation ----------------------------------------------------------
+const TEAMS = [
+  { name: 'Capacity Management', description: 'Owns EOS monitoring and follow-up' },
+  { name: 'Infrastructure Operations', description: 'Server and platform operations' },
+  { name: 'Application Support', description: 'Application owners and SMEs' },
+  { name: 'Information Security', description: 'Security governance' },
+  { name: 'Internal Audit', description: 'Independent assurance' },
+];
+
+const SUPPORT_GROUPS = ['INFRA', 'APPS', 'SECOPS', 'DATA', 'EUC'] as const;
+
+const PEOPLE = [
+  'Arif Hidayat', 'Dewi Anggraini', 'Fajar Ramadhan', 'Galih Pratama', 'Hana Safitri', 'Indra Wijaya',
+  'Joko Santoso', 'Kartika Putri', 'Lukman Hakim', 'Nadia Rahmawati', 'Oki Firmansyah', 'Putri Ayu Lestari',
+  'Rizky Maulana', 'Sinta Permata', 'Teguh Wibowo', 'Wulan Sari',
+];
+
+interface AppDef { name: string; code: string; crit: string; group: (typeof SUPPORT_GROUPS)[number]; pics: string[] }
+const APPS: AppDef[] = [
+  { name: 'Core Banking System', code: 'cbs', crit: 'Critical', group: 'APPS', pics: ['Arif Hidayat', 'Dewi Anggraini'] },
+  { name: 'Internet Banking', code: 'ibk', crit: 'Critical', group: 'APPS', pics: ['Fajar Ramadhan'] },
+  { name: 'Mobile Banking Gateway', code: 'mbg', crit: 'Critical', group: 'APPS', pics: ['Fajar Ramadhan', 'Hana Safitri'] },
+  { name: 'Payment Switching', code: 'psw', crit: 'Critical', group: 'APPS', pics: ['Galih Pratama'] },
+  { name: 'Treasury Management', code: 'trs', crit: 'Critical', group: 'APPS', pics: ['Indra Wijaya'] },
+  { name: 'Card Management', code: 'crd', crit: 'Critical', group: 'APPS', pics: ['Hana Safitri'] },
+  { name: 'Directory Services', code: 'dir', crit: 'Critical', group: 'INFRA', pics: ['Joko Santoso'] },
+  { name: 'Backup Platform', code: 'bkp', crit: 'Critical', group: 'INFRA', pics: ['Lukman Hakim'] },
+  { name: 'Virtualization Cluster', code: 'vrt', crit: 'Critical', group: 'INFRA', pics: ['Joko Santoso', 'Teguh Wibowo'] },
+  { name: 'Loan Origination', code: 'lno', crit: 'Moderate', group: 'APPS', pics: ['Kartika Putri'] },
+  { name: 'Customer Data Hub', code: 'cdh', crit: 'Moderate', group: 'DATA', pics: ['Nadia Rahmawati'] },
+  { name: 'Enterprise Data Warehouse', code: 'edw', crit: 'Moderate', group: 'DATA', pics: ['Nadia Rahmawati', 'Oki Firmansyah'] },
+  { name: 'Big Data Analytics', code: 'bda', crit: 'Moderate', group: 'DATA', pics: ['Oki Firmansyah'] },
+  { name: 'Anti Money Laundering', code: 'aml', crit: 'Critical', group: 'APPS', pics: ['Putri Ayu Lestari'] },
+  { name: 'Regulatory Reporting', code: 'rgr', crit: 'Moderate', group: 'DATA', pics: ['Putri Ayu Lestari'] },
+  { name: 'Email & Collaboration', code: 'eml', crit: 'Moderate', group: 'EUC', pics: ['Rizky Maulana'] },
+  { name: 'Endpoint Protection', code: 'epp', crit: 'Moderate', group: 'SECOPS', pics: ['Sinta Permata'] },
+  { name: 'Security Event Monitoring', code: 'sem', crit: 'Critical', group: 'SECOPS', pics: ['Sinta Permata'] },
+  { name: 'Network Access Control', code: 'nac', crit: 'Moderate', group: 'SECOPS', pics: ['Teguh Wibowo'] },
+  { name: 'HR Information System', code: 'hrs', crit: 'Non Critical', group: 'APPS', pics: ['Wulan Sari'] },
+  { name: 'Document Management', code: 'dms', crit: 'Non Critical', group: 'APPS', pics: ['Wulan Sari', 'Kartika Putri'] },
+  { name: 'ATM Monitoring', code: 'atm', crit: 'Moderate', group: 'SECOPS', pics: ['Galih Pratama'] },
+  { name: 'Branch Delivery System', code: 'bds', crit: 'Moderate', group: 'APPS', pics: ['Indra Wijaya'] },
+  { name: 'Procurement Portal', code: 'prc', crit: 'Non Critical', group: 'APPS', pics: ['Rizky Maulana'] },
+];
+
+const OS_CATALOG: [string, string, number][] = [
+  ['Windows Server 2008 R2', '2020-01-14', 3],
+  ['Windows Server 2012 R2', '2023-10-10', 9],
+  ['Windows Server 2016', '2027-01-12', 18],
+  ['Windows Server 2019', '2029-01-09', 14],
+  ['Windows Server 2022', '2031-10-14', 6],
+  ['Red Hat Enterprise Linux 6.10', '2020-11-30', 2],
+  ['Red Hat Enterprise Linux 7.9', '2024-06-30', 12],
+  ['Red Hat Enterprise Linux 8.10', '2029-05-31', 10],
+  ['Oracle Linux 7.9', '2024-12-31', 4],
+  ['SUSE Linux Enterprise Server 12 SP5', '2024-10-31', 3],
+  ['SUSE Linux Enterprise Server 15 SP4', '2026-12-31', 3],
+  ['AIX 7.1', '2023-04-30', 2],
+  ['AIX 7.2', '2026-04-30', 4],
+  ['Ubuntu 18.04 LTS', '2023-05-31', 2],
+  ['Ubuntu 20.04 LTS', '2025-05-31', 4],
+  ['CentOS 7.9', '2024-06-30', 4],
+  ['Backup Appliance OS 9.4.2', '2027-01-14', 8],
+  ['VMware ESXi 7.0', '2025-10-02', 6],
+  ['VMware ESXi 8.0', '2027-10-11', 5],
+];
+
+const DB_CATALOG: [string, string, number][] = [
+  ['Oracle 11g Release 2', '2020-12-31', 5],
+  ['Oracle 12c Release 2', '2022-03-31', 4],
+  ['Oracle 19c', '2029-12-31', 8],
+  ['Microsoft SQL 2012', '2022-07-12', 4],
+  ['Microsoft SQL 2014', '2024-07-09', 5],
+  ['Microsoft SQL 2016', '2026-07-14', 9],
+  ['Microsoft SQL 2017', '2027-10-12', 7],
+  ['Microsoft SQL 2019', '2030-01-08', 5],
+  ['PostgreSQL 11.22', '2023-11-09', 2],
+  ['PostgreSQL 12.20', '2024-11-21', 3],
+  ['PostgreSQL 13.16', '2025-11-13', 4],
+  ['PostgreSQL 14.15', '2026-11-12', 6],
+  ['PostgreSQL 15.10', '2027-11-11', 4],
+  ['MySQL 5.7.44', '2023-10-31', 3],
+  ['MySQL 8.0.40', '2026-04-30', 4],
+  ['MongoDB 4.4', '2024-02-29', 2],
+  ['IBM Db2 11.1', '2025-04-30', 2],
+];
+
+const HW_CATALOG: [string, string, string, number][] = [
+  ['Dell Inc.', 'PowerEdge R730', '2024-05-31', 5],
+  ['Dell Inc.', 'PowerEdge R740xd', '2027-03-04', 9],
+  ['Dell Inc.', 'PowerEdge R740', '2027-03-04', 6],
+  ['Dell Inc.', 'PowerEdge R640', '2027-01-31', 6],
+  ['Dell Inc.', 'PowerEdge MX740c', '2028-06-30', 5],
+  ['Dell Inc.', 'PowerEdge MX750c', '2030-05-31', 4],
+  ['HPE', 'ProLiant BL460c Gen9', '2025-02-28', 5],
+  ['HPE', 'ProLiant DL380 Gen9', '2025-06-30', 5],
+  ['HPE', 'ProLiant DL380 Gen10', '2028-12-31', 6],
+  ['HPE', 'Synergy 480 Gen10', '2029-01-31', 5],
+  ['HP', 'ProLiant DL360p Gen8', '2022-12-31', 3],
+  ['IBM', '9009-42A', '2027-03-13', 6],
+  ['IBM', '8286-42A', '2024-09-30', 3],
+  ['Huawei', 'FusionServer Pro CH121 V5', '2028-09-30', 4],
+  ['Huawei', 'FusionServer 2288H V5', '2027-08-31', 4],
+  ['Check Point', 'Smart-1 5150', '2026-09-30', 3],
+  ['Cisco', 'UCS B200 M4', '2024-02-29', 3],
+  ['Cisco', 'UCS B200 M5', '2029-05-31', 3],
+];
+
+const REMARKS = {
+  UPGRADE: [
+    'Sudah masuk inisiatif project tahun 2026 dan akan create server baru',
+    'Akan dilakukan upgrade cluster pada awal Januari 2027',
+    'Menunggu kesiapan aplikasi untuk versi terbaru',
+    'Upgrade in-place dijadwalkan pada window maintenance Q1',
+    'Dalam proses pengadaan lisensi versi terbaru',
+    'Migrasi ke platform baru bersamaan dengan refresh hardware',
+  ],
+  TERMINATE: [
+    'Aplikasi akan dimatikan setelah migrasi data selesai',
+    'Server sudah tidak digunakan, menunggu proses decommission',
+    'Replace dengan perangkat baru, menunggu takeout CMDB',
+    'Dependensi dengan project migrasi core system',
+  ],
+  MANAGE: [
+    'Sedang menyusun dokumen eksepsi untuk persetujuan Direksi',
+    'Akan dilakukan perpanjangan kontrak ATS',
+    'Mempertimbangkan opsi extended support dari vendor',
+    'ESU sudah dibeli sampai akhir tahun berjalan',
+  ],
+  UNDECIDED: [
+    'Dalam proses konfirmasi dengan SME terkait',
+    'Belum ada action plan dari SME',
+    'Masih dalam proses koordinasi internal',
+  ],
+};
+
+const today = todayUtc();
+const SNAPSHOT_HEADER = 'Backup Summary Status per 170626';
+const SNAPSHOT_DATE = d('2026-06-17');
+
+function tahunEosLabel(year: number): string {
+  if (year <= 2025) return '1. Sudah EOES';
+  if (year === 2026) return '2. EOES 2026';
+  if (year === 2027) return '3. EOES 2027';
+  if (year === 2028) return '4. EOES 2028';
+  return '5. EOES >= 2029';
+}
+
+function nearLabel(eos: Date): string {
+  if (eos < today) return 'EOES';
+  return eos.getUTCFullYear() <= today.getUTCFullYear() + 1 ? 'Mendekati' : 'Belum Mendekati';
+}
+
+const quarterLabel = (date: Date) => `${String(date.getUTCFullYear()).slice(2)}-Q${quarterOf(date)}`;
+
+let ipCounter = 0;
+function nextIp(): { original: string; normalized: string } {
+  ipCounter++;
+  const second = pick([110, 120, 130]);
+  const third = 100 + (ipCounter % 150);
+  const fourth = 100 + ((ipCounter * 7) % 150);
+  const normalized = `10.${second}.${third}.${fourth}`;
+  // A few originals mimic Excel's thousands-separator conversion seen in the workbook
+  // ("10,120,160,137"); the normalised column keeps the dotted form.
+  const original = chance(0.05) ? `10,${second},${third},${fourth}` : normalized;
+  return { original, normalized };
+}
+
+interface FollowUp {
+  tindakLanjut: string | null;
+  mitigation: keyof typeof REMARKS;
+  timeline: Date | null;
+  status: string | null;
+  backup: string | null;
+  escalation: string | null;
+  remark: string | null;
+  flags: Record<string, string | null>;
+}
+
+function followUp(eos: Date, crit: string, category: EosCategory): FollowUp {
+  const mitigation = weighted<keyof typeof REMARKS>([
+    ['UPGRADE', category === 'HW' ? 40 : 50],
+    ['TERMINATE', 18],
+    ['MANAGE', category === 'HW' ? 24 : 14],
+    ['UNDECIDED', crit === 'Critical' ? 12 : 20],
+  ]);
+  const tindakLanjut = mitigation === 'UNDECIDED' ? null : mitigation === 'MANAGE' ? 'Manage' : mitigation === 'TERMINATE' ? 'Terminate' : 'Upgrade';
+  const timeline = mitigation !== 'UNDECIDED' && chance(0.88) ? addDaysUtc(eos, int(-200, 75)) : null;
+  const past = timeline !== null && timeline < today;
+  const eosPast = eos < today;
+
+  let status: string | null;
+  if (mitigation === 'UNDECIDED') status = weighted([[null, 45], ['#N/A', 20], ['1. In Progress', 25], ['Waiting Vendor', 10]] as const);
+  else if (past || eosPast)
+    status = weighted([
+      [mitigation === 'TERMINATE' ? 'Done Terminate' : '2. Done', 50], ['1. In Progress', 20], ['In Progress Completion', 14],
+      ['3. Pending', 6], ['4. On Hold', 4], ['#N/A', 4], ['Done', 2],
+    ] as const);
+  else
+    status = weighted([
+      ['1. In Progress', 38], ['In Progress Completion', 20], [null, 16], ['3. Pending', 8], ['4. On Hold', 4], ['2. Done', 8], ['Waiting Vendor', 3], ['#N/A', 3],
+    ] as const);
+
+  const backup = chance(0.85)
+    ? status === '2. Done' || status === 'Done Terminate' || status === 'Done'
+      ? weighted([['1. In Progress', 60], ['2. Done', 40]] as const)
+      : status ?? '1. In Progress'
+    : null;
+
+  const escalation =
+    mitigation === 'UNDECIDED'
+      ? weighted([['No Action Plan', 60], ['Project Dependency', 15], [null, 25]] as const)
+      : weighted([['In Progress Completion', 55], ['Project Dependency', 20], ['Vendor Dependency', 9], ['Budget Approval', 8], [null, 8]] as const);
+
+  const flagStyle = weighted([['yn', 50], ['blank', 30], ['zero', 20]] as const);
+  const yn = (v: boolean) => (flagStyle === 'yn' ? (v ? 'Ya' : 'Tidak') : flagStyle === 'zero' ? '0' : null);
+  const flags = {
+    esuExceptionFlag: yn(mitigation === 'MANAGE' && chance(0.6)),
+    terminateFlag: yn(mitigation === 'TERMINATE'),
+    waitingProjectFlag: yn(escalation === 'Project Dependency'),
+    upgradeFlag: yn(mitigation === 'UPGRADE'),
+    manageFlag: yn(mitigation === 'MANAGE'),
+    noClarityFlag: yn(mitigation === 'UNDECIDED' && chance(0.7)),
+  };
+
+  return { tindakLanjut, mitigation, timeline, status, backup, escalation, remark: chance(0.92) ? pick(REMARKS[mitigation]) : null, flags };
+}
+
+function finish(category: EosCategory, values: RecordInput['values'], fu: FollowUp, row: number): RecordInput {
+  values.tindakLanjut = fu.tindakLanjut;
+  values.timeline = fu.timeline;
+  values.remark = fu.remark;
+  values.escalationTrigger = fu.escalation;
+  values.waktuPelaporanTindakLanjut = weighted([['Laporan Awal tahun 2026', 60], ['Laporan Jun 2026', 25], ['Laporan Akhir tahun 2026', 15]] as const);
+  values.summaryStatus = fu.status;
+  Object.assign(values, fu.flags);
+
+  // Simulated source row with the canonical workbook headers, so the
+  // "original source values" view works for seeded records too.
+  const sourceValues: NonNullable<RecordInput['sourceValues']> = [];
+  let col = 1;
+  for (const [key, v] of Object.entries(values)) {
+    const f = FIELD_BY_KEY.get(key);
+    if (!f) continue;
+    sourceValues.push({
+      columnIndex: col++,
+      sourceColumn: sourceHeaderFor(f, category),
+      rawValue: v instanceof Date ? v.toISOString().slice(0, 10) : (v ?? null),
+    });
+  }
+  if (fu.backup !== null) sourceValues.push({ columnIndex: col++, sourceColumn: SNAPSHOT_HEADER, rawValue: fu.backup });
+
+  return {
+    category,
+    values,
+    snapshots: fu.backup !== null ? [{ sourceColumn: SNAPSHOT_HEADER, snapshotDate: SNAPSHOT_DATE, statusValue: fu.backup }] : [],
+    sourceValues,
+    provenance: { origin: 'SEED', sourceSheet: `${category}-Isi Disini (dummy)`, sourceRowNumber: row },
+  };
+}
+
+const osHosts: { name: string; ip: { original: string; normalized: string }; app: AppDef; location: string }[] = [];
+
+function buildOs(i: number): RecordInput {
+  const app = pick(APPS);
+  const [os, eosIso] = weighted(OS_CATALOG.map((o) => [o, o[2]] as const));
+  const eos = d(eosIso);
+  const appliance = os.startsWith('Backup Appliance');
+  const hypervisor = os.startsWith('VMware ESXi');
+  const physical = appliance || hypervisor || os.startsWith('AIX') || chance(0.25);
+  const ip = nextIp();
+  const location = weighted([['DC North', 55], ['DC South', 45]] as const);
+  const role = pick(['app', 'db', 'web', 'api', 'batch']);
+  const env = weighted([['Production', 76], ['Non Operational', 9], ['Development', 8], ['UAT', 7]] as const);
+  const prefix = env === 'Production' ? 'p' : env === 'UAT' ? 'u' : env === 'Development' ? 'd' : 'n';
+  const name = appliance
+    ? `bkpnode${String(int(10, 99))}s${String(int(1000, 9999))}`
+    : hypervisor
+      ? `esx${location === 'DC North' ? 'n' : 's'}${String(i).padStart(3, '0')}.corp.example.local`
+      : `${prefix}${app.code}${role}${String(int(1, 24)).padStart(2, '0')}.corp.example.local`;
+  if (!appliance && !hypervisor) osHosts.push({ name, ip, app, location });
+
+  const hw = pick(HW_CATALOG);
+  const fu = followUp(eos, app.crit, 'OS');
+  const eosAction =
+    fu.mitigation === 'UPGRADE' ? pick(['Upgrade', 'Upgrade Create New Server', 'Upgrade In Place']) : fu.mitigation === 'TERMINATE' ? 'Terminate' : null;
+  const prevOs = chance(0.82) ? os : (OS_CATALOG[Math.max(0, OS_CATALOG.findIndex((o) => o[0] === os) - 1)][0]);
+
+  const values: RecordInput['values'] = {
+    assetName: name,
+    ipAddress: ip.original,
+    ipAddressNormalized: ip.normalized,
+    systemEnvironment: env,
+    application: appliance ? 'Backup Platform' : hypervisor ? 'Virtualization Cluster' : app.name,
+    criticality: appliance || hypervisor ? 'Critical' : app.crit,
+    supportGroup: appliance || hypervisor ? 'INFRA' : app.group,
+    pic: pick(appliance ? ['Lukman Hakim'] : hypervisor ? ['Joko Santoso', 'Teguh Wibowo'] : app.pics),
+    osNormalized: os,
+    eosDate: eos,
+    eosEos: quarterLabel(eos),
+    qPenyelesaian: fu.timeline ? quarterLabel(fu.timeline) : null,
+    tahunEos: tahunEosLabel(eos.getUTCFullYear()),
+    kategoriNotaTahun: nearLabel(eos),
+    eosNearStatus: nearLabel(eos),
+    serialNumber: physical ? `${pick(['7N', '8C', 'J3', 'MX'])}${randomUUID().slice(0, 5).toUpperCase()}` : randomUUID(),
+    environment: physical ? 'Physic' : 'Virtual',
+    hardwareVendor: physical ? (appliance ? 'Unknown' : hw[0]) : pick(['oVirt', 'VMware, Inc.']),
+    hardwareModel: physical ? (appliance ? null : hw[1]) : pick(['RHEL', 'VMware Virtual Platform']),
+    serverLocation: location,
+    networkType: physical ? 'Physic' : pick(['Konven', 'Konven-OLVM', 'VPC', 'VPC-OLVM']),
+    eosAction,
+    eosActionTargetDate: fu.timeline ? new Date(addDaysUtc(fu.timeline, -int(5, 40)).getTime() + pick([7, 14]) * 3_600_000) : null,
+    eosRemarks: fu.remark,
+    osJanuari26: prevOs,
+    cekOsMVsJan26: prevOs === os ? 'Sama' : 'Beda',
+    lktiOjk: chance(0.7) ? '#N/A' : null,
+    xx: null,
+  };
+  return finish('OS', values, fu, 2 + i);
+}
+
+function buildDb(i: number): RecordInput {
+  const [dbName, eosIso] = weighted(DB_CATALOG.map((x) => [x, x[2]] as const));
+  const eos = d(eosIso);
+  // About a third of databases run on a server that also has an OS record, so the
+  // two records share one infrastructure asset.
+  const host = chance(0.35) && osHosts.length ? pick(osHosts) : null;
+  const app = host?.app ?? pick(APPS);
+  const ip = host?.ip ?? nextIp();
+  const fu = followUp(eos, app.crit, 'DB');
+  const values: RecordInput['values'] = {
+    assetName: host?.name ?? (chance(0.8) ? `p${app.code}db${String(int(1, 30)).padStart(2, '0')}.corp.example.local` : null),
+    ipAddress: ip.original,
+    ipAddressNormalized: ip.normalized,
+    application: app.name,
+    criticality: app.crit,
+    supportGroup: app.group === 'APPS' ? pick(['APPS', 'DATA']) : app.group,
+    pic: pick(app.pics),
+    dbName,
+    eosDate: eos,
+    tahunEos: tahunEosLabel(eos.getUTCFullYear()),
+    kategoriNotaTahun: nearLabel(eos),
+    eosNearStatus: nearLabel(eos),
+    serverLocation: host?.location ?? weighted([['DC North', 55], ['DC South', 45]] as const),
+  };
+  return finish('DB', values, fu, 2 + i);
+}
+
+function buildHw(i: number, frameSerials: string[]): RecordInput {
+  const [vendor, model, eosIso] = weighted(HW_CATALOG.map((x) => [x, x[3]] as const));
+  const eos = d(eosIso);
+  const app = pick(APPS);
+  const ip = nextIp();
+  // IBM Power frames host several partitions: one serial number, several IPs.
+  const serial = vendor === 'IBM' && frameSerials.length && chance(0.6) ? pick(frameSerials) : `${pick(['7N', '8C', 'J3', 'CZ', '99'])}${randomUUID().slice(0, 5).toUpperCase()}`;
+  if (vendor === 'IBM' && !frameSerials.includes(serial)) frameSerials.push(serial);
+  const fu = followUp(eos, app.crit, 'HW');
+  const values: RecordInput['values'] = {
+    assetName: chance(0.6) ? `hw-${app.code}-${String(i).padStart(3, '0')}.corp.example.local` : null,
+    ipAddress: ip.original,
+    ipAddressNormalized: ip.normalized,
+    application: app.name,
+    criticality: chance(0.7) ? app.crit : null,
+    supportGroup: app.group === 'APPS' ? 'INFRA' : app.group,
+    pic: pick(app.pics),
+    serialNumber: serial,
+    hardwareVendor: vendor,
+    hardwareModel: model,
+    environment: 'Physic',
+    eosDate: eos,
+    tahunEos: tahunEosLabel(eos.getUTCFullYear()),
+    kategoriNotaTahun: nearLabel(eos),
+    eosNearStatus: nearLabel(eos),
+    serverLocation: weighted([['DC North', 55], ['DC South', 45]] as const),
+  };
+  return finish('HW', values, fu, 2 + i);
+}
+
+async function seedAccessControl() {
+  for (const [code, description] of Object.entries(PERMISSION_DESCRIPTIONS)) {
+    await prisma.permission.upsert({ where: { code }, update: { description }, create: { code, description } });
+  }
+  for (const [code, def] of Object.entries(ROLE_DEFINITIONS) as [RoleCode, (typeof ROLE_DEFINITIONS)[RoleCode]][]) {
+    const role = await prisma.role.upsert({
+      where: { code },
+      update: { name: def.name, description: def.description },
+      create: { code, name: def.name, description: def.description },
+    });
+    const existing = await prisma.rolePermission.count({ where: { roleId: role.id } });
+    // Only set defaults for a new role; later changes made by admins are kept.
+    if (existing === 0) {
+      await prisma.rolePermission.createMany({ data: def.permissions.map((p) => ({ roleId: role.id, permissionCode: p })) });
+    }
+  }
+  for (const t of TEAMS) await prisma.team.upsert({ where: { name: t.name }, update: {}, create: t });
+
+  if (CONFIG_ONLY) return;
+  const roles = Object.fromEntries((await prisma.role.findMany()).map((r) => [r.code, r.id]));
+  const teams = Object.fromEntries((await prisma.team.findMany()).map((t) => [t.name, t.id]));
+  const users = [
+    { username: 'admin', fullName: 'System Administrator', email: 'admin@example.local', role: 'ADMIN', team: 'Capacity Management', pw: process.env.SEED_ADMIN_PASSWORD },
+    { username: 'cm.rina', fullName: 'Rina Kusumawardani', email: 'rina.k@example.local', role: 'CAPACITY', team: 'Capacity Management', pw: process.env.SEED_CAPACITY_PASSWORD },
+    { username: 'cm.bayu', fullName: 'Bayu Nugroho', email: 'bayu.n@example.local', role: 'CAPACITY', team: 'Capacity Management', pw: process.env.SEED_CAPACITY_PASSWORD },
+    { username: 'viewer.ops', fullName: 'Andi Saputra', email: 'andi.s@example.local', role: 'VIEWER', team: 'Infrastructure Operations', pw: process.env.SEED_VIEWER_PASSWORD },
+    { username: 'viewer.audit', fullName: 'Maya Lestari', email: 'maya.l@example.local', role: 'VIEWER', team: 'Internal Audit', pw: process.env.SEED_VIEWER_PASSWORD },
+  ];
+  for (const u of users) {
+    if (await prisma.user.findUnique({ where: { username: u.username } })) continue;
+    if (!u.pw) throw new Error(`Missing seed password for ${u.username}; set SEED_*_PASSWORD in server/.env`);
+    await prisma.user.create({
+      data: { username: u.username, fullName: u.fullName, email: u.email, roleId: roles[u.role], teamId: teams[u.team], passwordHash: await hashPassword(u.pw) },
+    });
+  }
+}
+
+async function seedConfiguration() {
+  for (const [category, t] of Object.entries(DEFAULT_THRESHOLDS) as [EosCategory, (typeof DEFAULT_THRESHOLDS)['OS']][]) {
+    await prisma.recommendationThreshold.upsert({ where: { category }, update: {}, create: { category, ...t } });
+  }
+  for (const s of DEFAULT_SETTINGS) await prisma.appSetting.upsert({ where: { key: s.key }, update: {}, create: s });
+  for (const m of DEFAULT_VALUE_MAPPINGS) {
+    await prisma.valueMapping.upsert({
+      where: { mappingType_sourceValue: { mappingType: m.mappingType, sourceValue: m.sourceValue } },
+      update: {},
+      create: m,
+    });
+  }
+  invalidateValueMaps();
+}
+
+async function seedRecords() {
+  if (FRESH) {
+    await prisma.eosRecord.deleteMany();
+    await prisma.infrastructureAsset.deleteMany();
+    await prisma.application.deleteMany();
+  }
+  if ((await prisma.eosRecord.count()) > 0) {
+    console.log('EOS records already exist — skipping dummy records (use --fresh to reseed).');
+    return;
+  }
+  const inputs: RecordInput[] = [];
+  const factor = SCALE / 460;
+  for (let i = 0; i < Math.round(260 * factor); i++) inputs.push(buildOs(i));
+  for (let i = 0; i < Math.round(90 * factor); i++) inputs.push(buildDb(i));
+  const frames: string[] = [];
+  for (let i = 0; i < Math.round(110 * factor); i++) inputs.push(buildHw(i, frames));
+
+  const maps = await getValueMaps(prisma);
+  const cache = new WriterCache();
+  const ids: number[] = [];
+  for (let i = 0; i < inputs.length; i += 40) {
+    const chunk = inputs.slice(i, i + 40);
+    await prisma.$transaction(
+      async (tx) => {
+        for (const input of chunk) ids.push(await createRecord(tx, input, { userId: null, maps, cache }));
+      },
+      { timeout: 60_000 },
+    );
+  }
+  console.log(`Created ${ids.length} dummy EOS records.`);
+
+  // A little follow-up activity so history and notes are not empty.
+  const rina = await prisma.user.findUniqueOrThrow({ where: { username: 'cm.rina' } });
+  const sample = await prisma.eosAction.findMany({ where: { isPrimary: true, status: 'IN_PROGRESS' }, take: 12, orderBy: { id: 'asc' } });
+  for (const a of sample) {
+    await prisma.eosAction.update({ where: { id: a.id }, data: { progressPercent: int(20, 80), updatedById: rina.id } });
+    await prisma.eosActionHistory.create({
+      data: { actionId: a.id, changeSetId: randomUUID(), changeType: 'UPDATED', fieldName: 'progressPercent', oldValue: '0', newValue: String(int(20, 80)), changedById: rina.id, note: 'Progress updated after weekly follow-up meeting' },
+    });
+    await prisma.eosRecordNote.create({ data: { eosRecordId: a.eosRecordId, authorId: rina.id, body: 'Follow-up discussed in weekly capacity meeting; SME confirmed the plan.' } });
+  }
+  const extra = await prisma.eosRecord.findMany({ where: { category: 'OS', criticality: 'Critical' }, take: 6, orderBy: { id: 'asc' } });
+  for (const r of extra) {
+    await prisma.eosAction.create({
+      data: {
+        eosRecordId: r.id, isPrimary: false, title: 'Application compatibility test', mitigationType: 'UPGRADE',
+        targetDate: addDaysUtc(today, int(-30, 90)), status: 'IN_PROGRESS', progressPercent: 40, responsiblePic: pick(PEOPLE),
+        responsibleTeam: 'Application Support', remark: 'Testing on the new OS version in UAT', createdById: rina.id, updatedById: rina.id,
+      },
+    });
+  }
+}
+
+async function main() {
+  await seedAccessControl();
+  await seedConfiguration();
+  if (CONFIG_ONLY) {
+    console.log('Configuration seeded (roles, permissions, teams, default settings). No demo users or records were created.');
+    return;
+  }
+  await seedRecords();
+  const n = await recomputeRecommendations(undefined, prisma);
+  await prisma.auditLog.create({ data: { username: 'system', action: 'SEED', entityType: 'database', summary: `Development seed executed (${n} recommendations computed)` } });
+  console.log(`Recommendations computed for ${n} records.`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

@@ -1,0 +1,702 @@
+// =============================================================================
+// EOS Monitoring System — relational schema (MySQL 8.x)
+//
+// Design notes (see docs/DATA_MODEL.md for the full ERD and column mapping):
+// * One EOS record = one row of an EOS worksheet (OS / DB / HW). It describes the
+//   End-of-Support lifecycle of an existing infrastructure asset. It is NOT an
+//   inventory item and there are no inventory tables in this schema.
+// * Every original Excel cell is preserved in eos_record_source_values together
+//   with its original header text, so no source column is ever discarded.
+// * Typed columns hold parsed values (dates, IPs); the original text is kept in
+//   *_raw columns where parsing can lose information.
+// * Dated snapshot columns such as "Backup Summary Status per 170626" are stored
+//   in eos_status_snapshots with their snapshot date (2026-06-17).
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "mysql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum EosCategory {
+  OS
+  DB
+  HW
+}
+
+/// Standardised follow-up status. "Overdue" and "Requires attention" are derived
+/// at query time and never stored, so a passed target date can never silently
+/// change a stored status.
+enum ActionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  PENDING
+  ON_HOLD
+  COMPLETED
+  UNMAPPED
+}
+
+/// Standardised mitigation path derived from "Tindak Lanjut (Upgrade, Terminate, atau Manage)".
+enum MitigationType {
+  UPGRADE
+  MANAGE
+  TERMINATE
+  UNDECIDED
+}
+
+enum ValueOrigin {
+  IMPORT
+  MANUAL
+  SEED
+}
+
+enum Priority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum EosPhase {
+  REACHED
+  IMMEDIATE
+  MEDIUM_TERM
+  LONG_TERM
+  MONITOR
+  NO_DATE
+}
+
+enum MappingType {
+  ACTION_STATUS
+  MITIGATION_TYPE
+  CRITICALITY
+}
+
+enum ImportStatus {
+  UPLOADED
+  PREVIEWED
+  COMMITTED
+  CANCELLED
+  FAILED
+}
+
+enum ImportStrategy {
+  UPSERT
+  INSERT_ONLY
+  REVIEW
+}
+
+enum ImportLogLevel {
+  ERROR
+  WARNING
+  INFO
+}
+
+enum ImportRowOutcome {
+  INSERTED
+  UPDATED
+  UNCHANGED
+  SKIPPED
+  FAILED
+}
+
+enum ReportFormat {
+  XLSX
+  CSV
+  PDF
+}
+
+// ---------------------------------------------------------------------------
+// Access control
+// ---------------------------------------------------------------------------
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique @db.VarChar(40)
+  name        String           @db.VarChar(100)
+  description String?          @db.VarChar(255)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  permissions RolePermission[]
+  users       User[]
+
+  @@map("roles")
+}
+
+model Permission {
+  code        String           @id @db.VarChar(64)
+  description String           @db.VarChar(255)
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId         Int        @map("role_id")
+  permissionCode String     @map("permission_code") @db.VarChar(64)
+  role           Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
+
+  @@id([roleId, permissionCode])
+  @@index([permissionCode])
+  @@map("role_permissions")
+}
+
+model Team {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(100)
+  description String?  @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  users       User[]
+
+  @@map("teams")
+}
+
+model User {
+  id                Int       @id @default(autoincrement())
+  username          String    @unique @db.VarChar(50)
+  fullName          String    @map("full_name") @db.VarChar(150)
+  email             String?   @unique @db.VarChar(150)
+  passwordHash      String    @map("password_hash") @db.VarChar(255)
+  roleId            Int       @map("role_id")
+  teamId            Int?      @map("team_id")
+  isActive          Boolean   @default(true) @map("is_active")
+  failedLoginCount  Int       @default(0) @map("failed_login_count")
+  lockedUntil       DateTime? @map("locked_until")
+  lastLoginAt       DateTime? @map("last_login_at")
+  passwordChangedAt DateTime? @map("password_changed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  role Role  @relation(fields: [roleId], references: [id])
+  team Team? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  sessions         UserSession[]
+  createdRecords   EosRecord[]        @relation("RecordCreatedBy")
+  updatedRecords   EosRecord[]        @relation("RecordUpdatedBy")
+  createdActions   EosAction[]        @relation("ActionCreatedBy")
+  updatedActions   EosAction[]        @relation("ActionUpdatedBy")
+  actionChanges    EosActionHistory[]
+  notes            EosRecordNote[]
+  importBatches    ImportBatch[]
+  reports          ReportHistory[]
+  auditLogs        AuditLog[]
+
+  @@index([roleId])
+  @@index([teamId])
+  @@map("users")
+}
+
+/// Server-side sessions. The cookie carries a random token; only its SHA-256
+/// hash is stored here, so a database leak does not expose live sessions.
+model UserSession {
+  id         String    @id @db.Char(64)
+  userId     Int       @map("user_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  ipAddress  String?   @map("ip_address") @db.VarChar(64)
+  userAgent  String?   @map("user_agent") @db.VarChar(255)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+// ---------------------------------------------------------------------------
+// EOS domain
+// ---------------------------------------------------------------------------
+
+model Application {
+  id        Int         @id @default(autoincrement())
+  name      String      @unique @db.VarChar(200)
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  records   EosRecord[]
+
+  @@map("applications")
+}
+
+/// Identity of an infrastructure asset (server / database host / hardware unit).
+/// Several EOS records (e.g. its OS, its databases, its hardware) may point to the
+/// same asset. Records are linked only when the identity key matches exactly
+/// (normalised IP + name, or normalised IP + serial number when no name exists);
+/// an IP address alone is never treated as a unique identity.
+model InfrastructureAsset {
+  id                  Int         @id @default(autoincrement())
+  assetName           String?     @map("asset_name") @db.VarChar(255)
+  ipAddress           String?     @map("ip_address") @db.VarChar(100)
+  ipAddressNormalized String?     @map("ip_address_normalized") @db.VarChar(45)
+  identityKey         String      @map("identity_key") @db.VarChar(400)
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
+  records             EosRecord[]
+
+  @@index([identityKey])
+  @@index([ipAddressNormalized])
+  @@index([assetName])
+  @@map("infrastructure_assets")
+}
+
+/// One row of an EOS worksheet: the EOS lifecycle of one asset for one category.
+model EosRecord {
+  id            Int         @id @default(autoincrement())
+  category      EosCategory
+  assetId       Int         @map("asset_id")
+  /// Category-specific matching key used to detect duplicates during import.
+  recordKey     String      @map("record_key") @db.VarChar(600)
+  applicationId Int?        @map("application_id")
+
+  // Identification / ownership as reported by the source row
+  criticality       String? @db.VarChar(50)
+  supportGroup      String? @map("support_group") @db.VarChar(100)
+  pic               String? @db.VarChar(150)
+  serialNumber      String? @map("serial_number") @db.VarChar(150)
+  systemEnvironment String? @map("system_environment") @db.VarChar(100)
+  environment       String? @db.VarChar(50)
+  hardwareVendor    String? @map("hardware_vendor") @db.VarChar(100)
+  hardwareModel     String? @map("hardware_model") @db.VarChar(150)
+  serverLocation    String? @map("server_location") @db.VarChar(100)
+  networkType       String? @map("network_type") @db.VarChar(50)
+
+  // EOS lifecycle
+  eosDate           DateTime? @map("eos_date") @db.Date
+  eosDateRaw        String?   @map("eos_date_raw") @db.VarChar(100)
+  /// Derived from eos_date (not from the "Tahun EOS" label).
+  eosYear           Int?      @map("eos_year") @db.SmallInt
+  /// Derived calendar quarter (1-4) of eos_date.
+  eosQuarter        Int?      @map("eos_quarter") @db.TinyInt
+  tahunEos          String?   @map("tahun_eos") @db.VarChar(50)
+  kategoriNotaTahun String?   @map("kategori_nota_tahun") @db.VarChar(50)
+  eosNearStatus     String?   @map("eos_near_status") @db.VarChar(50)
+
+  // Ya/Tidak decision columns that sit between "Timeline" and "Remark" in the workbook
+  esuExceptionFlag   String? @map("esu_exception_flag") @db.VarChar(20)
+  terminateFlag      String? @map("terminate_flag") @db.VarChar(20)
+  waitingProjectFlag String? @map("waiting_project_flag") @db.VarChar(20)
+  upgradeFlag        String? @map("upgrade_flag") @db.VarChar(20)
+  manageFlag         String? @map("manage_flag") @db.VarChar(20)
+  noClarityFlag      String? @map("no_clarity_flag") @db.VarChar(20)
+
+  // Provenance
+  origin            ValueOrigin @default(MANUAL)
+  sourceSheet       String?     @map("source_sheet") @db.VarChar(100)
+  sourceRowNumber   Int?        @map("source_row_number")
+  importBatchId     Int?        @map("import_batch_id")
+  lastImportBatchId Int?        @map("last_import_batch_id")
+  createdById       Int?        @map("created_by")
+  updatedById       Int?        @map("updated_by")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  asset           InfrastructureAsset    @relation(fields: [assetId], references: [id])
+  application     Application?           @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  importBatch     ImportBatch?           @relation("RecordImportBatch", fields: [importBatchId], references: [id], onDelete: SetNull)
+  lastImportBatch ImportBatch?           @relation("RecordLastImportBatch", fields: [lastImportBatchId], references: [id], onDelete: SetNull)
+  createdBy       User?                  @relation("RecordCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy       User?                  @relation("RecordUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  osDetail        OsDetail?
+  dbDetail        DatabaseDetail?
+  actions         EosAction[]
+  sourceValues    EosRecordSourceValue[]
+  statusSnapshots EosStatusSnapshot[]
+  recommendation  EosRecommendation?
+  notes           EosRecordNote[]
+  importRowResults ImportRowResult[]
+
+  @@index([category, eosDate])
+  @@index([category, eosYear, eosQuarter])
+  @@index([category, recordKey])
+  @@index([assetId])
+  @@index([applicationId])
+  @@index([criticality])
+  @@index([supportGroup])
+  @@index([pic])
+  @@index([serverLocation])
+  @@index([environment])
+  @@index([hardwareVendor])
+  @@index([hardwareModel])
+  @@index([serialNumber])
+  @@index([kategoriNotaTahun])
+  @@index([importBatchId, sourceRowNumber])
+  @@map("eos_records")
+}
+
+/// Columns that only exist in the EOS OS worksheet.
+model OsDetail {
+  eosRecordId                Int       @id @map("eos_record_id")
+  osNormalized               String?   @map("os_normalized") @db.VarChar(150)
+  /// Derived from os_normalized for filtering (e.g. "Windows Server").
+  osName                     String?   @map("os_name") @db.VarChar(100)
+  /// Derived from os_normalized for filtering (e.g. "2016").
+  osVersion                  String?   @map("os_version") @db.VarChar(100)
+  /// Source column "EOS_EOS" (observed values look like "27-Q1"); kept as text.
+  eosEos                     String?   @map("eos_eos") @db.VarChar(50)
+  /// Source column "Q Penyelesaian"; business meaning not yet confirmed, kept as text.
+  qPenyelesaian              String?   @map("q_penyelesaian") @db.VarChar(50)
+  eosAction                  String?   @map("eos_action") @db.VarChar(100)
+  eosActionTargetDate        DateTime? @map("eos_action_target_date")
+  eosActionTargetDateRaw     String?   @map("eos_action_target_date_raw") @db.VarChar(100)
+  eosRemarks                 String?   @map("eos_remarks") @db.Text
+  osJanuari26                String?   @map("os_januari_26") @db.VarChar(150)
+  cekOsMVsJan26              String?   @map("cek_os_m_vs_jan26") @db.VarChar(50)
+  lktiOjk                    String?   @map("lkti_ojk") @db.VarChar(100)
+  xx                         String?   @db.VarChar(255)
+  record                     EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
+
+  @@index([osNormalized])
+  @@index([osName, osVersion])
+  @@index([eosAction])
+  @@map("os_details")
+}
+
+/// Columns that only exist in the EOS DB worksheet.
+model DatabaseDetail {
+  eosRecordId  Int       @id @map("eos_record_id")
+  dbName       String?   @map("db_name") @db.VarChar(200)
+  /// Derived from db_name for filtering (e.g. "Oracle"); original stays in db_name.
+  dbTechnology String?   @map("db_technology") @db.VarChar(100)
+  /// Derived from db_name for filtering (e.g. "11g Release 2").
+  dbVersion    String?   @map("db_version") @db.VarChar(100)
+  record       EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
+
+  @@index([dbName])
+  @@index([dbTechnology, dbVersion])
+  @@map("database_details")
+}
+
+/// Follow-up / mitigation actions. The primary action of a record mirrors the
+/// workbook columns Tindak Lanjut, Timeline, Remark, Escalation Trigger,
+/// Waktu Pelaporan Tindak Lanjut and Summary Status. Additional actions can be
+/// created in the Follow-up Management module.
+model EosAction {
+  id                         Int            @id @default(autoincrement())
+  eosRecordId                Int            @map("eos_record_id")
+  isPrimary                  Boolean        @default(false) @map("is_primary")
+  title                      String?        @db.VarChar(255)
+  mitigationType             MitigationType @default(UNDECIDED) @map("mitigation_type")
+  tindakLanjutRaw            String?        @map("tindak_lanjut_raw") @db.VarChar(100)
+  targetDate                 DateTime?      @map("target_date") @db.Date
+  targetDateRaw              String?        @map("target_date_raw") @db.VarChar(100)
+  status                     ActionStatus   @default(NOT_STARTED)
+  statusOrigin               ValueOrigin    @default(MANUAL) @map("status_origin")
+  sourceStatus               String?        @map("source_status") @db.VarChar(100)
+  progressPercent            Int            @default(0) @map("progress_percent") @db.TinyInt
+  responsiblePic             String?        @map("responsible_pic") @db.VarChar(150)
+  responsibleTeam            String?        @map("responsible_team") @db.VarChar(100)
+  remark                     String?        @db.Text
+  escalationTrigger          String?        @map("escalation_trigger") @db.VarChar(150)
+  waktuPelaporanTindakLanjut String?        @map("waktu_pelaporan_tindak_lanjut") @db.VarChar(150)
+  completedAt                DateTime?      @map("completed_at")
+  createdById                Int?           @map("created_by")
+  updatedById                Int?           @map("updated_by")
+  createdAt                  DateTime       @default(now()) @map("created_at")
+  updatedAt                  DateTime       @updatedAt @map("updated_at")
+
+  record    EosRecord          @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
+  createdBy User?              @relation("ActionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User?              @relation("ActionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  history   EosActionHistory[]
+
+  @@index([eosRecordId, isPrimary])
+  @@index([status])
+  @@index([targetDate])
+  @@index([mitigationType])
+  @@index([escalationTrigger])
+  @@index([sourceStatus])
+  @@map("eos_actions")
+}
+
+/// Field-level history of follow-up actions: what changed, when, and by whom.
+model EosActionHistory {
+  id            Int      @id @default(autoincrement())
+  actionId      Int      @map("action_id")
+  changeSetId   String   @map("change_set_id") @db.Char(36)
+  changeType    String   @map("change_type") @db.VarChar(30)
+  fieldName     String?  @map("field_name") @db.VarChar(64)
+  oldValue      String?  @map("old_value") @db.Text
+  newValue      String?  @map("new_value") @db.Text
+  note          String?  @db.Text
+  importBatchId Int?     @map("import_batch_id")
+  changedById   Int?     @map("changed_by")
+  changedAt     DateTime @default(now()) @map("changed_at")
+
+  action    EosAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  changedBy User?     @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([actionId, changedAt])
+  @@index([changeSetId])
+  @@map("eos_action_history")
+}
+
+/// Every original cell of the source row, with its original header text.
+model EosRecordSourceValue {
+  id            Int       @id @default(autoincrement())
+  eosRecordId   Int       @map("eos_record_id")
+  columnIndex   Int       @map("column_index") @db.SmallInt
+  sourceColumn  String    @map("source_column") @db.VarChar(255)
+  rawValue      String?   @map("raw_value") @db.Text
+  importBatchId Int?      @map("import_batch_id")
+  record        EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
+
+  @@index([eosRecordId, columnIndex])
+  @@index([sourceColumn])
+  @@map("eos_record_source_values")
+}
+
+/// Dated status snapshots, e.g. "Backup Summary Status per 170626" -> 2026-06-17.
+model EosStatusSnapshot {
+  id            Int       @id @default(autoincrement())
+  eosRecordId   Int       @map("eos_record_id")
+  snapshotDate  DateTime  @map("snapshot_date") @db.Date
+  sourceColumn  String    @map("source_column") @db.VarChar(255)
+  statusValue   String?   @map("status_value") @db.VarChar(150)
+  importBatchId Int?      @map("import_batch_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  record        EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
+
+  @@unique([eosRecordId, sourceColumn])
+  @@index([snapshotDate])
+  @@map("eos_status_snapshots")
+}
+
+/// Output of the deterministic recommendation engine, materialised so it can be
+/// filtered, sorted and aggregated in SQL. Recomputed whenever a record, its
+/// actions or the rule configuration change, and daily (days-to-EOS move).
+model EosRecommendation {
+  eosRecordId           Int            @id @map("eos_record_id")
+  priority              Priority
+  score                 Int            @db.SmallInt
+  phase                 EosPhase
+  recommendedAction     MitigationType @map("recommended_action")
+  nextStep              String         @map("next_step") @db.VarChar(500)
+  suggestedStartDate    DateTime?      @map("suggested_start_date") @db.Date
+  recommendedTargetDate DateTime?      @map("recommended_target_date") @db.Date
+  daysToEos             Int?           @map("days_to_eos")
+  isOverdue             Boolean        @default(false) @map("is_overdue")
+  hasActionPlan         Boolean        @default(false) @map("has_action_plan")
+  reasons               String         @db.Text
+  rulesVersion          Int            @map("rules_version")
+  computedAt            DateTime       @map("computed_at")
+  record                EosRecord      @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
+
+  @@index([priority])
+  @@index([phase])
+  @@index([isOverdue])
+  @@map("eos_recommendations")
+}
+
+model EosRecordNote {
+  id          Int       @id @default(autoincrement())
+  eosRecordId Int       @map("eos_record_id")
+  authorId    Int?      @map("author_id")
+  body        String    @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at")
+  record      EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
+  author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([eosRecordId, createdAt])
+  @@map("eos_record_notes")
+}
+
+// ---------------------------------------------------------------------------
+// Configuration
+// ---------------------------------------------------------------------------
+
+/// Configurable recommendation windows per category. Defaults are placeholders
+/// for the team to adjust — they are not company policy.
+model RecommendationThreshold {
+  category                EosCategory @id
+  immediateMonths         Int         @map("immediate_months") @db.SmallInt
+  mediumTermMonths        Int         @map("medium_term_months") @db.SmallInt
+  longTermMonths          Int         @map("long_term_months") @db.SmallInt
+  baseLeadMonths          Int         @map("base_lead_months") @db.SmallInt
+  criticalExtraLeadMonths Int         @map("critical_extra_lead_months") @db.SmallInt
+  completionBufferDays    Int         @map("completion_buffer_days") @db.SmallInt
+  updatedById             Int?        @map("updated_by")
+  updatedAt               DateTime    @updatedAt @map("updated_at")
+
+  @@map("recommendation_thresholds")
+}
+
+/// Maps original workbook values to standardised values without losing the original.
+model ValueMapping {
+  id            Int         @id @default(autoincrement())
+  mappingType   MappingType @map("mapping_type")
+  sourceValue   String      @map("source_value") @db.VarChar(150)
+  standardValue String      @map("standard_value") @db.VarChar(50)
+  updatedById   Int?        @map("updated_by")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  @@unique([mappingType, sourceValue])
+  @@map("value_mappings")
+}
+
+/// Saved header -> field mapping per category (the source-column mapping mechanism).
+/// "occurrence" disambiguates repeated headers such as the two "IP_Address" columns.
+model SourceColumnMapping {
+  id           Int         @id @default(autoincrement())
+  category     EosCategory
+  sourceHeader String      @map("source_header") @db.VarChar(255)
+  occurrence   Int         @default(1) @db.TinyInt
+  targetField  String      @map("target_field") @db.VarChar(64)
+  updatedById  Int?        @map("updated_by")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  @@unique([category, sourceHeader, occurrence])
+  @@map("source_column_mappings")
+}
+
+model AppSetting {
+  key         String   @id @db.VarChar(64)
+  value       String   @db.VarChar(500)
+  valueType   String   @map("value_type") @db.VarChar(20)
+  description String?  @db.VarChar(255)
+  updatedById Int?     @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
+
+// ---------------------------------------------------------------------------
+// Import, reporting and audit
+// ---------------------------------------------------------------------------
+
+model ImportBatch {
+  id                Int             @id @default(autoincrement())
+  category          EosCategory
+  fileName          String          @map("file_name") @db.VarChar(255)
+  fileSize          Int             @map("file_size")
+  fileHash          String          @map("file_hash") @db.Char(64)
+  storedFile        String?         @map("stored_file") @db.VarChar(255)
+  sheetName         String?         @map("sheet_name") @db.VarChar(100)
+  headerRow         Int?            @map("header_row")
+  strategy          ImportStrategy?
+  status            ImportStatus    @default(UPLOADED)
+  totalRows         Int             @default(0) @map("total_rows")
+  insertedRows      Int             @default(0) @map("inserted_rows")
+  updatedRows       Int             @default(0) @map("updated_rows")
+  unchangedRows     Int             @default(0) @map("unchanged_rows")
+  skippedRows       Int             @default(0) @map("skipped_rows")
+  failedRows        Int             @default(0) @map("failed_rows")
+  warningRows       Int             @default(0) @map("warning_rows")
+  errorMessage      String?         @map("error_message") @db.Text
+  importedById      Int             @map("imported_by")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  committedAt       DateTime?       @map("committed_at")
+
+  importedBy      User                  @relation(fields: [importedById], references: [id])
+  columnMappings  ImportColumnMapping[]
+  logs            ImportLog[]
+  rowResults      ImportRowResult[]
+  createdRecords  EosRecord[]           @relation("RecordImportBatch")
+  touchedRecords  EosRecord[]           @relation("RecordLastImportBatch")
+
+  @@index([category, createdAt])
+  @@index([status])
+  @@map("import_batches")
+}
+
+model ImportColumnMapping {
+  id           Int         @id @default(autoincrement())
+  batchId      Int         @map("batch_id")
+  columnIndex  Int         @map("column_index") @db.SmallInt
+  sourceHeader String      @map("source_header") @db.VarChar(255)
+  /// NULL = column preserved as a source value only (not mapped to a typed field).
+  targetField  String?     @map("target_field") @db.VarChar(64)
+  batch        ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId])
+  @@map("import_column_mappings")
+}
+
+model ImportLog {
+  id         Int            @id @default(autoincrement())
+  batchId    Int            @map("batch_id")
+  rowNumber  Int?           @map("row_number")
+  level      ImportLogLevel
+  code       String         @db.VarChar(50)
+  columnName String?        @map("column_name") @db.VarChar(255)
+  message    String         @db.VarChar(1000)
+  rawValue   String?        @map("raw_value") @db.Text
+  batch      ImportBatch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, level])
+  @@index([batchId, rowNumber])
+  @@map("import_logs")
+}
+
+model ImportRowResult {
+  id          Int              @id @default(autoincrement())
+  batchId     Int              @map("batch_id")
+  rowNumber   Int              @map("row_number")
+  outcome     ImportRowOutcome
+  eosRecordId Int?             @map("eos_record_id")
+  message     String?          @db.VarChar(1000)
+  batch       ImportBatch      @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  record      EosRecord?       @relation(fields: [eosRecordId], references: [id], onDelete: SetNull)
+
+  @@index([batchId, outcome])
+  @@index([eosRecordId])
+  @@map("import_row_results")
+}
+
+model ReportHistory {
+  id            Int          @id @default(autoincrement())
+  reportType    String       @map("report_type") @db.VarChar(64)
+  format        ReportFormat
+  filters       String?      @db.Text
+  rowCount      Int          @map("row_count")
+  generatedById Int          @map("generated_by")
+  generatedAt   DateTime     @default(now()) @map("generated_at")
+  generatedBy   User         @relation(fields: [generatedById], references: [id])
+
+  @@index([generatedAt])
+  @@index([generatedById])
+  @@map("report_history")
+}
+
+model AuditLog {
+  id         Int              @id @default(autoincrement())
+  userId     Int?             @map("user_id")
+  username   String?          @db.VarChar(50)
+  action     String           @db.VarChar(64)
+  entityType String           @map("entity_type") @db.VarChar(64)
+  entityId   String?          @map("entity_id") @db.VarChar(64)
+  summary    String           @db.VarChar(500)
+  ipAddress  String?          @map("ip_address") @db.VarChar(64)
+  userAgent  String?          @map("user_agent") @db.VarChar(255)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  user       User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  changes    AuditLogChange[]
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([userId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+model AuditLogChange {
+  id         Int      @id @default(autoincrement())
+  auditLogId Int      @map("audit_log_id")
+  fieldName  String   @map("field_name") @db.VarChar(64)
+  oldValue   String?  @map("old_value") @db.Text
+  newValue   String?  @map("new_value") @db.Text
+  auditLog   AuditLog @relation(fields: [auditLogId], references: [id], onDelete: Cascade)
+
+  @@index([auditLogId])
+  @@map("audit_log_changes")
+}
