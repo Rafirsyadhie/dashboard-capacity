@@ -1,0 +1,78 @@
+export type Category = 'OS' | 'DB' | 'HW';
+export type Priority = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+export type DisplayStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'PENDING' | 'ON_HOLD' | 'COMPLETED' | 'OVERDUE' | 'REQUIRES_ATTENTION';
+export type ActionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'PENDING' | 'ON_HOLD' | 'COMPLETED' | 'UNMAPPED';
+export type Phase = 'REACHED' | 'IMMEDIATE' | 'MEDIUM_TERM' | 'LONG_TERM' | 'MONITOR' | 'NO_DATE';
+export type Mitigation = 'UPGRADE' | 'MANAGE' | 'TERMINATE' | 'UNDECIDED';
+
+export const CATEGORY_LABEL: Record<Category, string> = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };
+export const CATEGORY_PAGE: Record<Category, string> = { OS: 'EOS OS', DB: 'EOS DB', HW: 'EOS Hardware' };
+export const CATEGORY_PATH: Record<Category, string> = { OS: '/monitoring/os', DB: '/monitoring/db', HW: '/monitoring/hw' };
+
+export const PRIORITY_LABEL: Record<Priority, string> = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
+
+export const STATUS_LABEL: Record<DisplayStatus | 'UNMAPPED', string> = {
+  NOT_STARTED: 'Not started',
+  IN_PROGRESS: 'In progress',
+  PENDING: 'Pending',
+  ON_HOLD: 'On hold',
+  COMPLETED: 'Completed',
+  OVERDUE: 'Overdue',
+  REQUIRES_ATTENTION: 'Requires attention',
+  UNMAPPED: 'Unmapped status',
+};
+
+export const PHASE_LABEL: Record<Phase, string> = {
+  REACHED: 'EOS reached',
+  IMMEDIATE: 'Immediate action',
+  MEDIUM_TERM: 'Medium-term preparation',
+  LONG_TERM: 'Long-term preparation',
+  MONITOR: 'Monitor',
+  NO_DATE: 'No EOS date',
+};
+
+export const MITIGATION_LABEL: Record<Mitigation, string> = {
+  UPGRADE: 'Upgrade',
+  MANAGE: 'Extend / Manage',
+  TERMINATE: 'Terminate',
+  UNDECIDED: 'Undecided',
+};
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2027-01-12" -> "12 Jan 2027" (the workbook's own format). */
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return `${formatDate(dt.toISOString().slice(0, 10))}, ${dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+/** Human distance for a day count: "in 53 days", "in 7 months", "3.6 years ago". */
+export function formatRelativeDays(days: number | null | undefined): string {
+  if (days === null || days === undefined) return 'No date';
+  if (days === 0) return 'Today';
+  const abs = Math.abs(days);
+  let text: string;
+  if (abs <= 60) text = `${abs} day${abs === 1 ? '' : 's'}`;
+  else if (abs < 730) text = `${Math.round(abs / 30.44)} months`;
+  else text = `${(abs / 365.25).toFixed(1)} years`;
+  return days > 0 ? `in ${text}` : `${text} ago`;
+}
+
+export function formatNumber(n: number | null | undefined): string {
+  if (n === null || n === undefined) return '—';
+  return n.toLocaleString('en-US');
+}
+
+export function quarterLabel(year: number | null, quarter: number | null): string {
+  if (!year || !quarter) return '—';
+  return `Q${quarter} ${year}`;
+}

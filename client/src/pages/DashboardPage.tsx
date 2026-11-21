@@ -1,0 +1,364 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ArrowRight } from 'lucide-react';
+import { useMemo } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { CategoryTag, PriorityBadge } from '@/components/common/badges';
+import { FilterBar } from '@/components/common/FilterBar';
+import { ErrorState, PageHeader } from '@/components/common/states';
+import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, SegmentedBar, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
+import { Skeleton } from '@/components/ui/skeleton';
+import { api, toQuery } from '@/lib/api';
+import { useUrlFilters } from '@/lib/filters';
+import { CATEGORY_PATH, formatDate, formatRelativeDays, type Category, type Priority } from '@/lib/format';
+import type { FilterOptions } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+type Breakdown = { OS: number; DB: number; HW: number; total: number };
+interface DashboardData {
+  asOf: string;
+  approachingWindowMonths: number;
+  approachingUntil: string;
+  kpis: Record<'total' | 'eosReached' | 'eosReachedOpen' | 'approaching' | 'noDate' | 'immediate' | 'critical' | 'completed' | 'ongoing' | 'notStarted' | 'overdue' | 'attention', Breakdown>;
+  byYear: (Breakdown & { year: number; openOS: number; openDB: number; openHW: number; openTotal: number })[];
+  noDate: Breakdown;
+  byQuarter: (CatRow & { year: number; quarter: number; isPast: boolean })[];
+  byCriticality: CatRow[];
+  byApplication: CatRow[];
+  bySupportGroup: CatRow[];
+  byMitigation: CatRow[];
+  byActionStatus: CatRow[];
+  byPriority: CatRow[];
+  byPhase: CatRow[];
+}
+interface TimelineItem { id: number; category: Category; name: string | null; subject: string | null; date: string | null; days: number; priority: Priority | null; mitigationType: string | null }
+interface TimelineData { byMonth: (Breakdown & { month: string; open: number })[]; events: TimelineItem[]; deadlines: TimelineItem[] }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DASHBOARD_FILTERS = ['application', 'criticality', 'supportGroup', 'pic', 'serverLocation', 'environment', 'eosYear', 'priority', 'mitigationType', 'escalationTrigger', 'kategoriNotaTahun', 'phase'];
+
+function Breakdowns({ b, categories }: { b: Breakdown; categories: Cat[] }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+      {categories.map((c) => (
+        <span key={c} className="flex items-center gap-1">
+          <span className="size-2 rounded-[2px]" style={{ background: CAT_COLOR[c] }} />
+          {c} <span className="num font-medium text-foreground">{b[c].toLocaleString('en-US')}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Tile({ label, value, sub, b, categories, to, tone }: { label: string; value: number; sub: string; b: Breakdown; categories: Cat[]; to: string; tone?: 'critical' | 'warning' | 'good' }) {
+  return (
+    <Link to={to} className="group flex flex-col rounded-lg border bg-card px-4 py-3 outline-none transition-colors hover:border-primary/30 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/50">
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {tone && <span className={cn('size-1.5 rounded-full', tone === 'critical' ? 'bg-sev-critical' : tone === 'warning' ? 'bg-sev-medium' : 'bg-st-completed')} aria-hidden />}
+        {label}
+        <ArrowRight className="ml-auto size-3.5 opacity-0 transition-opacity group-hover:opacity-60" />
+      </div>
+      <div className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.01em]">{value.toLocaleString('en-US')}</div>
+      <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
+      {categories.length > 1 && <Breakdowns b={b} categories={categories} />}
+    </Link>
+  );
+}
+
+export function DashboardPage() {
+  const navigate = useNavigate();
+  const [sp, setSp] = useSearchParams();
+  const filters = useUrlFilters('dashboard');
+  const category = (['OS', 'DB', 'HW'] as const).find((c) => c === sp.get('category')) ?? null;
+  const categories: Cat[] = category ? [category] : CATEGORIES;
+  const params = { ...filters.apiParams, category: category ?? undefined };
+
+  const dash = useQuery({ queryKey: ['dashboard', params], queryFn: () => api.get<DashboardData>(`/dashboard${toQuery(params)}`), placeholderData: keepPreviousData });
+  const timeline = useQuery({ queryKey: ['dashboard-timeline', params], queryFn: () => api.get<TimelineData>(`/dashboard/timeline${toQuery(params)}`), placeholderData: keepPreviousData });
+  const options = useQuery({ queryKey: ['filter-options', category ?? 'ALL'], queryFn: () => api.get<FilterOptions>(`/records/filter-options${toQuery({ category: category ?? undefined })}`), staleTime: 60_000 });
+
+  /** Open the monitoring list for a category with the dashboard filters plus the clicked dimension. */
+  const open = (cat: Cat, extra: Record<string, string | string[]>) => {
+    navigate(`${CATEGORY_PATH[cat]}${toQuery({ ...filters.apiParams, ...extra })}`);
+  };
+  const setCategory = (c: Cat | null) =>
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        if (c) n.set('category', c);
+        else n.delete('category');
+        return n;
+      },
+      { replace: true },
+    );
+
+  const d = dash.data;
+  const years = useMemo(() => (d ? d.byYear.map((y) => y.year) : []), [d]);
+  const yearRows: CatRow[] = d ? d.byYear.map((y) => ({ key: String(y.year), label: String(y.year), OS: y.OS, DB: y.DB, HW: y.HW, total: y.total })) : [];
+  const thisYear = d ? d.asOf.slice(0, 4) : '';
+  const keyed = (dim: string) => (row: CatRow, c: Cat) => row.key !== '__OTHER__' && open(c, { [dim]: row.key });
+
+  return (
+    <>
+      <PageHeader
+        title="EOS overview"
+        description={d ? `End of Support exposure across operating systems, databases and hardware. Figures as of ${formatDate(d.asOf)}.` : 'End of Support exposure across operating systems, databases and hardware.'}
+      />
+
+      <div className="mb-5 flex flex-wrap items-start gap-3">
+        <div className="flex h-8 max-w-full rounded-md border bg-card p-0.5" role="group" aria-label="Infrastructure category">
+          {[null, ...CATEGORIES].map((c) => (
+            <button
+              key={c ?? 'all'}
+              type="button"
+              onClick={() => setCategory(c)}
+              aria-pressed={category === c}
+              className={cn('whitespace-nowrap rounded-[4px] px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50', category === c ? 'bg-primary font-medium text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}
+            >
+              <span className="sm:hidden">{c ?? 'All'}</span>
+              <span className="hidden sm:inline">{c ? CAT_NAME[c] : 'All categories'}</span>
+            </button>
+          ))}
+        </div>
+        <div className="min-w-0 flex-1">
+          <FilterBar category={category} filters={filters} options={options.data} optionsLoading={options.isLoading} searchPlaceholder="Search name, IP, application" only={DASHBOARD_FILTERS} />
+        </div>
+      </div>
+
+      {dash.error && !d && <ErrorState error={dash.error} onRetry={() => dash.refetch()} />}
+      {!d && !dash.error && (
+        <div className="space-y-4">
+          <div className="grid gap-3 xl:grid-cols-4">
+            <Skeleton className="h-52 xl:row-span-2" />
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-24" />
+            ))}
+          </div>
+          <div className="grid items-start gap-4 xl:grid-cols-3">
+            <Skeleton className="h-80 xl:col-span-2" />
+            <Skeleton className="h-80" />
+          </div>
+        </div>
+      )}
+
+      {d && (
+        <div className={cn('space-y-4 transition-opacity', dash.isFetching && 'opacity-70')}>
+          {/* Headline figures */}
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1fr_1fr] xl:grid-rows-2" aria-label="Key figures">
+            <div className="flex flex-col rounded-lg border bg-card px-5 py-4 sm:col-span-2 xl:col-span-1 xl:row-span-2">
+              <div className="text-xs text-muted-foreground">Monitored EOS records</div>
+              <div className="mt-1 text-5xl font-semibold leading-none tracking-[-0.02em]">{d.kpis.total.total.toLocaleString('en-US')}</div>
+              <div className="mt-auto pt-5">
+                <div className="flex h-2 w-full gap-[2px]" role="img" aria-label={categories.map((c) => `${CAT_NAME[c]}: ${d.kpis.total[c]}`).join(', ')}>
+                  {categories
+                    .filter((c) => d.kpis.total[c] > 0)
+                    .map((c) => (
+                      <span key={c} className="h-full rounded-full" style={{ width: `${(d.kpis.total[c] / Math.max(1, d.kpis.total.total)) * 100}%`, background: CAT_COLOR[c] }} />
+                    ))}
+                </div>
+                <ul className="mt-3 space-y-1.5 text-sm">
+                  {categories.map((c) => (
+                    <li key={c}>
+                      <Link to={`${CATEGORY_PATH[c]}${toQuery(filters.apiParams)}`} className="flex items-center gap-2 rounded-sm hover:underline">
+                        <span className="size-2.5 rounded-[3px]" style={{ background: CAT_COLOR[c] }} />
+                        <span className="flex-1 text-muted-foreground">EOS {c === 'HW' ? 'Hardware' : c}</span>
+                        <span className="num font-medium">{d.kpis.total[c].toLocaleString('en-US')}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {d.noDate.total > 0 && <p className="mt-3 text-xs text-muted-foreground">{d.noDate.total} without an EOS date</p>}
+              </div>
+            </div>
+            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub={`${d.kpis.eosReachedOpen.total.toLocaleString('en-US')} not yet mitigated`} b={d.kpis.eosReached} categories={categories} tone="critical" to={`/recommendations${toQuery({ phase: 'REACHED' })}`} />
+            <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" to={`/recommendations${toQuery({ eosFrom: d.asOf, eosTo: d.approachingUntil })}`} />
+            <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub={`Critical or High priority, still open · ${d.kpis.critical.total} Critical`} b={d.kpis.immediate} categories={categories} tone="critical" to={`/recommendations${toQuery({ priority: ['CRITICAL', 'HIGH'] })}`} />
+            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target date passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" to="/follow-up?view=overdue" />
+            <Tile label="Mitigation ongoing" value={d.kpis.ongoing.total} sub={`In progress, pending or on hold · ${d.kpis.notStarted.total} not started`} b={d.kpis.ongoing} categories={categories} to="/follow-up?actionStatus=IN_PROGRESS&actionStatus=PENDING&actionStatus=ON_HOLD" />
+            <Tile label="Mitigation completed" value={d.kpis.completed.total} sub={`${Math.round((d.kpis.completed.total / Math.max(1, d.kpis.total.total)) * 100)}% of monitored records`} b={d.kpis.completed} categories={categories} tone="good" to="/follow-up?view=completed" />
+          </section>
+
+          {/* Distribution over time + progress */}
+          <div className="grid items-start gap-4 xl:grid-cols-3">
+            <ChartPanel
+              className="xl:col-span-2"
+              title="EOS dates by year"
+              subtitle="Number of records whose End of Support falls in each year. Select a bar to open those records."
+              legend={<CategoryLegend categories={categories} />}
+              table={catTable(yearRows, 'Year', categories)}
+            >
+              <StackedColumns rows={yearRows} categories={categories} highlightKey={thisYear} onSelect={(row, c) => open(c, { eosYear: row.key })} height={260} />
+            </ChartPanel>
+            <ChartPanel
+              title="Mitigation progress"
+              subtitle="Follow-up state of every monitored record."
+              table={{
+                columns: ['State', ...categories, ...(categories.length > 1 ? ['Total'] : [])],
+                rows: [
+                  ['Completed', d.kpis.completed],
+                  ['On track', { OS: d.kpis.ongoing.OS + d.kpis.notStarted.OS, DB: d.kpis.ongoing.DB + d.kpis.notStarted.DB, HW: d.kpis.ongoing.HW + d.kpis.notStarted.HW, total: d.kpis.ongoing.total + d.kpis.notStarted.total }],
+                  ['Requires attention', d.kpis.attention],
+                  ['Overdue', d.kpis.overdue],
+                ].map(([label, b]) => [label as string, ...categories.map((c) => (b as Breakdown)[c]), ...(categories.length > 1 ? [(b as Breakdown).total] : [])]),
+              }}
+            >
+              <div className="px-2 pt-2">
+                <SegmentedBar
+                  total={d.kpis.total.total}
+                  segments={[
+                    { key: 'done', label: 'Completed', value: d.kpis.completed.total, color: '#2e7d4f', ink: 'white', onSelect: () => navigate('/follow-up?view=completed') },
+                    { key: 'track', label: 'On track', value: d.kpis.ongoing.total + d.kpis.notStarted.total, color: '#3f6fb5', ink: 'white', onSelect: () => navigate('/follow-up?actionStatus=IN_PROGRESS&actionStatus=PENDING&actionStatus=ON_HOLD&actionStatus=NOT_STARTED') },
+                    { key: 'attention', label: 'Requires attention', value: d.kpis.attention.total, color: '#c7860a', ink: 'dark', onSelect: () => navigate('/follow-up?view=attention') },
+                    { key: 'overdue', label: 'Overdue', value: d.kpis.overdue.total, color: '#c23a2b', ink: 'white', onSelect: () => navigate('/follow-up?view=overdue') },
+                  ]}
+                />
+                <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+                  <strong className="font-medium text-foreground">On track</strong> = in progress, pending, on hold or not started with a future target date.{' '}
+                  <strong className="font-medium text-foreground">Requires attention</strong> = no decision, no target date, an unmapped status or “Tidak ada kejelasan”. Overdue is derived from the target date and never stored.
+                </p>
+              </div>
+            </ChartPanel>
+          </div>
+
+          {/* Concentration + priority */}
+          <div className="grid items-start gap-4 xl:grid-cols-3">
+            <ChartPanel
+              className="xl:col-span-2"
+              title="EOS concentration by year and category"
+              subtitle="Darker cells hold more records. Select a cell to open the matching records."
+              table={{
+                columns: ['Year', ...categories],
+                rows: d.byYear.map((y) => [String(y.year), ...categories.map((c) => y[c])]),
+              }}
+            >
+              <div className="pt-2">
+                <Heatmap years={years} categories={categories} value={(y, c) => d.byYear.find((r) => r.year === y)?.[c] ?? 0} onSelect={(y, c) => open(c, { eosYear: String(y) })} />
+              </div>
+            </ChartPanel>
+            <ChartPanel title="Open records by priority" subtitle="Recommendation-engine priority of records not yet completed." legend={<CategoryLegend categories={categories} />} table={catTable(d.byPriority, 'Priority', categories)}>
+              <StackedBarsH rows={d.byPriority} categories={categories} labelWidth={70} onSelect={keyed('priority')} />
+            </ChartPanel>
+          </div>
+
+          {/* Upcoming 12 months: chart beside the nearest items */}
+          <ChartPanel
+            title="Next 12 months"
+            subtitle="Upcoming EOS dates per month, the nearest open records, and follow-up target dates in the next 90 days."
+            legend={<CategoryLegend categories={categories} />}
+            table={{
+              columns: ['Month', ...categories, 'Still open'],
+              rows: (timeline.data?.byMonth ?? []).map((m) => [monthLabel(m.month, true), ...categories.map((c) => m[c]), m.open]),
+            }}
+            dimmed={timeline.isFetching}
+          >
+            {timeline.data ? (
+              <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                <StackedColumns
+                  rows={timeline.data.byMonth.map((m) => ({ key: m.month, label: monthLabel(m.month, false), tooltipLabel: monthLabel(m.month, true), OS: m.OS, DB: m.DB, HW: m.HW, total: m.total }))}
+                  categories={categories}
+                  height={220}
+                  onSelect={(row, c) => {
+                    const [y, mo] = row.key.split('-').map(Number);
+                    const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+                    open(c, { eosFrom: row.key + '-01', eosTo: row.key + '-' + last });
+                  }}
+                />
+                <div className="px-2">
+                  <UpcomingList title="Next EOS dates (open records)" items={timeline.data.events} empty="No open records reach EOS in the next 12 months." />
+                </div>
+                <div className="px-2">
+                  <UpcomingList title="Follow-up target dates (next 90 days)" items={timeline.data.deadlines} empty="No follow-up target dates in the next 90 days." />
+                </div>
+              </div>
+            ) : (
+              <Skeleton className="mx-2 h-56" />
+            )}
+          </ChartPanel>
+
+          <div className="grid items-start gap-4 xl:grid-cols-3">
+            <ChartPanel
+              className="xl:col-span-2"
+              title="EOS dates by quarter"
+              subtitle={'Last year to ' + (Number(thisYear) + 2) + '. Past quarters are included so slipped items stay visible.'}
+              legend={<CategoryLegend categories={categories} />}
+              table={catTable(d.byQuarter, 'Quarter', categories)}
+            >
+              <StackedColumns
+                rows={d.byQuarter}
+                categories={categories}
+                height={240}
+                highlightKey={d.byQuarter.find((q) => !q.isPast)?.label}
+                onSelect={(row, c) => {
+                  const q = d.byQuarter.find((x) => x.key === row.key)!;
+                  open(c, { eosYear: String(q.year), eosQuarter: String(q.quarter) });
+                }}
+              />
+            </ChartPanel>
+            <ChartPanel title="By criticality" legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
+              <StackedBarsH rows={d.byCriticality} categories={categories} labelWidth={96} onSelect={keyed('criticality')} />
+            </ChartPanel>
+          </div>
+
+          <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+            <ChartPanel title="By mitigation action" subtitle="Tindak Lanjut recorded for each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byMitigation, 'Mitigation', categories)}>
+              <StackedBarsH rows={d.byMitigation} categories={categories} labelWidth={108} onSelect={keyed('mitigationType')} />
+            </ChartPanel>
+            <ChartPanel title="By action status" subtitle="Includes the derived Overdue and Requires attention states." legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
+              <StackedBarsH rows={d.byActionStatus} categories={categories} labelWidth={124} onSelect={keyed('actionStatus')} />
+            </ChartPanel>
+            <ChartPanel title="By support group" legend={<CategoryLegend categories={categories} />} table={catTable(d.bySupportGroup, 'Support group', categories)}>
+              <StackedBarsH rows={d.bySupportGroup.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={90} onSelect={keyed('supportGroup')} />
+              <OtherNote rows={d.bySupportGroup} noun="support groups" />
+            </ChartPanel>
+          </div>
+
+          <ChartPanel title="Top applications" subtitle="The ten applications with the most EOS records." legend={<CategoryLegend categories={categories} />} table={catTable(d.byApplication, 'Application', categories)}>
+            <StackedBarsH rows={d.byApplication.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={190} onSelect={keyed('application')} />
+            <OtherNote rows={d.byApplication} noun="applications" />
+          </ChartPanel>
+        </div>
+      )}
+    </>
+  );
+}
+
+const monthLabel = (ym: string, withYear: boolean) => MONTHS[Number(ym.slice(5)) - 1] + (withYear ? ' ' + ym.slice(0, 4) : '');
+
+/** The tail folded into "Other" is stated in words so it does not distort the bar scale. */
+function OtherNote({ rows, noun }: { rows: CatRow[]; noun: string }) {
+  const row = rows.find((r) => r.key === '__OTHER__');
+  if (!row) return null;
+  const n = row.label.match(/\((\d+)\)/)?.[1];
+  return (
+    <p className="px-3 pt-1 text-xs text-muted-foreground">
+      {n ? n + ' other ' + noun : 'Other ' + noun} account for <span className="num font-medium text-foreground">{row.total.toLocaleString('en-US')}</span> records (listed in the table view).
+    </p>
+  );
+}
+
+function UpcomingList({ title, items, empty }: { title: string; items: TimelineItem[]; empty: string }) {
+  return (
+    <div>
+      <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">{title}</h3>
+      {items.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="divide-y text-sm">
+          {items.slice(0, 5).map((it) => (
+            <li key={`${title}-${it.id}`}>
+              <Link to={`/records/${it.id}`} className="flex items-center gap-2 py-1.5 hover:bg-accent/40">
+                <CategoryTag category={it.category} />
+                <span className="min-w-0 flex-1 truncate" title={it.subject ?? ''}>
+                  {it.name ?? `Record #${it.id}`}
+                </span>
+                <PriorityBadge priority={it.priority} />
+                <span className="num w-[86px] shrink-0 text-right text-xs text-muted-foreground" title={formatRelativeDays(it.days)}>
+                  {formatDate(it.date)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,173 @@
+import type { ActionStatus, Category, DisplayStatus, Mitigation, Phase, Priority } from './format';
+
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface RecordRow {
+  id: number;
+  category: Category;
+  assetId: number;
+  assetName: string | null;
+  ipAddress: string | null;
+  ipAddressNormalized: string | null;
+  application: string | null;
+  criticality: string | null;
+  supportGroup: string | null;
+  pic: string | null;
+  serverLocation: string | null;
+  environment: string | null;
+  systemEnvironment: string | null;
+  hardwareVendor: string | null;
+  hardwareModel: string | null;
+  serialNumber: string | null;
+  networkType: string | null;
+  eosDate: string | null;
+  eosYear: number | null;
+  eosQuarter: number | null;
+  tahunEos: string | null;
+  kategoriNotaTahun: string | null;
+  eosNearStatus: string | null;
+  daysToEos: number | null;
+  osNormalized: string | null;
+  eosAction: string | null;
+  dbName: string | null;
+  dbTechnology: string | null;
+  dbVersion: string | null;
+  actionId: number | null;
+  mitigationType: Mitigation | null;
+  tindakLanjutRaw: string | null;
+  targetDate: string | null;
+  actionStatus: ActionStatus | null;
+  sourceStatus: string | null;
+  escalationTrigger: string | null;
+  progressPercent: number | null;
+  remark: string | null;
+  displayStatus: DisplayStatus;
+  priority: Priority | null;
+  score: number | null;
+  phase: Phase | null;
+  recommendedAction: Mitigation | null;
+  nextStep: string | null;
+  suggestedStartDate: string | null;
+  recommendedTargetDate: string | null;
+  isOverdue: boolean;
+  hasActionPlan: boolean;
+  reasons: string[];
+  updatedAt: string | null;
+}
+
+export interface FilterOption {
+  value: string;
+  label: string;
+  count: number;
+}
+
+export type FilterOptions = Record<string, FilterOption[]>;
+
+export interface ActionItem {
+  id: number;
+  eosRecordId: number;
+  isPrimary: boolean;
+  title: string | null;
+  mitigationType: Mitigation;
+  tindakLanjutRaw: string | null;
+  targetDate: string | null;
+  targetDateRaw: string | null;
+  status: ActionStatus;
+  statusOrigin: 'IMPORT' | 'MANUAL' | 'SEED';
+  sourceStatus: string | null;
+  progressPercent: number;
+  responsiblePic: string | null;
+  responsibleTeam: string | null;
+  remark: string | null;
+  escalationTrigger: string | null;
+  waktuPelaporanTindakLanjut: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+  updatedByName: string | null;
+  historyCount: number;
+}
+
+export interface HistoryEntry {
+  id: number;
+  changeSetId: string;
+  changeType: string;
+  fieldName: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  note: string | null;
+  importBatchId: number | null;
+  changedAt: string;
+  changedBy: string;
+  actionId: number;
+  actionTitle: string | null;
+}
+
+export interface RecommendationView {
+  priority: Priority;
+  score: number;
+  phase: Phase;
+  recommendedAction: Mitigation;
+  nextStep: string;
+  suggestedStartDate: string | null;
+  recommendedTargetDate: string | null;
+  daysToEos: number | null;
+  isOverdue: boolean;
+  hasActionPlan: boolean;
+  reasons: string[];
+  rulesVersion: number;
+  computedAt: string | null;
+  criticalityLevel: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface RiskView {
+  general: string[];
+  mitigationNote: string | null;
+  facts: { severity: 'high' | 'medium' | 'low' | 'info'; text: string }[];
+  disclaimer: string;
+}
+
+export interface FieldMeta {
+  key: string;
+  label: string;
+  sourceHeader: string;
+  group: string;
+  type: string;
+  store: string;
+  description: string | null;
+}
+
+export interface RecordDetail {
+  id: number;
+  category: Category;
+  asset: { id: number; assetName: string | null; ipAddress: string | null; ipAddressNormalized: string | null };
+  application: { id: number; name: string } | null;
+  record: Record<string, string | number | null>;
+  os: Record<string, string | null> | null;
+  db: { dbName: string | null; dbTechnology: string | null; dbVersion: string | null } | null;
+  actions: ActionItem[];
+  displayStatus: DisplayStatus | null;
+  recommendation: RecommendationView;
+  risk: RiskView;
+  snapshots: { id: number; snapshotDate: string; sourceColumn: string; statusValue: string | null }[];
+  sourceValues: { id: number; columnIndex: number; sourceColumn: string; rawValue: string | null }[];
+  notes: { id: number; body: string; createdAt: string; author: string }[];
+  history: HistoryEntry[];
+  related: { id: number; category: Category; relation: 'same-asset' | 'same-ip'; label: string | null; assetName: string | null; ip: string | null; eosDate: string | null; priority: Priority | null }[];
+  provenance: {
+    origin: 'IMPORT' | 'MANUAL' | 'SEED';
+    sourceSheet: string | null;
+    sourceRowNumber: number | null;
+    importBatch: { id: number; fileName: string; createdAt: string } | null;
+    lastImportBatch: { id: number; fileName: string; createdAt: string } | null;
+    createdAt: string;
+    updatedAt: string;
+    createdBy: string | null;
+    updatedBy: string | null;
+  };
+  fields: FieldMeta[];
+}

@@ -1,0 +1,120 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ShieldOff } from 'lucide-react';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router';
+import { EmptyState } from '@/components/common/states';
+import { AppShell } from '@/components/layout/AppShell';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { ApiError } from '@/lib/api';
+import { AuthProvider, useAuth, type Permission } from '@/lib/auth';
+import { LoginPage } from '@/pages/LoginPage';
+
+// Route-level code splitting: heavy pages (charts, import wizard) load on first visit.
+const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType<never>>>, name: K) =>
+  lazy(async () => ({ default: (await load())[name] as React.ComponentType }));
+const DashboardPage = page(() => import('@/pages/DashboardPage'), 'DashboardPage');
+const MonitoringPage = lazy(async () => ({ default: (await import('@/pages/MonitoringPage')).MonitoringPage }));
+const RecordDetailPage = page(() => import('@/pages/RecordDetailPage'), 'RecordDetailPage');
+const RecommendationsPage = page(() => import('@/pages/RecommendationsPage'), 'RecommendationsPage');
+const FollowUpPage = page(() => import('@/pages/FollowUpPage'), 'FollowUpPage');
+const ReportsPage = page(() => import('@/pages/ReportsPage'), 'ReportsPage');
+const ImportPage = page(() => import('@/pages/ImportPage'), 'ImportPage');
+const UsersPage = page(() => import('@/pages/UsersPage'), 'UsersPage');
+const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
+const AuditPage = page(() => import('@/pages/AuditPage'), 'AuditPage');
+
+function PageFallback() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-7 w-64" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-96 w-full" />
+    </div>
+  );
+}
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
+    },
+  },
+});
+
+function RequireAuth() {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) {
+    return (
+      <div className="flex min-h-dvh">
+        <div className="hidden w-56 bg-sidebar lg:block" />
+        <div className="flex-1 space-y-4 p-8">
+          <Skeleton className="h-7 w-64" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-96 w-full" />
+        </div>
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+  return <Outlet />;
+}
+
+/** Hides pages the user cannot use. The API enforces the same permission independently. */
+function Guard({ permission, children }: { permission: Permission; children: ReactNode }) {
+  const { can } = useAuth();
+  if (!can(permission)) {
+    return (
+      <EmptyState
+        icon={ShieldOff}
+        title="You do not have access to this page"
+        description="Your role does not include this function. Ask a Capacity Management administrator if you need access."
+      />
+    );
+  }
+  return <Suspense fallback={<PageFallback />}>{children}</Suspense>;
+}
+
+const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, element: <Guard permission="dashboard.view"><DashboardPage /></Guard> },
+          { path: 'monitoring/os', element: <Guard permission="records.view"><MonitoringPage key="OS" category="OS" /></Guard> },
+          { path: 'monitoring/db', element: <Guard permission="records.view"><MonitoringPage key="DB" category="DB" /></Guard> },
+          { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },
+          { path: 'records/:id', element: <Guard permission="records.view"><RecordDetailPage /></Guard> },
+          { path: 'recommendations', element: <Guard permission="records.view"><RecommendationsPage /></Guard> },
+          { path: 'follow-up', element: <Guard permission="records.view"><FollowUpPage /></Guard> },
+          { path: 'reports', element: <Guard permission="reports.export"><ReportsPage /></Guard> },
+          { path: 'import/*', element: <Guard permission="import.view"><ImportPage /></Guard> },
+          { path: 'users', element: <Guard permission="users.manage"><UsersPage /></Guard> },
+          { path: 'settings', element: <Guard permission="settings.manage"><SettingsPage /></Guard> },
+          { path: 'audit', element: <Guard permission="audit.view"><AuditPage /></Guard> },
+          { path: '*', element: <EmptyState title="Page not found" description="The address does not match any page in the EOS Monitoring System." /> },
+        ],
+      },
+    ],
+  },
+]);
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <TooltipProvider delayDuration={300}>
+          <RouterProvider router={router} />
+          <Toaster position="bottom-right" />
+        </TooltipProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}

@@ -1,0 +1,199 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens — "infrastructure operations console".
+ * Deep navy for structure and primary actions, cool neutral surfaces for data,
+ * and one shared status vocabulary (severity, action status, category).
+ */
+:root {
+  --radius: 0.5rem;
+
+  --background: #f3f5f8;
+  --foreground: #13213a;
+  --card: #ffffff;
+  --card-foreground: #13213a;
+  --popover: #ffffff;
+  --popover-foreground: #13213a;
+  --primary: #12325b;
+  --primary-foreground: #f5f8fc;
+  --secondary: #e8edf4;
+  --secondary-foreground: #1b2e47;
+  --muted: #eef1f5;
+  --muted-foreground: #5a6a7f;
+  --accent: #e5ecf6;
+  --accent-foreground: #12325b;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #dbe1e9;
+  --input: #ccd5e1;
+  --ring: #3b6fb6;
+
+  --sidebar: #0c1e36;
+  --sidebar-foreground: #b9c6d8;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #0c1e36;
+  --sidebar-accent: #16304f;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1b3456;
+  --sidebar-ring: #5b8fd6;
+
+  /* Severity / priority */
+  --sev-critical: #b42318;
+  --sev-critical-soft: #fdeceb;
+  --sev-high: #c2410c;
+  --sev-high-soft: #fdf0e7;
+  --sev-medium: #a16207;
+  --sev-medium-soft: #fcf5dc;
+  --sev-low: #2f6f62;
+  --sev-low-soft: #e5f2ef;
+
+  /* Follow-up status */
+  --st-completed: #1d7a4b;
+  --st-completed-soft: #e4f4eb;
+  --st-progress: #1d5fa8;
+  --st-progress-soft: #e6eff9;
+  --st-pending: #96680a;
+  --st-pending-soft: #fbf3dc;
+  --st-hold: #5d5a8c;
+  --st-hold-soft: #eeedf6;
+  --st-notstarted: #55657a;
+  --st-notstarted-soft: #edf0f4;
+  --st-overdue: #b42318;
+  --st-overdue-soft: #fdeceb;
+  --st-attention: #c2410c;
+  --st-attention-soft: #fdf0e7;
+  --st-unmapped: #7b5a93;
+  --st-unmapped-soft: #f3eef7;
+
+  /* Infrastructure categories (charts, tags) */
+  --cat-os: #2f5d9e;
+  --cat-db: #0a8f7f;
+  --cat-hw: #b26a1c;
+
+  --chart-1: #2f5d9e;
+  --chart-2: #0a8f7f;
+  --chart-3: #b26a1c;
+  --chart-4: #7b5a93;
+  --chart-5: #5a6a7f;
+}
+
+@theme inline {
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-critical-soft: var(--sev-critical-soft);
+  --color-sev-high: var(--sev-high);
+  --color-sev-high-soft: var(--sev-high-soft);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-medium-soft: var(--sev-medium-soft);
+  --color-sev-low: var(--sev-low);
+  --color-sev-low-soft: var(--sev-low-soft);
+
+  --color-st-completed: var(--st-completed);
+  --color-st-completed-soft: var(--st-completed-soft);
+  --color-st-progress: var(--st-progress);
+  --color-st-progress-soft: var(--st-progress-soft);
+  --color-st-pending: var(--st-pending);
+  --color-st-pending-soft: var(--st-pending-soft);
+  --color-st-hold: var(--st-hold);
+  --color-st-hold-soft: var(--st-hold-soft);
+  --color-st-notstarted: var(--st-notstarted);
+  --color-st-notstarted-soft: var(--st-notstarted-soft);
+  --color-st-overdue: var(--st-overdue);
+  --color-st-overdue-soft: var(--st-overdue-soft);
+  --color-st-attention: var(--st-attention);
+  --color-st-attention-soft: var(--st-attention-soft);
+  --color-st-unmapped: var(--st-unmapped);
+  --color-st-unmapped-soft: var(--st-unmapped-soft);
+
+  --color-cat-os: var(--cat-os);
+  --color-cat-db: var(--cat-db);
+  --color-cat-hw: var(--cat-hw);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--ring) 22%, transparent);
+  }
+}
+
+@layer utilities {
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,86 @@
+import { AlertTriangle, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { errorMessage } from '@/lib/api';
+import { cn } from '@/lib/utils';
+
+export function PageHeader({ title, description, actions, eyebrow }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-5">
+      <div className="min-w-0">
+        {eyebrow && <div className="mb-1 text-xs text-muted-foreground">{eyebrow}</div>}
+        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] text-foreground">{title}</h1>
+        {description && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+export function EmptyState({ icon: Icon, title, description, action, className }: { icon?: LucideIcon; title: string; description?: ReactNode; action?: ReactNode; className?: string }) {
+  return (
+    <div className={cn('flex flex-col items-center justify-center px-6 py-14 text-center', className)}>
+      {Icon && <Icon className="mb-3 size-8 text-muted-foreground/60" strokeWidth={1.5} />}
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      {description && <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+export function ErrorState({ error, onRetry, className }: { error: unknown; onRetry?: () => void; className?: string }) {
+  return (
+    <div role="alert" className={cn('flex flex-col items-center justify-center px-6 py-12 text-center', className)}>
+      <AlertTriangle className="mb-3 size-7 text-sev-critical" strokeWidth={1.75} />
+      <p className="text-sm font-medium">Could not load this data</p>
+      <p className="mt-1 max-w-md text-sm text-muted-foreground">{errorMessage(error)}</p>
+      {onRetry && (
+        <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** A titled panel. Shape rule: panels use the 8px radius (rounded-lg). */
+export function Panel({ title, description, actions, children, className, bodyClassName, id }: {
+  title?: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  bodyClassName?: string;
+  id?: string;
+}) {
+  return (
+    <section id={id} className={cn('rounded-lg border bg-card', className)}>
+      {(title || actions) && (
+        <header className="flex items-start justify-between gap-4 border-b px-4 py-3">
+          <div className="min-w-0">
+            {title && <h2 className="text-sm font-semibold text-foreground">{title}</h2>}
+            {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+          </div>
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        </header>
+      )}
+      <div className={cn('p-4', bodyClassName)}>{children}</div>
+    </section>
+  );
+}
+
+/** Label/value pairs in a compact two-column grid. */
+export function DefinitionList({ items, className }: { items: { label: ReactNode; value: ReactNode; hint?: string }[]; className?: string }) {
+  return (
+    <dl className={cn('grid grid-cols-[minmax(7.5rem,40%)_1fr] gap-x-4 gap-y-2.5 text-sm', className)}>
+      {items.map((it, i) => (
+        <div key={i} className="contents">
+          <dt className="text-muted-foreground" title={it.hint}>
+            {it.label}
+          </dt>
+          <dd className="min-w-0 break-words text-foreground">{it.value === null || it.value === undefined || it.value === '' ? <span className="text-muted-foreground">—</span> : it.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
