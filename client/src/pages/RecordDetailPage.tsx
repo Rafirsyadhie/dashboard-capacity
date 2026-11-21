@@ -1,13 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, Info, Pencil, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Info, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { CategoryTag, MitigationLabel, PhaseLabel, PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { Term } from '@/components/common/Term';
 import { ActionDialog } from '@/components/records/ActionDialog';
 import { RecordFormDialog } from '@/components/records/RecordFormDialog';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -247,6 +256,21 @@ export function RecordDetailPage() {
   const [editing, setEditing] = useState(false);
   const [actionDialog, setActionDialog] = useState<{ action?: ActionItem } | null>(null);
   const [showSource, setShowSource] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => api.delete(`/records/${recordId}`),
+    onSuccess: async () => {
+      const back = (location.state as { from?: string } | null)?.from ?? (q.data ? CATEGORY_PATH[q.data.category] : '/');
+      setConfirmDelete(false);
+      toast.success('Record deleted');
+      navigate(back);
+      qc.removeQueries({ queryKey: ['record', recordId] });
+      await qc.invalidateQueries({ predicate: (x) => x.queryKey[0] !== 'auth' });
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
   const q = useQuery({ queryKey: ['record', recordId], queryFn: () => api.get<RecordDetail>(`/records/${recordId}`), enabled: Number.isFinite(recordId) });
   const d = q.data;
   const hint = useFieldHint(d);
@@ -319,6 +343,12 @@ export function RecordDetailPage() {
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil />
               Edit record
+            </Button>
+          )}
+          {can('records.edit') && (
+            <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={() => setConfirmDelete(true)}>
+              <Trash2 />
+              Delete
             </Button>
           )}
           {can('actions.edit') && primary && (
@@ -586,6 +616,23 @@ export function RecordDetailPage() {
 
       {editing && <RecordFormDialog category={d.category} recordId={d.id} initial={initialForm} open onOpenChange={setEditing} />}
       {actionDialog && <ActionDialog recordId={d.id} action={actionDialog.action} open onOpenChange={(o) => !o && setActionDialog(null)} />}
+      <AlertDialog open={confirmDelete} onOpenChange={(o) => !remove.isPending && setConfirmDelete(o)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this {CATEGORY_PAGE[d.category]} record?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-medium text-foreground">{title}</span> is removed together with its follow-up, history, notes and original cells. The audit log keeps a copy of every value. If the same row is in a workbook you import later, it is added again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+            <Button variant="destructive" onClick={() => remove.mutate()} disabled={remove.isPending}>
+              {remove.isPending && <Loader2 className="animate-spin" />}
+              Delete record
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

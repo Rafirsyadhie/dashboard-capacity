@@ -34,7 +34,7 @@ All endpoints are under `/api`, require a session (except `auth/login` and `heal
 | `GET /records/filter-options` | records.view | Distinct values for filters, from the data |
 | `GET /records/fields` | records.view | Field catalog for a category |
 | `GET /records/:id` | records.view | Full detail with live recommendation and risk |
-| `POST /records`, `PATCH /records/:id`, `POST /records/:id/notes` | records.edit | Create / edit / annotate |
+| `POST /records`, `PATCH /records/:id`, `DELETE /records/:id`, `POST /records/:id/notes` | records.edit | Create / edit / delete / annotate |
 | `GET /inventory` (`view=all\|server\|db\|hardware`, filters, paging, sort), `GET /inventory/layout`, `GET /inventory/filter-options`, `GET /inventory/:id`, `GET /inventory/template` | records.view | Inventory views with EOS-status summary, columns, filter values, detail with linked EOS records and history |
 | `POST /inventory`, `PATCH /inventory/:id`, `DELETE /inventory/:id` | records.edit | Add / edit / delete a server (audited) |
 | `POST /inventory/import/preview` (multipart), `POST /inventory/import/commit` | import.run | Inventory import: check every row, then save in one transaction |

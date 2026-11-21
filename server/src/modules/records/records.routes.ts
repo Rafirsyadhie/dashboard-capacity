@@ -10,8 +10,8 @@ import { assessRisk } from '../../domain/recommendation/risk';
 import { buildRecommendationInput, loadRecommendationConfig } from '../../domain/recommendation/service';
 import { afterRecordsChanged } from '../../domain/records/changes';
 import { createRecord, FULL_RECORD_INCLUDE, updateRecord, WriterCache, type RecordInput } from '../../domain/records/writer';
-import { auditContext, writeAudit } from '../../lib/audit';
-import { cached } from '../../lib/cache';
+import { auditContext, stringifyValue, writeAudit } from '../../lib/audit';
+import { cached, invalidateCache } from '../../lib/cache';
 import { parseDateCell, todayUtc, toIsoDate } from '../../lib/dates';
 import { badRequest, notFound, parse } from '../../lib/http';
 import { normalizeIpv4 } from '../../lib/ip';
@@ -368,6 +368,48 @@ recordsRouter.patch('/:id', edit, async (req, res) => {
   });
   if (diffs.length) await afterRecordsChanged([id]);
   res.json({ id, changed: diffs });
+});
+
+/**
+ * Deletes a record with everything that belongs to it (details, follow-up actions and their
+ * history, notes, snapshots, recommendation, original cells). The audit entry keeps every
+ * field value, so nothing is lost without a trace. An asset left without records is removed too.
+ */
+recordsRouter.delete('/:id', edit, async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const existing = await prisma.eosRecord.findUnique({
+    where: { id },
+    include: { asset: true, application: true, osDetail: true, dbDetail: true, actions: { orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }] } },
+  });
+  if (!existing) throw notFound('EOS record not found');
+  const primary = existing.actions.find((a) => a.isPrimary);
+  const sources: Record<FieldDef['store'], Record<string, unknown> | null | undefined> = {
+    asset: existing.asset,
+    application: existing.application ? { name: existing.application.name } : null,
+    record: existing as unknown as Record<string, unknown>,
+    os: existing.osDetail,
+    db: existing.dbDetail,
+    action: primary,
+  };
+  const changes = fieldsForCategory(existing.category)
+    .map((f) => ({ field: f.key, oldValue: stringifyValue(sources[f.store]?.[f.store === 'application' ? 'name' : f.column]), newValue: null }))
+    .filter((c) => c.oldValue !== null);
+  const label = existing.asset.assetName ?? existing.asset.ipAddressNormalized ?? existing.asset.ipAddress ?? existing.serialNumber ?? `#${id}`;
+  const extra = existing.actions.length - (primary ? 1 : 0);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.eosRecord.delete({ where: { id } });
+    if ((await tx.eosRecord.count({ where: { assetId: existing.assetId } })) === 0) await tx.infrastructureAsset.delete({ where: { id: existing.assetId } });
+    await writeAudit(tx, auditContext(req), {
+      action: 'RECORD_DELETE',
+      entityType: 'eos_record',
+      entityId: id,
+      summary: `Deleted ${existing.category} record "${label}"${extra > 0 ? ` with ${extra} additional follow-up action(s)` : ''}`,
+      changes,
+    });
+  });
+  invalidateCache();
+  res.status(204).end();
 });
 
 const noteSchema = z.object({ body: z.string().trim().min(1).max(4000) });

@@ -12,6 +12,7 @@ How the application interprets the EOS workbook, computes recommendations and ha
 | **Critical → criticality level** | `Critical` → High, `Moderate` → Medium, `Non Critical` → Low; other values → Unknown. |
 | **Display status (derived, never stored)** | Completed → *Completed*. Otherwise, target date passed → *Overdue*. Otherwise, no decision, no target date, an unmapped status or "Tidak ada kejelasan = Ya" → *Requires attention*. Otherwise the stored status. A passed date **never** changes a stored status and nothing is auto-completed. |
 | **Ya/Tidak decision flags** | `Ya/Yes/Y/True` = yes, `Tidak/No/N/False` = no; anything else (including the `0` seen in the workbook) = unknown. |
+| **Deleting a record** | Administrator and Capacity Management only, after a confirmation. The record goes together with its follow-up actions and their history, notes, snapshots, recommendation and original cells; an asset left without records is removed too. The audit log keeps every field value of the deleted record. A later import that contains the same row adds it again. |
 | **Manual edits vs. re-import** | A status changed in the app is kept on re-import as long as the workbook's Summary Status is unchanged; if the workbook value changes, the workbook wins and the change is recorded in the history. |
 
 ## 2. Recommendation engine

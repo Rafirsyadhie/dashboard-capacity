@@ -179,6 +179,33 @@ describe('data integrity', () => {
   });
 });
 
+describe('deleting an EOS record', () => {
+  it('only Capacity Management can delete; everything of the record goes, the audit keeps the values', async () => {
+    const name = `zz-test-delete-${Date.now()}.example.local`;
+    const created = await call('POST', '/records', { as: 'cm.rina', body: { category: 'OS', values: { assetName: name, ipAddress: '10.251.1.1', osNormalized: 'Windows Server 2016', eosDate: '2027-01-12' } } });
+    expect(created.status).toBe(201);
+    const id = Number(created.json.id);
+    try {
+      expect((await call('POST', `/records/${id}/notes`, { as: 'cm.rina', body: { body: 'test note' } })).status).toBe(201);
+      expect((await call('DELETE', `/records/${id}`, { as: 'viewer.ops' })).status).toBe(403);
+      expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina', csrf: false })).status).toBe(403);
+      expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina' })).status).toBe(204);
+      expect((await call('GET', `/records/${id}`, { as: 'viewer.ops' })).status).toBe(404);
+      expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina' })).status).toBe(404);
+      expect(await prisma.eosRecordNote.count({ where: { eosRecordId: id } })).toBe(0);
+      expect(await prisma.eosAction.count({ where: { eosRecordId: id } })).toBe(0);
+      expect(await prisma.infrastructureAsset.count({ where: { assetName: name } })).toBe(0);
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'RECORD_DELETE', entityId: String(id) }, include: { changes: true } });
+      expect(audit.username).toBe('cm.rina');
+      expect(audit.changes.find((c) => c.fieldName === 'assetName')).toMatchObject({ oldValue: name, newValue: null });
+      expect(audit.changes.find((c) => c.fieldName === 'eosDate')?.oldValue).toBe('2027-01-12');
+    } finally {
+      await prisma.eosRecord.deleteMany({ where: { asset: { assetName: name } } });
+      await prisma.infrastructureAsset.deleteMany({ where: { assetName: name } });
+    }
+  });
+});
+
 describe('inventory', () => {
   const HOST = `zz-test-inventory-${Date.now()}`;
 
