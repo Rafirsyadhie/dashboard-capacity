@@ -18,7 +18,8 @@
     "recommendations:recompute": "tsx src/scripts/recompute.ts",
     "docs:dictionary": "tsx src/scripts/data-dictionary.ts",
     "samples": "tsx src/scripts/make-sample-imports.ts",
-    "create-admin": "tsx src/scripts/create-admin.ts"
+    "create-admin": "tsx src/scripts/create-admin.ts",
+    "db:clear-data": "tsx src/scripts/clear-data.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -486,6 +486,11 @@ async function seedConfiguration() {
 
 async function seedRecords() {
   if (FRESH) {
+    // --fresh deletes every record; refuse when real (imported or hand-entered) data exists.
+    const real = await prisma.eosRecord.count({ where: { origin: { in: ['IMPORT', 'MANUAL'] } } });
+    if (real > 0 && !process.argv.includes('--force')) {
+      throw new Error(`${real} EOS records were imported or entered by hand; --fresh would delete them. Use scripts/clear-data.ps1 (it backs up first) or add --force.`);
+    }
     await prisma.eosRecord.deleteMany();
     await prisma.infrastructureAsset.deleteMany();
     await prisma.application.deleteMany();

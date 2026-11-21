@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import express, { Router } from 'express';
 import helmet from 'helmet';
 import { requireAuth, requireCsrfHeader } from './auth/middleware';
-import { isProduction } from './config/env';
+import { env, isProduction } from './config/env';
 import { errorHandler, HttpError } from './lib/http';
 import { prisma } from './lib/prisma';
 import { authRouter } from './modules/auth.routes';
@@ -16,7 +16,15 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
-  app.use(helmet({ contentSecurityPolicy: isProduction ? undefined : false }));
+  // Over plain HTTP (local laptop use) HSTS and upgrade-insecure-requests must stay off,
+  // or browsers would try to switch the app to HTTPS. COOKIE_SECURE=true means HTTPS.
+  const https = env.COOKIE_SECURE;
+  app.use(
+    helmet({
+      contentSecurityPolicy: isProduction ? { directives: { upgradeInsecureRequests: https ? [] : null } } : false,
+      strictTransportSecurity: https,
+    }),
+  );
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
 

@@ -15,8 +15,14 @@ $mysqld = Join-Path $bin.FullName 'bin\mysqld.exe'
 $admin = Join-Path $bin.FullName 'bin\mysqladmin.exe'
 
 $running = Get-Process mysqld -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $mysqld }
+if ($running -and -not (Get-NetTCPConnection -LocalPort 3307 -State Listen -ErrorAction SilentlyContinue)) {
+  # The port closes about a second before the process exits; wait for a shutdown to finish.
+  Write-Host 'MySQL is still shutting down; waiting...'
+  $running | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+  $running = Get-Process mysqld -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $mysqld }
+}
 if ($running) {
-  Write-Host "MySQL is already running (PID $($running.Id))."
+  Write-Host "MySQL is already running (PID $(@($running.Id) -join ', '))."
   exit 0
 }
 

@@ -2,6 +2,8 @@
 
 The production build is one Node.js process: the Express API also serves the built React app. MySQL 8.x runs separately.
 
+> **Current setup: local use on one laptop.** That is covered by [LOCAL_USE.md](LOCAL_USE.md) (`start-eos.cmd`, backups, restore). This page is for a later move to a server.
+
 ## 1. Build
 
 ```bash

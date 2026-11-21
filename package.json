@@ -16,7 +16,12 @@
     "db:migrate": "npm run db:migrate -w server",
     "db:deploy": "npm run db:deploy -w server",
     "db:seed": "npm run db:seed -w server",
-    "db:reset": "npm run db:reset -w server"
+    "db:reset": "npm run db:reset -w server",
+    "local:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1",
+    "local:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop.ps1",
+    "local:backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1",
+    "local:restore": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore.ps1",
+    "local:clear-data": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clear-data.ps1"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

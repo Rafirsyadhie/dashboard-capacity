@@ -10,8 +10,9 @@ dist/
 .env.*
 !.env.example
 
-# Runtime storage (uploaded Excel files, generated exports)
+# Runtime storage (uploaded Excel files, generated exports) and local backups
 server/storage/
+backups/
 
 # Real company data must never be committed.
 # reference-data/ holds screenshots of the company workbook used for schema design only.

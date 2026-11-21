@@ -1,0 +1,74 @@
+/**
+ * Removes every EOS record together with import and report history, so real data can be
+ * loaded on a laptop that ran with demo data. Kept: users, roles, teams, recommendation
+ * settings, value and column mappings, and the audit log (which records this action).
+ *
+ *   npm run db:clear-data -w server            dry run: shows what would be removed
+ *   npm run db:clear-data -w server -- --yes   removes it
+ *
+ * Prefer scripts\clear-data.ps1: it asks for confirmation and makes a backup first.
+ */
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { STORAGE_DIR } from '../config/env';
+import { prisma } from '../lib/prisma';
+
+async function main() {
+  const apply = process.argv.includes('--yes');
+  const [byCategory, byOrigin, assets, applications, actions, notes, batches, reports] = await Promise.all([
+    prisma.eosRecord.groupBy({ by: ['category'], _count: true }),
+    prisma.eosRecord.groupBy({ by: ['origin'], _count: true }),
+    prisma.infrastructureAsset.count(),
+    prisma.application.count(),
+    prisma.eosAction.count(),
+    prisma.eosRecordNote.count(),
+    prisma.importBatch.count(),
+    prisma.reportHistory.count(),
+  ]);
+  const records = byCategory.reduce((n, c) => n + c._count, 0);
+  const count = (origin: string) => byOrigin.find((o) => o.origin === origin)?._count ?? 0;
+  const notDemo = count('IMPORT') + count('MANUAL');
+
+  console.log('Will be removed:');
+  console.log(`  EOS records         ${records}  (${byCategory.map((c) => `${c.category} ${c._count}`).join(', ') || 'none'})`);
+  console.log(`    of which demo     ${count('SEED')}`);
+  console.log(`    imported/manual   ${notDemo}`);
+  console.log(`  Follow-up actions   ${actions}   Notes ${notes}`);
+  console.log(`  Assets              ${assets}   Applications ${applications}`);
+  console.log(`  Import history      ${batches}   Report history ${reports}`);
+  console.log('Kept: users, roles, teams, recommendation settings, value/column mappings, audit log.');
+
+  if (records + assets + applications + batches + reports === 0) {
+    console.log('Nothing to remove.');
+    return;
+  }
+  if (notDemo > 0) {
+    console.warn(`WARNING: ${notDemo} record(s) were imported or entered by hand. They are not demo data and will be removed too.`);
+  }
+  if (!apply) {
+    console.log('Dry run: nothing was changed. Add --yes to remove.');
+    return;
+  }
+
+  const summary = `Cleared EOS data: ${records} records (${count('SEED')} demo, ${notDemo} imported/manual), ${assets} assets, ${applications} applications, ${batches} imports, ${reports} report history entries`;
+  // Deleting records cascades to details, actions, action history, snapshots, source
+  // values, recommendations and notes; deleting batches cascades to their logs and results.
+  await prisma.$transaction([
+    prisma.eosRecord.deleteMany(),
+    prisma.infrastructureAsset.deleteMany(),
+    prisma.application.deleteMany(),
+    prisma.importBatch.deleteMany(),
+    prisma.reportHistory.deleteMany(),
+    prisma.auditLog.create({ data: { username: 'system', action: 'DATA_CLEARED', entityType: 'database', summary: summary.slice(0, 500) } }),
+  ]);
+  // Uploaded files that belonged to unfinished imports are no longer referenced.
+  await fs.rm(path.join(STORAGE_DIR, 'imports'), { recursive: true, force: true });
+  console.log(`Done. ${summary}.`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

@@ -52,8 +52,12 @@ React 19 · TypeScript · Vite · Tailwind CSS 4 · shadcn/ui · Recharts · Luc
 │   └── test/               unit + API integration tests
 ├── database/               create-database SQL, consolidated schema SQL, sample import files
 ├── docs/                   setup, data model/ERD, data dictionary, business rules, architecture, deployment
-└── scripts/                start/stop the portable MySQL instance
+└── scripts/                start/stop, backup/restore, clear data (local laptop use)
 ```
+
+## Daily use on this laptop
+
+Double-click **`start-eos.cmd`** in the project folder: it starts MySQL and the app at http://localhost:4000 and opens the browser. **`stop-eos.cmd`** stops both, **`backup-eos.cmd`** makes a backup (one is also made automatically each day). Before importing the real workbook, clear the demo data once with `npm run local:clear-data`. Details: **[docs/LOCAL_USE.md](docs/LOCAL_USE.md)**.
 
 ## Quick start (development)
 
@@ -78,6 +82,9 @@ Demo accounts are created by the seed (`admin`, `cm.rina`, `cm.bayu`, `viewer.op
 
 | Command | Purpose |
 |---|---|
+| `npm run local:start` / `local:stop` | Run / stop the production build with MySQL on this laptop (same as the `.cmd` files) |
+| `npm run local:backup` / `local:restore -- -File <f>` | Back up / restore the database (`D:\eos-backups`) |
+| `npm run local:clear-data` | Remove all EOS data (keeps users and settings) after a backup |
 | `npm run dev` | API (watch mode) + web app |
 | `npm run build` / `npm start` | Production build / serve API + built web app |
 | `npm test` | Unit tests and API integration tests (needs the seeded database) |
@@ -90,6 +97,7 @@ Demo accounts are created by the seed (`admin`, `cm.rina`, `cm.bayu`, `viewer.op
 
 ## Documentation
 
+- [docs/LOCAL_USE.md](docs/LOCAL_USE.md) — daily use on the laptop: start/stop, clearing demo data, backups, restore
 - [docs/SETUP.md](docs/SETUP.md) — install MySQL, connect DBeaver, migrate, seed, run
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — ERD and design decisions
 - [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) — every workbook column → database column

@@ -110,7 +110,7 @@ Change a password in the app: click your name at the bottom-left → **Change pa
 npm run dev      # API on http://127.0.0.1:4000 and web app on http://localhost:5173
 ```
 
-Open <http://localhost:5173> and sign in. Production build: see [DEPLOYMENT.md](DEPLOYMENT.md).
+Open <http://localhost:5173> and sign in. To use the production build day to day on this laptop, double-click `start-eos.cmd` instead: see [LOCAL_USE.md](LOCAL_USE.md).
 
 ## Troubleshooting
 
