@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { EosCategory } from '@prisma/client';
 import { FIELDS, sourceHeaderFor, type FieldDef } from '../domain/fields';
+import { INVENTORY_COLUMNS } from '../domain/inventory';
 
 const TABLE: Record<FieldDef['store'], string> = {
   asset: 'infrastructure_assets',
@@ -45,6 +46,16 @@ for (const cat of categories) {
   lines.push(`| Backup Summary Status per DDMMYY | snapshot | eos_status_snapshots | \`status_value\`, \`snapshot_date\` | text + date | One row per snapshot column. |`);
   lines.push('');
 }
+lines.push('## Inventory');
+lines.push('');
+lines.push('Sheet columns A–V, stored in `inventory_items`; every original cell is also kept in `inventory_source_values`. Header variants listed under "Also accepted" are recognised on import.');
+lines.push('');
+lines.push('| Sheet header | Field | Column | Type | Also accepted |');
+lines.push('|---|---|---|---|---|');
+for (const c of INVENTORY_COLUMNS) {
+  lines.push(`| ${c.header} | \`${c.key}\` | \`${snake(c.key)}\` | ${c.type}${c.maxLength ? ` (≤ ${c.maxLength})` : ''} | ${(c.aliases ?? []).join(', ')} |`);
+}
+lines.push('');
 lines.push('## Derived columns (computed, never typed in by users)');
 lines.push('');
 lines.push('| Column | Derived from | Purpose |');
@@ -57,6 +68,9 @@ lines.push('| `database_details.db_technology`, `db_version` | `db_name` | DB te
 lines.push('| `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |');
 lines.push('| `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |');
 lines.push('| `eos_recommendations.*` | record + primary action + thresholds | Recommendation engine output |');
+lines.push('| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS DB / Hardware records by IP |');
+lines.push('| `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |');
+lines.push('| `inventory_items.eos_os_date_raw` | EOS_EOES_OS cell text | Keeps a value that is not a valid date |');
 lines.push('');
 
 const out = path.resolve(__dirname, '../../../docs/DATA_DICTIONARY.md');

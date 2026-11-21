@@ -123,6 +123,35 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Original status text; mapped to a standard status through configurable value mappings. |
 | Backup Summary Status per DDMMYY | snapshot | eos_status_snapshots | `status_value`, `snapshot_date` | text + date | One row per snapshot column. |
 
+## Inventory
+
+Sheet columns A–V, stored in `inventory_items`; every original cell is also kept in `inventory_source_values`. Header variants listed under "Also accepted" are recognised on import.
+
+| Sheet header | Field | Column | Type | Also accepted |
+|---|---|---|---|---|
+| IP_Address | `ipAddress` | `ip_address` | ip (≤ 100) | IP Address, IP |
+| Hostname | `hostname` | `hostname` | text (≤ 255) | Host Name, Host, Server Name, Name |
+| Klasifikasi | `klasifikasi` | `klasifikasi` | text (≤ 100) | Classification |
+| System Environment | `systemEnvironment` | `system_environment` | text (≤ 100) | SystemEnvironment, Environment |
+| Application | `application` | `application` | text (≤ 200) | Aplikasi |
+| Function | `serverFunction` | `server_function` | text (≤ 100) | Fungsi, Server Function |
+| Criticality | `criticality` | `criticality` | text (≤ 50) | Critical, Kritikalitas |
+| Group | `groupName` | `group_name` | text (≤ 100) | Support Group |
+| PIC | `pic` | `pic` | text (≤ 150) |  |
+| OperatingSystem | `operatingSystem` | `operating_system` | text (≤ 150) | Operating System, OS, OS_Normalized |
+| EOS_EOES_OS | `eosOsDate` | `eos_os_date` | date | EOS EOES OS, EOS_OS, EOS OS |
+| Core | `core` | `core` | int | Cores, CPU, vCPU |
+| RAM (GB) | `ramGb` | `ram_gb` | number | RAM, RAM GB, RAM(GB) |
+| Total Disk | `totalDisk` | `total_disk` | number | Disk, Total Disk (GB) |
+| Model | `hardwareModel` | `hardware_model` | text (≤ 150) | Hardware Model |
+| Vendor Hardware | `vendorHardware` | `vendor_hardware` | text (≤ 150) | Hardware Vendor, Vendor |
+| OSVendor | `osVendor` | `os_vendor` | text (≤ 100) | OS Vendor |
+| IsVirtual | `isVirtual` | `is_virtual` | text (≤ 20) | Is Virtual, Virtual/Physic |
+| Lokasi_Server_ | `lokasiServer` | `lokasi_server` | text (≤ 100) | Lokasi_Server, Lokasi Server |
+| Lokasi_VM_ | `lokasiVm` | `lokasi_vm` | text (≤ 100) | Lokasi_VM, Lokasi VM |
+| Database Type | `databaseType` | `database_type` | text (≤ 150) | DB Type, DatabaseType |
+| Version | `databaseVersion` | `database_version` | text (≤ 100) | Database Version, DB Version |
+
 ## Derived columns (computed, never typed in by users)
 
 | Column | Derived from | Purpose |
@@ -135,3 +164,6 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |
 | `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |
 | `eos_recommendations.*` | record + primary action + thresholds | Recommendation engine output |
+| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS DB / Hardware records by IP |
+| `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |
+| `inventory_items.eos_os_date_raw` | EOS_EOES_OS cell text | Keeps a value that is not a valid date |

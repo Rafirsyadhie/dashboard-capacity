@@ -191,6 +191,8 @@ model User {
   importBatches    ImportBatch[]
   reports          ReportHistory[]
   auditLogs        AuditLog[]
+  createdInventory InventoryItem[]    @relation("InventoryCreatedBy")
+  updatedInventory InventoryItem[]    @relation("InventoryUpdatedBy")
 
   @@index([roleId])
   @@index([teamId])
@@ -699,4 +701,83 @@ model AuditLogChange {
 
   @@index([auditLogId])
   @@map("audit_log_changes")
+}
+
+// ---------------------------------------------------------------------------
+// Inventory
+// ---------------------------------------------------------------------------
+
+/// One host of the inventory sheet (columns IP_Address … Version). EOS dates for the
+/// database and hardware of a host are not stored here: they are looked up from the EOS
+/// DB / EOS Hardware records by IP address (and host name when both are known).
+model InventoryItem {
+  id                  Int         @id @default(autoincrement())
+  ipAddress           String?     @map("ip_address") @db.VarChar(100)
+  ipAddressNormalized String?     @map("ip_address_normalized") @db.VarChar(45)
+  hostname            String?     @db.VarChar(255)
+  klasifikasi         String?     @db.VarChar(100)
+  systemEnvironment   String?     @map("system_environment") @db.VarChar(100)
+  application         String?     @db.VarChar(200)
+  /// Sheet column "Function" (Database / Application / Web).
+  serverFunction      String?     @map("server_function") @db.VarChar(100)
+  criticality         String?     @db.VarChar(50)
+  /// Sheet column "Group".
+  groupName           String?     @map("group_name") @db.VarChar(100)
+  pic                 String?     @db.VarChar(150)
+  operatingSystem     String?     @map("operating_system") @db.VarChar(150)
+  /// Sheet column "EOS_EOES_OS".
+  eosOsDate           DateTime?   @map("eos_os_date") @db.Date
+  eosOsDateRaw        String?     @map("eos_os_date_raw") @db.VarChar(100)
+  core                Int?
+  ramGb               Float?      @map("ram_gb")
+  totalDisk           Float?      @map("total_disk")
+  /// Sheet column "Model".
+  hardwareModel       String?     @map("hardware_model") @db.VarChar(150)
+  vendorHardware      String?     @map("vendor_hardware") @db.VarChar(150)
+  osVendor            String?     @map("os_vendor") @db.VarChar(100)
+  /// "Virtual" or "Physic", as written in the sheet.
+  isVirtual           String?     @map("is_virtual") @db.VarChar(20)
+  lokasiServer        String?     @map("lokasi_server") @db.VarChar(100)
+  lokasiVm            String?     @map("lokasi_vm") @db.VarChar(100)
+  /// Empty when the host is not a database.
+  databaseType        String?     @map("database_type") @db.VarChar(150)
+  databaseVersion     String?     @map("database_version") @db.VarChar(100)
+  /// Duplicate detection on import: IP + hostname + database type.
+  identityKey         String      @map("identity_key") @db.VarChar(600)
+  origin              ValueOrigin @default(MANUAL)
+  sourceRowNumber     Int?        @map("source_row_number")
+  createdById         Int?        @map("created_by")
+  updatedById         Int?        @map("updated_by")
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
+
+  createdBy    User?                  @relation("InventoryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy    User?                  @relation("InventoryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  sourceValues InventorySourceValue[]
+
+  @@index([identityKey])
+  @@index([ipAddressNormalized])
+  @@index([hostname])
+  @@index([serverFunction])
+  @@index([isVirtual])
+  @@index([databaseType])
+  @@index([criticality])
+  @@index([eosOsDate])
+  @@index([application])
+  @@index([lokasiServer])
+  @@index([osVendor])
+  @@map("inventory_items")
+}
+
+/// Every original cell of an imported inventory row, with its original header.
+model InventorySourceValue {
+  id              Int           @id @default(autoincrement())
+  inventoryItemId Int           @map("inventory_item_id")
+  columnIndex     Int           @map("column_index") @db.SmallInt
+  sourceColumn    String        @map("source_column") @db.VarChar(255)
+  rawValue        String?       @map("raw_value") @db.Text
+  item            InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@index([inventoryItemId, columnIndex])
+  @@map("inventory_source_values")
 }

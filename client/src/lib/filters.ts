@@ -6,7 +6,7 @@ import type { FilterOption } from './types';
 export interface FilterDef {
   key: string;
   label: string;
-  group: 'Ownership' | 'EOS lifecycle' | 'Follow-up' | 'Infrastructure' | 'Operating system' | 'Database';
+  group: 'Ownership' | 'EOS lifecycle' | 'Follow-up' | 'Infrastructure' | 'Operating system' | 'Database' | 'Server' | 'Hardware';
   categories?: Category[];
   staticOptions?: FilterOption[];
   allowEmpty?: boolean;
@@ -87,7 +87,7 @@ export interface FilterState {
  * Filters live in the URL (shareable, back/forward friendly) and are remembered per
  * page in sessionStorage, so returning to a monitoring page restores the last view.
  */
-export function useUrlFilters(storageKey: string, defaults: { sort?: string; pageSize?: number } = {}): FilterState {
+export function useUrlFilters(storageKey: string, defaults: { sort?: string; pageSize?: number } = {}, multiKeys: string[] = MULTI_KEYS): FilterState {
   const [sp, setSp] = useSearchParams();
   const restored = useRef(false);
 
@@ -121,7 +121,7 @@ export function useUrlFilters(storageKey: string, defaults: { sort?: string; pag
 
   return useMemo(() => {
     const multi: Record<string, string[]> = {};
-    for (const k of MULTI_KEYS) {
+    for (const k of multiKeys) {
       const v = sp.getAll(k);
       if (v.length) multi[k] = v;
     }
@@ -171,10 +171,10 @@ export function useUrlFilters(storageKey: string, defaults: { sort?: string; pag
         }, false),
       clearAll: () =>
         update((p) => {
-          [...MULTI_KEYS, ...SCALAR_KEYS].forEach((k) => p.delete(k));
+          [...multiKeys, ...SCALAR_KEYS].forEach((k) => p.delete(k));
         }),
     };
-  }, [sp, update, defaults.pageSize, defaults.sort]);
+  }, [sp, update, defaults.pageSize, defaults.sort, multiKeys]);
 }
 
 export { PAGING_KEYS };

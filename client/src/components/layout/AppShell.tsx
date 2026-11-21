@@ -1,10 +1,13 @@
 import {
+  Boxes,
   ChevronsUpDown,
   ClipboardCheck,
   Cpu,
   Database,
+  DatabaseZap,
   FileBarChart,
   FileUp,
+  HardDrive,
   KeyRound,
   LayoutDashboard,
   Lightbulb,
@@ -12,6 +15,7 @@ import {
   Menu,
   ScrollText,
   Server,
+  ServerCog,
   Settings,
   Users,
   type LucideIcon,
@@ -40,6 +44,15 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { to: '/monitoring/os', label: 'EOS OS', icon: Server, permission: 'records.view' },
       { to: '/monitoring/db', label: 'EOS DB', icon: Database, permission: 'records.view' },
       { to: '/monitoring/hw', label: 'EOS Hardware', icon: Cpu, permission: 'records.view' },
+    ],
+  },
+  {
+    heading: 'Inventory',
+    items: [
+      { to: '/inventory', label: 'All', icon: Boxes, permission: 'records.view', end: true },
+      { to: '/inventory/server', label: 'Server', icon: ServerCog, permission: 'records.view' },
+      { to: '/inventory/db', label: 'DB', icon: DatabaseZap, permission: 'records.view' },
+      { to: '/inventory/hardware', label: 'Hardware', icon: HardDrive, permission: 'records.view' },
     ],
   },
   {

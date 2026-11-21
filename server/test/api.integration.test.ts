@@ -1,14 +1,17 @@
 /**
  * Integration tests against the real API and the development MySQL database.
- * They read data and check authorisation; the only writes are sign-in sessions and
- * audit entries. Requires the seeded database (npm run db:seed).
+ * They read data and check authorisation. Writes (sign-in sessions, audit entries, test
+ * inventory rows, password changes) are undone or harmless. Requires the seeded database
+ * (npm run db:seed).
  */
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import '../src/config/env';
 import '../src/routes';
 import { createApp } from '../src/app';
+import { INVENTORY_COLUMNS } from '../src/domain/inventory';
 import { prisma } from '../src/lib/prisma';
 
 let server: Server;
@@ -62,7 +65,7 @@ afterAll(async () => {
 
 describe('authentication', () => {
   it('rejects anonymous access to every protected endpoint', async () => {
-    for (const p of ['/records', '/dashboard', '/actions', '/imports', '/reports/types', '/users', '/audit', '/settings/recommendation']) {
+    for (const p of ['/records', '/inventory', '/dashboard', '/actions', '/imports', '/reports/types', '/users', '/audit', '/settings/recommendation']) {
       expect((await call('GET', p)).status, p).toBe(401);
     }
   });
@@ -170,9 +173,133 @@ describe('data integrity', () => {
     const statuses = await prisma.eosAction.groupBy({ by: ['status'], _count: true });
     expect(statuses.map((s) => s.status)).not.toContain('OVERDUE');
   });
-  it('contains no inventory tables', async () => {
-    const tables = await prisma.$queryRaw<{ t: string }[]>`SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE '%inventor%'`;
-    expect(tables).toEqual([]);
+  it('inventory rows always carry the normalised IP of their IP_Address', async () => {
+    const rows = await prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM inventory_items WHERE ip_address_normalized IS NOT NULL AND ip_address_normalized <> ip_address AND ip_address NOT LIKE '%,%'`;
+    expect(Number(rows[0].n)).toBe(0);
+  });
+});
+
+describe('inventory', () => {
+  const HOST = `zz-test-inventory-${Date.now()}`;
+
+  it('lists every view for a viewer, each with its own rows', async () => {
+    const all = await call('GET', '/inventory?view=all&pageSize=5', { as: 'viewer.ops' });
+    expect(all.status).toBe(200);
+    expect(Number(all.json.total)).toBeGreaterThan(0);
+    const summary = all.json.summary as Record<string, number>;
+    expect(summary.total).toBe(all.json.total);
+    const db = await call('GET', '/inventory?view=db&pageSize=200', { as: 'viewer.ops' });
+    for (const r of db.json.items as { serverFunction: string | null; databaseType: string | null }[]) {
+      expect(r.serverFunction === 'Database' || !!r.databaseType).toBe(true);
+    }
+    const hw = await call('GET', '/inventory?view=hardware&pageSize=200', { as: 'viewer.ops' });
+    for (const r of hw.json.items as { isVirtual: string }[]) expect(r.isVirtual).toBe('Physic');
+    const server = await call('GET', '/inventory?view=server&pageSize=1', { as: 'viewer.ops' });
+    expect(server.json.total).toBe(all.json.total);
+    expect((await call('GET', '/inventory?view=nope', { as: 'viewer.ops' })).status).toBe(400);
+  });
+
+  it('takes EOS DB and EOS Hardware from the EOS record of the same IP address', async () => {
+    const db = await call('GET', '/inventory?view=db&pageSize=200', { as: 'viewer.ops' });
+    const withDb = (db.json.items as { ipAddressNormalized: string; eosDb: { recordId: number; date: string | null } | null }[]).find((r) => r.eosDb);
+    expect(withDb).toBeTruthy();
+    const rec = await prisma.eosRecord.findUniqueOrThrow({ where: { id: withDb!.eosDb!.recordId }, include: { asset: true } });
+    expect(rec.category).toBe('DB');
+    expect(rec.asset.ipAddressNormalized).toBe(withDb!.ipAddressNormalized);
+    expect(rec.eosDate?.toISOString().slice(0, 10) ?? null).toBe(withDb!.eosDb!.date);
+    const hw = await call('GET', '/inventory?view=hardware&pageSize=200', { as: 'viewer.ops' });
+    const withHw = (hw.json.items as { ipAddressNormalized: string; eosHw: { recordId: number } | null }[]).find((r) => r.eosHw);
+    const hwRec = await prisma.eosRecord.findUniqueOrThrow({ where: { id: withHw!.eosHw!.recordId }, include: { asset: true } });
+    expect(hwRec.category).toBe('HW');
+    expect(hwRec.asset.ipAddressNormalized).toBe(withHw!.ipAddressNormalized);
+  });
+
+  it('filters by EOS status and returns filter options from the data', async () => {
+    const reached = await call('GET', '/inventory?view=server&eosStatus=REACHED&pageSize=200', { as: 'viewer.ops' });
+    const today = new Date().toISOString().slice(0, 10);
+    for (const r of reached.json.items as { eosOsDate: string }[]) expect(r.eosOsDate < today).toBe(true);
+    const opts = await call('GET', '/inventory/filter-options?view=hardware', { as: 'viewer.ops' });
+    expect((opts.json.isVirtual as { value: string }[]).map((o) => o.value)).toEqual(['Physic']);
+  });
+
+  it('only Capacity Management can add, edit and delete rows', async () => {
+    expect((await call('POST', '/inventory', { as: 'viewer.ops', body: { values: { hostname: HOST } } })).status).toBe(403);
+    expect((await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST, eosOsDate: 'soon' } } })).status).toBe(400);
+    const created = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST, ipAddress: '10.250.1.1', operatingSystem: 'Red Hat Enterprise Linux 8.10', eosOsDate: '2029-05-31', core: '8', ramGb: '16' } } });
+    expect(created.status).toBe(201);
+    const id = Number(created.json.id);
+    try {
+      expect((await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST, ipAddress: '10.250.1.1' } } })).status).toBe(409);
+      const patched = await call('PATCH', `/inventory/${id}`, { as: 'cm.rina', body: { values: { core: 16, criticality: 'Critical' } } });
+      expect(patched.status).toBe(200);
+      expect((patched.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['core', 'criticality']);
+      const detail = await call('GET', `/inventory/${id}`, { as: 'viewer.ops' });
+      expect(detail.json).toMatchObject({ hostname: HOST, core: 16, ramGb: 16, eosOsDate: '2029-05-31', ipAddressNormalized: '10.250.1.1' });
+      expect((detail.json.history as { action: string }[]).map((h) => h.action)).toEqual(['INVENTORY_UPDATE', 'INVENTORY_CREATE']);
+      expect((await call('DELETE', `/inventory/${id}`, { as: 'viewer.ops' })).status).toBe(403);
+      expect((await call('DELETE', `/inventory/${id}`, { as: 'cm.rina' })).status).toBe(204);
+      expect((await call('GET', `/inventory/${id}`, { as: 'viewer.ops' })).status).toBe(404);
+    } finally {
+      await prisma.inventoryItem.deleteMany({ where: { hostname: HOST } });
+    }
+  });
+
+  it('imports a sheet: preview first, then commit', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Inventori');
+    ws.addRow(INVENTORY_COLUMNS.map((c) => c.header));
+    ws.addRow(['10.250.2.1', `${HOST}-a`, 'Application', 'Production', 'Aplikasi1', 'Database', 'Critical', 'ASP', 'PIC1', 'Red Hat Enterprise Linux 8.10', new Date(Date.UTC(2027, 0, 1)), 10, 20, '3.000', 'RHEL', 'Vendor RHEL1', 'Linux', 'Virtual', 'DC North', 'VPC-OLVM', 'DB1', 'V1']);
+    ws.addRow(['10.250.2.2', `${HOST}-b`, 'Application', 'Non Production', 'Aplikasi2', 'Web', 'Moderate', 'ASP', 'PIC2', 'Windows Server 2019', 'TBD', 4, 8, 100, null, null, 'Windows', 'Physic', 'DC South', 'Physic', '(kosong karena bukan DB)', '(kosong karena bukan DB)']);
+    ws.addRow([null, null, 'Application']);
+    ws.addRow(['10.250.2.1', `${HOST}-a`, 'Application', 'Production', 'Duplicate', null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 'DB1']);
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    const upload = async (as: string) => {
+      const form = new FormData();
+      form.append('file', new Blob([buffer]), 'inventori-test.xlsx');
+      const res = await fetch(`${base}/api/inventory/import/preview`, { method: 'POST', headers: { Cookie: cookies[as], 'X-Requested-With': 'XMLHttpRequest' }, body: form });
+      return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+    };
+    expect((await upload('viewer.ops')).status).toBe(403);
+    try {
+      const preview = await upload('cm.rina');
+      expect(preview.status).toBe(200);
+      expect(preview.json.summary).toMatchObject({ rows: 4, NEW: 2, FAILED: 1, DUPLICATE: 1 });
+      expect((preview.json.columns as { key: string | null }[]).every((c) => c.key)).toBe(true);
+      expect(await prisma.inventoryItem.count({ where: { hostname: { startsWith: HOST } } })).toBe(0);
+      const commit = await call('POST', '/inventory/import/commit', { as: 'cm.rina', body: { token: preview.json.token } });
+      expect(commit.status).toBe(200);
+      expect(commit.json).toMatchObject({ created: 2, updated: 0, failed: 1, duplicate: 1 });
+      const a = await prisma.inventoryItem.findFirstOrThrow({ where: { hostname: `${HOST}-a` } });
+      expect(a).toMatchObject({ totalDisk: 3000, databaseType: 'DB1', origin: 'IMPORT', sourceRowNumber: 2 });
+      expect(a.eosOsDate?.toISOString().slice(0, 10)).toBe('2027-01-01');
+      const b = await prisma.inventoryItem.findFirstOrThrow({ where: { hostname: `${HOST}-b` }, include: { sourceValues: true } });
+      expect(b).toMatchObject({ databaseType: null, eosOsDate: null, eosOsDateRaw: 'TBD' });
+      expect(b.sourceValues.find((s) => s.sourceColumn === 'Database Type')?.rawValue).toBe('(kosong karena bukan DB)');
+      // The same file again: nothing changes; the token cannot be reused.
+      expect((await call('POST', '/inventory/import/commit', { as: 'cm.rina', body: { token: preview.json.token } })).status).toBe(409);
+      const again = await upload('cm.rina');
+      expect(again.json.summary).toMatchObject({ NEW: 0, UPDATE: 0, UNCHANGED: 2 });
+    } finally {
+      await prisma.inventoryItem.deleteMany({ where: { hostname: { startsWith: HOST } } });
+    }
+  });
+
+  it('exports the current view with its own columns', async () => {
+    const res = await fetch(`${base}/api/inventory/export?view=db&format=csv`, { headers: { Cookie: cookies['cm.rina'] } });
+    expect(res.status).toBe(200);
+    const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
+    expect(header).toContain('Database Type');
+    expect(header).toContain('EOS DB (app)');
+    expect(header).not.toContain('EOS Hardware');
+  });
+
+  it('offers a template with the sheet headers', async () => {
+    const res = await fetch(`${base}/api/inventory/template`, { headers: { Cookie: cookies['viewer.ops'] } });
+    expect(res.status).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await res.arrayBuffer());
+    const header = (wb.getWorksheet('Inventori')!.getRow(1).values as unknown[]).slice(1);
+    expect(header).toEqual(INVENTORY_COLUMNS.map((c) => c.header));
   });
 });
 

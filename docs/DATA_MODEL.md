@@ -4,7 +4,7 @@ Database: **MySQL 8.x**, schema `eos_monitoring`, character set `utf8mb4` / coll
 Schema source of truth: [`server/prisma/schema.prisma`](../server/prisma/schema.prisma); SQL migrations in [`server/prisma/migrations`](../server/prisma/migrations); consolidated SQL in [`database/02_schema.sql`](../database/02_schema.sql).
 Column-by-column mapping from the workbook: [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
-> This is an EOS **monitoring** schema. An EOS record describes the support lifecycle of an asset that already exists; it is not an inventory item or transaction. There are no inventory tables.
+> An EOS record describes the support lifecycle of an asset that already exists. The **inventory** (`inventory_items`, added 2026-11-21) is a separate list of servers taken from the inventory sheet; it is linked to EOS records only at query time, by IP address (see [BUSINESS_RULES.md §6](BUSINESS_RULES.md#6-inventory)). There are no stock, purchase or transaction tables.
 
 ## How the workbook was analysed
 
@@ -35,6 +35,8 @@ erDiagram
     eos_records ||--o{ eos_status_snapshots : "dated snapshots"
     eos_records ||--o{ eos_record_source_values : "original cells"
     eos_records ||--o{ eos_record_notes : notes
+    inventory_items ||--o{ inventory_source_values : "original cells"
+    inventory_items }o..o{ infrastructure_assets : "same IP (lookup, no FK)"
 
     import_batches ||--o{ import_column_mappings : "mapping used"
     import_batches ||--o{ import_logs : "validation messages"
@@ -91,6 +93,20 @@ erDiagram
         text reasons
         int rules_version
     }
+    inventory_items {
+        int id PK
+        varchar ip_address "IP_Address (original)"
+        varchar ip_address_normalized
+        varchar hostname
+        varchar server_function "Function"
+        varchar operating_system
+        date eos_os_date "EOS_EOES_OS"
+        varchar is_virtual "Virtual | Physic"
+        varchar database_type
+        varchar database_version "Version"
+        varchar identity_key "IP + hostname + DB type"
+        enum origin "IMPORT | MANUAL | SEED"
+    }
     eos_status_snapshots {
         int id PK
         int eos_record_id FK
@@ -115,6 +131,7 @@ Configuration tables (no foreign keys to records): `recommendation_thresholds`, 
 | **Dated snapshots in `eos_status_snapshots`** | "Backup Summary Status per 170626" keeps its meaning (status as of 17 Jun 2026); future snapshot columns need no schema change. |
 | **Every original cell in `eos_record_source_values`** (header text + raw value) | Unknown, hidden or unmapped columns are never silently discarded. |
 | **Recommendations materialised in `eos_recommendations`** with `rules_version` and `computed_at` | Priority can be filtered and aggregated in SQL; each result is traceable to the rule configuration that produced it. |
+| **Inventory is its own table, linked by IP at query time** (`inventory_items`, one row per server and database type; every original cell in `inventory_source_values`) | The inventory sheet and the EOS sheets are maintained separately and do not share keys. EOS DB / EOS Hardware dates are looked up when listing (normalised IP, plus host name when both have one), so re-importing either side never breaks a link. |
 | **Server-side sessions** (`user_sessions`, token hash only) and **`audit_logs` + `audit_log_changes`** | Revocable sessions; audit entries keep old/new values per field in relational form, not JSON. |
 
 ## Indexes

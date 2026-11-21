@@ -83,7 +83,7 @@ Two lists are always kept apart:
 
 ## 5. Open questions for the business
 
-These were not invented; the application preserves the data and behaves neutrally until they are confirmed. Status as of 2026-11-21: questions 1–5 and 7–9 are **still open** (the project owner does not know the answers yet and will ask the team); question 6 is **decided**.
+These were not invented; the application preserves the data and behaves neutrally until they are confirmed. Status as of 2026-11-21: questions 1–5 and 7–11 are **still open** (the project owner does not know the answers yet and will ask the team); question 6 is **decided**.
 
 | # | Question | Current handling |
 |---|---|---|
@@ -96,3 +96,20 @@ These were not invented; the application preserves the data and behaves neutrall
 | 7 | Which date is authoritative for OS — **EOS_EOES** (used) or EOSActionTargetDate? And for HW, the exact header (`EOSEOES_W…`)? | EOS_EOES / the HW EOS date column are mapped to the EOS date; the import wizard lets the user choose. The HW table and template use the header `EOSEOES_WIB` (partly hidden behind the filter button in the screenshot). |
 | 8 | Official **lead times and windows** per category and criticality. | Configurable placeholders (section 2). |
 | 9 | Should **"In Progress Completion"** count as an escalation? It appears in the Escalation Trigger column. | Any non-empty Escalation Trigger counts as escalated in Follow-up Management. |
+| 10 | The inventory has its own **EOS_EOES_OS**, and the OS sheet has **EOS_EOES**. When the two dates differ for the same server, which one is right? | Both are kept and shown as they are; the inventory Server view uses EOS_EOES_OS, EOS OS monitoring uses EOS_EOES. They are not compared. |
+| 11 | Is matching inventory rows to EOS DB / Hardware records **by IP address** (plus host name) correct, or is there a better shared key? | IP address + host name rule in §6. Rows without a valid IP show "—" for EOS DB and EOS Hardware. |
+
+## 6. Inventory
+
+Added 2026-11-21 at the project owner's request. The inventory sheet (columns A–V: IP_Address, Hostname, Klasifikasi, System Environment, Application, Function, Criticality, Group, PIC, OperatingSystem, EOS_EOES_OS, Core, RAM (GB), Total Disk, Model, Vendor Hardware, OSVendor, IsVirtual, Lokasi_Server_, Lokasi_VM_, Database Type, Version) is shown with its exact headers.
+
+| Rule | Detail |
+|---|---|
+| **Views** (decided with the project owner) | **All**: every row, all 22 columns. **Server**: every row (each server runs an OS), with OperatingSystem and EOS_EOES_OS. **DB**: Function = `Database`, or Database Type filled. **Hardware**: IsVirtual = `Physic`. A physical database server appears in all of them. |
+| **EOS dates** | OS: the row's own EOS_EOES_OS. DB and Hardware: looked up from the EOS DB / EOS Hardware records (decided with the project owner), shown as "EOS DB · app" and "EOS Hardware · app". All uses the **nearest** of the three. No match = "—". |
+| **Matching an EOS record** | Same normalised IP address, and the same host name when both sides have one (a short name also matches its full name, e.g. `app01` and `app01.corp.example.local`). EOS DB prefers a record whose DB name contains the row's Database Type (then its Version), then the earliest EOS date; EOS Hardware takes the earliest EOS date. The detail page lists every EOS record of the server and marks the ones used. |
+| **EOS status** | Reached (before today), within 6 months, 6–12 months, 12–24 months, more than 24 months, no date. Computed on the day; never stored. |
+| **One row per** | IP_Address + Hostname + Database Type. A server with two databases has two rows. Rows need an IP_Address or a Hostname. |
+| **Import** | Columns are found by header (any order, common variants accepted). Every row is checked first: missing IP and Hostname (not imported), duplicates in the file (first kept), invalid dates (kept as text, not used), Excel errors, invalid IPs (kept, no EOS lookup), numbers written as `3.000` or `1,5` are read correctly. `(kosong karena bukan DB)` counts as empty. Options: add new and update existing / add new only; blank cells keep existing values unless chosen otherwise; optionally remove servers that are not in the file (the preview lists them). Saved in one transaction and recorded in the audit trail; every original cell is kept. |
+| **If the Database Type changes** | A row whose IP + Hostname match exactly one existing row (and appear once in the file) updates that row even when the Database Type changed. |
+| **Permissions** | Viewing uses records.view, editing records.edit, importing import.run, exporting reports.export. |

@@ -24,6 +24,8 @@ const ImportPage = page(() => import('@/pages/ImportPage'), 'ImportPage');
 const UsersPage = page(() => import('@/pages/UsersPage'), 'UsersPage');
 const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
 const AuditPage = page(() => import('@/pages/AuditPage'), 'AuditPage');
+const InventoryPage = lazy(async () => ({ default: (await import('@/pages/InventoryPage')).InventoryPage }));
+const InventoryDetailPage = page(() => import('@/pages/InventoryDetailPage'), 'InventoryDetailPage');
 
 function PageFallback() {
   return (
@@ -92,6 +94,11 @@ const router = createBrowserRouter([
           { path: 'monitoring/db', element: <Guard permission="records.view"><MonitoringPage key="DB" category="DB" /></Guard> },
           { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },
           { path: 'records/:id', element: <Guard permission="records.view"><RecordDetailPage /></Guard> },
+          { path: 'inventory', element: <Guard permission="records.view"><InventoryPage key="all" view="all" /></Guard> },
+          { path: 'inventory/server', element: <Guard permission="records.view"><InventoryPage key="server" view="server" /></Guard> },
+          { path: 'inventory/db', element: <Guard permission="records.view"><InventoryPage key="db" view="db" /></Guard> },
+          { path: 'inventory/hardware', element: <Guard permission="records.view"><InventoryPage key="hardware" view="hardware" /></Guard> },
+          { path: 'inventory/:id', element: <Guard permission="records.view"><InventoryDetailPage /></Guard> },
           { path: 'recommendations', element: <Guard permission="records.view"><RecommendationsPage /></Guard> },
           { path: 'follow-up', element: <Guard permission="records.view"><FollowUpPage /></Guard> },
           { path: 'reports', element: <Guard permission="reports.export"><ReportsPage /></Guard> },

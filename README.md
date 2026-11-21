@@ -8,7 +8,7 @@ Internal web application for the **Capacity Management** team to monitor, analys
 4. What is the risk if nothing is done?
 5. How far has mitigation progressed?
 
-> Scope: EOS **monitoring** only. There is no inventory module, inventory table or inventory menu — inventory is a separate, later project.
+> Scope: EOS monitoring, plus a server **inventory** (added 2026-11-21 at the project owner's request) that lists every server with its OS, database and hardware and when each reaches EOS.
 
 ## Features
 
@@ -16,6 +16,7 @@ Internal web application for the **Capacity Management** team to monitor, analys
 |---|---|
 | **Executive dashboard** | KPI figures with OS/DB/HW breakdowns; EOS by year, quarter, criticality, application, support group, mitigation and action status; year × category heatmap (cells open the matching records); next-12-months timeline; mitigation progress. Every number comes from the database and every chart follows the filters. |
 | **EOS OS / DB / Hardware** | Server-side search, multi-filter, sort and pagination; filters persist and are shareable via URL; filtered export to Excel/CSV. |
+| **Inventory** | All / Server / DB / Hardware views of the inventory sheet (columns IP_Address … Version, exact headers). Server = every host with its OS and EOS_EOES_OS; DB = Function "Database" or a Database Type; Hardware = IsVirtual "Physic". EOS DB and EOS Hardware dates are looked up from the EOS records by IP address (and host name). EOS-status tiles, filters, export, add/edit/delete with history, and an import with preview. |
 | **Record detail** | General info, specifications, EOS information and classification, recommended mitigation, action timeline, risk assessment, escalation, monitoring history, remarks and notes, related records, and every original Excel cell. |
 | **Recommendation engine** | Deterministic, explainable rules: phase windows per category, lead times, priority score with a written reason for every point. Thresholds are configurable by administrators; nothing assumes an upgrade by default. |
 | **Risk assessment** | Category-level general risks kept strictly apart from facts recorded for the asset. |
@@ -39,15 +40,15 @@ React 19 · TypeScript · Vite · Tailwind CSS 4 · shadcn/ui · Recharts · Luc
 ```
 ├── client/                 React app (Vite)
 │   └── src/
-│       ├── pages/          Dashboard, monitoring, record detail, recommendations, follow-up, import, reports, users, settings, audit
-│       ├── components/     ui/ (shadcn), common/, dashboard/, records/, import/, layout/
+│       ├── pages/          Dashboard, monitoring, record detail, inventory, recommendations, follow-up, import, reports, users, settings, audit
+│       ├── components/     ui/ (shadcn), common/, dashboard/, records/, inventory/, import/, layout/
 │       └── lib/            API client, auth, filters, formatting
 ├── server/                 Express API
 │   ├── prisma/             schema.prisma, migrations/ (SQL), seed.ts
 │   ├── src/
 │   │   ├── auth/           sessions, password hashing, permissions, middleware
-│   │   ├── domain/         field catalog, matching keys, value mappings, recommendation engine, record writer
-│   │   ├── modules/        records, actions, dashboard, imports, reports, exports, settings, users, audit
+│   │   ├── domain/         field catalog, sheet layouts, inventory columns, matching keys, value mappings, recommendation engine, record writer
+│   │   ├── modules/        records, inventory, actions, dashboard, imports, reports, exports, settings, users, audit
 │   │   └── lib/            dates, IP normalisation, audit, cache
 │   └── test/               unit + API integration tests
 ├── database/               create-database SQL, consolidated schema SQL, sample import files

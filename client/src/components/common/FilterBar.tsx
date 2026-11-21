@@ -19,17 +19,23 @@ interface Props {
   actions?: ReactNode;
   /** Restrict to these filter keys (e.g. the dashboard uses a smaller set). */
   only?: string[];
+  /** Another filter catalog (e.g. the inventory); defaults to the EOS record filters. */
+  defs?: FilterDef[];
+  primaryKeys?: string[];
+  /** Show the EOS date range in "All filters" (EOS records only). */
+  dateRange?: boolean;
+  noun?: { one: string; many: string };
 }
 
 function optionsFor(def: FilterDef, options: FilterOptions | undefined) {
   return def.staticOptions ?? options?.[def.key] ?? [];
 }
 
-export function FilterBar({ category, filters, options, optionsLoading, searchPlaceholder, total, actions, only }: Props) {
+export function FilterBar({ category, filters, options, optionsLoading, searchPlaceholder, total, actions, only, defs: customDefs, primaryKeys: customPrimary, dateRange = true, noun = { one: 'record', many: 'records' } }: Props) {
   const [search, setSearch] = useState(filters.q);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const defs = filtersFor(category).filter((d) => !only || only.includes(d.key));
-  const primaryKeys = PRIMARY_FILTERS[category ?? 'ALL'].filter((k) => defs.some((d) => d.key === k));
+  const defs = (customDefs ?? filtersFor(category)).filter((d) => !only || only.includes(d.key));
+  const primaryKeys = (customPrimary ?? PRIMARY_FILTERS[category ?? 'ALL']).filter((k) => defs.some((d) => d.key === k));
   const primary = primaryKeys.map((k) => defs.find((d) => d.key === k)!);
 
   // Debounced search so typing does not fire a request per keystroke. The input only
@@ -81,7 +87,7 @@ export function FilterBar({ category, filters, options, optionsLoading, searchPl
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={searchPlaceholder}
-            aria-label="Search records"
+            aria-label={`Search ${noun.many}`}
             className="h-8 bg-card pl-8"
           />
         </div>
@@ -107,7 +113,7 @@ export function FilterBar({ category, filters, options, optionsLoading, searchPl
       <div className="flex min-h-8 flex-wrap items-center gap-1.5 text-sm">
         {total !== undefined && (
           <span className="num mr-1 text-muted-foreground">
-            <span className="font-medium text-foreground">{total.toLocaleString('en-US')}</span> {total === 1 ? 'record' : 'records'}
+            <span className="font-medium text-foreground">{total.toLocaleString('en-US')}</span> {total === 1 ? noun.one : noun.many}
             {filters.activeCount > 0 ? ' match' : ''}
           </span>
         )}
@@ -135,7 +141,7 @@ export function FilterBar({ category, filters, options, optionsLoading, searchPl
             <SheetDescription>Filters combine with each other. Results update as you choose.</SheetDescription>
           </SheetHeader>
           <div className="flex-1 space-y-6 overflow-y-auto p-4 scrollbar-thin">
-            <section>
+            {dateRange && <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">EOS date range</h3>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -147,7 +153,7 @@ export function FilterBar({ category, filters, options, optionsLoading, searchPl
                   <Input id="eosTo" type="date" value={filters.eosTo} onChange={(e) => filters.setScalar('eosTo', e.target.value)} className="h-8" />
                 </div>
               </div>
-            </section>
+            </section>}
             {groups.map((g) => (
               <section key={g}>
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g}</h3>
@@ -174,7 +180,7 @@ export function FilterBar({ category, filters, options, optionsLoading, searchPl
               Clear all filters
             </Button>
             <Button onClick={() => setSheetOpen(false)}>
-              Show {total !== undefined ? total.toLocaleString('en-US') : ''} records
+              Show {total !== undefined ? total.toLocaleString('en-US') : ''} {noun.many}
             </Button>
           </SheetFooter>
         </SheetContent>

@@ -5,11 +5,11 @@
  * product lifecycle dates are public approximations.
  *
  * Usage:  npm run db:seed            (adds dummy records only when the table is empty)
- *         npm run db:seed -- --fresh (deletes all EOS records first, then reseeds)
+ *         npm run db:seed -- --fresh (deletes all EOS records and inventory rows first, then reseeds)
  *         npm run db:seed -- --fresh --scale=12000 (performance test volume)
  */
 import { randomUUID } from 'node:crypto';
-import { PrismaClient, type EosCategory } from '@prisma/client';
+import { PrismaClient, type EosCategory, type Prisma } from '@prisma/client';
 import '../src/config/env';
 import { hashPassword } from '../src/auth/password';
 import { PERMISSION_DESCRIPTIONS, ROLE_DEFINITIONS, type RoleCode } from '../src/auth/permissions';
@@ -18,7 +18,9 @@ import { FIELD_BY_KEY, sourceHeaderFor } from '../src/domain/fields';
 import { getValueMaps, invalidateValueMaps } from '../src/domain/mappings';
 import { recomputeRecommendations } from '../src/domain/recommendation/service';
 import { createRecord, WriterCache, type RecordInput } from '../src/domain/records/writer';
+import { inventoryKey } from '../src/domain/inventory';
 import { addDaysUtc, quarterOf, todayUtc, utcDate } from '../src/lib/dates';
+import { normalizeIpv4 } from '../src/lib/ip';
 
 const prisma = new PrismaClient();
 const FRESH = process.argv.includes('--fresh');
@@ -542,6 +544,99 @@ async function seedRecords() {
   }
 }
 
+// --- Inventory (fictional, derived from the dummy EOS records) ---------------------
+const OS_VENDOR = (os: string) =>
+  /^windows/i.test(os) ? 'Windows' : /^aix/i.test(os) ? 'AIX' : /^vmware/i.test(os) ? 'VMware' : /appliance/i.test(os) ? 'Appliance' : 'Linux';
+const INVENTORY_ENV: Record<string, string> = { Production: 'Production', 'Non Operational': 'To be Production', Development: 'Non Production', UAT: 'Non Production' };
+const shortName = (fqdn: string) => fqdn.split('.')[0];
+
+async function seedInventory() {
+  if (FRESH) {
+    const real = await prisma.inventoryItem.count({ where: { origin: { in: ['IMPORT', 'MANUAL'] } } });
+    if (real > 0 && !process.argv.includes('--force')) {
+      throw new Error(`${real} inventory rows were imported or entered by hand; --fresh would delete them. Use scripts/clear-data.ps1 (it backs up first) or add --force.`);
+    }
+    await prisma.inventoryItem.deleteMany();
+  }
+  if ((await prisma.inventoryItem.count()) > 0) {
+    console.log('Inventory rows already exist — skipping dummy inventory (use --fresh to reseed).');
+    return;
+  }
+  const r = mulberry32(20261121);
+  const ch = (p: number) => r() < p;
+  const pk = <T>(items: readonly T[]): T => items[Math.floor(r() * items.length)];
+  const records = await prisma.eosRecord.findMany({
+    where: { origin: 'SEED' },
+    include: { asset: true, application: true, osDetail: true, dbDetail: true },
+    orderBy: { id: 'asc' },
+  });
+  const dbByAsset = new Map<number, typeof records>();
+  for (const rec of records) if (rec.category === 'DB') dbByAsset.set(rec.assetId, [...(dbByAsset.get(rec.assetId) ?? []), rec]);
+  const osAssets = new Set(records.filter((x) => x.category === 'OS').map((x) => x.assetId));
+  const linuxOrWindows = OS_CATALOG.filter(([os]) => /^(windows|red hat|oracle linux|suse|ubuntu)/i.test(os));
+  const specs = () => ({ core: pk([2, 4, 8, 16, 32]), ramGb: pk([8, 16, 32, 64, 128]), totalDisk: pk([100, 250, 500, 1000, 2000, 3000]) });
+  type Row = Prisma.InventoryItemCreateManyInput;
+  const rows: Row[] = [];
+  const push = (v: Omit<Row, 'identityKey' | 'origin'>) => {
+    const ipAddressNormalized = normalizeIpv4(v.ipAddress ?? null).normalized;
+    rows.push({ ...v, ipAddressNormalized, identityKey: inventoryKey({ ...v, ipAddressNormalized }) ?? '', origin: 'SEED' });
+  };
+  const hostOf = (name: string | null) => (name ? (ch(0.5) ? shortName(name) : name) : null);
+
+  for (const rec of records) {
+    if (rec.category === 'OS') {
+      const os = rec.osDetail?.osNormalized ?? 'Red Hat Enterprise Linux 8.10';
+      const physical = rec.environment === 'Physic';
+      const dbs = dbByAsset.get(rec.assetId) ?? [];
+      const role = /db\d/.test(rec.asset.assetName ?? '') || dbs.length ? 'Database' : /web\d/.test(rec.asset.assetName ?? '') ? 'Web' : 'Application';
+      const base = {
+        ipAddress: rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName),
+        klasifikasi: rec.supportGroup === 'INFRA' ? 'Infrastructure' : 'Application',
+        systemEnvironment: INVENTORY_ENV[rec.systemEnvironment ?? ''] ?? 'Production',
+        application: rec.application?.name ?? null, serverFunction: role, criticality: rec.criticality,
+        groupName: rec.supportGroup, pic: rec.pic, operatingSystem: os, eosOsDate: rec.eosDate, eosOsDateRaw: rec.eosDate?.toISOString().slice(0, 10) ?? null,
+        ...specs(), hardwareModel: rec.hardwareModel, vendorHardware: rec.hardwareVendor, osVendor: OS_VENDOR(os),
+        isVirtual: physical ? 'Physic' : 'Virtual', lokasiServer: rec.serverLocation, lokasiVm: physical ? 'Physic' : rec.networkType,
+      };
+      if (dbs.length) for (const db of dbs) push({ ...base, databaseType: db.dbDetail?.dbTechnology ?? null, databaseVersion: db.dbDetail?.dbVersion ?? null });
+      else push({ ...base, databaseType: role === 'Database' ? pk(['Oracle', 'Microsoft SQL', 'PostgreSQL']) : null, databaseVersion: null });
+    } else if (rec.category === 'DB' && !osAssets.has(rec.assetId)) {
+      // A database server that has no EOS OS record: the inventory still lists it.
+      const [os, eosIso] = pk(linuxOrWindows);
+      push({
+        ipAddress: rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName), klasifikasi: 'Application', systemEnvironment: 'Production',
+        application: rec.application?.name ?? null, serverFunction: 'Database', criticality: rec.criticality, groupName: rec.supportGroup, pic: rec.pic,
+        operatingSystem: os, eosOsDate: d(eosIso), eosOsDateRaw: eosIso, ...specs(), hardwareModel: pk(['RHEL', 'VMware Virtual Platform']),
+        vendorHardware: pk(['oVirt', 'VMware, Inc.']), osVendor: OS_VENDOR(os), isVirtual: 'Virtual', lokasiServer: rec.serverLocation,
+        lokasiVm: pk(['VPC-OLVM', 'Konven-OLVM', 'VPC']), databaseType: rec.dbDetail?.dbTechnology ?? null, databaseVersion: rec.dbDetail?.dbVersion ?? null,
+      });
+    } else if (rec.category === 'HW' && rec.asset.ipAddress) {
+      // Physical servers from the EOS Hardware sheet.
+      const [os, eosIso] = rec.hardwareVendor === 'IBM' ? (pk(OS_CATALOG.filter(([o]) => o.startsWith('AIX'))) as [string, string, number]) : pk(linuxOrWindows);
+      push({
+        ipAddress: rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName), klasifikasi: 'Infrastructure', systemEnvironment: pk(['Production', 'Production', 'Non Production']),
+        application: rec.application?.name ?? null, serverFunction: 'Application', criticality: rec.criticality, groupName: rec.supportGroup, pic: rec.pic,
+        operatingSystem: os, eosOsDate: d(eosIso), eosOsDateRaw: eosIso, ...specs(), hardwareModel: rec.hardwareModel, vendorHardware: rec.hardwareVendor,
+        osVendor: OS_VENDOR(os), isVirtual: 'Physic', lokasiServer: rec.serverLocation, lokasiVm: 'Physic', databaseType: null, databaseVersion: null,
+      });
+    }
+  }
+  // A few servers that have no EOS record at all (their EOS DB / Hardware show "—").
+  for (let i = 1; i <= 15; i++) {
+    const [os, eosIso] = pk(linuxOrWindows);
+    const app = pk(APPS);
+    push({
+      ipAddress: `10.140.${100 + i}.${150 + i}`, hostname: `n${app.code}web${String(i).padStart(2, '0')}`, klasifikasi: 'Application', systemEnvironment: 'Non Production',
+      application: app.name, serverFunction: 'Web', criticality: 'Non Critical', groupName: app.group, pic: pk(app.pics), operatingSystem: os,
+      eosOsDate: ch(0.85) ? d(eosIso) : null, eosOsDateRaw: eosIso, ...specs(), hardwareModel: 'RHEL', vendorHardware: 'oVirt', osVendor: OS_VENDOR(os),
+      isVirtual: 'Virtual', lokasiServer: pk(['DC North', 'DC South']), lokasiVm: 'VPC-OLVM', databaseType: null, databaseVersion: null,
+    });
+  }
+  const unique = [...new Map(rows.map((x) => [x.identityKey, x])).values()];
+  for (let i = 0; i < unique.length; i += 500) await prisma.inventoryItem.createMany({ data: unique.slice(i, i + 500) });
+  console.log(`Created ${unique.length} dummy inventory rows.`);
+}
+
 async function main() {
   await seedAccessControl();
   await seedConfiguration();
@@ -550,6 +645,7 @@ async function main() {
     return;
   }
   await seedRecords();
+  await seedInventory();
   const n = await recomputeRecommendations(undefined, prisma);
   await prisma.auditLog.create({ data: { username: 'system', action: 'SEED', entityType: 'database', summary: `Development seed executed (${n} recommendations computed)` } });
   console.log(`Recommendations computed for ${n} records.`);

@@ -1,0 +1,297 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { FileUp, Plus, Server } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
+import { ExportButton } from '@/components/common/ExportButton';
+import { FilterBar } from '@/components/common/FilterBar';
+import { EmptyState, PageHeader } from '@/components/common/states';
+import { EosDate } from '@/components/inventory/EosDate';
+import { InventoryFormDialog } from '@/components/inventory/InventoryFormDialog';
+import { InventoryImportDialog } from '@/components/inventory/InventoryImportDialog';
+import { Button } from '@/components/ui/button';
+import { api, toQuery } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { useUrlFilters } from '@/lib/filters';
+import { formatNumber } from '@/lib/format';
+import {
+  DEFAULT_SORT,
+  EOS_STATUS_DOT,
+  EOS_STATUS_LABEL,
+  EOS_STATUS_ORDER,
+  eosValue,
+  INVENTORY_FILTER_KEYS,
+  INVENTORY_FILTERS,
+  INVENTORY_PRIMARY,
+  rowLabel,
+  VIEW_DESCRIPTION,
+  VIEW_EOS,
+  VIEW_NAV,
+  VIEW_PATH,
+  VIEW_TITLE,
+  type EosColumn,
+  type InventoryColumnDef,
+  type InventoryList,
+  type InventoryRow,
+  type InventorySummary,
+  type InventoryView,
+} from '@/lib/inventory';
+import type { FilterOptions } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+const VIEWS: InventoryView[] = ['all', 'server', 'db', 'hardware'];
+
+function AppHeader({ label }: { label: string }) {
+  return (
+    <span title="Looked up from the EOS records by IP address (and host name when both are known); not an inventory sheet column">
+      {label} <span className="font-normal text-muted-foreground/70">· app</span>
+    </span>
+  );
+}
+
+function cellFor(c: InventoryColumnDef, r: InventoryRow) {
+  if (c.type === 'eos') {
+    const column = c.id as EosColumn;
+    if (column === 'eosDb') return <EosDate date={r.eosDb?.date ?? null} status={r.status.eosDb} source={r.eosDb ? `${r.eosDb.label ?? 'EOS DB record'} (record #${r.eosDb.recordId})` : null} />;
+    if (column === 'eosHw') return <EosDate date={r.eosHw?.date ?? null} status={r.status.eosHw} source={r.eosHw ? `${r.eosHw.label ?? 'EOS Hardware record'} (record #${r.eosHw.recordId})` : null} />;
+    if (column === 'eosNearest') return <EosDate date={r.eosNearest} status={r.status.eosNearest} />;
+    return <EosDate date={r.eosOsDate} status={r.status.eosOsDate} raw={r.eosOsDateRaw} />;
+  }
+  const v = r[c.id as keyof InventoryRow] as string | number | null;
+  if (v === null || v === undefined || v === '') return null;
+  if (c.type === 'int' || c.type === 'number') return <span className="num">{formatNumber(v as number)}</span>;
+  return (
+    <div title={String(v)} className={cn('max-w-[240px] truncate', c.type === 'ip' && 'font-mono text-[13px] leading-5')}>
+      {String(v)}
+    </div>
+  );
+}
+
+function tableColumns(layout: InventoryColumnDef[], from: string): Column<InventoryRow>[] {
+  return layout.map((c, i) => {
+    const first = i === 0;
+    const numeric = c.type === 'int' || c.type === 'number';
+    return {
+      key: c.id,
+      header: c.app ? <AppHeader label={c.header} /> : c.header,
+      sortKey: c.sortKey,
+      sticky: first,
+      headClassName: cn('align-bottom pb-2', numeric && 'text-right', c.app && layout[i - 1] && !layout[i - 1].app && 'border-l'),
+      className: cn(numeric && 'text-right', c.app && layout[i - 1] && !layout[i - 1].app && 'border-l'),
+      skeleton: c.type === 'eos' ? 'w-24' : 'w-20',
+      cell: (r) => {
+        if (!first) return cellFor(c, r);
+        const text = (r[c.id as keyof InventoryRow] as string | null) ?? rowLabel(r);
+        return (
+          <Link
+            to={`/inventory/${r.id}`}
+            state={{ from }}
+            onClick={(e) => e.stopPropagation()}
+            title={text}
+            className={cn(
+              'block max-w-[200px] truncate rounded-sm font-medium text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50',
+              c.type === 'ip' && r[c.id as keyof InventoryRow] && 'font-mono text-[13px] leading-5',
+            )}
+          >
+            {text}
+          </Link>
+        );
+      },
+    };
+  });
+}
+
+const PLACEHOLDER: Column<InventoryRow>[] = Array.from({ length: 8 }, (_, i) => ({ key: `ph${i}`, header: '', cell: () => null, skeleton: 'w-24' }));
+
+/** How many rows are in each EOS status; a tile filters the table to that status. */
+function EosSummary({ view, summary, selected, onToggle }: { view: InventoryView; summary: InventorySummary | undefined; selected: string[]; onToggle: (s: string) => void }) {
+  return (
+    <section aria-label="EOS status" className="mb-4">
+      <h2 className="mb-2 text-xs font-medium text-muted-foreground">
+        By {VIEW_EOS[view].label}
+        {summary && <span className="num"> · {summary.total.toLocaleString('en-US')} servers</span>}
+      </h2>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {EOS_STATUS_ORDER.map((s) => {
+          const active = selected.includes(s);
+          return (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onToggle(s)}
+              className={cn(
+                'rounded-lg border bg-card px-3 py-2.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50',
+                active && 'border-primary ring-1 ring-primary',
+              )}
+            >
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span aria-hidden className={cn('size-2 rounded-full', EOS_STATUS_DOT[s])} />
+                {EOS_STATUS_LABEL[s]}
+              </div>
+              <div className="num mt-1 text-xl font-semibold leading-none text-foreground">{summary ? summary[s].toLocaleString('en-US') : '–'}</div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function MobileCard({ row, view }: { row: InventoryRow; view: InventoryView }) {
+  const column = VIEW_EOS[view].column;
+  const subject = view === 'db' ? [row.databaseType, row.databaseVersion].filter(Boolean).join(' ') : view === 'hardware' ? [row.vendorHardware, row.hardwareModel].filter(Boolean).join(' ') : row.operatingSystem;
+  return (
+    <div className="space-y-1">
+      <div className="truncate font-medium">{rowLabel(row)}</div>
+      <div className="truncate text-xs text-muted-foreground">
+        {[row.hostname ? row.ipAddress : null, subject, row.application].filter(Boolean).join(' · ') || '—'}
+      </div>
+      <div className="text-xs">
+        <EosDate date={eosValue(row, column)} status={row.status[column]} raw={column === 'eosOsDate' ? row.eosOsDateRaw : undefined} />
+      </div>
+    </div>
+  );
+}
+
+export function InventoryPage({ view }: { view: InventoryView }) {
+  const { can } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = `${location.pathname}${location.search}`;
+  const filters = useUrlFilters(`inventory:${view}`, { sort: DEFAULT_SORT[view] }, INVENTORY_FILTER_KEYS);
+  const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
+
+  const params = { ...filters.apiParams, view, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
+  const list = useQuery({
+    queryKey: ['inventory', params],
+    queryFn: () => api.get<InventoryList>(`/inventory${toQuery(params)}`),
+    placeholderData: keepPreviousData,
+  });
+  const layout = useQuery({
+    queryKey: ['inventory-layout', view],
+    queryFn: () => api.get<{ columns: InventoryColumnDef[] }>(`/inventory/layout${toQuery({ view })}`),
+    staleTime: Infinity,
+  });
+  const options = useQuery({
+    queryKey: ['inventory-filter-options', view],
+    queryFn: () => api.get<FilterOptions>(`/inventory/filter-options${toQuery({ view })}`),
+    staleTime: 60_000,
+  });
+  const columns = useMemo(() => (layout.data ? tableColumns(layout.data.columns, from) : PLACEHOLDER), [layout.data, from]);
+  const selectedStatus = filters.multi.eosStatus ?? [];
+  const toggleStatus = (s: string) => filters.setMulti('eosStatus', selectedStatus.includes(s) ? selectedStatus.filter((x) => x !== s) : [...selectedStatus, s]);
+
+  const empty =
+    filters.activeCount === 0 ? (
+      <EmptyState
+        icon={Server}
+        title={view === 'all' ? 'No inventory yet' : `No ${VIEW_TITLE[view].toLowerCase()} servers in the inventory`}
+        description={
+          view === 'all'
+            ? can('import.run')
+              ? 'Import the inventory sheet (IP_Address … Version). Every row is checked before anything is saved.'
+              : 'The Capacity Management team has not imported the inventory yet.'
+            : view === 'db'
+              ? 'A server appears here when its Function is "Database" or its Database Type is filled.'
+              : view === 'hardware'
+                ? 'A server appears here when IsVirtual is "Physic".'
+                : undefined
+        }
+        action={
+          view === 'all' && can('import.run') ? (
+            <Button onClick={() => setImporting(true)}>
+              <FileUp />
+              Import inventory
+            </Button>
+          ) : undefined
+        }
+      />
+    ) : undefined;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Inventory"
+        title={VIEW_TITLE[view]}
+        description={VIEW_DESCRIPTION[view]}
+        actions={
+          <>
+            {can('import.run') && (
+              <Button size="sm" variant="outline" onClick={() => setImporting(true)}>
+                <FileUp />
+                Import
+              </Button>
+            )}
+            {can('records.edit') && (
+              <Button size="sm" onClick={() => setCreating(true)}>
+                <Plus />
+                Add server
+              </Button>
+            )}
+          </>
+        }
+      />
+      <nav aria-label="Inventory views" className="-mt-1 mb-4 flex gap-1 overflow-x-auto border-b scrollbar-thin">
+        {VIEWS.map((v) => (
+          <NavLink
+            key={v}
+            to={VIEW_PATH[v]}
+            end
+            className={({ isActive }) =>
+              cn(
+                '-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                isActive ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+              )
+            }
+          >
+            {VIEW_NAV[v]}
+          </NavLink>
+        ))}
+      </nav>
+      <EosSummary view={view} summary={list.data?.summary} selected={selectedStatus} onToggle={toggleStatus} />
+      <div className="rounded-lg border bg-card">
+        <div className="border-b p-3">
+          <FilterBar
+            category={null}
+            defs={INVENTORY_FILTERS}
+            primaryKeys={INVENTORY_PRIMARY[view]}
+            dateRange={false}
+            noun={{ one: 'server', many: 'servers' }}
+            filters={filters}
+            options={options.data}
+            optionsLoading={options.isLoading}
+            searchPlaceholder="Search hostname, IP, application, OS…"
+            total={list.data?.total}
+            actions={can('reports.export') && <ExportButton path="/inventory/export" params={{ ...filters.apiParams, view, ...(filters.sort ? { sort: filters.sort } : {}), ...(filters.dir ? { dir: filters.dir } : {}) }} label={`Inventory-${VIEW_NAV[view]}`} />}
+          />
+        </div>
+        <DataTable
+          columns={columns}
+          rows={list.data?.items}
+          rowKey={(r) => r.id}
+          loading={list.isLoading || layout.isLoading}
+          fetching={list.isFetching}
+          error={list.error ?? layout.error}
+          onRetry={() => {
+            void list.refetch();
+            void layout.refetch();
+          }}
+          sort={filters.sort ?? DEFAULT_SORT[view]}
+          dir={filters.dir ?? (filters.sort === 'updatedAt' ? 'desc' : 'asc')}
+          onSort={filters.toggleSort}
+          onRowClick={(r) => navigate(`/inventory/${r.id}`, { state: { from } })}
+          mobileCard={(r) => <MobileCard row={r} view={view} />}
+          empty={empty}
+          minWidth={Math.max(1040, columns.length * 120)}
+        />
+        {list.data && list.data.total > 0 && (
+          <Pagination page={filters.page} pageSize={filters.pageSize} total={list.data.total} onPage={filters.setPage} onPageSize={filters.setPageSize} noun="servers" />
+        )}
+      </div>
+      {creating && <InventoryFormDialog open onOpenChange={setCreating} onSaved={(id) => navigate(`/inventory/${id}`, { state: { from } })} />}
+      {importing && <InventoryImportDialog open onOpenChange={setImporting} />}
+    </>
+  );
+}

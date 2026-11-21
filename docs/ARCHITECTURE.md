@@ -35,6 +35,10 @@ All endpoints are under `/api`, require a session (except `auth/login` and `heal
 | `GET /records/fields` | records.view | Field catalog for a category |
 | `GET /records/:id` | records.view | Full detail with live recommendation and risk |
 | `POST /records`, `PATCH /records/:id`, `POST /records/:id/notes` | records.edit | Create / edit / annotate |
+| `GET /inventory` (`view=all\|server\|db\|hardware`, filters, paging, sort), `GET /inventory/layout`, `GET /inventory/filter-options`, `GET /inventory/:id`, `GET /inventory/template` | records.view | Inventory views with EOS-status summary, columns, filter values, detail with linked EOS records and history |
+| `POST /inventory`, `PATCH /inventory/:id`, `DELETE /inventory/:id` | records.edit | Add / edit / delete a server (audited) |
+| `POST /inventory/import/preview` (multipart), `POST /inventory/import/commit` | import.run | Inventory import: check every row, then save in one transaction |
+| `GET /inventory/export` | reports.export | Export of the current inventory view (xlsx/csv) |
 | `GET /actions`, `GET /actions/summary`, `GET /actions/:id/history` | records.view | Follow-up lists, tab counts, history |
 | `POST /actions`, `PATCH /actions/:id` | actions.edit | Create / update follow-up |
 | `GET /dashboard`, `GET /dashboard/timeline` | dashboard.view | Aggregates (same filters as records) |
