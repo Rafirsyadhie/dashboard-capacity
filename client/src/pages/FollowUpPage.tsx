@@ -5,7 +5,7 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { CategoryTag, MitigationLabel, PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
 import { FilterBar } from '@/components/common/FilterBar';
-import { EmptyState, PageHeader } from '@/components/common/states';
+import { EmptyState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Term } from '@/components/common/Term';
 import { ActionDialog } from '@/components/records/ActionDialog';
 import { Button } from '@/components/ui/button';
@@ -278,7 +278,13 @@ export function FollowUpPage() {
           sort={filters.sort ?? 'targetDate'}
           dir={filters.dir ?? 'asc'}
           onSort={filters.toggleSort}
-          empty={<EmptyState icon={ClipboardCheck} title="No follow-ups in this view" description="Nothing matches this view and the current filters." />}
+          empty={
+            summary.data?.total === 0 && filters.activeCount === 0 ? (
+              <NoDataYet what="follow-ups" />
+            ) : (
+              <EmptyState icon={ClipboardCheck} title="No follow-ups in this view" description="Nothing matches this view and the current filters." />
+            )
+          }
           mobileCard={(i) => (
             <div className="space-y-1.5">
               <div className="flex items-start justify-between gap-2">

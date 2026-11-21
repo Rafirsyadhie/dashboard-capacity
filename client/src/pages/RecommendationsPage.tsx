@@ -6,7 +6,7 @@ import { CategoryTag, PhaseLabel, PriorityBadge, StatusBadge } from '@/component
 import { Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
-import { EmptyState, ErrorState, PageHeader } from '@/components/common/states';
+import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -238,7 +238,7 @@ export function RecommendationsPage() {
   const rules = useQuery({ queryKey: ['rules'], queryFn: () => api.get<RulesData>('/settings/recommendation'), staleTime: 60_000 });
   const counts = useQuery({
     queryKey: ['recommendation-counts', { ...filters.apiParams, category: categories }],
-    queryFn: () => api.get<{ byPriority: { key: Priority; total: number }[] }>(`/dashboard${toQuery({ ...filters.apiParams, category: categories })}`),
+    queryFn: () => api.get<{ byPriority: { key: Priority; total: number }[]; kpis: { total: { total: number } } }>(`/dashboard${toQuery({ ...filters.apiParams, category: categories })}`),
     placeholderData: keepPreviousData,
   });
   const from = `${location.pathname}${location.search}`;
@@ -351,7 +351,11 @@ export function RecommendationsPage() {
           </ul>
         )}
         {list.data && list.data.items.length === 0 && (
+          counts.data?.kpis.total.total === 0 && filters.activeCount === 0 && categories.length === 0 ? (
+            <NoDataYet what="recommendations" />
+          ) : (
           <EmptyState icon={Lightbulb} title="No recommendations match" description={includeCompleted ? 'Adjust the filters to see more records.' : 'No open records match these filters. Turn on “Include completed” or clear filters.'} />
+          )
         )}
         {list.data && list.data.items.length > 0 && (
           <ul className={cn('transition-opacity', list.isFetching && 'opacity-70')}>

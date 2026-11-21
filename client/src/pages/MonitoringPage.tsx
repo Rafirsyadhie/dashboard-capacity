@@ -6,7 +6,7 @@ import { CategoryTag, MitigationLabel, PriorityBadge, StatusBadge } from '@/comp
 import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
-import { PageHeader } from '@/components/common/states';
+import { NoDataYet, PageHeader } from '@/components/common/states';
 import { RecordFormDialog } from '@/components/records/RecordFormDialog';
 import { Button } from '@/components/ui/button';
 import { api, toQuery } from '@/lib/api';
@@ -234,6 +234,7 @@ export function MonitoringPage({ category }: { category: Category }) {
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/records/${r.id}`, { state: { from } })}
           mobileCard={(r) => <MobileCard row={r} />}
+          empty={filters.activeCount === 0 ? <NoDataYet what={`${CATEGORY_PAGE[category]} records`} /> : undefined}
           minWidth={1040}
         />
         {list.data && list.data.total > 0 && (

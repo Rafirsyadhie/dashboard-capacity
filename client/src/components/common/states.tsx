@@ -1,7 +1,9 @@
-import { AlertTriangle, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, FileUp, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 export function PageHeader({ title, description, actions, eyebrow }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
@@ -25,6 +27,31 @@ export function EmptyState({ icon: Icon, title, description, action, className }
       {description && <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
+  );
+}
+
+/** Shown when there are no EOS records at all yet (e.g. right after the demo data was cleared). */
+export function NoDataYet({ what = 'EOS records', className }: { what?: string; className?: string }) {
+  const { can } = useAuth();
+  const canImport = can('import.run');
+  return (
+    <EmptyState
+      icon={FileUp}
+      title={`No ${what} yet`}
+      description={
+        canImport
+          ? 'Import the EOS workbook sheets (OS, DB and Hardware) to start monitoring. Every row is checked before anything is saved.'
+          : 'The Capacity Management team has not imported the EOS data yet.'
+      }
+      action={
+        canImport ? (
+          <Button asChild>
+            <Link to="/import">Go to Data Import</Link>
+          </Button>
+        ) : undefined
+      }
+      className={className}
+    />
   );
 }
 

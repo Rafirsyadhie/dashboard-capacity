@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, SearchX } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CategoryTag, PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
-import { ErrorState, PageHeader } from '@/components/common/states';
+import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
+import { Button } from '@/components/ui/button';
 import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, SegmentedBar, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, toQuery } from '@/lib/api';
@@ -92,6 +93,8 @@ export function DashboardPage() {
     );
 
   const d = dash.data;
+  const noData = !!d && d.kpis.total.total === 0;
+  const unfiltered = filters.activeCount === 0 && !category;
   const years = useMemo(() => (d ? d.byYear.map((y) => y.year) : []), [d]);
   const yearRows: CatRow[] = d ? d.byYear.map((y) => ({ key: String(y.year), label: String(y.year), OS: y.OS, DB: y.DB, HW: y.HW, total: y.total })) : [];
   const thisYear = d ? d.asOf.slice(0, 4) : '';
@@ -104,6 +107,7 @@ export function DashboardPage() {
         description={d ? `End of Support exposure across operating systems, databases and hardware. Figures as of ${formatDate(d.asOf)}.` : 'End of Support exposure across operating systems, databases and hardware.'}
       />
 
+      {!(noData && unfiltered) && (
       <div className="mb-5 flex flex-wrap items-start gap-3">
         <div className="flex h-8 max-w-full rounded-md border bg-card p-0.5" role="group" aria-label="Infrastructure category">
           {[null, ...CATEGORIES].map((c) => (
@@ -123,6 +127,7 @@ export function DashboardPage() {
           <FilterBar category={category} filters={filters} options={options.data} optionsLoading={options.isLoading} searchPlaceholder="Search name, IP, application" only={DASHBOARD_FILTERS} />
         </div>
       </div>
+      )}
 
       {dash.error && !d && <ErrorState error={dash.error} onRetry={() => dash.refetch()} />}
       {!d && !dash.error && (
@@ -140,7 +145,26 @@ export function DashboardPage() {
         </div>
       )}
 
-      {d && (
+      {noData && (
+        <div className="rounded-lg border bg-card">
+          {unfiltered ? (
+            <NoDataYet className="py-20" />
+          ) : (
+            <EmptyState
+              icon={SearchX}
+              title="No records match these filters"
+              description={category ? `There are no ${CAT_NAME[category].toLowerCase()} records with these filters.` : 'Adjust or clear the filters to see the overview.'}
+              action={
+                <Button variant="outline" onClick={() => setSp(new URLSearchParams(), { replace: true })}>
+                  Show all records
+                </Button>
+              }
+            />
+          )}
+        </div>
+      )}
+
+      {d && !noData && (
         <div className={cn('space-y-4 transition-opacity', dash.isFetching && 'opacity-70')}>
           {/* Headline figures */}
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1fr_1fr] xl:grid-rows-2" aria-label="Key figures">
