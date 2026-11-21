@@ -1,0 +1,292 @@
+import { Prisma, type EosCategory } from '@prisma/client';
+import { z } from 'zod';
+import { todayUtc, toIsoDate } from '../../lib/dates';
+
+/**
+ * Shared server-side filtering for monitoring tables, dashboard aggregates,
+ * recommendations, reports and exports. Every filter value is passed as a bound
+ * parameter (Prisma.sql), never concatenated into SQL.
+ */
+
+export const EMPTY_TOKEN = '__EMPTY__';
+
+const list = z
+  .union([z.string(), z.array(z.string())])
+  .optional()
+  .transform((v) => (v === undefined ? [] : (Array.isArray(v) ? v : [v]).map((s) => s.trim()).filter((s) => s.length > 0 && s.length <= 200)));
+
+const intList = list.transform((v) => v.map(Number).filter((n) => Number.isInteger(n)));
+const enumList = <T extends string>(values: readonly T[]) => list.transform((v) => v.filter((x): x is T => (values as readonly string[]).includes(x)));
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .optional()
+  .transform((v) => (v ? new Date(`${v}T00:00:00.000Z`) : undefined));
+const text = z.string().trim().max(200).optional();
+
+export const CATEGORIES = ['OS', 'DB', 'HW'] as const;
+export const DISPLAY_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'COMPLETED', 'OVERDUE', 'REQUIRES_ATTENTION'] as const;
+export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
+export const PHASES = ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE'] as const;
+export const MITIGATIONS = ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'] as const;
+
+export const filterSchema = z.object({
+  category: enumList(CATEGORIES),
+  q: text,
+  assetName: text,
+  ipAddress: text,
+  serialNumber: text,
+  dbName: text,
+  application: intList,
+  criticality: list,
+  supportGroup: list,
+  pic: list,
+  serverLocation: list,
+  environment: list,
+  systemEnvironment: list,
+  networkType: list,
+  eosYear: intList,
+  eosQuarter: intList,
+  eosFrom: isoDate,
+  eosTo: isoDate,
+  kategoriNotaTahun: list,
+  eosNearStatus: list,
+  mitigationType: enumList(MITIGATIONS),
+  actionStatus: enumList(DISPLAY_STATUSES),
+  escalationTrigger: list,
+  priority: enumList(PRIORITIES),
+  phase: enumList(PHASES),
+  osName: list,
+  osVersion: list,
+  osNormalized: list,
+  eosAction: list,
+  dbTechnology: list,
+  dbVersion: list,
+  hardwareVendor: list,
+  hardwareModel: list,
+  /** "true" = only records whose follow-up is not completed. */
+  open: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+});
+
+export type RecordFilters = z.infer<typeof filterSchema>;
+
+export const FROM_SQL = Prisma.sql`
+  FROM eos_records r
+  JOIN infrastructure_assets a ON a.id = r.asset_id
+  LEFT JOIN applications app ON app.id = r.application_id
+  LEFT JOIN os_details od ON od.eos_record_id = r.id
+  LEFT JOIN database_details dd ON dd.eos_record_id = r.id
+  LEFT JOIN eos_actions pa ON pa.eos_record_id = r.id AND pa.is_primary = 1
+  LEFT JOIN eos_recommendations rec ON rec.eos_record_id = r.id`;
+
+/**
+ * Follow-up display status. Overdue and "requires attention" are derived here at
+ * query time and never written back, so a passed target date cannot change a
+ * stored status (and nothing is ever auto-completed).
+ */
+export function displayStatusSql(today: Date, alias: 'pa' | 'act' = 'pa') {
+  const t = Prisma.raw(alias);
+  return Prisma.sql`(CASE
+    WHEN ${t}.status = 'COMPLETED' THEN 'COMPLETED'
+    WHEN ${t}.target_date IS NOT NULL AND ${t}.target_date < ${today} THEN 'OVERDUE'
+    WHEN ${t}.id IS NULL OR ${t}.status = 'UNMAPPED' OR ${t}.mitigation_type = 'UNDECIDED' OR ${t}.target_date IS NULL
+      OR LOWER(r.no_clarity_flag) IN ('ya', 'yes', 'y', 'true') THEN 'REQUIRES_ATTENTION'
+    ELSE ${t}.status END)`;
+}
+
+const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+function inList(column: Prisma.Sql, values: (string | number)[]): Prisma.Sql | null {
+  if (values.length === 0) return null;
+  const real = values.filter((v) => v !== EMPTY_TOKEN);
+  const parts: Prisma.Sql[] = [];
+  if (real.length) parts.push(Prisma.sql`${column} IN (${Prisma.join(real)})`);
+  if (real.length !== values.length) parts.push(Prisma.sql`(${column} IS NULL OR ${column} = '')`);
+  return parts.length === 1 ? parts[0] : Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
+}
+
+export function buildWhere(f: RecordFilters, today = todayUtc()): Prisma.Sql {
+  const c: (Prisma.Sql | null)[] = [];
+  c.push(inList(Prisma.sql`r.category`, f.category));
+  if (f.q) {
+    const like = escapeLike(f.q);
+    c.push(Prisma.sql`(a.asset_name LIKE ${like} OR a.ip_address LIKE ${like} OR a.ip_address_normalized LIKE ${like}
+      OR r.serial_number LIKE ${like} OR dd.db_name LIKE ${like} OR app.name LIKE ${like} OR od.os_normalized LIKE ${like}
+      OR r.pic LIKE ${like} OR r.hardware_model LIKE ${like})`);
+  }
+  if (f.assetName) c.push(Prisma.sql`a.asset_name LIKE ${escapeLike(f.assetName)}`);
+  if (f.ipAddress) {
+    const like = escapeLike(f.ipAddress);
+    c.push(Prisma.sql`(a.ip_address LIKE ${like} OR a.ip_address_normalized LIKE ${like})`);
+  }
+  if (f.serialNumber) c.push(Prisma.sql`r.serial_number LIKE ${escapeLike(f.serialNumber)}`);
+  if (f.dbName) c.push(Prisma.sql`dd.db_name LIKE ${escapeLike(f.dbName)}`);
+
+  c.push(inList(Prisma.sql`r.application_id`, f.application));
+  c.push(inList(Prisma.sql`r.criticality`, f.criticality));
+  c.push(inList(Prisma.sql`r.support_group`, f.supportGroup));
+  c.push(inList(Prisma.sql`r.pic`, f.pic));
+  c.push(inList(Prisma.sql`r.server_location`, f.serverLocation));
+  c.push(inList(Prisma.sql`r.environment`, f.environment));
+  c.push(inList(Prisma.sql`r.system_environment`, f.systemEnvironment));
+  c.push(inList(Prisma.sql`r.network_type`, f.networkType));
+  c.push(inList(Prisma.sql`r.eos_year`, f.eosYear));
+  c.push(inList(Prisma.sql`r.eos_quarter`, f.eosQuarter));
+  if (f.eosFrom) c.push(Prisma.sql`r.eos_date >= ${f.eosFrom}`);
+  if (f.eosTo) c.push(Prisma.sql`r.eos_date <= ${f.eosTo}`);
+  c.push(inList(Prisma.sql`r.kategori_nota_tahun`, f.kategoriNotaTahun));
+  c.push(inList(Prisma.sql`r.eos_near_status`, f.eosNearStatus));
+  c.push(inList(Prisma.sql`pa.mitigation_type`, f.mitigationType));
+  if (f.actionStatus.length) c.push(Prisma.sql`${displayStatusSql(today)} IN (${Prisma.join(f.actionStatus)})`);
+  c.push(inList(Prisma.sql`pa.escalation_trigger`, f.escalationTrigger));
+  c.push(inList(Prisma.sql`rec.priority`, f.priority));
+  c.push(inList(Prisma.sql`rec.phase`, f.phase));
+  c.push(inList(Prisma.sql`od.os_name`, f.osName));
+  c.push(inList(Prisma.sql`od.os_version`, f.osVersion));
+  c.push(inList(Prisma.sql`od.os_normalized`, f.osNormalized));
+  c.push(inList(Prisma.sql`od.eos_action`, f.eosAction));
+  c.push(inList(Prisma.sql`dd.db_technology`, f.dbTechnology));
+  c.push(inList(Prisma.sql`dd.db_version`, f.dbVersion));
+  c.push(inList(Prisma.sql`r.hardware_vendor`, f.hardwareVendor));
+  c.push(inList(Prisma.sql`r.hardware_model`, f.hardwareModel));
+  if (f.open) c.push(Prisma.sql`(pa.status IS NULL OR pa.status <> 'COMPLETED')`);
+
+  const conditions = c.filter((x): x is Prisma.Sql => x !== null);
+  return conditions.length ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
+}
+
+// ---------------------------------------------------------------------------
+// List query
+// ---------------------------------------------------------------------------
+
+export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
+  assetName: () => Prisma.sql`a.asset_name`,
+  ipAddress: () => Prisma.sql`INET_ATON(a.ip_address_normalized)`,
+  application: () => Prisma.sql`app.name`,
+  criticality: () => Prisma.sql`FIELD(r.criticality, 'Critical', 'Moderate', 'Non Critical')`,
+  supportGroup: () => Prisma.sql`r.support_group`,
+  pic: () => Prisma.sql`r.pic`,
+  serverLocation: () => Prisma.sql`r.server_location`,
+  eosDate: () => Prisma.sql`r.eos_date`,
+  osNormalized: () => Prisma.sql`od.os_normalized`,
+  dbName: () => Prisma.sql`dd.db_name`,
+  hardwareVendor: () => Prisma.sql`r.hardware_vendor`,
+  hardwareModel: () => Prisma.sql`r.hardware_model`,
+  serialNumber: () => Prisma.sql`r.serial_number`,
+  mitigationType: () => Prisma.sql`pa.mitigation_type`,
+  targetDate: () => Prisma.sql`pa.target_date`,
+  actionStatus: (today) => displayStatusSql(today),
+  priority: () => Prisma.sql`rec.score`,
+  updatedAt: () => Prisma.sql`r.updated_at`,
+};
+
+export const listQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(25),
+  sort: z.string().optional().transform((v) => (v && v in SORTS ? v : 'priority')),
+  dir: z.enum(['asc', 'desc']).optional(),
+});
+
+export function selectListSql(today: Date) {
+  return Prisma.sql`SELECT
+    r.id, r.category, a.id AS asset_id, a.asset_name, a.ip_address, a.ip_address_normalized,
+    app.name AS application, r.criticality, r.support_group, r.pic, r.server_location, r.environment,
+    r.system_environment, r.hardware_vendor, r.hardware_model, r.serial_number, r.network_type,
+    r.eos_date, r.eos_year, r.eos_quarter, r.tahun_eos, r.kategori_nota_tahun, r.eos_near_status,
+    r.esu_exception_flag, r.terminate_flag, r.waiting_project_flag, r.upgrade_flag, r.manage_flag, r.no_clarity_flag,
+    DATEDIFF(r.eos_date, ${today}) AS days_to_eos,
+    od.os_normalized, od.os_name, od.os_version, od.eos_action,
+    dd.db_name, dd.db_technology, dd.db_version,
+    pa.id AS action_id, pa.mitigation_type, pa.tindak_lanjut_raw, pa.target_date, pa.status AS action_status,
+    pa.source_status, pa.escalation_trigger, pa.waktu_pelaporan_tindak_lanjut, pa.progress_percent, pa.remark,
+    ${displayStatusSql(today)} AS display_status,
+    rec.priority, rec.score, rec.phase, rec.recommended_action, rec.next_step, rec.suggested_start_date,
+    rec.recommended_target_date, rec.is_overdue, rec.has_action_plan, rec.reasons,
+    r.updated_at`;
+}
+
+export function orderBySql(sort: string, dir: 'asc' | 'desc' | undefined, today: Date): Prisma.Sql {
+  const expr = SORTS[sort](today);
+  const direction = dir ?? (sort === 'priority' || sort === 'updatedAt' ? 'desc' : 'asc');
+  const d = direction === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+  // NULLs always last, then a stable tie-breaker.
+  const tie = sort === 'priority' ? Prisma.sql`, r.eos_date ASC` : Prisma.empty;
+  return Prisma.sql`ORDER BY (${expr}) IS NULL, ${expr} ${d}${tie}, r.id ${d}`;
+}
+
+type Row = Record<string, unknown>;
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const date = (v: unknown) => (v instanceof Date ? toIsoDate(v) : null);
+const bool = (v: unknown) => v === true || v === 1 || v === BigInt(1);
+
+export function mapListRow(r: Row) {
+  return {
+    id: Number(r.id),
+    category: r.category as EosCategory,
+    assetId: Number(r.asset_id),
+    assetName: r.asset_name as string | null,
+    ipAddress: r.ip_address as string | null,
+    ipAddressNormalized: r.ip_address_normalized as string | null,
+    application: r.application as string | null,
+    criticality: r.criticality as string | null,
+    supportGroup: r.support_group as string | null,
+    pic: r.pic as string | null,
+    serverLocation: r.server_location as string | null,
+    environment: r.environment as string | null,
+    systemEnvironment: r.system_environment as string | null,
+    hardwareVendor: r.hardware_vendor as string | null,
+    hardwareModel: r.hardware_model as string | null,
+    serialNumber: r.serial_number as string | null,
+    networkType: r.network_type as string | null,
+    eosDate: date(r.eos_date),
+    eosYear: num(r.eos_year),
+    eosQuarter: num(r.eos_quarter),
+    tahunEos: r.tahun_eos as string | null,
+    kategoriNotaTahun: r.kategori_nota_tahun as string | null,
+    eosNearStatus: r.eos_near_status as string | null,
+    flags: {
+      esuException: r.esu_exception_flag as string | null,
+      terminate: r.terminate_flag as string | null,
+      waitingProject: r.waiting_project_flag as string | null,
+      upgrade: r.upgrade_flag as string | null,
+      manage: r.manage_flag as string | null,
+      noClarity: r.no_clarity_flag as string | null,
+    },
+    daysToEos: num(r.days_to_eos),
+    osNormalized: r.os_normalized as string | null,
+    osName: r.os_name as string | null,
+    osVersion: r.os_version as string | null,
+    eosAction: r.eos_action as string | null,
+    dbName: r.db_name as string | null,
+    dbTechnology: r.db_technology as string | null,
+    dbVersion: r.db_version as string | null,
+    actionId: num(r.action_id),
+    mitigationType: r.mitigation_type as string | null,
+    tindakLanjutRaw: r.tindak_lanjut_raw as string | null,
+    targetDate: date(r.target_date),
+    actionStatus: r.action_status as string | null,
+    sourceStatus: r.source_status as string | null,
+    escalationTrigger: r.escalation_trigger as string | null,
+    waktuPelaporanTindakLanjut: r.waktu_pelaporan_tindak_lanjut as string | null,
+    progressPercent: num(r.progress_percent),
+    remark: r.remark as string | null,
+    displayStatus: r.display_status as string,
+    priority: r.priority as string | null,
+    score: num(r.score),
+    phase: r.phase as string | null,
+    recommendedAction: r.recommended_action as string | null,
+    nextStep: r.next_step as string | null,
+    suggestedStartDate: date(r.suggested_start_date),
+    recommendedTargetDate: date(r.recommended_target_date),
+    isOverdue: bool(r.is_overdue),
+    hasActionPlan: bool(r.has_action_plan),
+    reasons: typeof r.reasons === 'string' ? r.reasons.split('\n') : [],
+    updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,
+  };
+}
+
+export type ListRow = ReturnType<typeof mapListRow>;

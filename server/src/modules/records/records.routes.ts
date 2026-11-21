@@ -1,0 +1,373 @@
+import { Prisma, type EosCategory } from '@prisma/client';
+import { Router } from 'express';
+import { z } from 'zod';
+import { currentUser, requirePermission } from '../../auth/middleware';
+import { PERMISSIONS } from '../../auth/permissions';
+import { FIELDS, fieldsForCategory, sourceHeaderFor, type FieldDef } from '../../domain/fields';
+import { getValueMaps } from '../../domain/mappings';
+import { computeRecommendation } from '../../domain/recommendation/engine';
+import { assessRisk } from '../../domain/recommendation/risk';
+import { buildRecommendationInput, loadRecommendationConfig } from '../../domain/recommendation/service';
+import { afterRecordsChanged } from '../../domain/records/changes';
+import { createRecord, FULL_RECORD_INCLUDE, updateRecord, WriterCache, type RecordInput } from '../../domain/records/writer';
+import { auditContext, writeAudit } from '../../lib/audit';
+import { cached } from '../../lib/cache';
+import { parseDateCell, todayUtc, toIsoDate } from '../../lib/dates';
+import { badRequest, notFound, parse } from '../../lib/http';
+import { normalizeIpv4 } from '../../lib/ip';
+import { prisma } from '../../lib/prisma';
+import { clean, cleanMultiline } from '../../lib/text';
+import { buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql } from './query';
+
+export const recordsRouter = Router();
+
+const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
+const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
+
+// ---------------------------------------------------------------------------
+// List with server-side filtering, sorting and pagination
+// ---------------------------------------------------------------------------
+recordsRouter.get('/', view, async (req, res) => {
+  const filters = parse(filterSchema, req.query);
+  const { page, pageSize, sort, dir } = parse(listQuerySchema, req.query);
+  const today = todayUtc();
+  const where = buildWhere(filters, today);
+  const [rows, countRows] = await Promise.all([
+    prisma.$queryRaw<Record<string, unknown>[]>`${selectListSql(today)} ${FROM_SQL} ${where} ${orderBySql(sort, dir, today)} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+    prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n ${FROM_SQL} ${where}`,
+  ]);
+  res.json({ items: rows.map(mapListRow), total: Number(countRows[0]?.n ?? 0), page, pageSize, sort, dir: dir ?? null });
+});
+
+// ---------------------------------------------------------------------------
+// Dynamic filter options (values come from the data, never hard-coded)
+// ---------------------------------------------------------------------------
+type Opt = { value: string; label: string; count: number };
+
+async function distinct(category: EosCategory | null, column: Prisma.Sql, join: Prisma.Sql = Prisma.empty): Promise<Opt[]> {
+  const where = category ? Prisma.sql`WHERE r.category = ${category}` : Prisma.empty;
+  const rows = await prisma.$queryRaw<{ v: unknown; n: bigint }[]>`
+    SELECT ${column} AS v, COUNT(*) AS n FROM eos_records r ${join} ${where} GROUP BY v ORDER BY v IS NULL, v`;
+  return rows
+    .filter((r) => r.v !== null && r.v !== '')
+    .map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
+}
+
+recordsRouter.get('/filter-options', view, async (req, res) => {
+  const category = (['OS', 'DB', 'HW'] as const).find((c) => c === req.query.category) ?? null;
+  const data = await cached(`filters:${category ?? 'ALL'}`, 60_000, async () => {
+    const apps = await prisma.$queryRaw<{ id: number; name: string; n: bigint }[]>`
+      SELECT app.id, app.name, COUNT(*) AS n FROM eos_records r JOIN applications app ON app.id = r.application_id
+      ${category ? Prisma.sql`WHERE r.category = ${category}` : Prisma.empty} GROUP BY app.id, app.name ORDER BY app.name`;
+    const paJoin = Prisma.sql`LEFT JOIN eos_actions pa ON pa.eos_record_id = r.id AND pa.is_primary = 1`;
+    const odJoin = Prisma.sql`LEFT JOIN os_details od ON od.eos_record_id = r.id`;
+    const ddJoin = Prisma.sql`LEFT JOIN database_details dd ON dd.eos_record_id = r.id`;
+    const [criticality, supportGroup, pic, serverLocation, environment, systemEnvironment, networkType, eosYear, kategoriNotaTahun, eosNearStatus, escalationTrigger] =
+      await Promise.all([
+        distinct(category, Prisma.sql`r.criticality`),
+        distinct(category, Prisma.sql`r.support_group`),
+        distinct(category, Prisma.sql`r.pic`),
+        distinct(category, Prisma.sql`r.server_location`),
+        distinct(category, Prisma.sql`r.environment`),
+        distinct(category, Prisma.sql`r.system_environment`),
+        distinct(category, Prisma.sql`r.network_type`),
+        distinct(category, Prisma.sql`r.eos_year`),
+        distinct(category, Prisma.sql`r.kategori_nota_tahun`),
+        distinct(category, Prisma.sql`r.eos_near_status`),
+        distinct(category, Prisma.sql`pa.escalation_trigger`, paJoin),
+      ]);
+    const extra: Record<string, Opt[]> = {};
+    if (!category || category === 'OS') {
+      [extra.osName, extra.osVersion, extra.osNormalized, extra.eosAction] = await Promise.all([
+        distinct(category, Prisma.sql`od.os_name`, odJoin),
+        distinct(category, Prisma.sql`od.os_version`, odJoin),
+        distinct(category, Prisma.sql`od.os_normalized`, odJoin),
+        distinct(category, Prisma.sql`od.eos_action`, odJoin),
+      ]);
+    }
+    if (!category || category === 'DB') {
+      [extra.dbTechnology, extra.dbVersion] = await Promise.all([
+        distinct(category, Prisma.sql`dd.db_technology`, ddJoin),
+        distinct(category, Prisma.sql`dd.db_version`, ddJoin),
+      ]);
+    }
+    if (!category || category !== 'DB') {
+      [extra.hardwareVendor, extra.hardwareModel] = await Promise.all([
+        distinct(category, Prisma.sql`r.hardware_vendor`),
+        distinct(category, Prisma.sql`r.hardware_model`),
+      ]);
+    }
+    return {
+      application: apps.map((a) => ({ value: String(a.id), label: a.name, count: Number(a.n) })),
+      criticality, supportGroup, pic, serverLocation, environment, systemEnvironment, networkType,
+      eosYear: eosYear.sort((x, y) => Number(x.value) - Number(y.value)),
+      kategoriNotaTahun, eosNearStatus, escalationTrigger,
+      ...extra,
+    };
+  });
+  res.json(data);
+});
+
+// ---------------------------------------------------------------------------
+// Detail
+// ---------------------------------------------------------------------------
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+
+function fieldMeta(category: EosCategory) {
+  return fieldsForCategory(category).map((f) => ({
+    key: f.key, label: f.label, sourceHeader: sourceHeaderFor(f, category), group: f.group, type: f.type, store: f.store,
+    description: f.description ?? null, maxLength: f.maxLength ?? null,
+  }));
+}
+
+/** Field catalog for a category (used by the record form and the import mapper). */
+recordsRouter.get('/fields', view, (req, res) => {
+  const category = (['OS', 'DB', 'HW'] as const).find((c) => c === req.query.category);
+  if (!category) throw badRequest('category must be OS, DB or HW');
+  res.json(fieldMeta(category));
+});
+
+recordsRouter.get('/:id', view, async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const record = await prisma.eosRecord.findUnique({
+    where: { id },
+    include: {
+      asset: true,
+      application: true,
+      osDetail: true,
+      dbDetail: true,
+      actions: {
+        orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+        include: { updatedBy: { select: { fullName: true, username: true } }, _count: { select: { history: true } } },
+      },
+      statusSnapshots: { orderBy: { snapshotDate: 'desc' } },
+      sourceValues: { orderBy: { columnIndex: 'asc' } },
+      notes: { orderBy: { createdAt: 'desc' }, include: { author: { select: { fullName: true, username: true } } } },
+      createdBy: { select: { fullName: true } },
+      updatedBy: { select: { fullName: true } },
+      importBatch: { select: { id: true, fileName: true, createdAt: true } },
+      lastImportBatch: { select: { id: true, fileName: true, createdAt: true } },
+      recommendation: true,
+    },
+  });
+  if (!record) throw notFound('EOS record not found');
+
+  const [maps, config] = await Promise.all([getValueMaps(), loadRecommendationConfig()]);
+  const primary = record.actions.filter((a) => a.isPrimary).slice(0, 1);
+  const recInput = buildRecommendationInput({ ...record, actions: primary }, maps);
+  const today = todayUtc();
+  const live = computeRecommendation(recInput, config, today);
+  const risk = assessRisk(recInput, live);
+
+  const history = await prisma.eosActionHistory.findMany({
+    where: { action: { eosRecordId: id } },
+    orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+    take: 100,
+    include: { changedBy: { select: { fullName: true, username: true } }, action: { select: { id: true, title: true, isPrimary: true } } },
+  });
+
+  // Related records: same asset (exact identity match) and, separately, same normalised IP.
+  const related = await prisma.eosRecord.findMany({
+    where: {
+      id: { not: id },
+      OR: [
+        { assetId: record.assetId },
+        ...(record.asset.ipAddressNormalized ? [{ asset: { ipAddressNormalized: record.asset.ipAddressNormalized } }] : []),
+      ],
+    },
+    take: 20,
+    include: { asset: true, osDetail: true, dbDetail: true, recommendation: { select: { priority: true } } },
+  });
+
+  const displayRows = await prisma.$queryRaw<{ s: string }[]>`SELECT ${displayStatusSql(today)} AS s ${FROM_SQL} WHERE r.id = ${id}`;
+
+  res.json({
+    id: record.id,
+    category: record.category,
+    asset: record.asset,
+    application: record.application,
+    record: {
+      criticality: record.criticality,
+      supportGroup: record.supportGroup,
+      pic: record.pic,
+      serialNumber: record.serialNumber,
+      systemEnvironment: record.systemEnvironment,
+      environment: record.environment,
+      hardwareVendor: record.hardwareVendor,
+      hardwareModel: record.hardwareModel,
+      serverLocation: record.serverLocation,
+      networkType: record.networkType,
+      eosDate: toIsoDate(record.eosDate),
+      eosDateRaw: record.eosDateRaw,
+      eosYear: record.eosYear,
+      eosQuarter: record.eosQuarter,
+      tahunEos: record.tahunEos,
+      kategoriNotaTahun: record.kategoriNotaTahun,
+      eosNearStatus: record.eosNearStatus,
+      esuExceptionFlag: record.esuExceptionFlag,
+      terminateFlag: record.terminateFlag,
+      waitingProjectFlag: record.waitingProjectFlag,
+      upgradeFlag: record.upgradeFlag,
+      manageFlag: record.manageFlag,
+      noClarityFlag: record.noClarityFlag,
+    },
+    os: record.osDetail
+      ? { ...record.osDetail, eosActionTargetDate: record.osDetail.eosActionTargetDate?.toISOString().replace('T', ' ').slice(0, 16) ?? null }
+      : null,
+    db: record.dbDetail,
+    actions: record.actions.map((a) => ({
+      ...a,
+      targetDate: toIsoDate(a.targetDate),
+      historyCount: a._count.history,
+      updatedByName: a.updatedBy?.fullName ?? null,
+    })),
+    displayStatus: displayRows[0]?.s ?? null,
+    recommendation: {
+      ...live,
+      suggestedStartDate: toIsoDate(live.suggestedStartDate),
+      recommendedTargetDate: toIsoDate(live.recommendedTargetDate),
+      rulesVersion: config.rulesVersion,
+      computedAt: record.recommendation?.computedAt ?? null,
+      criticalityLevel: recInput.criticalityLevel,
+    },
+    risk,
+    snapshots: record.statusSnapshots.map((s) => ({ ...s, snapshotDate: toIsoDate(s.snapshotDate) })),
+    sourceValues: record.sourceValues,
+    notes: record.notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System' })),
+    history: history.map((h) => ({
+      id: h.id, changeSetId: h.changeSetId, changeType: h.changeType, fieldName: h.fieldName, oldValue: h.oldValue, newValue: h.newValue,
+      note: h.note, importBatchId: h.importBatchId, changedAt: h.changedAt, changedBy: h.changedBy?.fullName ?? 'System',
+      actionId: h.action.id, actionTitle: h.action.isPrimary ? 'EOS follow-up' : h.action.title,
+    })),
+    related: related.map((r) => ({
+      id: r.id,
+      category: r.category,
+      relation: r.assetId === record.assetId ? 'same-asset' : 'same-ip',
+      label: r.category === 'OS' ? r.osDetail?.osNormalized : r.category === 'DB' ? r.dbDetail?.dbName : [r.hardwareVendor, r.hardwareModel].filter(Boolean).join(' '),
+      assetName: r.asset.assetName,
+      ip: r.asset.ipAddressNormalized ?? r.asset.ipAddress,
+      eosDate: toIsoDate(r.eosDate),
+      priority: r.recommendation?.priority ?? null,
+    })),
+    provenance: {
+      origin: record.origin,
+      sourceSheet: record.sourceSheet,
+      sourceRowNumber: record.sourceRowNumber,
+      importBatch: record.importBatch,
+      lastImportBatch: record.lastImportBatch,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+      createdBy: record.createdBy?.fullName ?? null,
+      updatedBy: record.updatedBy?.fullName ?? null,
+    },
+    fields: fieldMeta(record.category),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Create / edit (Capacity Management only — enforced here, not just in the UI)
+// ---------------------------------------------------------------------------
+const EDITABLE_STORES = new Set<FieldDef['store']>(['asset', 'application', 'record', 'os', 'db']);
+
+/** Convert user-submitted values into a RecordInput, validating each against the catalog. */
+function toRecordInput(category: EosCategory, raw: Record<string, unknown>, origin: 'MANUAL'): RecordInput {
+  const values: RecordInput['values'] = {};
+  const raws: RecordInput['raws'] = {};
+  const errors: { path: string; message: string }[] = [];
+  for (const [key, value] of Object.entries(raw)) {
+    const f = FIELDS.find((x) => x.key === key);
+    if (!f || !f.categories.includes(category) || !EDITABLE_STORES.has(f.store)) {
+      errors.push({ path: key, message: 'Field cannot be edited here' });
+      continue;
+    }
+    if (value === null || value === '') {
+      values[key] = null;
+      continue;
+    }
+    if (typeof value !== 'string') {
+      errors.push({ path: key, message: 'Must be text' });
+      continue;
+    }
+    if (f.type === 'date' || f.type === 'datetime') {
+      const p = parseDateCell(value, f.type === 'datetime');
+      if (p.status !== 'ok') errors.push({ path: key, message: 'Invalid date' });
+      else {
+        values[key] = p.date;
+        raws[key] = value;
+      }
+      continue;
+    }
+    const v = f.type === 'longtext' ? cleanMultiline(value, 10_000) : clean(value);
+    if (v && f.maxLength && v.length > f.maxLength) errors.push({ path: key, message: `At most ${f.maxLength} characters` });
+    values[key] = v;
+  }
+  if ('ipAddress' in values && !('ipAddressNormalized' in values)) {
+    values.ipAddressNormalized = normalizeIpv4(values.ipAddress as string | null).normalized;
+  }
+  if (errors.length) throw badRequest('Validation failed', errors);
+  return { category, values, raws, provenance: { origin } };
+}
+
+const createSchema = z.object({ category: z.enum(['OS', 'DB', 'HW']), values: z.record(z.string(), z.unknown()) });
+
+recordsRouter.post('/', edit, async (req, res) => {
+  const user = currentUser(req);
+  const { category, values } = parse(createSchema, req.body);
+  const input = toRecordInput(category, values, 'MANUAL');
+  if (!input.values.assetName && !input.values.ipAddress && !input.values.serialNumber) {
+    throw badRequest('Validation failed', [{ path: 'assetName', message: 'Provide at least a name, IP address or serial number' }]);
+  }
+  const maps = await getValueMaps();
+  const id = await prisma.$transaction(async (tx) => {
+    const newId = await createRecord(tx, input, { userId: user.id, maps, cache: new WriterCache() });
+    await writeAudit(tx, auditContext(req), {
+      action: 'RECORD_CREATE',
+      entityType: 'eos_record',
+      entityId: newId,
+      summary: `Created ${category} record "${input.values.assetName ?? input.values.ipAddress ?? input.values.serialNumber}"`,
+      changes: Object.entries(input.values).map(([field, v]) => ({ field, oldValue: null, newValue: v instanceof Date ? toIsoDate(v) : (v ?? null) })),
+    });
+    return newId;
+  });
+  await afterRecordsChanged([id]);
+  res.status(201).json({ id });
+});
+
+const patchSchema = z.object({ values: z.record(z.string(), z.unknown()) });
+
+recordsRouter.patch('/:id', edit, async (req, res) => {
+  const user = currentUser(req);
+  const { id } = parse(idParam, req.params);
+  const { values } = parse(patchSchema, req.body);
+  const existing = await prisma.eosRecord.findUnique({ where: { id }, include: FULL_RECORD_INCLUDE });
+  if (!existing) throw notFound('EOS record not found');
+  const input = toRecordInput(existing.category, values, 'MANUAL');
+  const maps = await getValueMaps();
+  const diffs = await prisma.$transaction(async (tx) => {
+    const d = await updateRecord(tx, existing, input, { userId: user.id, maps, cache: new WriterCache() });
+    if (d.length) {
+      await writeAudit(tx, auditContext(req), {
+        action: 'RECORD_UPDATE',
+        entityType: 'eos_record',
+        entityId: id,
+        summary: `Updated ${existing.category} record #${id} (${d.map((x) => x.field).join(', ')})`,
+        changes: d,
+      });
+    }
+    return d;
+  });
+  if (diffs.length) await afterRecordsChanged([id]);
+  res.json({ id, changed: diffs });
+});
+
+const noteSchema = z.object({ body: z.string().trim().min(1).max(4000) });
+
+recordsRouter.post('/:id/notes', edit, async (req, res) => {
+  const user = currentUser(req);
+  const { id } = parse(idParam, req.params);
+  const { body } = parse(noteSchema, req.body);
+  if (!(await prisma.eosRecord.findUnique({ where: { id }, select: { id: true } }))) throw notFound('EOS record not found');
+  const note = await prisma.eosRecordNote.create({ data: { eosRecordId: id, authorId: user.id, body } });
+  await writeAudit(prisma, auditContext(req), { action: 'NOTE_ADD', entityType: 'eos_record', entityId: id, summary: `Added a note to record #${id}`, changes: [{ field: 'note', oldValue: null, newValue: body }] });
+  res.status(201).json({ id: note.id });
+});
