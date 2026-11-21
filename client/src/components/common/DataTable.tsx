@@ -15,7 +15,14 @@ export interface Column<T> {
   headClassName?: string;
   /** Width hint for the loading skeleton. */
   skeleton?: string;
+  /** Keep this (first) column visible while the table scrolls sideways, like a frozen pane. */
+  sticky?: boolean;
 }
+
+// Solid colours for frozen cells, matching the translucent header and row-hover tints.
+const STICKY_HEAD = 'sticky left-0 z-[2] bg-[color-mix(in_srgb,var(--muted)_60%,var(--card))] shadow-[inset_-1px_0_0_var(--border)]';
+const STICKY_CELL = 'sticky left-0 z-[1] bg-card shadow-[inset_-1px_0_0_var(--border)]';
+const STICKY_HOVER = 'group-hover:bg-[color-mix(in_srgb,var(--accent)_50%,var(--card))]';
 
 interface Props<T> {
   columns: Column<T>[];
@@ -67,12 +74,12 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, s
               const active = c.sortKey && sort === c.sortKey;
               const ariaSort = active ? (dir === 'desc' ? 'descending' : 'ascending') : undefined;
               return (
-                <th key={c.key} scope="col" aria-sort={ariaSort} className={cn('h-9 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground', c.headClassName)}>
+                <th key={c.key} scope="col" aria-sort={ariaSort} className={cn('h-9 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground', c.sticky && STICKY_HEAD, c.headClassName)}>
                   {c.sortKey && onSort ? (
                     <button
                       type="button"
                       onClick={() => onSort(c.sortKey!)}
-                      className={cn('-mx-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 outline-none', active && 'text-foreground')}
+                      className={cn('-mx-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-left hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 outline-none', active && 'text-foreground')}
                     >
                       {c.header}
                       {active ? dir === 'desc' ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" /> : <ArrowUpDown className="size-3 opacity-40" />}
@@ -90,7 +97,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, s
             ? Array.from({ length: 10 }).map((_, i) => (
                 <tr key={i} className="border-b last:border-0">
                   {columns.map((c) => (
-                    <td key={c.key} className="px-3 py-3">
+                    <td key={c.key} className={cn('px-3 py-3', c.sticky && STICKY_CELL)}>
                       <Skeleton className={cn('h-4', c.skeleton ?? 'w-24')} />
                     </td>
                   ))}
@@ -100,10 +107,10 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, s
                 <tr
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={cn('border-b align-top transition-colors last:border-0', onRowClick && 'cursor-pointer hover:bg-accent/50', rowClassName?.(row))}
+                  className={cn('group border-b align-top transition-colors last:border-0', onRowClick && 'cursor-pointer hover:bg-accent/50', rowClassName?.(row))}
                 >
                   {columns.map((c) => (
-                    <td key={c.key} className={cn('px-2.5 py-2.5 first:pl-3 last:pr-3', c.className)}>
+                    <td key={c.key} className={cn('px-2.5 py-2.5 first:pl-3 last:pr-3', c.sticky && STICKY_CELL, c.sticky && onRowClick && STICKY_HOVER, c.className)}>
                       {c.cell(row)}
                     </td>
                   ))}

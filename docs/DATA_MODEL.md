@@ -12,6 +12,7 @@ The source is one workbook with the sheets `OS-Isi Disini`, `DB-Isi Disini` and 
 
 * Headers were taken from the screenshots and the project brief. Where they differ, the import wizard lets the user map the real header, and the choice is saved in `source_column_mappings`.
 * The OS sheet shows columns that are not in the brief: **Lokasi Server**, **Jenis Jaringan** and six Ya/Tidak decision columns between *Timeline* and *Remark* (*Ada ESU/Eksepsi?*, *Terminate?*, *Menunggu Proyek?*, *Upgrade?*, *Manage?*, *Tidak ada kejelasan?*). The DB and HW sheets have exactly six hidden columns in the same position, so the decision columns are modelled for all three categories.
+* The monitoring tables, filtered exports and import templates show each sheet's **visible columns in the workbook's order and with its header text** (OS 41 columns A–AO, DB 13, Hardware 19), defined once in [`server/src/domain/sheet-layout.ts`](../server/src/domain/sheet-layout.ts). An exported sheet can be imported again unchanged (covered by `server/test/layout.test.ts`). Two columns computed by the app (Priority, Action status) follow the workbook columns, marked "app".
 * Hidden columns that could not be read (e.g. DB columns A–C, K–N, Q–U) are not guessed. Whatever they contain is preserved in `eos_record_source_values` on import and can be mapped later.
 
 ## Entity-relationship diagram

@@ -7,7 +7,9 @@ import { auditContext, writeAudit } from '../../lib/audit';
 import { todayUtc } from '../../lib/dates';
 import { badRequest, parse } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
-import { buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
+import type { EosCategory } from '@prisma/client';
+import { resolveLayout, type SheetFormat } from '../../domain/sheet-layout';
+import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, snapshotHeaders, type ListRow, type RecordFilters } from '../records/query';
 import { addInfoSheet, addTableSheet, fileStamp, toCsv, type TabularColumn } from './tabular';
 
 export const exportsRouter = Router();
@@ -59,12 +61,52 @@ export function recordColumns(categories: string[]): TabularColumn<ListRow>[] {
   return cols;
 }
 
+const SHEET_NUMFMT: Partial<Record<SheetFormat, string>> = { date: 'd mmm yyyy', 'date-short': 'd-mmm-yy' };
+
+/**
+ * Columns of one category in the workbook's own layout (same headers and order as the
+ * sheet, so the file can be imported again), followed by the columns the app computes.
+ * Rows must have their snapshots attached (attachSnapshots).
+ */
+export async function sheetColumns(category: EosCategory): Promise<TabularColumn<ListRow>[]> {
+  const layout = resolveLayout(category, await snapshotHeaders(category));
+  const sheet: TabularColumn<ListRow>[] = layout.map((c) => {
+    const raw = (r: ListRow) => (c.id.startsWith('snapshot:') ? r.snapshots[c.header] ?? null : r.sheet[c.field] ?? null);
+    const numFmt = SHEET_NUMFMT[c.format];
+    return {
+      header: c.header,
+      width: c.format === 'longtext' ? 60 : Math.min(40, Math.max(12, c.header.length + 2)),
+      numFmt,
+      value: numFmt ? (r: ListRow) => d(raw(r)) : raw,
+    };
+  });
+  const computed: TabularColumn<ListRow>[] = [
+    { header: 'Record ID (app)', value: (r) => r.id, width: 14 },
+    { header: 'Priority (app)', value: (r) => r.priority, width: 14 },
+    { header: 'Priority score (app)', value: (r) => r.score, width: 14 },
+    { header: 'Action status (app)', value: (r) => r.displayStatus, width: 20 },
+    { header: 'Phase (app)', value: (r) => r.phase, width: 16 },
+    { header: 'Recommended action (app)', value: (r) => r.recommendedAction, width: 20 },
+    { header: 'Suggested start (app)', value: (r) => d(r.suggestedStartDate), numFmt: DATE, width: 16 },
+    { header: 'Recommended target (app)', value: (r) => d(r.recommendedTargetDate), numFmt: DATE, width: 18 },
+    { header: 'Next step (app)', value: (r) => r.nextStep, width: 60 },
+  ];
+  return [...sheet, ...computed];
+}
+
+/** Workbook layout for a single category, the generic layout for several. */
+export async function columnsFor(categories: string[]): Promise<TabularColumn<ListRow>[]> {
+  return categories.length === 1 ? sheetColumns(categories[0] as EosCategory) : recordColumns(categories);
+}
+
 export async function fetchRecordRows(filters: RecordFilters, sort = 'priority', dir?: 'asc' | 'desc'): Promise<ListRow[]> {
   const today = todayUtc();
   const where = buildWhere(filters, today);
   const rows = await prisma.$queryRaw<Record<string, unknown>[]>`${selectListSql(today)} ${FROM_SQL} ${where} ${orderBySql(sort, dir, today)} LIMIT ${MAX_EXPORT_ROWS + 1}`;
   if (rows.length > MAX_EXPORT_ROWS) throw badRequest(`The export is limited to ${MAX_EXPORT_ROWS.toLocaleString('en-US')} rows. Narrow the filters and try again.`);
-  return rows.map(mapListRow);
+  const list = rows.map(mapListRow);
+  await attachSnapshots(list);
+  return list;
 }
 
 /** Human-readable summary of applied filters (for report headers and history). */
@@ -84,7 +126,7 @@ exportsRouter.get('/records', requirePermission(PERMISSIONS.REPORTS_EXPORT), asy
   const filters = parse(filterSchema, req.query);
   const { format, sort, dir } = parse(exportQuery, req.query);
   const rows = await fetchRecordRows(filters, sort, dir);
-  const columns = recordColumns(filters.category);
+  const columns = await columnsFor(filters.category);
   const filterText = describeFilters(filters);
   const label = filters.category.length === 1 ? `EOS-${filters.category[0]}` : 'EOS-records';
   const name = `${label}-export-${fileStamp()}.${format}`;

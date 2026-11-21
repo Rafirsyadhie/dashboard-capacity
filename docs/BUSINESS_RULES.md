@@ -93,6 +93,6 @@ These were not invented; the application preserves the data and behaves neutrall
 | 4 | Purpose of **LKTI OJK** and **XX**? | Stored as text. |
 | 5 | The Ya/Tidak flag columns show `0` in the screenshots. Do they hold `Ya`/`Tidak` in other rows, or formula results? | `0` is treated as unknown. If `1`/`0` are meaningful, add the rule in `domain/normalize.ts → parseFlag`. |
 | 6 | Content of the **hidden DB and HW columns** (DB: A–C, E, H, K–N, Q–U, X–AC, AG–AH; HW: A–B, D, F, H, J, T–Y, AC–AD, AG–AH). | **Decided 2026-11-21: leave as is.** They are not mapped to fields; whatever they contain is still preserved as original source values on import. |
-| 7 | Which date is authoritative for OS — **EOS_EOES** (used) or EOSActionTargetDate? And for HW, the exact header (`EOSEOES_W…`)? | EOS_EOES / the HW EOS date column are mapped to the EOS date; the import wizard lets the user choose. |
+| 7 | Which date is authoritative for OS — **EOS_EOES** (used) or EOSActionTargetDate? And for HW, the exact header (`EOSEOES_W…`)? | EOS_EOES / the HW EOS date column are mapped to the EOS date; the import wizard lets the user choose. The HW table and template use the header `EOSEOES_WIB` (partly hidden behind the filter button in the screenshot). |
 | 8 | Official **lead times and windows** per category and criticality. | Configurable placeholders (section 2). |
 | 9 | Should **"In Progress Completion"** count as an escalation? It appears in the Escalation Trigger column. | Any non-empty Escalation Trigger counts as escalated in Follow-up Management. |

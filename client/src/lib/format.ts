@@ -48,6 +48,14 @@ export function formatDate(iso: string | null | undefined): string {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+/** "2026-11-23" -> "23-Nov-26" (the workbook's Timeline format). */
+export function formatDateShort(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  return `${d}-${MONTHS[m - 1]}-${String(y).slice(2)}`;
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const dt = new Date(iso);

@@ -58,6 +58,21 @@ export interface RecordRow {
   hasActionPlan: boolean;
   reasons: string[];
   updatedAt: string | null;
+  /** Values in the workbook layout, keyed by field (see GET /records/layout). */
+  sheet: Record<string, string | null>;
+  /** Dated snapshot values keyed by their workbook header. */
+  snapshots: Record<string, string | null>;
+}
+
+export type SheetFormat = 'text' | 'longtext' | 'date' | 'date-short' | 'datetime';
+
+/** One column of a workbook sheet, as returned by GET /records/layout. */
+export interface SheetColumnDef {
+  id: string;
+  header: string;
+  field: string;
+  format: SheetFormat;
+  sortKey?: string;
 }
 
 export interface FilterOption {

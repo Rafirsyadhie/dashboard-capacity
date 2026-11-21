@@ -17,7 +17,8 @@ import { badRequest, notFound, parse } from '../../lib/http';
 import { normalizeIpv4 } from '../../lib/ip';
 import { prisma } from '../../lib/prisma';
 import { clean, cleanMultiline } from '../../lib/text';
-import { buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql } from './query';
+import { resolveLayout } from '../../domain/sheet-layout';
+import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, snapshotHeaders } from './query';
 
 export const recordsRouter = Router();
 
@@ -36,7 +37,9 @@ recordsRouter.get('/', view, async (req, res) => {
     prisma.$queryRaw<Record<string, unknown>[]>`${selectListSql(today)} ${FROM_SQL} ${where} ${orderBySql(sort, dir, today)} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
     prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n ${FROM_SQL} ${where}`,
   ]);
-  res.json({ items: rows.map(mapListRow), total: Number(countRows[0]?.n ?? 0), page, pageSize, sort, dir: dir ?? null });
+  const items = rows.map(mapListRow);
+  await attachSnapshots(items);
+  res.json({ items, total: Number(countRows[0]?.n ?? 0), page, pageSize, sort, dir: dir ?? null });
 });
 
 // ---------------------------------------------------------------------------
@@ -119,6 +122,13 @@ function fieldMeta(category: EosCategory) {
     description: f.description ?? null, maxLength: f.maxLength ?? null,
   }));
 }
+
+/** Workbook column layout of a category's sheet (monitoring table columns). */
+recordsRouter.get('/layout', view, async (req, res) => {
+  const category = (['OS', 'DB', 'HW'] as const).find((c) => c === req.query.category);
+  if (!category) throw badRequest('category must be OS, DB or HW');
+  res.json({ category, columns: resolveLayout(category, await snapshotHeaders(category)) });
+});
 
 /** Field catalog for a category (used by the record form and the import mapper). */
 recordsRouter.get('/fields', view, (req, res) => {

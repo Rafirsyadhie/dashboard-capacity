@@ -18,7 +18,7 @@ const OUT = path.resolve(__dirname, '../../../database/samples');
 
 const OS_HEADERS = [
   'Name', 'IP_Address', 'IP_Address', 'SystemEnvironment', 'Application', 'Critical', 'Support Group', 'PIC', 'OS_Normalized',
-  'EOS_EOES', 'EOS_EOS', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Near?', 'SerialNumber', 'Environment',
+  'EOS_EOES', 'EOS_EOS', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Nearly?', 'SerialNumber', 'Environment',
   'Hardware Vendor', 'Model', 'Lokasi Server', 'Jenis Jaringan', 'EOS_Action', 'EOSActionTargetDate', 'EOS_Remarks',
   'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline',
   'Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak',
@@ -73,10 +73,10 @@ async function osSample() {
 
 async function dbCsvSample() {
   const lines = [
-    ['IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOS of DB', 'Tindak Lanjut (Upgrade, Terminate, atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger', 'Waktu Pelaporan Tindak Lanjut', 'Summary Status', 'Backup Summary Status per 170626', 'Lokasi Server'],
-    ['10.150.20.1', 'Treasury Management', 'Critical', 'DATA', 'Indra Wijaya', 'Oracle 19c', '31/12/2029', 'Upgrade', '30/06/2029', 'Upgrade ke 23ai direncanakan', 'In Progress Completion', 'Laporan Awal tahun 2026', '1. In Progress', '1. In Progress', 'DC North'],
-    ['10.150.20.1', 'Treasury Management', 'Critical', 'DATA', 'Indra Wijaya', 'PostgreSQL 13.16', '13/11/2025', 'Terminate', '01/12/2025', 'Diganti dengan cluster baru; "legacy"', 'Project Dependency', 'Laporan Jun 2026', 'Done Terminate', '1. In Progress', 'DC North'],
-    ['10.150.20.2', 'Regulatory Reporting', 'Moderate', 'DATA', 'Putri Ayu Lestari', 'Microsoft SQL 2016', '14 Jul 2026', 'Manage', '', 'Sedang menyusun dokumen eksepsi', '', 'Laporan Akhir tahun 2026', '', '', 'DC South'],
+    ['IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOES of DB', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger', 'Waktu Pelaporan Tindak Lanjut', 'Summary Status'],
+    ['10.150.20.1', 'Treasury Management', 'Critical', 'DATA', 'Indra Wijaya', 'Oracle 19c', '31/12/2029', 'Upgrade', '30/06/2029', 'Upgrade ke 23ai direncanakan', 'In Progress Completion', 'Laporan Awal tahun 2026', '1. In Progress'],
+    ['10.150.20.1', 'Treasury Management', 'Critical', 'DATA', 'Indra Wijaya', 'PostgreSQL 13.16', '13/11/2025', 'Terminate', '01/12/2025', 'Diganti dengan cluster baru; "legacy"', 'Project Dependency', 'Laporan Jun 2026', 'Done Terminate'],
+    ['10.150.20.2', 'Regulatory Reporting', 'Moderate', 'DATA', 'Putri Ayu Lestari', 'Microsoft SQL 2016', '14 Jul 2026', 'Manage', '', 'Sedang menyusun dokumen eksepsi', '', 'Laporan Akhir tahun 2026', ''],
   ];
   const csv = lines.map((l) => l.map((v) => (/[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(',')).join('\r\n');
   fs.writeFileSync(path.join(OUT, 'EOS-DB-sample.csv'), `﻿${csv}\r\n`);

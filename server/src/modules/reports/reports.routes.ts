@@ -16,9 +16,9 @@ import { auditContext, writeAudit } from '../../lib/audit';
 import { addMonthsUtc, formatDisplayDate, todayUtc, toIsoDate } from '../../lib/dates';
 import { badRequest, parse } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
-import { describeFilters, MAX_EXPORT_ROWS, recordColumns } from '../exports/exports.routes';
+import { columnsFor, describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type TabularColumn } from '../exports/tabular';
-import { buildWhere, displayStatusSql, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
+import { attachSnapshots, buildWhere, displayStatusSql, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
 import { horizontalBarsSvg, stackedColumnsSvg } from './svg';
 
 export const reportsRouter = Router();
@@ -98,7 +98,9 @@ async function recordRows(def: ReportDef, filters: RecordFilters, today: Date): 
   const where = andExtra(buildWhere(filters, today), def.extra ? await def.extra(today) : null);
   const rows = await prisma.$queryRaw<Record<string, unknown>[]>`${selectListSql(today)} ${FROM_SQL} ${where} ${orderBySql(def.sort ?? 'priority', def.sortDir, today)} LIMIT ${MAX_EXPORT_ROWS + 1}`;
   if (rows.length > MAX_EXPORT_ROWS) throw badRequest(`The report is limited to ${MAX_EXPORT_ROWS.toLocaleString('en-US')} records. Narrow the filters.`);
-  return rows.map(mapListRow);
+  const list = rows.map(mapListRow);
+  await attachSnapshots(list);
+  return list;
 }
 
 interface FollowRow {
@@ -426,7 +428,7 @@ reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT), async 
     rowCount = rows.length;
     const stats = recordStats(rows);
     const facts = def.kind === 'risk' ? await riskFacts(rows) : null;
-    const cols = recordColumns(filters.category);
+    const cols = await columnsFor(filters.category);
     if (facts) {
       cols.push(
         { header: 'Why this priority (rules)', value: (r) => r.reasons.join(' | '), width: 80 },

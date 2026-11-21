@@ -10,6 +10,7 @@ import { currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { env, STORAGE_DIR } from '../../config/env';
 import { FIELD_BY_KEY, fieldsForCategory, SNAPSHOT_TARGET, sourceHeaderFor, suggestMapping } from '../../domain/fields';
+import { resolveLayout } from '../../domain/sheet-layout';
 import { afterRecordsChanged } from '../../domain/records/changes';
 import { auditContext, writeAudit } from '../../lib/audit';
 import { badRequest, conflict, notFound, parse } from '../../lib/http';
@@ -308,8 +309,8 @@ importsRouter.get('/template', view, async (req, res) => {
   const category = parse(categoryEnum, req.query.category) as EosCategory;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(`${category}-Isi Disini`);
-  const headers = fieldsForCategory(category).map((f) => sourceHeaderFor(f, category));
-  ws.addRow([...headers, 'Backup Summary Status per DDMMYY']);
+  // Same visible columns, order and headers as the workbook sheet.
+  ws.addRow(resolveLayout(category, [], true).map((c) => c.header));
   styleHeader(ws.getRow(1));
   ws.columns.forEach((c) => (c.width = 22));
   addInfoSheet(wb, `EOS ${category} import template`, [

@@ -24,8 +24,8 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Jenis Jaringan | `networkType` | eos_records | `network_type` | text |  |
 | EOS_EOES | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
-| Kategori Nota Tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
-| EOES/Near? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
+| Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
+| EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
 | OS_Normalized | `osNormalized` | os_details | `os_normalized` | text |  |
 | EOS_EOS | `eosEos` | os_details | `eos_eos` | text | Observed values look like quarter labels ("27-Q1"); stored as text. |
 | Q Penyelesaian | `qPenyelesaian` | os_details | `q_penyelesaian` | text | Business meaning not yet confirmed; stored exactly as written without extra logic. |
@@ -36,7 +36,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Cek OS M vs Jan26 | `cekOsMVsJan26` | os_details | `cek_os_m_vs_jan26` | text | Comparison result (e.g. "Sama"/"Beda"); the meaning of "M" is not confirmed. |
 | LKTI OJK | `lktiOjk` | os_details | `lkti_ojk` | text |  |
 | XX | `xx` | os_details | `xx` | text | Purpose unknown; preserved as written. |
-| Tindak Lanjut (Upgrade, Terminate, atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
+| Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
 | Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak | `esuExceptionFlag` | eos_records | `esu_exception_flag` | flag |  |
 | Terminate? Apakah akan/sudah terminate?Ya/Tidak | `terminateFlag` | eos_records | `terminate_flag` | flag |  |
@@ -68,12 +68,12 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
 | Lokasi Server | `serverLocation` | eos_records | `server_location` | text |  |
 | Jenis Jaringan | `networkType` | eos_records | `network_type` | text |  |
-| EOS of DB | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
+| EOES of DB | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
-| Kategori Nota Tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
-| EOS/Near | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
+| Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
+| EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
 | DB Name | `dbName` | database_details | `db_name` | text | Database product and version as written, e.g. "Oracle 11g Release 2". |
-| Tindak Lanjut (Upgrade, Terminate, atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
+| Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
 | Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak | `esuExceptionFlag` | eos_records | `esu_exception_flag` | flag |  |
 | Terminate? Apakah akan/sudah terminate?Ya/Tidak | `terminateFlag` | eos_records | `terminate_flag` | flag |  |
@@ -105,11 +105,11 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
 | Lokasi Server | `serverLocation` | eos_records | `server_location` | text |  |
 | Jenis Jaringan | `networkType` | eos_records | `network_type` | text |  |
-| EOS Date | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
+| EOSEOES_WIB | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
-| Kategori Nota Tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
-| EOS/Near | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
-| Tindak Lanjut (Upgrade, Terminate, atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
+| Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
+| EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
+| Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
 | Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak | `esuExceptionFlag` | eos_records | `esu_exception_flag` | flag |  |
 | Terminate? Apakah akan/sudah terminate?Ya/Tidak | `terminateFlag` | eos_records | `terminate_flag` | flag |  |

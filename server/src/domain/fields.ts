@@ -73,7 +73,7 @@ export const FIELDS: FieldDef[] = [
     aliases: ['Jenis Jaringan', 'Network Type'] },
 
   // --- EOS information -------------------------------------------------------
-  { key: 'eosDate', label: 'EOS date', source: 'EOS date', sourceByCategory: { OS: 'EOS_EOES', DB: 'EOS of DB', HW: 'EOS Date' }, categories: ALL, store: 'record', column: 'eosDate', type: 'date', group: 'eos',
+  { key: 'eosDate', label: 'EOS date', source: 'EOS date', sourceByCategory: { OS: 'EOS_EOES', DB: 'EOES of DB', HW: 'EOSEOES_WIB' }, categories: ALL, store: 'record', column: 'eosDate', type: 'date', group: 'eos',
     aliasesByCategory: {
       OS: ['EOS_EOES', 'EOS EOES'],
       DB: ['EOS of DB', 'EOES of DB', 'EOS DB', 'EOS_DB'],
@@ -82,9 +82,9 @@ export const FIELDS: FieldDef[] = [
     description: 'Date used for EOS countdowns, year/quarter grouping and recommendations.' },
   { key: 'tahunEos', label: 'Tahun EOS', source: 'Tahun EOS', categories: ALL, store: 'record', column: 'tahunEos', type: 'text', maxLength: 50, group: 'classification',
     aliases: ['Tahun EOS', 'Tahun EOES'], description: 'Workbook label such as "3. EOES 2027", kept as written.' },
-  { key: 'kategoriNotaTahun', label: 'Kategori Nota Tahun', source: 'Kategori Nota Tahun', categories: ALL, store: 'record', column: 'kategoriNotaTahun', type: 'text', maxLength: 50, group: 'classification',
+  { key: 'kategoriNotaTahun', label: 'Kategori Nota Tahun', source: 'Kategori Nota tahun', categories: ALL, store: 'record', column: 'kategoriNotaTahun', type: 'text', maxLength: 50, group: 'classification',
     aliases: ['Kategori Nota Tahun'], description: 'Category based on EOS year (e.g. "Mendekati", "EOES").' },
-  { key: 'eosNearStatus', label: 'EOES/Near status', source: 'EOES/Near?', sourceByCategory: { OS: 'EOES/Near?', HW: 'EOS/Near', DB: 'EOS/Near' }, categories: ALL, store: 'record', column: 'eosNearStatus', type: 'text', maxLength: 50, group: 'classification',
+  { key: 'eosNearStatus', label: 'EOES/Near status', source: 'EOES/Nearly?', categories: ALL, store: 'record', column: 'eosNearStatus', type: 'text', maxLength: 50, group: 'classification',
     aliases: ['EOES/Near?', 'EOES/Near', 'EOES/Nearly?', 'EOES/Nearly', 'EOS/Near', 'EOS/Near?', 'EOS/Nearly?'] },
 
   // --- OS-only columns ---------------------------------------------------------
@@ -114,7 +114,7 @@ export const FIELDS: FieldDef[] = [
     aliases: ['DB Name', 'Database Name', 'DB_Name', 'DBName'], description: 'Database product and version as written, e.g. "Oracle 11g Release 2".' },
 
   // --- Mitigation / follow-up ------------------------------------------------------
-  { key: 'tindakLanjut', label: 'Tindak Lanjut', source: 'Tindak Lanjut (Upgrade, Terminate, atau Manage)', categories: ALL, store: 'action', column: 'tindakLanjutRaw', type: 'text', maxLength: 100, group: 'mitigation',
+  { key: 'tindakLanjut', label: 'Tindak Lanjut', source: 'Tindak Lanjut (Upgrade, Terminate atau Manage)', categories: ALL, store: 'action', column: 'tindakLanjutRaw', type: 'text', maxLength: 100, group: 'mitigation',
     aliases: ['Tindak Lanjut (Upgrade, Terminate, atau Manage)', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Tindak Lanjut'], prefixAliases: ['tindak lanjut('] },
   { key: 'timeline', label: 'Timeline (target date)', source: 'Timeline', categories: ALL, store: 'action', column: 'targetDate', type: 'date', group: 'mitigation',
     aliases: ['Timeline'] },

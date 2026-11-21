@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { CategoryTag, MitigationLabel, PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { CategoryTag, PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
@@ -12,14 +12,14 @@ import { Button } from '@/components/ui/button';
 import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useUrlFilters } from '@/lib/filters';
-import { CATEGORY_PAGE, formatDate, formatRelativeDays, type Category } from '@/lib/format';
-import type { FilterOptions, Paged, RecordRow } from '@/lib/types';
+import { CATEGORY_PAGE, formatDate, formatDateShort, formatRelativeDays, type Category } from '@/lib/format';
+import type { FilterOptions, Paged, RecordRow, SheetColumnDef } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const DESCRIPTIONS: Record<Category, string> = {
-  OS: 'Operating systems approaching or past End of Support, with their mitigation status.',
-  DB: 'Database versions approaching or past End of Support, with their mitigation status.',
-  HW: 'Hardware approaching or past End of Support, with their mitigation status.',
+  OS: 'Operating systems approaching or past End of Support. Columns follow the OS-Isi Disini sheet.',
+  DB: 'Database versions approaching or past End of Support. Columns follow the DB-Isi Disini sheet.',
+  HW: 'Hardware approaching or past End of Support. Columns follow the HW-Isi Disini sheet.',
 };
 
 const SEARCH_PLACEHOLDER: Record<Category, string> = {
@@ -28,126 +28,89 @@ const SEARCH_PLACEHOLDER: Record<Category, string> = {
   HW: 'Search name, IP or serial number',
 };
 
-function AssetCell({ row, from }: { row: RecordRow; from: string }) {
-  const primary = row.assetName ?? row.ipAddressNormalized ?? row.ipAddress ?? row.serialNumber ?? `Record #${row.id}`;
-  const ip = row.ipAddressNormalized ?? row.ipAddress;
-  return (
-    <div className="min-w-0 max-w-[200px]">
-      <Link
-        to={`/records/${row.id}`}
-        state={{ from }}
-        onClick={(e) => e.stopPropagation()}
-        className="block truncate font-medium text-foreground hover:underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm"
-        title={primary}
-      >
-        {primary}
-      </Link>
-      {row.assetName && ip && <div className="truncate font-mono text-xs text-muted-foreground">{ip}</div>}
-    </div>
-  );
+const MONO_FIELDS = new Set(['ipAddress', 'ipAddressNormalized', 'ipDisplay', 'serialNumber']);
+
+function sheetValue(row: RecordRow, c: SheetColumnDef): string {
+  const v = c.id.startsWith('snapshot:') ? row.snapshots[c.header] : row.sheet[c.field];
+  if (v === null || v === undefined || v === '') return '';
+  if (c.format === 'date') return formatDate(v);
+  if (c.format === 'date-short') return formatDateShort(v);
+  return v;
 }
 
-function EosCell({ row }: { row: RecordRow }) {
-  const past = row.daysToEos !== null && row.daysToEos < 0;
-  return (
-    <div className="whitespace-nowrap">
-      <div className="num">{formatDate(row.eosDate)}</div>
-      <div className={cn('num text-xs', past ? 'text-sev-critical' : 'text-muted-foreground')}>{row.eosDate ? formatRelativeDays(row.daysToEos) : 'No date recorded'}</div>
-    </div>
-  );
-}
-
-function MitigationCell({ row }: { row: RecordRow }) {
-  return (
-    <div className="whitespace-nowrap">
-      <MitigationLabel type={row.mitigationType} raw={row.tindakLanjutRaw} />
-      <div className="num text-xs text-muted-foreground">{row.targetDate ? `Target ${formatDate(row.targetDate)}` : 'No target date'}</div>
-    </div>
-  );
-}
-
-function columnsFor(category: Category, from: string): Column<RecordRow>[] {
-  const asset: Column<RecordRow> = { key: 'asset', header: 'Asset', sortKey: 'assetName', cell: (r) => <AssetCell row={r} from={from} />, skeleton: 'w-40' };
-  const app: Column<RecordRow> = {
-    key: 'application',
-    header: 'Application',
-    sortKey: 'application',
-    cell: (r) => (
-      <div className="max-w-[190px]">
-        <div className="truncate" title={r.application ?? ''}>{r.application ?? <span className="text-muted-foreground">—</span>}</div>
-        <div className={cn('truncate text-xs', r.criticality === 'Critical' ? 'font-medium text-foreground/80' : 'text-muted-foreground')}>{r.criticality ?? 'Criticality not recorded'}</div>
-      </div>
-    ),
-    skeleton: 'w-32',
-  };
-  const eos: Column<RecordRow> = { key: 'eos', header: 'EOS date', sortKey: 'eosDate', cell: (r) => <EosCell row={r} />, skeleton: 'w-20' };
-  const priority: Column<RecordRow> = { key: 'priority', header: 'Priority', sortKey: 'priority', cell: (r) => <PriorityBadge priority={r.priority} />, skeleton: 'w-16' };
-  const mitigation: Column<RecordRow> = { key: 'mitigation', header: 'Mitigation', sortKey: 'mitigationType', cell: (r) => <MitigationCell row={r} />, skeleton: 'w-24' };
-  const status: Column<RecordRow> = { key: 'status', header: 'Action status', sortKey: 'actionStatus', cell: (r) => <StatusBadge status={r.displayStatus} />, skeleton: 'w-20' };
-  const pic: Column<RecordRow> = {
-    key: 'pic',
-    header: 'PIC',
-    sortKey: 'pic',
-    cell: (r) => (
-      <div className="max-w-[130px]">
-        <div className="truncate">{r.pic ?? <span className="text-muted-foreground">—</span>}</div>
-        {r.supportGroup && <div className="truncate text-xs text-muted-foreground">{r.supportGroup}</div>}
-      </div>
-    ),
-    skeleton: 'w-24',
-  };
-
-  if (category === 'OS') {
-    const os: Column<RecordRow> = {
-      key: 'os',
-      header: 'Operating system',
-      sortKey: 'osNormalized',
-      cell: (r) => (
-        <div className="max-w-[165px]">
-          <div className="truncate" title={r.osNormalized ?? ''}>{r.osNormalized ?? '—'}</div>
-          {r.systemEnvironment && <div className="truncate text-xs text-muted-foreground">{r.systemEnvironment}{r.environment ? ` · ${r.environment}` : ''}</div>}
-        </div>
-      ),
-      skeleton: 'w-36',
+/** Table columns in the workbook's order and with its headers; empty cells stay blank, as in Excel. */
+function sheetColumns(layout: SheetColumnDef[], from: string): Column<RecordRow>[] {
+  return layout.map((c, i) => {
+    const first = i === 0;
+    const longHeader = c.header.length > 22;
+    return {
+      key: `${i}:${c.id}`,
+      header: c.header,
+      sortKey: c.sortKey,
+      sticky: first,
+      // Bottom-aligned so short headers line up with wrapped long ones (as in the workbook).
+      headClassName: cn('align-bottom pb-2', longHeader && 'min-w-[170px] max-w-[210px] whitespace-normal leading-snug pt-2'),
+      skeleton: c.format === 'longtext' ? 'w-48' : 'w-20',
+      cell: (r) => {
+        const text = sheetValue(r, c);
+        if (first) {
+          return (
+            <Link
+              to={`/records/${r.id}`}
+              state={{ from }}
+              onClick={(e) => e.stopPropagation()}
+              title={text}
+              className={cn(
+                'block max-w-[230px] truncate font-medium text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm',
+                MONO_FIELDS.has(c.field) && 'font-mono text-[13px] leading-5',
+              )}
+            >
+              {text || `Record #${r.id}`}
+            </Link>
+          );
+        }
+        if (!text) return null;
+        return (
+          <div
+            title={text}
+            className={cn(
+              'truncate',
+              c.format === 'longtext' ? 'max-w-[340px]' : 'max-w-[240px]',
+              (c.format === 'date' || c.format === 'date-short' || c.format === 'datetime') && 'num whitespace-nowrap',
+              MONO_FIELDS.has(c.field) && 'font-mono text-[13px] leading-5',
+            )}
+          >
+            {text}
+          </div>
+        );
+      },
     };
-    return [asset, os, app, eos, priority, mitigation, status, pic];
-  }
-  if (category === 'DB') {
-    const db: Column<RecordRow> = {
-      key: 'db',
-      header: 'Database',
-      sortKey: 'dbName',
-      cell: (r) => (
-        <div className="max-w-[200px]">
-          <div className="truncate" title={r.dbName ?? ''}>{r.dbName ?? '—'}</div>
-          {r.dbTechnology && <div className="truncate text-xs text-muted-foreground">{r.dbTechnology}</div>}
-        </div>
-      ),
-      skeleton: 'w-32',
-    };
-    return [db, asset, app, eos, priority, mitigation, status, pic];
-  }
-  const hw: Column<RecordRow> = {
-    key: 'hw',
-    header: 'Vendor / model',
-    sortKey: 'hardwareModel',
-    cell: (r) => (
-      <div className="max-w-[200px]">
-        <div className="truncate">{r.hardwareModel ?? '—'}</div>
-        <div className="truncate text-xs text-muted-foreground">{r.hardwareVendor ?? ''}</div>
-      </div>
-    ),
-    skeleton: 'w-32',
-  };
-  const serial: Column<RecordRow> = {
-    key: 'serial',
-    header: 'Serial number',
-    sortKey: 'serialNumber',
-    cell: (r) => <span className="font-mono text-xs whitespace-nowrap">{r.serialNumber ?? <span className="font-sans text-muted-foreground">—</span>}</span>,
-    skeleton: 'w-20',
-  };
-  return [asset, hw, serial, app, eos, priority, mitigation, status];
+  });
 }
+
+function AppHeader({ label }: { label: string }) {
+  return (
+    <span title="Computed by the application; not a workbook column">
+      {label} <span className="font-normal text-muted-foreground/70">· app</span>
+    </span>
+  );
+}
+
+/** The two columns the app adds after the workbook columns. */
+const APP_COLUMNS: Column<RecordRow>[] = [
+  {
+    key: 'app:priority',
+    header: <AppHeader label="Priority" />,
+    sortKey: 'priority',
+    headClassName: 'border-l align-bottom pb-2',
+    className: 'border-l',
+    skeleton: 'w-16',
+    cell: (r) => <PriorityBadge priority={r.priority} />,
+  },
+  { key: 'app:status', header: <AppHeader label="Action status" />, sortKey: 'actionStatus', headClassName: 'align-bottom pb-2', skeleton: 'w-20', cell: (r) => <StatusBadge status={r.displayStatus} /> },
+];
+
+const PLACEHOLDER_COLUMNS: Column<RecordRow>[] = Array.from({ length: 8 }, (_, i) => ({ key: `ph${i}`, header: '', cell: () => null, skeleton: 'w-24' }));
 
 function subjectOf(r: RecordRow): string | null {
   return r.category === 'OS' ? r.osNormalized : r.category === 'DB' ? r.dbName : [r.hardwareVendor, r.hardwareModel].filter(Boolean).join(' ') || null;
@@ -188,11 +151,17 @@ export function MonitoringPage({ category }: { category: Category }) {
     queryFn: () => api.get<Paged<RecordRow>>(`/records${toQuery(params)}`),
     placeholderData: keepPreviousData,
   });
+  const layout = useQuery({
+    queryKey: ['sheet-layout', category],
+    queryFn: () => api.get<{ columns: SheetColumnDef[] }>(`/records/layout${toQuery({ category })}`),
+    staleTime: 60_000,
+  });
   const options = useQuery({
     queryKey: ['filter-options', category],
     queryFn: () => api.get<FilterOptions>(`/records/filter-options${toQuery({ category })}`),
     staleTime: 60_000,
   });
+  const columns = useMemo(() => (layout.data ? [...sheetColumns(layout.data.columns, from), ...APP_COLUMNS] : PLACEHOLDER_COLUMNS), [layout.data, from]);
 
   return (
     <>
@@ -222,20 +191,23 @@ export function MonitoringPage({ category }: { category: Category }) {
           />
         </div>
         <DataTable
-          columns={columnsFor(category, from)}
+          columns={columns}
           rows={list.data?.items}
           rowKey={(r) => r.id}
-          loading={list.isLoading}
+          loading={list.isLoading || layout.isLoading}
           fetching={list.isFetching}
-          error={list.error}
-          onRetry={() => list.refetch()}
+          error={list.error ?? layout.error}
+          onRetry={() => {
+            void list.refetch();
+            void layout.refetch();
+          }}
           sort={filters.sort ?? 'priority'}
           dir={filters.dir ?? (filters.sort === null || filters.sort === 'priority' ? 'desc' : 'asc')}
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/records/${r.id}`, { state: { from } })}
           mobileCard={(r) => <MobileCard row={r} />}
           empty={filters.activeCount === 0 ? <NoDataYet what={`${CATEGORY_PAGE[category]} records`} /> : undefined}
-          minWidth={1040}
+          minWidth={Math.max(1040, columns.length * 115)}
         />
         {list.data && list.data.total > 0 && (
           <Pagination page={filters.page} pageSize={filters.pageSize} total={list.data.total} onPage={filters.setPage} onPageSize={filters.setPageSize} />

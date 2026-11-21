@@ -1,6 +1,7 @@
 import { Prisma, type EosCategory } from '@prisma/client';
 import { z } from 'zod';
 import { todayUtc, toIsoDate } from '../../lib/dates';
+import { prisma } from '../../lib/prisma';
 
 /**
  * Shared server-side filtering for monitoring tables, dashboard aggregates,
@@ -181,6 +182,15 @@ export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
   actionStatus: (today) => displayStatusSql(today),
   priority: () => Prisma.sql`rec.score`,
   updatedAt: () => Prisma.sql`r.updated_at`,
+  systemEnvironment: () => Prisma.sql`r.system_environment`,
+  environment: () => Prisma.sql`r.environment`,
+  networkType: () => Prisma.sql`r.network_type`,
+  tahunEos: () => Prisma.sql`r.tahun_eos`,
+  kategoriNotaTahun: () => Prisma.sql`r.kategori_nota_tahun`,
+  eosNearStatus: () => Prisma.sql`r.eos_near_status`,
+  eosAction: () => Prisma.sql`od.eos_action`,
+  escalationTrigger: () => Prisma.sql`pa.escalation_trigger`,
+  sourceStatus: () => Prisma.sql`pa.source_status`,
 };
 
 export const listQuerySchema = z.object({
@@ -199,6 +209,7 @@ export function selectListSql(today: Date) {
     r.esu_exception_flag, r.terminate_flag, r.waiting_project_flag, r.upgrade_flag, r.manage_flag, r.no_clarity_flag,
     DATEDIFF(r.eos_date, ${today}) AS days_to_eos,
     od.os_normalized, od.os_name, od.os_version, od.eos_action,
+    od.eos_eos, od.q_penyelesaian, od.eos_action_target_date, od.eos_remarks, od.os_januari_26, od.cek_os_m_vs_jan26, od.lkti_ojk, od.xx,
     dd.db_name, dd.db_technology, dd.db_version,
     pa.id AS action_id, pa.mitigation_type, pa.tindak_lanjut_raw, pa.target_date, pa.status AS action_status,
     pa.source_status, pa.escalation_trigger, pa.waktu_pelaporan_tindak_lanjut, pa.progress_percent, pa.remark,
@@ -222,6 +233,57 @@ type Row = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const date = (v: unknown) => (v instanceof Date ? toIsoDate(v) : null);
 const bool = (v: unknown) => v === true || v === 1 || v === BigInt(1);
+const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
+/** Wall-clock date-time as the workbook shows it: 2026-12-18 14:00:00.000 */
+const dateTime = (v: unknown) => (v instanceof Date ? v.toISOString().replace('T', ' ').slice(0, 23) : null);
+
+/** Values keyed by field catalog key, as shown in the workbook layout (domain/sheet-layout.ts). */
+function sheetValues(r: Row): Record<string, string | null> {
+  return {
+    assetName: str(r.asset_name),
+    ipAddress: str(r.ip_address),
+    ipAddressNormalized: str(r.ip_address_normalized),
+    ipDisplay: str(r.ip_address_normalized ?? r.ip_address),
+    systemEnvironment: str(r.system_environment),
+    application: str(r.application),
+    criticality: str(r.criticality),
+    supportGroup: str(r.support_group),
+    pic: str(r.pic),
+    osNormalized: str(r.os_normalized),
+    eosDate: date(r.eos_date),
+    eosEos: str(r.eos_eos),
+    qPenyelesaian: str(r.q_penyelesaian),
+    tahunEos: str(r.tahun_eos),
+    kategoriNotaTahun: str(r.kategori_nota_tahun),
+    eosNearStatus: str(r.eos_near_status),
+    serialNumber: str(r.serial_number),
+    environment: str(r.environment),
+    hardwareVendor: str(r.hardware_vendor),
+    hardwareModel: str(r.hardware_model),
+    serverLocation: str(r.server_location),
+    networkType: str(r.network_type),
+    eosAction: str(r.eos_action),
+    eosActionTargetDate: dateTime(r.eos_action_target_date),
+    eosRemarks: str(r.eos_remarks),
+    tindakLanjut: str(r.tindak_lanjut_raw),
+    timeline: date(r.target_date),
+    esuExceptionFlag: str(r.esu_exception_flag),
+    terminateFlag: str(r.terminate_flag),
+    waitingProjectFlag: str(r.waiting_project_flag),
+    upgradeFlag: str(r.upgrade_flag),
+    manageFlag: str(r.manage_flag),
+    noClarityFlag: str(r.no_clarity_flag),
+    remark: str(r.remark),
+    escalationTrigger: str(r.escalation_trigger),
+    waktuPelaporanTindakLanjut: str(r.waktu_pelaporan_tindak_lanjut),
+    osJanuari26: str(r.os_januari_26),
+    cekOsMVsJan26: str(r.cek_os_m_vs_jan26),
+    summaryStatus: str(r.source_status),
+    lktiOjk: str(r.lkti_ojk),
+    xx: str(r.xx),
+    dbName: str(r.db_name),
+  };
+}
 
 export function mapListRow(r: Row) {
   return {
@@ -286,7 +348,31 @@ export function mapListRow(r: Row) {
     hasActionPlan: bool(r.has_action_plan),
     reasons: typeof r.reasons === 'string' ? r.reasons.split('\n') : [],
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,
+    sheet: sheetValues(r),
+    /** Dated snapshot values keyed by their workbook header; filled by attachSnapshots(). */
+    snapshots: {} as Record<string, string | null>,
   };
 }
 
 export type ListRow = ReturnType<typeof mapListRow>;
+
+/** Adds the dated snapshot values ("Backup Summary Status per 170626") to list rows. */
+export async function attachSnapshots(rows: ListRow[]): Promise<void> {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ids = [...byId.keys()];
+  for (let i = 0; i < ids.length; i += 1000) {
+    const snaps = await prisma.eosStatusSnapshot.findMany({
+      where: { eosRecordId: { in: ids.slice(i, i + 1000) } },
+      select: { eosRecordId: true, sourceColumn: true, statusValue: true },
+    });
+    for (const s of snaps) byId.get(s.eosRecordId)!.snapshots[s.sourceColumn] = s.statusValue;
+  }
+}
+
+/** Snapshot headers present for a category, oldest snapshot first. */
+export async function snapshotHeaders(category: EosCategory): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ h: string }[]>`
+    SELECT s.source_column AS h FROM eos_status_snapshots s JOIN eos_records r ON r.id = s.eos_record_id
+    WHERE r.category = ${category} GROUP BY s.source_column ORDER BY MIN(s.snapshot_date), s.source_column`;
+  return rows.map((r) => r.h);
+}
