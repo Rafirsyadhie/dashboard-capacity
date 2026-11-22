@@ -66,7 +66,9 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, s
               ))}
         </ul>
       )}
-      <div className={cn('overflow-x-auto scrollbar-thin', mobileCard && 'hidden md:block')}>
+      {/* relative: absolutely positioned content in cells (e.g. sr-only labels) stays inside the
+          scroll box instead of widening the whole page. */}
+      <div className={cn('relative overflow-x-auto scrollbar-thin', mobileCard && 'hidden md:block')}>
       <table className="w-full border-collapse text-sm" style={{ minWidth }}>
         <thead>
           <tr className="border-b bg-muted/60 text-left">
