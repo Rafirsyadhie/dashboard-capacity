@@ -88,7 +88,7 @@ Migrations are plain SQL files (`server/prisma/migrations/<timestamp>_<name>/mig
 ## 6. Load dummy data
 
 ```powershell
-npm run db:seed                    # roles, demo users, default settings, ~460 fictional EOS records
+npm run db:seed                    # roles, demo users, default settings, ~46 fictional EOS records and ~47 inventory rows
 npm run db:seed -- --fresh         # wipe EOS records and reseed (keeps users and settings)
 ```
 

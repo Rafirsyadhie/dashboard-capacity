@@ -26,8 +26,8 @@ const prisma = new PrismaClient();
 const FRESH = process.argv.includes('--fresh');
 /** --config-only: roles, permissions, teams and default settings; no demo users, no dummy records (production). */
 const CONFIG_ONLY = process.argv.includes('--config-only');
-/** --scale=N generates about N records (default 460) — used for performance testing. */
-const SCALE = Number(process.argv.find((a) => a.startsWith('--scale='))?.split('=')[1] ?? 460);
+/** --scale=N generates about N records (default 46: a small demo set; e.g. 12000 for performance testing). */
+const SCALE = Number(process.argv.find((a) => a.startsWith('--scale='))?.split('=')[1] ?? 46);
 
 // --- Deterministic random helpers ------------------------------------------------
 function mulberry32(seed: number) {
@@ -622,7 +622,7 @@ async function seedInventory() {
     }
   }
   // A few servers that have no EOS record at all (their EOS DB / Hardware show "—").
-  for (let i = 1; i <= 15; i++) {
+  for (let i = 1; i <= Math.max(3, Math.round((15 * SCALE) / 460)); i++) {
     const [os, eosIso] = pk(linuxOrWindows);
     const app = pk(APPS);
     push({
