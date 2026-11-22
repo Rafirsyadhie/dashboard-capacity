@@ -106,7 +106,8 @@ Added 2026-11-21 at the project owner's request. The inventory sheet (columns A�
 
 | Rule | Detail |
 |---|---|
-| **Views** (decided with the project owner) | **All**: every row, all 22 columns. **Server**: every row (each server runs an OS), with OperatingSystem and EOS_EOES_OS. **DB**: Function = `Database`, or Database Type filled. **Hardware**: IsVirtual = `Physic`. A physical database server appears in all of them. |
+| **Views** (decided with the project owner) | **All** and **Server**: every row (each server runs an OS). **DB**: Function = `Database`, or Database Type filled. **Hardware**: IsVirtual = `Physic`. A physical database server appears in all of them. |
+| **Columns** (decided 2026-11-22) | Every view shows the same 22 columns as the inventory sheet, in the sheet's order; only the rows differ. The EOS dates the app looks up follow at the far right, marked "app": All → EOS DB, EOS Hardware, Nearest EOS; DB → EOS DB; Hardware → EOS Hardware; Server → none (EOS_EOES_OS is a sheet column). Exports use the same columns. |
 | **EOS dates** | OS: the row's own EOS_EOES_OS. DB and Hardware: looked up from the EOS DB / EOS Hardware records (decided with the project owner), shown as "EOS DB · app" and "EOS Hardware · app". All uses the **nearest** of the three. No match = "—". |
 | **Matching an EOS record** | Same normalised IP address, and the same host name when both sides have one (a short name also matches its full name, e.g. `app01` and `app01.corp.example.local`). EOS DB prefers a record whose DB name contains the row's Database Type (then its Version), then the earliest EOS date; EOS Hardware takes the earliest EOS date. The detail page lists every EOS record of the server and marks the ones used. |
 | **EOS status** | Reached (before today), within 6 months, 6–12 months, 12–24 months, more than 24 months, no date. Computed on the day; never stored. |

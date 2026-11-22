@@ -76,19 +76,17 @@ const sheetCol = (key: string): ViewColumn => {
 };
 const appCol = (id: keyof typeof APP_COLUMNS): ViewColumn => ({ id, header: APP_COLUMNS[id], type: 'eos', sortKey: id, app: true });
 
+/**
+ * Every view shows the 22 sheet columns exactly as in the inventory sheet (decided with the
+ * project owner, 2026-11-22); only the rows differ. The EOS dates the app looks up follow at
+ * the far right, marked "app".
+ */
+const SHEET_COLUMNS = INVENTORY_COLUMNS.map((c) => sheetCol(c.key));
 export const VIEW_LAYOUT: Record<InventoryView, ViewColumn[]> = {
-  all: [...INVENTORY_COLUMNS.map((c) => sheetCol(c.key)), appCol('eosDb'), appCol('eosHw'), appCol('eosNearest')],
-  server: ['ipAddress', 'hostname', 'application', 'serverFunction', 'systemEnvironment', 'criticality', 'groupName', 'pic', 'operatingSystem', 'osVendor', 'eosOsDate', 'isVirtual', 'lokasiServer', 'lokasiVm', 'core', 'ramGb', 'totalDisk'].map(sheetCol),
-  db: [
-    ...['ipAddress', 'hostname', 'application', 'databaseType', 'databaseVersion'].map(sheetCol),
-    appCol('eosDb'),
-    ...['operatingSystem', 'eosOsDate', 'systemEnvironment', 'criticality', 'groupName', 'pic', 'lokasiServer'].map(sheetCol),
-  ],
-  hardware: [
-    ...['ipAddress', 'hostname', 'application', 'vendorHardware', 'hardwareModel'].map(sheetCol),
-    appCol('eosHw'),
-    ...['core', 'ramGb', 'totalDisk', 'operatingSystem', 'eosOsDate', 'lokasiServer', 'criticality', 'groupName', 'pic'].map(sheetCol),
-  ],
+  all: [...SHEET_COLUMNS, appCol('eosDb'), appCol('eosHw'), appCol('eosNearest')],
+  server: [...SHEET_COLUMNS],
+  db: [...SHEET_COLUMNS, appCol('eosDb')],
+  hardware: [...SHEET_COLUMNS, appCol('eosHw')],
 };
 
 /** The EOS date each view is about (default sort and EOS status filter); All uses the nearest of OS, DB and Hardware. */

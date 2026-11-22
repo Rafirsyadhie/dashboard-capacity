@@ -28,12 +28,17 @@ describe('inventory sheet layout', () => {
     ]);
     expect(mapped.map((m) => m.key)).toEqual(['ipAddress', 'hostname', 'operatingSystem', 'lokasiServer', null, null]);
   });
-  it('All shows every sheet column plus the app columns; the other views show their EOS column', () => {
-    expect(VIEW_LAYOUT.all.filter((c) => !c.app).map((c) => c.header)).toEqual(SHEET_HEADERS);
-    expect(VIEW_LAYOUT.all.filter((c) => c.app).map((c) => c.id)).toEqual(['eosDb', 'eosHw', 'eosNearest']);
-    expect(VIEW_LAYOUT.server.map((c) => c.id)).toContain('eosOsDate');
-    expect(VIEW_LAYOUT.db.map((c) => c.id)).toEqual(expect.arrayContaining(['databaseType', 'databaseVersion', 'eosDb']));
-    expect(VIEW_LAYOUT.hardware.map((c) => c.id)).toEqual(expect.arrayContaining(['vendorHardware', 'hardwareModel', 'eosHw']));
+  it('every view shows the 22 sheet columns in sheet order, then only its own app columns', () => {
+    for (const view of ['all', 'server', 'db', 'hardware'] as const) {
+      const layout = VIEW_LAYOUT[view];
+      expect(layout.slice(0, SHEET_HEADERS.length).map((c) => c.header), view).toEqual(SHEET_HEADERS);
+      expect(layout.slice(0, SHEET_HEADERS.length).some((c) => c.app), view).toBe(false);
+    }
+    const appIds = (view: keyof typeof VIEW_LAYOUT) => VIEW_LAYOUT[view].filter((c) => c.app).map((c) => c.id);
+    expect(appIds('all')).toEqual(['eosDb', 'eosHw', 'eosNearest']);
+    expect(appIds('server')).toEqual([]);
+    expect(appIds('db')).toEqual(['eosDb']);
+    expect(appIds('hardware')).toEqual(['eosHw']);
   });
 });
 
