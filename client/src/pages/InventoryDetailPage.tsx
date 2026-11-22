@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatNumber, formatRelativeDays, type Priority } from '@/lib/format';
-import { daysUntil, EOS_STATUS_LABEL, INVENTORY_FIELDS, rowLabel, type EosStatus, type InventoryDetail } from '@/lib/inventory';
+import { columnLetter, daysUntil, EOS_STATUS_LABEL, INVENTORY_FIELDS, rowLabel, type EosStatus, type InventoryDetail } from '@/lib/inventory';
 import { cn } from '@/lib/utils';
 
 const ORIGIN_LABEL: Record<string, string> = { IMPORT: 'Imported', MANUAL: 'Entered in the app', SEED: 'Demo data' };
@@ -87,11 +87,18 @@ export function InventoryDetailPage() {
     if (typeof v === 'number') return formatNumber(v);
     return String(v);
   };
-  const group = (g: string) =>
-    INVENTORY_FIELDS.filter((f) => f.group === g).map((f) => ({
-      label: f.header,
-      value: f.key === 'ipAddress' && d.ipAddress ? <span className="font-mono text-[13px]">{d.ipAddress}</span> : f.key === 'eosOsDate' && !d.eosOsDate && d.eosOsDateRaw ? <span className="italic text-muted-foreground">{d.eosOsDateRaw} (not a date)</span> : field(f.key),
-    }));
+  // The sheet's 22 columns in order (A–V), each labelled with its column letter.
+  const sheetItems = INVENTORY_FIELDS.map((f, i) => ({
+    label: (
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="num w-3.5 shrink-0 text-[11px] text-muted-foreground/70" aria-hidden>
+          {columnLetter(i)}
+        </span>
+        {f.header}
+      </span>
+    ),
+    value: f.key === 'ipAddress' && d.ipAddress ? <span className="font-mono text-[13px]">{d.ipAddress}</span> : f.key === 'eosOsDate' && !d.eosOsDate && d.eosOsDateRaw ? <span className="italic text-muted-foreground">{d.eosOsDateRaw} (not a date)</span> : field(f.key),
+  }));
   const ipDiffers = d.ipAddress && d.ipAddressNormalized && d.ipAddress !== d.ipAddressNormalized;
 
   return (
@@ -153,25 +160,12 @@ export function InventoryDetailPage() {
         <EosTile label="Nearest EOS · app" date={d.eosNearest} status={d.status.eosNearest} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Server">
-          <DefinitionList items={group('Server')} />
-        </Panel>
-        <div className="space-y-4">
-          <Panel title="Ownership">
-            <DefinitionList items={group('Ownership')} />
-          </Panel>
-          <Panel title="Operating system">
-            <DefinitionList items={group('Operating system')} />
-          </Panel>
+      <Panel title="Inventory sheet" description="All 22 columns in the sheet's order (A–V).">
+        <div className="grid gap-x-10 gap-y-2.5 lg:grid-cols-2">
+          <DefinitionList items={sheetItems.slice(0, 11)} />
+          <DefinitionList items={sheetItems.slice(11)} />
         </div>
-        <Panel title="Hardware">
-          <DefinitionList items={group('Hardware')} />
-        </Panel>
-        <Panel title="Database">
-          <DefinitionList items={group('Database')} />
-        </Panel>
-      </div>
+      </Panel>
 
       <Panel
         className="mt-4"

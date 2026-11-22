@@ -69,31 +69,34 @@ export interface InventoryDetail extends InventoryRow {
   history: { id: number; action: string; summary: string; username: string | null; createdAt: string; changes: { field: string; oldValue: string | null; newValue: string | null }[] }[];
 }
 
-/** The 22 columns of the inventory sheet (A–V), with the exact header text. */
-export const INVENTORY_FIELDS: { key: keyof InventoryRow; header: string; type: 'text' | 'ip' | 'date' | 'int' | 'number'; group: 'Server' | 'Ownership' | 'Operating system' | 'Hardware' | 'Database'; maxLength?: number }[] = [
-  { key: 'ipAddress', header: 'IP_Address', type: 'ip', group: 'Server', maxLength: 100 },
-  { key: 'hostname', header: 'Hostname', type: 'text', group: 'Server', maxLength: 255 },
-  { key: 'klasifikasi', header: 'Klasifikasi', type: 'text', group: 'Server', maxLength: 100 },
-  { key: 'systemEnvironment', header: 'System Environment', type: 'text', group: 'Server', maxLength: 100 },
-  { key: 'application', header: 'Application', type: 'text', group: 'Ownership', maxLength: 200 },
-  { key: 'serverFunction', header: 'Function', type: 'text', group: 'Server', maxLength: 100 },
-  { key: 'criticality', header: 'Criticality', type: 'text', group: 'Ownership', maxLength: 50 },
-  { key: 'groupName', header: 'Group', type: 'text', group: 'Ownership', maxLength: 100 },
-  { key: 'pic', header: 'PIC', type: 'text', group: 'Ownership', maxLength: 150 },
-  { key: 'operatingSystem', header: 'OperatingSystem', type: 'text', group: 'Operating system', maxLength: 150 },
-  { key: 'eosOsDate', header: 'EOS_EOES_OS', type: 'date', group: 'Operating system' },
-  { key: 'core', header: 'Core', type: 'int', group: 'Hardware' },
-  { key: 'ramGb', header: 'RAM (GB)', type: 'number', group: 'Hardware' },
-  { key: 'totalDisk', header: 'Total Disk', type: 'number', group: 'Hardware' },
-  { key: 'hardwareModel', header: 'Model', type: 'text', group: 'Hardware', maxLength: 150 },
-  { key: 'vendorHardware', header: 'Vendor Hardware', type: 'text', group: 'Hardware', maxLength: 150 },
-  { key: 'osVendor', header: 'OSVendor', type: 'text', group: 'Operating system', maxLength: 100 },
-  { key: 'isVirtual', header: 'IsVirtual', type: 'text', group: 'Server', maxLength: 20 },
-  { key: 'lokasiServer', header: 'Lokasi_Server_', type: 'text', group: 'Server', maxLength: 100 },
-  { key: 'lokasiVm', header: 'Lokasi_VM_', type: 'text', group: 'Server', maxLength: 100 },
-  { key: 'databaseType', header: 'Database Type', type: 'text', group: 'Database', maxLength: 150 },
-  { key: 'databaseVersion', header: 'Version', type: 'text', group: 'Database', maxLength: 100 },
+/** The 22 columns of the inventory sheet (A–V), in sheet order and with the exact header text. */
+export const INVENTORY_FIELDS: { key: keyof InventoryRow; header: string; type: 'text' | 'ip' | 'date' | 'int' | 'number'; maxLength?: number }[] = [
+  { key: 'ipAddress', header: 'IP_Address', type: 'ip', maxLength: 100 },
+  { key: 'hostname', header: 'Hostname', type: 'text', maxLength: 255 },
+  { key: 'klasifikasi', header: 'Klasifikasi', type: 'text', maxLength: 100 },
+  { key: 'systemEnvironment', header: 'System Environment', type: 'text', maxLength: 100 },
+  { key: 'application', header: 'Application', type: 'text', maxLength: 200 },
+  { key: 'serverFunction', header: 'Function', type: 'text', maxLength: 100 },
+  { key: 'criticality', header: 'Criticality', type: 'text', maxLength: 50 },
+  { key: 'groupName', header: 'Group', type: 'text', maxLength: 100 },
+  { key: 'pic', header: 'PIC', type: 'text', maxLength: 150 },
+  { key: 'operatingSystem', header: 'OperatingSystem', type: 'text', maxLength: 150 },
+  { key: 'eosOsDate', header: 'EOS_EOES_OS', type: 'date' },
+  { key: 'core', header: 'Core', type: 'int' },
+  { key: 'ramGb', header: 'RAM (GB)', type: 'number' },
+  { key: 'totalDisk', header: 'Total Disk', type: 'number' },
+  { key: 'hardwareModel', header: 'Model', type: 'text', maxLength: 150 },
+  { key: 'vendorHardware', header: 'Vendor Hardware', type: 'text', maxLength: 150 },
+  { key: 'osVendor', header: 'OSVendor', type: 'text', maxLength: 100 },
+  { key: 'isVirtual', header: 'IsVirtual', type: 'text', maxLength: 20 },
+  { key: 'lokasiServer', header: 'Lokasi_Server_', type: 'text', maxLength: 100 },
+  { key: 'lokasiVm', header: 'Lokasi_VM_', type: 'text', maxLength: 100 },
+  { key: 'databaseType', header: 'Database Type', type: 'text', maxLength: 150 },
+  { key: 'databaseVersion', header: 'Version', type: 'text', maxLength: 100 },
 ];
+
+/** Sheet column letter of the i-th inventory column (0 → A). */
+export const columnLetter = (i: number) => String.fromCharCode(65 + i);
 
 export const VIEW_PATH: Record<InventoryView, string> = { all: '/inventory', server: '/inventory/server', db: '/inventory/db', hardware: '/inventory/hardware' };
 export const VIEW_TITLE: Record<InventoryView, string> = { all: 'All inventory', server: 'Server', db: 'Database', hardware: 'Hardware' };

@@ -172,7 +172,7 @@ export function InventoryPage({ view }: { view: InventoryView }) {
   const layout = useQuery({
     queryKey: ['inventory-layout', view],
     queryFn: () => api.get<{ columns: InventoryColumnDef[] }>(`/inventory/layout${toQuery({ view })}`),
-    staleTime: Infinity,
+    staleTime: 60_000,
   });
   const options = useQuery({
     queryKey: ['inventory-filter-options', view],

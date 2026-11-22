@@ -7,10 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
-import { INVENTORY_FIELDS, type InventoryRow } from '@/lib/inventory';
+import { columnLetter, INVENTORY_FIELDS, type InventoryRow } from '@/lib/inventory';
 import type { FilterOptions } from '@/lib/types';
 
-const GROUPS = ['Server', 'Ownership', 'Operating system', 'Hardware', 'Database'] as const;
 /** Values shown in the inventory sheet; offered as suggestions next to those already in the data. */
 const SHEET_CHOICES: Partial<Record<keyof InventoryRow, string[]>> = {
   systemEnvironment: ['Production', 'To be Production', 'Non Production'],
@@ -87,51 +86,49 @@ export function InventoryFormDialog({ open, onOpenChange, row, onSaved }: Props)
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit server' : 'Add server'}</DialogTitle>
-          <DialogDescription>Labels are the inventory sheet's column headers. A server needs a Hostname or an IP_Address.</DialogDescription>
+          <DialogDescription>Fields follow the inventory sheet: same headers, same order (columns A–V). A server needs a Hostname or an IP_Address.</DialogDescription>
         </DialogHeader>
-        <form id="inventory-form" onSubmit={submit} className="flex-1 space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">
-          {GROUPS.map((g) => (
-            <fieldset key={g}>
-              <legend className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g}</legend>
-              <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                {INVENTORY_FIELDS.filter((f) => f.group === g).map((f) => {
-                  const id = `inv-${f.key}`;
-                  const suggestions = [...new Set([...(SHEET_CHOICES[f.key] ?? []), ...(options.data?.[f.key] ?? []).map((o) => o.value)])];
-                  return (
-                    <div key={f.key} className="space-y-1">
-                      <Label htmlFor={id} className="text-[13px]">
-                        {f.header}
-                      </Label>
-                      <Input
-                        id={id}
-                        type={f.type === 'date' ? 'date' : f.type === 'int' || f.type === 'number' ? 'number' : 'text'}
-                        step={f.type === 'int' ? 1 : f.type === 'number' ? 'any' : undefined}
-                        min={f.type === 'int' || f.type === 'number' ? 0 : undefined}
-                        inputMode={f.type === 'int' ? 'numeric' : f.type === 'number' ? 'decimal' : undefined}
-                        value={values[f.key] ?? ''}
-                        maxLength={f.maxLength}
-                        list={f.type === 'text' && suggestions.length ? `${id}-list` : undefined}
-                        aria-invalid={!!errors[f.key] || undefined}
-                        onChange={(e) => set(f.key, e.target.value)}
-                        className={f.type === 'ip' ? 'font-mono' : undefined}
-                      />
-                      {f.type === 'text' && suggestions.length > 0 && (
-                        <datalist id={`${id}-list`}>
-                          {suggestions.slice(0, 200).map((s) => (
-                            <option key={s} value={s} />
-                          ))}
-                        </datalist>
-                      )}
-                      {f.key === 'eosOsDate' && row?.eosOsDateRaw && !row.eosOsDate && (
-                        <p className="text-xs text-muted-foreground">The sheet had "{row.eosOsDateRaw}", which is not a date.</p>
-                      )}
-                      {errors[f.key] && <p className="text-xs text-sev-critical">{errors[f.key]}</p>}
-                    </div>
-                  );
-                })}
-              </div>
-            </fieldset>
-          ))}
+        <form id="inventory-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+            {INVENTORY_FIELDS.map((f, i) => {
+              const id = `inv-${f.key}`;
+              const suggestions = [...new Set([...(SHEET_CHOICES[f.key] ?? []), ...(options.data?.[f.key] ?? []).map((o) => o.value)])];
+              return (
+                <div key={f.key} className="space-y-1">
+                  <Label htmlFor={id} className="gap-1.5 text-[13px]">
+                    <span className="num w-3.5 text-[11px] font-normal text-muted-foreground" aria-hidden>
+                      {columnLetter(i)}
+                    </span>
+                    {f.header}
+                  </Label>
+                  <Input
+                    id={id}
+                    type={f.type === 'date' ? 'date' : f.type === 'int' || f.type === 'number' ? 'number' : 'text'}
+                    step={f.type === 'int' ? 1 : f.type === 'number' ? 'any' : undefined}
+                    min={f.type === 'int' || f.type === 'number' ? 0 : undefined}
+                    inputMode={f.type === 'int' ? 'numeric' : f.type === 'number' ? 'decimal' : undefined}
+                    value={values[f.key] ?? ''}
+                    maxLength={f.maxLength}
+                    list={f.type === 'text' && suggestions.length ? `${id}-list` : undefined}
+                    aria-invalid={!!errors[f.key] || undefined}
+                    onChange={(e) => set(f.key, e.target.value)}
+                    className={f.type === 'ip' ? 'font-mono' : undefined}
+                  />
+                  {f.type === 'text' && suggestions.length > 0 && (
+                    <datalist id={`${id}-list`}>
+                      {suggestions.slice(0, 200).map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  )}
+                  {f.key === 'eosOsDate' && row?.eosOsDateRaw && !row.eosOsDate && (
+                    <p className="text-xs text-muted-foreground">The sheet had "{row.eosOsDateRaw}", which is not a date.</p>
+                  )}
+                  {errors[f.key] && <p className="text-xs text-sev-critical">{errors[f.key]}</p>}
+                </div>
+              );
+            })}
+          </div>
         </form>
         <DialogFooter className="border-t px-6 py-3">
           <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>
