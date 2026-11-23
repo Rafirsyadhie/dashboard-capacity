@@ -50,7 +50,7 @@ export const FILTERS: FilterDef[] = [
 export const PRIMARY_FILTERS: Record<Category | 'ALL', string[]> = {
   OS: ['application', 'criticality', 'eosYear', 'priority', 'actionStatus', 'osName'],
   DB: ['application', 'criticality', 'eosYear', 'priority', 'actionStatus', 'dbTechnology'],
-  HW: ['application', 'eosYear', 'priority', 'actionStatus', 'hardwareVendor', 'hardwareModel'],
+  HW: ['application', 'criticality', 'eosYear', 'priority', 'actionStatus', 'hardwareVendor', 'hardwareModel'],
   ALL: ['application', 'criticality', 'eosYear', 'priority', 'actionStatus'],
 };
 
