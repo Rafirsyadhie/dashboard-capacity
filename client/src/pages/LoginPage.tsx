@@ -39,11 +39,11 @@ export function LoginPage() {
         <div className="flex items-center gap-2.5">
           <svg viewBox="0 0 32 32" className="size-9" aria-hidden>
             <rect width="32" height="32" rx="7" fill="#16304f" />
-            <path d="M9 22V10h9M9 16h7M9 22h9" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M10 22V10h5.5a3.5 3.5 0 0 1 0 7H10" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
             <circle cx="23" cy="21" r="3" fill="#e5a33a" />
           </svg>
           <div className="leading-tight">
-            <div className="font-semibold text-white">EOS Monitoring System</div>
+            <div className="font-semibold text-white">PAC-MAN Monitoring</div>
             <div className="text-xs">Capacity Management</div>
           </div>
         </div>
@@ -62,7 +62,7 @@ export function LoginPage() {
         <form onSubmit={submit} className="w-full max-w-sm space-y-5" noValidate>
           <div>
             <h1 className="text-xl font-semibold">Sign in</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Use your EOS Monitoring account.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Use your PAC-MAN Monitoring account.</p>
           </div>
           {error && (
             <div role="alert" className="rounded-md border border-sev-critical/30 bg-sev-critical-soft px-3 py-2 text-sm text-sev-critical">

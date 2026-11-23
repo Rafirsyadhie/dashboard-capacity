@@ -106,7 +106,7 @@ const router = createBrowserRouter([
           { path: 'users', element: <Guard permission="users.manage"><UsersPage /></Guard> },
           { path: 'settings', element: <Guard permission="settings.manage"><SettingsPage /></Guard> },
           { path: 'audit', element: <Guard permission="audit.view"><AuditPage /></Guard> },
-          { path: '*', element: <EmptyState title="Page not found" description="The address does not match any page in the EOS Monitoring System." /> },
+          { path: '*', element: <EmptyState title="Page not found" description="The address does not match any page in PAC-MAN Monitoring." /> },
         ],
       },
     ],

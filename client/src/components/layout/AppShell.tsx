@@ -84,11 +84,11 @@ function Brand() {
     <div className="flex items-center gap-2.5 px-4 py-4">
       <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden>
         <rect width="32" height="32" rx="7" fill="#16304f" />
-        <path d="M9 22V10h9M9 16h7M9 22h9" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M10 22V10h5.5a3.5 3.5 0 0 1 0 7H10" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <circle cx="23" cy="21" r="3" fill="#e5a33a" />
       </svg>
       <div className="leading-tight">
-        <div className="text-sm font-semibold text-white">EOS Monitoring</div>
+        <div className="text-sm font-semibold text-white">PAC-MAN Monitoring</div>
         <div className="text-[11px] text-sidebar-foreground/80">Capacity Management</div>
       </div>
     </div>
@@ -209,7 +209,7 @@ export function AppShell() {
         <button type="button" onClick={() => setMobileOpen(true)} className="rounded-md p-1.5 text-white hover:bg-sidebar-accent" aria-label="Open navigation">
           <Menu className="size-5" />
         </button>
-        <span className="text-sm font-semibold text-white">EOS Monitoring</span>
+        <span className="text-sm font-semibold text-white">PAC-MAN Monitoring</span>
       </header>
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-64 gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground" showCloseButton={false}>
