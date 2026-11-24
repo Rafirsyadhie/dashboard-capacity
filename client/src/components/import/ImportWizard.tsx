@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
 import { CATEGORY_LABEL, CATEGORY_PATH, type Category } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -135,7 +134,6 @@ export function ImportWizard() {
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
   const [mapping, setMapping] = useState<Record<number, string | null>>({});
   const [strategy, setStrategy] = useState<Strategy>('UPSERT');
-  const [blankCellsClear, setBlankCellsClear] = useState(false);
   const [saveMapping, setSaveMapping] = useState(true);
   const [preview, setPreview] = useState<{ summary: Summary; batchMessages: Msg[] } | null>(null);
   const [rowFilter, setRowFilter] = useState<string>('ALL');
@@ -199,7 +197,6 @@ export function ImportWizard() {
         sheetName: analysis!.sheetName,
         headerRow: analysis!.headerRow,
         strategy,
-        blankCellsClear,
         columns: analysis!.columns.map((c) => ({ columnIndex: c.columnIndex, header: c.header, targetField: mapping[c.columnIndex] ?? null })),
       }),
     onSuccess: (r) => {
@@ -456,13 +453,6 @@ export function ImportWizard() {
                   </label>
                 ))}
               </div>
-              <label className="flex items-start justify-between gap-4 text-sm">
-                <span>
-                  <span className="block font-medium">Blank cells clear existing values</span>
-                  <span className="block text-xs text-muted-foreground">Off: an empty cell in the file keeps the value already stored. Turn on only when the file is the complete, authoritative version.</span>
-                </span>
-                <Switch checked={blankCellsClear} onCheckedChange={setBlankCellsClear} />
-              </label>
               <p className="text-xs text-muted-foreground">
                 Records are matched within {CATEGORY_LABEL[category]} by name + IP{category === 'DB' ? ' + DB name' : category === 'HW' ? ' + serial number' : ''}. An IP address alone is never used to match.
               </p>

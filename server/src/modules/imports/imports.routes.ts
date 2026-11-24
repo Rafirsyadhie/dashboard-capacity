@@ -137,7 +137,6 @@ const previewSchema = z.object({
   sheetName: z.string().min(1),
   headerRow: z.coerce.number().int().min(1).max(100),
   strategy: z.enum(['UPSERT', 'INSERT_ONLY', 'REVIEW']),
-  blankCellsClear: z.boolean().default(false),
   columns: z.array(z.object({ columnIndex: z.number().int().min(1), header: z.string(), targetField: z.string().nullable() })).min(1),
 });
 
@@ -167,7 +166,6 @@ importsRouter.post('/:id/preview', run, async (req, res) => {
     headerRow: body.headerRow,
     columns: body.columns,
     strategy: body.strategy,
-    blankCellsClear: body.blankCellsClear,
     sourceSheet: body.sheetName,
   });
   storePreview(preview);

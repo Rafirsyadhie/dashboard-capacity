@@ -78,7 +78,7 @@ Two lists are always kept apart:
 - Headers are recognised by name and known aliases; the second `IP_Address` column is the normalised IP; long question headers are recognised by their opening words; `… per DDMMYY` headers are dated snapshots (`170626` = 17 June 2026). Mapping choices can be saved per category.
 - Every row is validated before anything is written: missing identifier (error, row not imported), invalid or missing EOS date, invalid IP, Excel error values (`#N/A`), unmapped status, unknown Tindak Lanjut, values too long, duplicates within the file (first occurrence wins).
 - Strategies: **add new and update existing**, **add new only**, or **review each update** (per-row decisions). Rows matching several existing records are skipped unless the reviewer chooses to insert them as new.
-- **Blank or unreadable cells keep existing values** on update unless "blank cells clear existing values" is switched on.
+- **Blank or unreadable cells always keep existing values** on update. To clear a value, edit the record.
 - The commit runs in one database transaction: if anything fails, nothing is saved. Every row's outcome and every message are stored and downloadable.
 - Normalised IP is derived from the original only when unambiguous (e.g. Excel turned `10.120.160.137` into `10,120,160,137`).
 

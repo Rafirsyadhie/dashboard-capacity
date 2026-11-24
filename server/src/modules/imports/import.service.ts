@@ -33,7 +33,7 @@ export interface PreviewRow {
   diffs: FieldDiff[];
   matchedRecordIds: number[];
   input: RecordInput | null;
-  /** Fields whose cell was blank or unreadable (they keep existing values on update unless blankCellsClear). */
+  /** Fields whose cell was blank or unreadable (they always keep existing values on update). */
   keepExisting: string[];
 }
 
@@ -43,7 +43,6 @@ export interface Preview {
   sheetName: string;
   headerRow: number;
   strategy: ImportStrategy;
-  blankCellsClear: boolean;
   columns: ColumnChoice[];
   batchMessages: RowMessage[];
   rows: PreviewRow[];
@@ -150,10 +149,9 @@ export async function buildPreview(args: {
   headerRow: number;
   columns: ColumnChoice[];
   strategy: ImportStrategy;
-  blankCellsClear: boolean;
   sourceSheet: string;
 }): Promise<Preview> {
-  const { category, file, sheetName, headerRow, columns, strategy, blankCellsClear } = args;
+  const { category, file, sheetName, headerRow, columns, strategy } = args;
   const sheet = file.sheets.find((s) => s.name === sheetName);
   if (!sheet) throw new Error(`Sheet "${sheetName}" not found`);
   const headers = headersOf(sheet, headerRow);
@@ -266,7 +264,7 @@ export async function buildPreview(args: {
       row.messages.push({ level: 'WARNING', code: 'MULTIPLE_MATCHES', column: null, message: `${ids.length} existing records share these identifiers (#${ids.join(', #')}). Review before importing.` });
       continue;
     }
-    if (!blankCellsClear && row.keepExisting.length) {
+    if (row.keepExisting.length) {
       // Blank or unreadable cells must not erase data that already exists.
       const values = { ...row.input.values };
       for (const k of row.keepExisting) delete values[k];
@@ -283,11 +281,8 @@ export async function buildPreview(args: {
     sheetName,
     headerRow,
     strategy,
-    blankCellsClear,
     columns,
-    batchMessages: blankCellsClear
-      ? [...warnings, { level: 'WARNING' as const, code: 'BLANK_CELLS_CLEAR', column: null, message: 'Blank cells will clear existing values on updated records.' }]
-      : [...warnings, { level: 'INFO' as const, code: 'BLANK_CELLS_KEEP', column: null, message: 'Blank or unreadable cells keep the existing values on updated records.' }],
+    batchMessages: [...warnings, { level: 'INFO' as const, code: 'BLANK_CELLS_KEEP', column: null, message: 'Blank or unreadable cells keep the existing values on updated records.' }],
     rows,
     emptyRowsIgnored,
     createdAt: Date.now(),
