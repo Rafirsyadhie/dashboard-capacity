@@ -299,10 +299,10 @@ export function ImportWizard() {
               </Button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onClick={() => download(`/imports/template${toQuery({ category })}`, `EOS-${category}-import-template.xlsx`).catch((e) => toast.error(errorMessage(e)))} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-                <Download className="size-4" />
+              <Button variant="outline" onClick={() => download(`/imports/template${toQuery({ category })}`, `EOS-${category}-import-template.xlsx`).catch((e) => toast.error(errorMessage(e)))}>
+                <Download />
                 Download an empty {category} template
-              </button>
+              </Button>
               <Button disabled={!file || doUpload.isPending} onClick={() => doUpload.mutate()}>
                 {doUpload.isPending ? <Loader2 className="animate-spin" /> : <Upload />}
                 Upload and continue
