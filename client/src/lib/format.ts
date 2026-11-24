@@ -6,7 +6,7 @@ export type Phase = 'REACHED' | 'IMMEDIATE' | 'MEDIUM_TERM' | 'LONG_TERM' | 'MON
 export type Mitigation = 'UPGRADE' | 'MANAGE' | 'TERMINATE' | 'UNDECIDED';
 
 export const CATEGORY_LABEL: Record<Category, string> = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };
-export const CATEGORY_PAGE: Record<Category, string> = { OS: 'EOS OS', DB: 'EOS DB', HW: 'EOS Hardware' };
+export const CATEGORY_PAGE: Record<Category, string> = { OS: 'EOS Operating System', DB: 'EOS DB', HW: 'EOS Hardware' };
 export const CATEGORY_PATH: Record<Category, string> = { OS: '/monitoring/os', DB: '/monitoring/db', HW: '/monitoring/hw' };
 
 export const PRIORITY_LABEL: Record<Priority, string> = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };

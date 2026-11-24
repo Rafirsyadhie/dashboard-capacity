@@ -41,7 +41,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: 'EOS Monitoring',
     items: [
-      { to: '/monitoring/os', label: 'EOS OS', icon: Server, permission: 'records.view' },
+      { to: '/monitoring/os', label: 'EOS Operating System', icon: Server, permission: 'records.view' },
       { to: '/monitoring/db', label: 'EOS DB', icon: Database, permission: 'records.view' },
       { to: '/monitoring/hw', label: 'EOS Hardware', icon: Cpu, permission: 'records.view' },
     ],
@@ -50,7 +50,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     heading: 'Inventory',
     items: [
       { to: '/inventory', label: 'All', icon: Boxes, permission: 'records.view', end: true },
-      { to: '/inventory/server', label: 'Server', icon: ServerCog, permission: 'records.view' },
+      { to: '/inventory/os', label: 'Operating System', icon: ServerCog, permission: 'records.view' },
       { to: '/inventory/db', label: 'DB', icon: DatabaseZap, permission: 'records.view' },
       { to: '/inventory/hardware', label: 'Hardware', icon: HardDrive, permission: 'records.view' },
     ],

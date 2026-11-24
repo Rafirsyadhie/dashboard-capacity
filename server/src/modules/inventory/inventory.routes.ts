@@ -134,7 +134,7 @@ function exportColumns(v: InventoryView): TabularColumn<InventoryRow>[] {
 }
 
 const exportQuery = z.object({ format: z.enum(['xlsx', 'csv']).default('xlsx'), sort: z.string().optional(), dir: z.enum(['asc', 'desc']).optional() });
-const VIEW_TITLE: Record<InventoryView, string> = { all: 'All', server: 'Server', db: 'Database', hardware: 'Hardware' };
+const VIEW_TITLE: Record<InventoryView, string> = { all: 'All', server: 'Operating System', db: 'Database', hardware: 'Hardware' };
 
 inventoryRouter.get('/export', exportPerm, async (req, res) => {
   const user = currentUser(req);
@@ -149,7 +149,7 @@ inventoryRouter.get('/export', exportPerm, async (req, res) => {
   const columns = exportColumns(filters.view);
   const { view: _v, ...rest } = filters;
   const filterText = describeFilters(rest);
-  const name = `Inventory-${VIEW_TITLE[filters.view]}-${fileStamp()}.${format}`;
+  const name = `Inventory-${VIEW_TITLE[filters.view].replace(/\s+/g, '-')}-${fileStamp()}.${format}`;
   await writeAudit(prisma, auditContext(req), { action: 'EXPORT', entityType: 'inventory_item', summary: `Exported ${rows.length} inventory rows (${VIEW_TITLE[filters.view]}) as ${format.toUpperCase()} (${filterText})`.slice(0, 500) });
 
   res.setHeader('Content-Disposition', `attachment; filename="${name}"`);

@@ -187,7 +187,7 @@ export function InventoryPage({ view }: { view: InventoryView }) {
     filters.activeCount === 0 ? (
       <EmptyState
         icon={Server}
-        title={view === 'all' ? 'No inventory yet' : `No ${VIEW_TITLE[view].toLowerCase()} servers in the inventory`}
+        title={view === 'all' ? 'No inventory yet' : `No ${view === 'server' ? 'Operating System' : VIEW_TITLE[view].toLowerCase()} servers in the inventory`}
         description={
           view === 'all'
             ? can('import.run')

@@ -98,9 +98,9 @@ export const INVENTORY_FIELDS: { key: keyof InventoryRow; header: string; type: 
 /** Sheet column letter of the i-th inventory column (0 → A). */
 export const columnLetter = (i: number) => String.fromCharCode(65 + i);
 
-export const VIEW_PATH: Record<InventoryView, string> = { all: '/inventory', server: '/inventory/server', db: '/inventory/db', hardware: '/inventory/hardware' };
-export const VIEW_TITLE: Record<InventoryView, string> = { all: 'All inventory', server: 'Server', db: 'Database', hardware: 'Hardware' };
-export const VIEW_NAV: Record<InventoryView, string> = { all: 'All', server: 'Server', db: 'DB', hardware: 'Hardware' };
+export const VIEW_PATH: Record<InventoryView, string> = { all: '/inventory', server: '/inventory/os', db: '/inventory/db', hardware: '/inventory/hardware' };
+export const VIEW_TITLE: Record<InventoryView, string> = { all: 'All inventory', server: 'Operating System', db: 'Database', hardware: 'Hardware' };
+export const VIEW_NAV: Record<InventoryView, string> = { all: 'All', server: 'Operating System', db: 'DB', hardware: 'Hardware' };
 export const VIEW_DESCRIPTION: Record<InventoryView, string> = {
   all: 'Every server in the inventory sheet with all its columns, plus the EOS dates of its database and hardware.',
   server: 'Every server with its operating system and the OS End of Support date (EOS_EOES_OS).',

@@ -33,7 +33,7 @@ lines.push('');
 lines.push('Every original cell is also stored verbatim in `eos_record_source_values` (with its original header), so columns that are not mapped to a typed field are never lost. Dated snapshot columns such as **"Backup Summary Status per 170626"** are stored in `eos_status_snapshots` with the snapshot date decoded from the header (DDMMYY → 2026-06-17).');
 lines.push('');
 for (const cat of categories) {
-  const label = { OS: 'EOS OS', DB: 'EOS DB', HW: 'EOS Hardware' }[cat];
+  const label = { OS: 'EOS Operating System', DB: 'EOS DB', HW: 'EOS Hardware' }[cat];
   lines.push(`## ${label}`);
   lines.push('');
   lines.push('| Workbook header | Field | Stored in | Column | Type | Notes |');
