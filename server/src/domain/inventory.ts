@@ -3,10 +3,12 @@ import { clean, normKey } from '../lib/text';
 
 /**
  * Inventory: one row per host, with the columns of the inventory sheet
- * (reference-data/inventori, columns A–V). Header text is kept exactly as in the sheet.
+ * (reference-data/inventori, columns A–V). Header text is kept as in the sheet, except that
+ * the sheet's "Hostname" (a full name such as srv01.corp.example.local) is shown as
+ * "Fullname", followed by the short "Hostname" the app derives from it (INVENTORY_SHEET).
  *
  * Views (decided with the project owner, 2026-11-21):
- *   all       every row, all 22 columns (+ EOS DB, EOS Hardware, nearest EOS)
+ *   all       every row, all sheet columns (+ EOS DB, EOS Hardware, nearest EOS)
  *   server    every host (each row runs an OS) – EOS from EOS_EOES_OS
  *   db        Function = Database, or Database Type filled – EOS from the EOS DB records
  *   hardware  IsVirtual = Physic – EOS from the EOS Hardware records
@@ -25,8 +27,9 @@ export interface InventoryColumn {
 }
 
 export const INVENTORY_COLUMNS: InventoryColumn[] = [
+  // Stored as `hostname`; the inventory sheet calls this column "Hostname" (still accepted).
+  { key: 'hostname', header: 'Fullname', type: 'text', maxLength: 255, aliases: ['Full Name', 'Hostname', 'Host Name', 'Host', 'Server Name', 'Name'] },
   { key: 'ipAddress', header: 'IP_Address', type: 'ip', maxLength: 100, aliases: ['IP Address', 'IP'] },
-  { key: 'hostname', header: 'Hostname', type: 'text', maxLength: 255, aliases: ['Host Name', 'Host', 'Server Name', 'Name'] },
   { key: 'klasifikasi', header: 'Klasifikasi', type: 'text', maxLength: 100, aliases: ['Classification'] },
   { key: 'systemEnvironment', header: 'System Environment', type: 'text', maxLength: 100, aliases: ['SystemEnvironment', 'Environment'] },
   { key: 'application', header: 'Application', type: 'text', maxLength: 200, aliases: ['Aplikasi'] },
@@ -51,6 +54,16 @@ export const INVENTORY_COLUMNS: InventoryColumn[] = [
 
 export const INVENTORY_COLUMN = new Map(INVENTORY_COLUMNS.map((c) => [c.key, c]));
 
+/** The short host name shown next to Fullname; derived, never stored or imported. */
+export const SHORT_HOSTNAME = { key: 'shortHostname', header: 'Hostname' } as const;
+
+/** Columns of the inventory sheet as the app shows, exports and templates them. */
+export const INVENTORY_SHEET: { key: string; header: string; derived?: boolean }[] = [
+  ...INVENTORY_COLUMNS.slice(0, 1),
+  { ...SHORT_HOSTNAME, derived: true },
+  ...INVENTORY_COLUMNS.slice(1),
+].map((c) => ({ key: c.key, header: c.header, ...('derived' in c ? { derived: true } : {}) }));
+
 export type InventoryView = 'all' | 'server' | 'db' | 'hardware';
 export const INVENTORY_VIEWS: InventoryView[] = ['all', 'server', 'db', 'hardware'];
 
@@ -71,17 +84,18 @@ export interface ViewColumn {
 }
 
 const sheetCol = (key: string): ViewColumn => {
+  if (key === SHORT_HOSTNAME.key) return { id: key, header: SHORT_HOSTNAME.header, type: 'text', sortKey: 'hostname' };
   const c = INVENTORY_COLUMN.get(key)!;
   return { id: key, header: c.header, type: key === 'eosOsDate' ? 'eos' : c.type, sortKey: key };
 };
 const appCol = (id: keyof typeof APP_COLUMNS): ViewColumn => ({ id, header: APP_COLUMNS[id], type: 'eos', sortKey: id, app: true });
 
 /**
- * Every view shows the 22 sheet columns exactly as in the inventory sheet (decided with the
+ * Every view shows the sheet columns as in the inventory sheet (decided with the
  * project owner, 2026-11-22); only the rows differ. The EOS dates the app looks up follow at
  * the far right, marked "app".
  */
-const SHEET_COLUMNS = INVENTORY_COLUMNS.map((c) => sheetCol(c.key));
+const SHEET_COLUMNS = INVENTORY_SHEET.map((c) => sheetCol(c.key));
 export const VIEW_LAYOUT: Record<InventoryView, ViewColumn[]> = {
   all: [...SHEET_COLUMNS, appCol('eosDb'), appCol('eosHw'), appCol('eosNearest')],
   server: [...SHEET_COLUMNS],
@@ -127,17 +141,24 @@ export function isPlaceholderEmpty(value: string | null | undefined): boolean {
   return !!value && PLACEHOLDER_EMPTY.test(value.trim());
 }
 
-/** Header -> column key for an inventory sheet; unknown headers map to null. */
-export function mapInventoryHeaders(headers: { columnIndex: number; header: string }[]): { columnIndex: number; header: string; key: string | null }[] {
+/**
+ * Header -> column key for an inventory sheet; unknown headers map to null. When two headers
+ * match the same column, the canonical header wins (so the app's "Fullname" beats the derived
+ * "Hostname" column next to it), otherwise the first one. A column that lost to another
+ * header for the same field is flagged `duplicate`.
+ */
+export function mapInventoryHeaders(headers: { columnIndex: number; header: string }[]): { columnIndex: number; header: string; key: string | null; duplicate?: boolean }[] {
   const index = new Map<string, string>();
   for (const c of INVENTORY_COLUMNS) for (const n of [c.header, ...(c.aliases ?? [])]) if (!index.has(normKey(n))) index.set(normKey(n), c.key);
-  const taken = new Set<string>();
-  return headers.map(({ columnIndex, header }) => {
-    const key = header.trim() ? (index.get(normKey(header)) ?? null) : null;
-    if (!key || taken.has(key)) return { columnIndex, header, key: null };
-    taken.add(key);
-    return { columnIndex, header, key };
-  });
+  const candidates = headers.map(({ columnIndex, header }) => ({ columnIndex, header, key: header.trim() ? (index.get(normKey(header)) ?? null) : null }));
+  const winner = new Map<string, number>();
+  for (const c of candidates) {
+    if (!c.key) continue;
+    const current = winner.get(c.key);
+    const canonical = normKey(c.header) === normKey(INVENTORY_COLUMN.get(c.key)!.header);
+    if (current === undefined || (canonical && normKey(candidates.find((x) => x.columnIndex === current)!.header) !== normKey(INVENTORY_COLUMN.get(c.key)!.header))) winner.set(c.key, c.columnIndex);
+  }
+  return candidates.map((c) => (c.key && winner.get(c.key) !== c.columnIndex ? { columnIndex: c.columnIndex, header: c.header, key: null, duplicate: true } : c));
 }
 
 /** Duplicate detection: IP + hostname + database type (a host may run several databases). */

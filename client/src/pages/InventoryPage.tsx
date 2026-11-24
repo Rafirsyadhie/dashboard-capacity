@@ -262,7 +262,7 @@ export function InventoryPage({ view }: { view: InventoryView }) {
             filters={filters}
             options={options.data}
             optionsLoading={options.isLoading}
-            searchPlaceholder="Search hostname, IP, application, OS…"
+            searchPlaceholder="Search fullname, hostname, IP, application, OS…"
             total={list.data?.total}
             actions={can('reports.export') && <ExportButton path="/inventory/export" params={{ ...filters.apiParams, view, ...(filters.sort ? { sort: filters.sort } : {}), ...(filters.dir ? { dir: filters.dir } : {}) }} label={`Inventory-${VIEW_NAV[view]}`} />}
           />

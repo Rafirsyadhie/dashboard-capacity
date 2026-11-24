@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { env } from '../../config/env';
-import { INVENTORY_COLUMN, INVENTORY_COLUMNS, VIEW_EOS, VIEW_LAYOUT, type InventoryView } from '../../domain/inventory';
+import { INVENTORY_COLUMN, INVENTORY_COLUMNS, INVENTORY_SHEET, VIEW_EOS, VIEW_LAYOUT, type InventoryView } from '../../domain/inventory';
 import { auditContext, writeAudit } from '../../lib/audit';
 import { cached, invalidateCache } from '../../lib/cache';
 import { todayUtc, toIsoDate } from '../../lib/dates';
@@ -87,6 +87,8 @@ inventoryRouter.get('/filter-options', view, async (req, res) => {
 
 /** Values shown in the inventory sheet's option rows (fictional location names). */
 const TEMPLATE_HINTS: Record<string, string> = {
+  hostname: 'Full server name, e.g. srv01.corp.example.local',
+  shortHostname: 'Filled by the app from Fullname (the part before the first dot); ignored on import',
   systemEnvironment: 'Production / To be Production / Non Production',
   serverFunction: 'Database / Application / Web',
   criticality: 'Critical / Moderate / Non Critical',
@@ -104,14 +106,14 @@ inventoryRouter.get('/template', view, async (_req, res) => {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'EOS Monitoring System';
   const ws = wb.addWorksheet('Inventori', { views: [{ state: 'frozen', ySplit: 1 }] });
-  ws.columns = INVENTORY_COLUMNS.map((c) => ({ header: c.header, width: Math.max(12, c.header.length + 4) }));
+  ws.columns = INVENTORY_SHEET.map((c) => ({ header: c.header, width: Math.max(12, c.header.length + 4) }));
   styleHeader(ws.getRow(1));
   const notes = wb.addWorksheet('How to fill');
   notes.columns = [{ header: 'Column', width: 22 }, { header: 'Values', width: 60 }];
   styleHeader(notes.getRow(1));
-  for (const c of INVENTORY_COLUMNS) notes.addRow([c.header, TEMPLATE_HINTS[c.key] ?? 'Text']);
+  for (const c of INVENTORY_SHEET) notes.addRow([c.header, TEMPLATE_HINTS[c.key] ?? 'Text']);
   notes.addRow([]);
-  notes.addRow(['Rows', 'One row per server. A row needs an IP_Address or a Hostname. A server with several databases has one row per Database Type.']);
+  notes.addRow(['Rows', 'One row per server. A row needs a Fullname or an IP_Address. A server with several databases has one row per Database Type.']);
   res.setHeader('Content-Disposition', 'attachment; filename="Inventory-template.xlsx"');
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   await wb.xlsx.write(res);
@@ -337,7 +339,7 @@ function formValues(raw: Record<string, unknown>): InventoryValues {
 
 async function ensureUnique(identityKey: string, exceptId?: number) {
   const dup = await prisma.inventoryItem.findFirst({ where: { identityKey, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
-  if (dup) throw conflict(`An inventory row with the same IP_Address, Hostname and Database Type already exists (#${dup.id}).`, { existingId: dup.id });
+  if (dup) throw conflict(`An inventory row with the same Fullname, IP_Address and Database Type already exists (#${dup.id}).`, { existingId: dup.id });
 }
 
 const bodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
@@ -346,7 +348,7 @@ inventoryRouter.post('/', edit, async (req, res) => {
   const user = currentUser(req);
   const { values: raw } = parse(bodySchema, req.body);
   const values = withDerived(formValues(raw));
-  if (!values.ipAddress && !values.hostname) throw badRequest('Validation failed', [{ path: 'hostname', message: 'Provide at least a Hostname or an IP_Address' }]);
+  if (!values.ipAddress && !values.hostname) throw badRequest('Validation failed', [{ path: 'hostname', message: 'Provide at least a Fullname or an IP_Address' }]);
   await ensureUnique(String(values.identityKey));
   const created = await prisma.$transaction(async (tx) => {
     const item = await tx.inventoryItem.create({
@@ -373,7 +375,7 @@ inventoryRouter.patch('/:id', edit, async (req, res) => {
   if (!existing) throw notFound('Inventory row not found');
   const values = withDerived(formValues(raw), existing);
   const merged = { ...existing, ...values };
-  if (!merged.ipAddress && !merged.hostname) throw badRequest('Validation failed', [{ path: 'hostname', message: 'Provide at least a Hostname or an IP_Address' }]);
+  if (!merged.ipAddress && !merged.hostname) throw badRequest('Validation failed', [{ path: 'hostname', message: 'Provide at least a Fullname or an IP_Address' }]);
   if (values.identityKey !== existing.identityKey) await ensureUnique(String(values.identityKey), id);
   const changes = diffInventory(existing, values);
   if (changes.length) {

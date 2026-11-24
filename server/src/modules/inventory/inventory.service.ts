@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { InventoryItem, Prisma } from '@prisma/client';
-import { INVENTORY_COLUMN, INVENTORY_COLUMNS, inventoryKey, isPlaceholderEmpty, mapInventoryHeaders, parseNumberCell, type InventoryColumn } from '../../domain/inventory';
+import { INVENTORY_COLUMN, INVENTORY_COLUMNS, inventoryKey, isPlaceholderEmpty, mapInventoryHeaders, parseNumberCell, SHORT_HOSTNAME, type InventoryColumn } from '../../domain/inventory';
 import { stringifyValue, type FieldChange } from '../../lib/audit';
 import { isExcelError, parseDateCell } from '../../lib/dates';
 import { normalizeIpv4 } from '../../lib/ip';
 import { prisma } from '../../lib/prisma';
-import { clean } from '../../lib/text';
+import { clean, normKey } from '../../lib/text';
 import { columnLetter, guessHeaderRow, headersOf, type ParsedFile, type SheetGrid } from '../imports/parser';
 
 /** Values of one inventory row as stored (keys of INVENTORY_COLUMNS plus derived fields). */
@@ -180,12 +180,12 @@ const hostKey = (v: { ipAddressNormalized?: unknown; ipAddress?: unknown; hostna
 export async function buildPreview(args: { file: ParsedFile; fileName: string; userId: number; sheetName?: string; options: ImportOptions }): Promise<InventoryPreview | { error: string }> {
   const picked = pickSheet(args.file, args.sheetName);
   if (!picked || picked.recognised === 0) {
-    return { error: 'No inventory columns were recognised. The header row must contain columns such as IP_Address, Hostname, OperatingSystem and EOS_EOES_OS (download the template).' };
+    return { error: 'No inventory columns were recognised. The header row must contain columns such as Fullname, IP_Address, OperatingSystem and EOS_EOES_OS (download the template).' };
   }
   const { sheet, headerRow } = picked;
   const mapped = mapInventoryHeaders(headersOf(sheet, headerRow));
   if (!mapped.some((m) => m.key === 'ipAddress' || m.key === 'hostname')) {
-    return { error: 'The sheet needs an IP_Address or a Hostname column to identify each server.' };
+    return { error: 'The sheet needs a Fullname (or Hostname) or an IP_Address column to identify each server.' };
   }
 
   const existing: Existing[] = await prisma.inventoryItem.findMany({ orderBy: { id: 'asc' } });
@@ -207,6 +207,8 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     const sourceValues: PreviewRow['sourceValues'] = [];
     for (const m of mapped) {
       const cell = cells.get(m.columnIndex);
+      // The short Hostname next to Fullname is derived by the app: not kept as an original value.
+      if (m.duplicate && normKey(m.header) === normKey(SHORT_HOSTNAME.header)) continue;
       if (cell?.text) sourceValues.push({ columnIndex: m.columnIndex, sourceColumn: (m.header || columnLetter(m.columnIndex)).slice(0, 255), rawValue: cell?.text ?? null });
       if (!m.key) continue;
       const col = INVENTORY_COLUMN.get(m.key)!;
@@ -222,7 +224,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     const row: PreviewRow = { rowNumber: r, outcome: 'NEW', label: labelOf(values), existingId: null, values: derived, sourceValues, changes: [], messages };
     if (!values.ipAddress && !values.hostname) {
       row.outcome = 'FAILED';
-      row.messages.unshift({ level: 'error', text: 'Missing IP_Address and Hostname: the row cannot be identified and was not imported.' });
+      row.messages.unshift({ level: 'error', text: 'Missing Fullname and IP_Address: the row cannot be identified and was not imported.' });
     }
     parsedRows.push(row);
   }
@@ -240,7 +242,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     const first = seen.get(key);
     if (first !== undefined) {
       row.outcome = 'DUPLICATE';
-      row.messages.unshift({ level: 'warning', text: `Same IP_Address, Hostname and Database Type as row ${first}; only the first occurrence is imported.` });
+      row.messages.unshift({ level: 'warning', text: `Same Fullname, IP_Address and Database Type as row ${first}; only the first occurrence is imported.` });
       continue;
     }
     seen.set(key, row.rowNumber);

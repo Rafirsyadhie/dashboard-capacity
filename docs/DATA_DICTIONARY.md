@@ -103,12 +103,12 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 
 ## Inventory
 
-Sheet columns A–V, stored in `inventory_items`; every original cell is also kept in `inventory_source_values`. Header variants listed under "Also accepted" are recognised on import.
+Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is shown as Fullname; the app adds the short Hostname derived from it, never stored); every original cell is also kept in `inventory_source_values`. Header variants listed under "Also accepted" are recognised on import.
 
 | Sheet header | Field | Column | Type | Also accepted |
 |---|---|---|---|---|
+| Fullname | `hostname` | `hostname` | text (≤ 255) | Full Name, Hostname, Host Name, Host, Server Name, Name |
 | IP_Address | `ipAddress` | `ip_address` | ip (≤ 100) | IP Address, IP |
-| Hostname | `hostname` | `hostname` | text (≤ 255) | Host Name, Host, Server Name, Name |
 | Klasifikasi | `klasifikasi` | `klasifikasi` | text (≤ 100) | Classification |
 | System Environment | `systemEnvironment` | `system_environment` | text (≤ 100) | SystemEnvironment, Environment |
 | Application | `application` | `application` | text (≤ 200) | Aplikasi |

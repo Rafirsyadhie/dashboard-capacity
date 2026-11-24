@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import '../src/config/env';
 import '../src/routes';
 import { createApp } from '../src/app';
-import { INVENTORY_COLUMNS } from '../src/domain/inventory';
+import { INVENTORY_COLUMNS, INVENTORY_SHEET } from '../src/domain/inventory';
 import { prisma } from '../src/lib/prisma';
 
 let server: Server;
@@ -274,7 +274,8 @@ describe('inventory', () => {
   it('imports a sheet: preview first, then commit', async () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Inventori');
-    ws.addRow(INVENTORY_COLUMNS.map((c) => c.header));
+    // The team's own sheet layout: IP_Address, then Hostname holding the full name.
+    ws.addRow(['IP_Address', 'Hostname', ...INVENTORY_COLUMNS.slice(2).map((c) => c.header)]);
     ws.addRow(['10.250.2.1', `${HOST}-a`, 'Application', 'Production', 'Aplikasi1', 'Database', 'Critical', 'ASP', 'PIC1', 'Red Hat Enterprise Linux 8.10', new Date(Date.UTC(2027, 0, 1)), 10, 20, '3.000', 'RHEL', 'Vendor RHEL1', 'Linux', 'Virtual', 'DC North', 'VPC-OLVM', 'DB1', 'V1']);
     ws.addRow(['10.250.2.2', `${HOST}-b`, 'Application', 'Non Production', 'Aplikasi2', 'Web', 'Moderate', 'ASP', 'PIC2', 'Windows Server 2019', 'TBD', 4, 8, 100, null, null, 'Windows', 'Physic', 'DC South', 'Physic', '(kosong karena bukan DB)', '(kosong karena bukan DB)']);
     ws.addRow([null, null, 'Application']);
@@ -326,7 +327,7 @@ describe('inventory', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());
     const header = (wb.getWorksheet('Inventori')!.getRow(1).values as unknown[]).slice(1);
-    expect(header).toEqual(INVENTORY_COLUMNS.map((c) => c.header));
+    expect(header).toEqual(INVENTORY_SHEET.map((c) => c.header));
   });
 });
 

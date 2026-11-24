@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatNumber, formatRelativeDays, type Priority } from '@/lib/format';
-import { columnLetter, daysUntil, EOS_STATUS_LABEL, INVENTORY_FIELDS, rowLabel, type EosStatus, type InventoryDetail } from '@/lib/inventory';
+import { columnLetter, daysUntil, EOS_STATUS_LABEL, INVENTORY_FIELDS, INVENTORY_SHEET, rowLabel, type EosStatus, type InventoryDetail } from '@/lib/inventory';
 import { cn } from '@/lib/utils';
 
 const ORIGIN_LABEL: Record<string, string> = { IMPORT: 'Imported', MANUAL: 'Entered in the app', SEED: 'Demo data' };
@@ -87,8 +87,8 @@ export function InventoryDetailPage() {
     if (typeof v === 'number') return formatNumber(v);
     return String(v);
   };
-  // The sheet's 22 columns in order (A–V), each labelled with its column letter.
-  const sheetItems = INVENTORY_FIELDS.map((f, i) => ({
+  // The sheet's columns in order (A–W), each labelled with its column letter.
+  const sheetItems = INVENTORY_SHEET.map((f, i) => ({
     label: (
       <span className="inline-flex items-baseline gap-1.5">
         <span className="num w-3.5 shrink-0 text-[11px] text-muted-foreground/70" aria-hidden>
@@ -160,10 +160,10 @@ export function InventoryDetailPage() {
         <EosTile label="Nearest EOS · app" date={d.eosNearest} status={d.status.eosNearest} />
       </div>
 
-      <Panel title="Inventory sheet" description="All 22 columns in the sheet's order (A–V).">
+      <Panel title="Inventory sheet" description="All columns in the sheet's order (A–W). Hostname is derived from Fullname.">
         <div className="grid gap-x-10 gap-y-2.5 lg:grid-cols-2">
-          <DefinitionList items={sheetItems.slice(0, 11)} />
-          <DefinitionList items={sheetItems.slice(11)} />
+          <DefinitionList items={sheetItems.slice(0, 12)} />
+          <DefinitionList items={sheetItems.slice(12)} />
         </div>
       </Panel>
 

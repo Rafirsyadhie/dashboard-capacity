@@ -19,6 +19,14 @@ export function cleanMultiline(value: unknown, maxLength?: number): string | nul
   return maxLength && s.length > maxLength ? s.slice(0, maxLength) : s;
 }
 
+/** "pcrdbatch05.corp.example.local" → "pcrdbatch05"; a name that is an IP address stays whole. */
+export function shortHostname(name: string | null | undefined): string | null {
+  const trimmed = name?.trim();
+  if (!trimmed) return null;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(trimmed)) return trimmed;
+  return trimmed.split('.')[0] || trimmed;
+}
+
 /** Normalise a header or value for case/whitespace-insensitive comparison. */
 export function normKey(value: string): string {
   return value

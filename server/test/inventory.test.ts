@@ -1,21 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { INVENTORY_COLUMN, INVENTORY_COLUMNS, inventoryKey, isDatabaseHost, isPhysical, isPlaceholderEmpty, mapInventoryHeaders, parseNumberCell, VIEW_LAYOUT } from '../src/domain/inventory';
+import { INVENTORY_COLUMN, INVENTORY_COLUMNS, INVENTORY_SHEET, inventoryKey, isDatabaseHost, isPhysical, isPlaceholderEmpty, mapInventoryHeaders, parseNumberCell, VIEW_LAYOUT } from '../src/domain/inventory';
 import { diffInventory, parseInventoryValue, withDerived } from '../src/modules/inventory/inventory.service';
 
-/** Headers of the inventory sheet, columns A–V, exactly as in the screenshots. */
-const SHEET_HEADERS = [
+/** Headers of the team's inventory sheet, columns A–V, exactly as in the screenshots. */
+const TEAM_HEADERS = [
   'IP_Address', 'Hostname', 'Klasifikasi', 'System Environment', 'Application', 'Function', 'Criticality', 'Group', 'PIC', 'OperatingSystem',
   'EOS_EOES_OS', 'Core', 'RAM (GB)', 'Total Disk', 'Model', 'Vendor Hardware', 'OSVendor', 'IsVirtual', 'Lokasi_Server_', 'Lokasi_VM_',
   'Database Type', 'Version',
 ];
+/** As the app shows, exports and templates them: Fullname, the derived Hostname, then the rest. */
+const SHEET_HEADERS = ['Fullname', 'Hostname', 'IP_Address', ...TEAM_HEADERS.slice(2)];
 
 describe('inventory sheet layout', () => {
-  it('has the 22 columns of the sheet in order, with the exact header text', () => {
-    expect(INVENTORY_COLUMNS.map((c) => c.header)).toEqual(SHEET_HEADERS);
+  it('shows Fullname and the derived Hostname first, then the other sheet columns', () => {
+    expect(INVENTORY_SHEET.map((c) => c.header)).toEqual(SHEET_HEADERS);
+    expect(INVENTORY_SHEET.filter((c) => c.derived).map((c) => c.key)).toEqual(['shortHostname']);
   });
-  it('recognises every sheet header, and a template round-trips', () => {
+  it('a template round-trips: Fullname is stored, the derived Hostname is ignored', () => {
     const mapped = mapInventoryHeaders(SHEET_HEADERS.map((header, i) => ({ columnIndex: i + 1, header })));
-    expect(mapped.map((m) => m.key)).toEqual(INVENTORY_COLUMNS.map((c) => c.key));
+    expect(mapped.map((m) => m.key)).toEqual(INVENTORY_SHEET.map((c) => (c.derived ? null : c.key)));
+    expect(mapped[1].duplicate).toBe(true);
+  });
+  it("still reads the team's sheet, where Hostname holds the full name", () => {
+    const mapped = mapInventoryHeaders(TEAM_HEADERS.map((header, i) => ({ columnIndex: i + 1, header })));
+    expect(mapped.slice(0, 2).map((m) => m.key)).toEqual(['ipAddress', 'hostname']);
+    expect(mapped.every((m) => m.key)).toBe(true);
+  });
+  it('lets Fullname win over Hostname whatever the column order', () => {
+    const mapped = mapInventoryHeaders([
+      { columnIndex: 1, header: 'Hostname' },
+      { columnIndex: 2, header: 'Fullname' },
+    ]);
+    expect(mapped.map((m) => m.key)).toEqual([null, 'hostname']);
   });
   it('recognises common variants and ignores unknown or repeated headers', () => {
     const mapped = mapInventoryHeaders([
@@ -28,7 +44,7 @@ describe('inventory sheet layout', () => {
     ]);
     expect(mapped.map((m) => m.key)).toEqual(['ipAddress', 'hostname', 'operatingSystem', 'lokasiServer', null, null]);
   });
-  it('every view shows the 22 sheet columns in sheet order, then only its own app columns', () => {
+  it('every view shows the sheet columns in order, then only its own app columns', () => {
     for (const view of ['all', 'server', 'db', 'hardware'] as const) {
       const layout = VIEW_LAYOUT[view];
       expect(layout.slice(0, SHEET_HEADERS.length).map((c) => c.header), view).toEqual(SHEET_HEADERS);

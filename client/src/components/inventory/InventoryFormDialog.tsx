@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
-import { columnLetter, INVENTORY_FIELDS, type InventoryRow } from '@/lib/inventory';
+import { columnLetter, INVENTORY_FIELDS, INVENTORY_SHEET, type InventoryRow } from '@/lib/inventory';
 import type { FilterOptions } from '@/lib/types';
 
 /** Values shown in the inventory sheet; offered as suggestions next to those already in the data. */
@@ -73,7 +73,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, onSaved }: Props)
     e.preventDefault();
     setErrors({});
     if (!values.hostname?.trim() && !values.ipAddress?.trim()) {
-      setErrors({ hostname: 'Provide at least a Hostname or an IP_Address' });
+      setErrors({ hostname: 'Provide at least a Fullname or an IP_Address' });
       return;
     }
     save.mutate();
@@ -86,11 +86,12 @@ export function InventoryFormDialog({ open, onOpenChange, row, onSaved }: Props)
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit server' : 'Add server'}</DialogTitle>
-          <DialogDescription>Fields follow the inventory sheet: same headers, same order (columns A–V). A server needs a Hostname or an IP_Address.</DialogDescription>
+          <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname (column B) is filled from Fullname. A server needs a Fullname or an IP_Address.</DialogDescription>
         </DialogHeader>
         <form id="inventory-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-            {INVENTORY_FIELDS.map((f, i) => {
+            {INVENTORY_SHEET.map((f, i) => {
+              if (f.derived) return null;
               const id = `inv-${f.key}`;
               const suggestions = [...new Set([...(SHEET_CHOICES[f.key] ?? []), ...(options.data?.[f.key] ?? []).map((o) => o.value)])];
               return (

@@ -48,7 +48,7 @@ for (const cat of categories) {
 }
 lines.push('## Inventory');
 lines.push('');
-lines.push('Sheet columns A–V, stored in `inventory_items`; every original cell is also kept in `inventory_source_values`. Header variants listed under "Also accepted" are recognised on import.');
+lines.push('Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is shown as Fullname; the app adds the short Hostname derived from it, never stored); every original cell is also kept in `inventory_source_values`. Header variants listed under "Also accepted" are recognised on import.');
 lines.push('');
 lines.push('| Sheet header | Field | Column | Type | Also accepted |');
 lines.push('|---|---|---|---|---|');

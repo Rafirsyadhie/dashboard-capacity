@@ -14,7 +14,10 @@ export interface InventoryRow {
   id: number;
   ipAddress: string | null;
   ipAddressNormalized: string | null;
+  /** Full server name (the Hostname column of the team sheet), shown as Fullname. */
   hostname: string | null;
+  /** Fullname up to its first dot; derived by the server, never stored. */
+  shortHostname: string | null;
   klasifikasi: string | null;
   systemEnvironment: string | null;
   application: string | null;
@@ -69,10 +72,12 @@ export interface InventoryDetail extends InventoryRow {
   history: { id: number; action: string; summary: string; username: string | null; createdAt: string; changes: { field: string; oldValue: string | null; newValue: string | null }[] }[];
 }
 
-/** The 22 columns of the inventory sheet (A–V), in sheet order and with the exact header text. */
-export const INVENTORY_FIELDS: { key: keyof InventoryRow; header: string; type: 'text' | 'ip' | 'date' | 'int' | 'number'; maxLength?: number }[] = [
+type InventoryField = { key: keyof InventoryRow; header: string; type: 'text' | 'ip' | 'date' | 'int' | 'number'; maxLength?: number };
+
+/** The 22 stored columns of the inventory sheet; the Hostname column of the team sheet is shown as Fullname. */
+export const INVENTORY_FIELDS: InventoryField[] = [
+  { key: 'hostname', header: 'Fullname', type: 'text', maxLength: 255 },
   { key: 'ipAddress', header: 'IP_Address', type: 'ip', maxLength: 100 },
-  { key: 'hostname', header: 'Hostname', type: 'text', maxLength: 255 },
   { key: 'klasifikasi', header: 'Klasifikasi', type: 'text', maxLength: 100 },
   { key: 'systemEnvironment', header: 'System Environment', type: 'text', maxLength: 100 },
   { key: 'application', header: 'Application', type: 'text', maxLength: 200 },
@@ -93,6 +98,13 @@ export const INVENTORY_FIELDS: { key: keyof InventoryRow; header: string; type: 
   { key: 'lokasiVm', header: 'Lokasi_VM_', type: 'text', maxLength: 100 },
   { key: 'databaseType', header: 'Database Type', type: 'text', maxLength: 150 },
   { key: 'databaseVersion', header: 'Version', type: 'text', maxLength: 100 },
+];
+
+/** Columns as shown, exported and templated (A–W): Fullname, the derived Hostname, then the rest. */
+export const INVENTORY_SHEET: (InventoryField & { derived?: boolean })[] = [
+  INVENTORY_FIELDS[0],
+  { key: 'shortHostname', header: 'Hostname', type: 'text', derived: true },
+  ...INVENTORY_FIELDS.slice(1),
 ];
 
 /** Sheet column letter of the i-th inventory column (0 → A). */

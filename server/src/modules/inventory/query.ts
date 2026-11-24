@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { INVENTORY_COLUMNS, INVENTORY_VIEWS, type InventoryView } from '../../domain/inventory';
 import { addMonthsUtc, toIsoDate } from '../../lib/dates';
+import { shortHostname } from '../../lib/text';
 
 /**
  * Inventory list queries. Filters are bound parameters (Prisma.sql), never concatenated.
@@ -207,6 +208,7 @@ export function mapRow(r: Row) {
     ipAddress: str(r.ip_address),
     ipAddressNormalized: str(r.ip_address_normalized),
     hostname: str(r.hostname),
+    shortHostname: shortHostname(str(r.hostname)),
     klasifikasi: str(r.klasifikasi),
     systemEnvironment: str(r.system_environment),
     application: str(r.application),

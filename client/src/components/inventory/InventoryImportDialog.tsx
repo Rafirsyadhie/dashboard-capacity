@@ -108,7 +108,7 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
             <div className="space-y-1.5">
               <Label htmlFor="inv-file">Excel (.xlsx) or CSV file</Label>
               <Input id="inv-file" type="file" accept=".xlsx,.xlsm,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <p className="text-xs text-muted-foreground">Columns are recognised by their headers (IP_Address, Hostname, … Database Type, Version), in any order.</p>
+              <p className="text-xs text-muted-foreground">Columns are recognised by their headers (Fullname, IP_Address, … Database Type, Version), in any order. A sheet whose Hostname column holds the full name is read as Fullname.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="inv-sheet">Sheet name (optional)</Label>
@@ -118,7 +118,7 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
               <legend className="mb-1 text-sm font-medium">Existing servers</legend>
               {(
                 [
-                  ['UPSERT', 'Add new servers and update existing ones', 'A server is matched by IP_Address + Hostname + Database Type.'],
+                  ['UPSERT', 'Add new servers and update existing ones', 'A server is matched by Fullname + IP_Address + Database Type.'],
                   ['INSERT_ONLY', 'Add new servers only', 'Servers that already exist are left as they are.'],
                 ] as const
               ).map(([value, label, hint]) => (
