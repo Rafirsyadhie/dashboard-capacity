@@ -138,7 +138,7 @@ export function DashboardPage() {
               <Skeleton key={i} className="h-24" />
             ))}
           </div>
-          <div className="grid items-start gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-3">
             <Skeleton className="h-80 xl:col-span-2" />
             <Skeleton className="h-80" />
           </div>
@@ -202,7 +202,7 @@ export function DashboardPage() {
           </section>
 
           {/* Distribution over time + progress */}
-          <div className="grid items-start gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-3">
             <ChartPanel
               className="xl:col-span-2"
               title="EOS dates by year"
@@ -244,7 +244,7 @@ export function DashboardPage() {
           </div>
 
           {/* Concentration + priority */}
-          <div className="grid items-start gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-3">
             <ChartPanel
               className="xl:col-span-2"
               title="EOS concentration by year and category"
@@ -258,7 +258,7 @@ export function DashboardPage() {
                 <Heatmap years={years} categories={categories} value={(y, c) => d.byYear.find((r) => r.year === y)?.[c] ?? 0} onSelect={(y, c) => open(c, { eosYear: String(y) })} />
               </div>
             </ChartPanel>
-            <ChartPanel title="Open records by priority" subtitle="Recommendation-engine priority of records not yet completed." legend={<CategoryLegend categories={categories} />} table={catTable(d.byPriority, 'Priority', categories)}>
+            <ChartPanel title="Open records by priority" subtitle="Priority of records not yet completed." legend={<CategoryLegend categories={categories} />} table={catTable(d.byPriority, 'Priority', categories)}>
               <StackedBarsH rows={d.byPriority} categories={categories} labelWidth={70} onSelect={keyed('priority')} />
             </ChartPanel>
           </div>
@@ -298,7 +298,7 @@ export function DashboardPage() {
             )}
           </ChartPanel>
 
-          <div className="grid items-start gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-3">
             <ChartPanel
               className="xl:col-span-2"
               title="EOS dates by quarter"
@@ -317,19 +317,19 @@ export function DashboardPage() {
                 }}
               />
             </ChartPanel>
-            <ChartPanel title="By criticality" legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
+            <ChartPanel title="By criticality" subtitle="Business criticality of each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
               <StackedBarsH rows={d.byCriticality} categories={categories} labelWidth={96} onSelect={keyed('criticality')} />
             </ChartPanel>
           </div>
 
-          <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
             <ChartPanel title="By mitigation action" subtitle="Tindak Lanjut recorded for each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byMitigation, 'Mitigation', categories)}>
               <StackedBarsH rows={d.byMitigation} categories={categories} labelWidth={108} onSelect={keyed('mitigationType')} />
             </ChartPanel>
-            <ChartPanel title="By action status" subtitle="Includes the derived Overdue and Requires attention states." legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
+            <ChartPanel title="By action status" subtitle="Includes the derived Overdue and Requires attention." legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
               <StackedBarsH rows={d.byActionStatus} categories={categories} labelWidth={124} onSelect={keyed('actionStatus')} />
             </ChartPanel>
-            <ChartPanel title="By support group" legend={<CategoryLegend categories={categories} />} table={catTable(d.bySupportGroup, 'Support group', categories)}>
+            <ChartPanel title="By support group" subtitle="Team responsible for each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.bySupportGroup, 'Support group', categories)}>
               <StackedBarsH rows={d.bySupportGroup.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={90} onSelect={keyed('supportGroup')} />
               <OtherNote rows={d.bySupportGroup} noun="support groups" />
             </ChartPanel>

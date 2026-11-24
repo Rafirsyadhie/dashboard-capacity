@@ -68,12 +68,10 @@ export function ChartPanel({
   const [view, setView] = useState<'chart' | 'table'>('chart');
   return (
     <section className={cn('flex min-w-0 flex-col rounded-lg border bg-card', className)}>
-      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-3.5">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
-        </div>
-        <div className="flex rounded-md border p-0.5" role="group" aria-label={`${title} view`}>
+      {/* Title and view toggle share the first line; the subtitle gets the full width below. */}
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 pt-3.5">
+        <h2 className="truncate text-sm font-semibold">{title}</h2>
+        <div className="flex shrink-0 rounded-md border p-0.5" role="group" aria-label={`${title} view`}>
           {(['chart', 'table'] as const).map((v) => (
             <button
               key={v}
@@ -90,9 +88,11 @@ export function ChartPanel({
             </button>
           ))}
         </div>
+        {subtitle && <p className="col-span-2 mt-1 text-xs text-muted-foreground">{subtitle}</p>}
       </header>
       {legend && view === 'chart' && <div className="px-4 pt-2">{legend}</div>}
-      <div className={cn('flex-1 px-2 pb-3 pt-2 transition-opacity', dimmed && 'opacity-60')}>
+      {/* Panels in a row share one height; the chart sits centred in the spare space. */}
+      <div className={cn('flex flex-1 flex-col px-2 pb-3 pt-2 transition-opacity', view === 'chart' && 'justify-center', dimmed && 'opacity-60')}>
         {view === 'chart' ? (
           children
         ) : (
