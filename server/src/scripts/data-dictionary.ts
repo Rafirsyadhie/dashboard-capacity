@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { EosCategory } from '@prisma/client';
 import { FIELDS, sourceHeaderFor, type FieldDef } from '../domain/fields';
 import { INVENTORY_COLUMNS } from '../domain/inventory';
+import { PATCHING_COLUMNS } from '../domain/patching';
 
 const TABLE: Record<FieldDef['store'], string> = {
   asset: 'infrastructure_assets',
@@ -56,6 +57,16 @@ for (const c of INVENTORY_COLUMNS) {
   lines.push(`| ${c.header} | \`${c.key}\` | \`${snake(c.key)}\` | ${c.type}${c.maxLength ? ` (≤ ${c.maxLength})` : ''} | ${(c.aliases ?? []).join(', ')} |`);
 }
 lines.push('');
+lines.push('## Patching');
+lines.push('');
+lines.push('Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginName on an ip; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.');
+lines.push('');
+lines.push('| Sheet header | Field | Column | Type | Also accepted |');
+lines.push('|---|---|---|---|---|');
+for (const c of PATCHING_COLUMNS) {
+  lines.push(`| ${c.header} | \`${c.key}\` | \`${snake(c.key)}\` | ${c.type}${c.maxLength ? ` (≤ ${c.maxLength})` : ''} | ${(c.aliases ?? []).join(', ')} |`);
+}
+lines.push('');
 lines.push('## Derived columns (computed, never typed in by users)');
 lines.push('');
 lines.push('| Column | Derived from | Purpose |');
@@ -71,6 +82,10 @@ lines.push('| `eos_recommendations.*` | record + primary action + thresholds | R
 lines.push('| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS DB / Hardware records by IP |');
 lines.push('| `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |');
 lines.push('| `inventory_items.eos_os_date_raw` | EOS_EOES_OS cell text | Keeps a value that is not a valid date |');
+lines.push('| `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |');
+lines.push('| `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |');
+lines.push('| `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |');
+lines.push('| SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |');
 lines.push('');
 
 const out = path.resolve(__dirname, '../../../docs/DATA_DICTIONARY.md');

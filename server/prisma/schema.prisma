@@ -193,6 +193,8 @@ model User {
   auditLogs        AuditLog[]
   createdInventory InventoryItem[]    @relation("InventoryCreatedBy")
   updatedInventory InventoryItem[]    @relation("InventoryUpdatedBy")
+  createdPatching  PatchingItem[]     @relation("PatchingCreatedBy")
+  updatedPatching  PatchingItem[]     @relation("PatchingUpdatedBy")
 
   @@index([roleId])
   @@index([teamId])
@@ -768,4 +770,77 @@ model InventorySourceValue {
 
   @@index([inventoryItemId, columnIndex])
   @@map("inventory_source_values")
+}
+
+// ---------------------------------------------------------------------------
+// Patching (vulnerability assessment)
+// ---------------------------------------------------------------------------
+
+/// One finding of the patching sheet (columns ip … Note): a vulnerability (pluginName)
+/// found on a host (ip). Values are kept as written in the sheet; the only value the app
+/// computes is the SLA due date (First Seen + sla_cisa days), at query time.
+model PatchingItem {
+  id                  Int         @id @default(autoincrement())
+  ipAddress           String?     @map("ip_address") @db.VarChar(100)
+  ipAddressNormalized String?     @map("ip_address_normalized") @db.VarChar(45)
+  /// Sheet column "appname".
+  appName             String?     @map("app_name") @db.VarChar(200)
+  pluginName          String?     @map("plugin_name") @db.VarChar(500)
+  solution            String?     @db.Text
+  /// Sheet column "First Seen", e.g. "Oct 29, 2026 @ 05:20:17.000" (wall-clock time kept in UTC).
+  firstSeen           DateTime?   @map("first_seen") @db.DateTime(0)
+  firstSeenRaw        String?     @map("first_seen_raw") @db.VarChar(100)
+  pic                 String?     @db.VarChar(150)
+  /// Sheet column "Dept", shown as "Department".
+  department          String?     @db.VarChar(100)
+  agingStatus         String?     @map("aging_status") @db.VarChar(50)
+  /// Sheet column "sla_cisa" (days).
+  slaCisa             Int?        @map("sla_cisa")
+  vulnStatus          String?     @map("vuln_status") @db.VarChar(50)
+  priorityCisa        String?     @map("priority_cisa") @db.VarChar(100)
+  tindakLanjut        String?     @map("tindak_lanjut") @db.VarChar(100)
+  timeline            DateTime?   @db.Date
+  timelineRaw         String?     @map("timeline_raw") @db.VarChar(100)
+  countDays           Int?        @map("count_days")
+  status              String?     @db.VarChar(100)
+  dac                 String?     @db.VarChar(100)
+  remark              String?     @db.Text
+  note                String?     @db.Text
+  /// Duplicate detection on import: IP + pluginName.
+  identityKey         String      @map("identity_key") @db.VarChar(600)
+  origin              ValueOrigin @default(MANUAL)
+  sourceRowNumber     Int?        @map("source_row_number")
+  createdById         Int?        @map("created_by")
+  updatedById         Int?        @map("updated_by")
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
+
+  createdBy    User?                 @relation("PatchingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy    User?                 @relation("PatchingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  sourceValues PatchingSourceValue[]
+
+  @@index([identityKey])
+  @@index([ipAddressNormalized])
+  @@index([appName])
+  @@index([agingStatus])
+  @@index([vulnStatus])
+  @@index([priorityCisa])
+  @@index([tindakLanjut])
+  @@index([firstSeen])
+  @@index([timeline])
+  @@index([pic])
+  @@map("patching_items")
+}
+
+/// Every original cell of an imported patching row, with its original header.
+model PatchingSourceValue {
+  id             Int          @id @default(autoincrement())
+  patchingItemId Int          @map("patching_item_id")
+  columnIndex    Int          @map("column_index") @db.SmallInt
+  sourceColumn   String       @map("source_column") @db.VarChar(255)
+  rawValue       String?      @map("raw_value") @db.Text
+  item           PatchingItem @relation(fields: [patchingItemId], references: [id], onDelete: Cascade)
+
+  @@index([patchingItemId, columnIndex])
+  @@map("patching_source_values")
 }

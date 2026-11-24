@@ -83,7 +83,7 @@ Two lists are always kept apart:
 
 ## 5. Open questions for the business
 
-These were not invented; the application preserves the data and behaves neutrally until they are confirmed. Status as of 2026-11-21: questions 1, 2 and 7–11 are **still open** (the project owner does not know the answers yet and will ask the team); questions 3–6 are **decided**.
+These were not invented; the application preserves the data and behaves neutrally until they are confirmed. Status as of 2026-11-21: questions 1, 2 and 7–11 are **still open**; questions 12–15 were added 2026-11-24 with Patching: 12 is decided, 13 and 15 are open, 14 is decided except for DAC (the project owner does not know the answers yet and will ask the team); questions 3–6 are **decided**.
 
 | # | Question | Current handling |
 |---|---|---|
@@ -98,6 +98,10 @@ These were not invented; the application preserves the data and behaves neutrall
 | 9 | Should **"In Progress Completion"** count as an escalation? It appears in the Escalation Trigger column. | Any non-empty Escalation Trigger counts as escalated in Follow-up Management. |
 | 10 | The inventory has its own **EOS_EOES_OS**, and the OS sheet has **EOS_EOES**. When the two dates differ for the same server, which one is right? | Both are kept and shown as they are; the inventory Server view uses EOS_EOES_OS, EOS OS monitoring uses EOS_EOES. They are not compared. |
 | 11 | Is matching inventory rows to EOS DB / Hardware records **by IP address** (plus host name) correct, or is there a better shared key? | IP address + host name rule in §6. Rows without a valid IP show "—" for EOS DB and EOS Hardware. |
+| 12 | Patching column **G**: is its header **Dept** (it is partly hidden behind the filter button in the screenshot: "Dep…")? | **Decided 2026-11-24: yes, shown as Department.** Shown, exported and templated as `Department`; `Dept`, `Dep` and `Departemen` are recognised on import. |
+| 13 | Patching **Count Days**: is it a formula (today − Timeline, which matches 22-Oct-26 → 29), or typed in? And is **agingStatus** derived from First Seen + sla_cisa? | Both are stored as written in the sheet and not recalculated. The app shows its own **SLA due** (First Seen + sla_cisa days) next to them (§7). |
+| 14 | Patching **Status** and **DAC**: what does each mean, and which values can they take (Done / Not Done)? What are **Note**, **Column2** and **Column3** for? | **Decided 2026-11-24, except DAC:** Status is the status, as written. Note is a free-text note. Column2 and Column3 are not imported (their cells are kept only as original values). **DAC is still open:** stored as text, shown and filterable, not used in any logic. |
+| 15 | Patching: is one finding = **ip + pluginName**? Can the same plugin appear twice for one ip (e.g. different ports)? | ip + pluginName identify a finding; a second row with the same pair in one file is reported as a duplicate and not imported. |
 
 ## 6. Inventory
 
@@ -113,4 +117,18 @@ Added 2026-11-21 at the project owner's request. The inventory sheet (columns A�
 | **One row per** | IP_Address + Hostname + Database Type. A server with two databases has two rows. Rows need an IP_Address or a Hostname. |
 | **Import** | Columns are found by header (any order, common variants accepted). Every row is checked first: missing IP and Hostname (not imported), duplicates in the file (first kept), invalid dates (kept as text, not used), Excel errors, invalid IPs (kept, no EOS lookup), numbers written as `3.000` or `1,5` are read correctly. `(kosong karena bukan DB)` counts as empty. Options: add new and update existing / add new only. A blank cell always keeps the stored value (clear a value in the edit form), and an import never removes servers: delete them one at a time from the server's detail page. Saved in one transaction and recorded in the audit trail; every original cell is kept. |
 | **If the Database Type changes** | A row whose IP + Hostname match exactly one existing row (and appear once in the file) updates that row even when the Database Type changed. |
+| **Permissions** | Viewing uses records.view, editing records.edit, importing import.run, exporting reports.export. |
+
+## 7. Patching (vulnerability assessment)
+
+Added 2026-11-24 at the project owner's request, as **Monitoring → Patching** (below EOS Hardware). The patching sheet (columns A–R: ip, appname, pluginName, solution, First Seen, pic, Department, agingStatus, sla_cisa, vuln_status, priority_cisa, Tindak Lanjut, Timeline, Count Days, Status, DAC, Remark, Note) is shown, exported, templated and edited with its headers and in its order. Column G is called Dept in the sheet and shown as **Department**; the sheet's **Column2** and **Column3** are not imported (both decided 2026-11-24): a sheet that still has them imports normally, and their cells are kept only as original values on the detail page.
+
+| Rule | Detail |
+|---|---|
+| **One row per** | Finding: a vulnerability (pluginName) on a host (ip). ip + pluginName identify it (case and spacing in pluginName are ignored). A row needs an ip or a pluginName. |
+| **Values** | Kept as written in the sheet, including agingStatus and Count Days (not recalculated, see §5 Q13). First Seen keeps its time ("Oct 29, 2026 @ 05:20:17.000"; also an Excel date); Timeline is a date ("22-Oct-26"). A cell that is not a valid date is kept as text. Long texts (solution, Remark, Note) keep their line breaks. |
+| **SLA due · app** | The only computed column: calendar date of First Seen + sla_cisa days, at the far right of the table and exports. Status on the day: SLA passed (before today), due within 30 days, due later, no date (First Seen or sla_cisa empty). Never stored. |
+| **Summary tiles** | Findings, hosts (distinct ip), vuln_status OPEN, agingStatus Overdue, agingStatus On Track, SLA passed. They count the filtered findings; a tile filters the table (the tiles of a dimension ignore that dimension's own filter). |
+| **Links** | **Not linked to the inventory or the EOS records** (decided 2026-11-24). The detail page lists only the other findings of the same ip (by normalised IP). |
+| **Import** | Same as the inventory (§6): columns found by header (any order, variants accepted), every row checked first, duplicates in the file (first kept), invalid dates / numbers / IPs and Excel errors reported, add new and update existing / add new only. A blank cell keeps the stored value, and an import never removes findings (delete them from the detail page). One transaction, audited, every original cell kept. |
 | **Permissions** | Viewing uses records.view, editing records.edit, importing import.run, exporting reports.export. |

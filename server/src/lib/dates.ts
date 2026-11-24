@@ -111,13 +111,15 @@ function parseDateText(text: string, keepTime: boolean): { date: Date; hasTime: 
     return d ? { date: d, hasTime: false } : null;
   }
 
-  // Jan 12, 2027 | January 12 2027
-  m = text.match(/^([A-Za-z]{3,9})[\s\-.]+(\d{1,2}),?[\s\-.]+(\d{4})$/);
+  // Jan 12, 2027 | January 12 2027 | Oct 29, 2026 @ 05:20:17.000 (patching sheet's First Seen)
+  m = text.match(/^([A-Za-z]{3,9})[\s\-.]+(\d{1,2}),?[\s\-.]+(\d{4})(?:\s*@?\s*(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/);
   if (m) {
     const month = MONTHS[m[1].toLowerCase()];
     if (month === undefined) return null;
-    const d = utcDate(+m[3], month, +m[2]);
-    return d ? { date: d, hasTime: false } : null;
+    const hasTime = m[4] !== undefined && (Number(m[4]) > 0 || Number(m[5]) > 0 || Number(m[6] ?? 0) > 0);
+    if (m[4] !== undefined && (+m[4] > 23 || +m[5] > 59 || +(m[6] ?? 0) > 59)) return null;
+    const d = keepTime ? utcDate(+m[3], month, +m[2], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0)) : utcDate(+m[3], month, +m[2]);
+    return d ? { date: d, hasTime } : null;
   }
 
   // 31/01/2027 or 31-01-27: day first (Indonesian convention).

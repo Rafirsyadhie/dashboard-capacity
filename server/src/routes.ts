@@ -5,6 +5,7 @@ import { dashboardRouter } from './modules/dashboard.routes';
 import { exportsRouter } from './modules/exports/exports.routes';
 import { importsRouter } from './modules/imports/imports.routes';
 import { inventoryRouter } from './modules/inventory/inventory.routes';
+import { patchingRouter } from './modules/patching/patching.routes';
 import { recordsRouter } from './modules/records/records.routes';
 import { reportsRouter } from './modules/reports/reports.routes';
 import { settingsRouter } from './modules/settings.routes';
@@ -17,6 +18,7 @@ import { usersRouter } from './modules/users.routes';
 apiRouters.push(
   { path: '/records', router: recordsRouter },
   { path: '/inventory', router: inventoryRouter },
+  { path: '/patching', router: patchingRouter },
   { path: '/actions', router: actionsRouter },
   { path: '/dashboard', router: dashboardRouter },
   { path: '/settings', router: settingsRouter },

@@ -1,7 +1,7 @@
 /**
  * Integration tests against the real API and the development MySQL database.
  * They read data and check authorisation. Writes (sign-in sessions, audit entries, test
- * inventory rows, password changes) are undone or harmless. Requires the seeded database
+ * inventory rows and patching findings, password changes) are undone or harmless. Requires the seeded database
  * (npm run db:seed).
  */
 import type { AddressInfo } from 'node:net';
@@ -12,6 +12,7 @@ import '../src/config/env';
 import '../src/routes';
 import { createApp } from '../src/app';
 import { INVENTORY_COLUMNS, INVENTORY_SHEET } from '../src/domain/inventory';
+import { PATCHING_COLUMNS } from '../src/domain/patching';
 import { prisma } from '../src/lib/prisma';
 
 let server: Server;
@@ -65,7 +66,7 @@ afterAll(async () => {
 
 describe('authentication', () => {
   it('rejects anonymous access to every protected endpoint', async () => {
-    for (const p of ['/records', '/inventory', '/dashboard', '/actions', '/imports', '/reports/types', '/users', '/audit', '/settings/recommendation']) {
+    for (const p of ['/records', '/inventory', '/patching', '/dashboard', '/actions', '/imports', '/reports/types', '/users', '/audit', '/settings/recommendation']) {
       expect((await call('GET', p)).status, p).toBe(401);
     }
   });
@@ -429,5 +430,116 @@ describe('self-service password change and account unlock', () => {
     } finally {
       await prisma.user.update({ where: { id: original.id }, data: { lockedUntil: null, failedLoginCount: 0 } });
     }
+  });
+});
+
+describe('patching', () => {
+  const PLUGIN = `zz-test-patching-${Date.now()}`;
+
+  it('lists findings with the summary and SLA due computed from First Seen + sla_cisa', async () => {
+    const res = await call('GET', '/patching?pageSize=200', { as: 'viewer.ops' });
+    expect(res.status).toBe(200);
+    const summary = res.json.summary as { total: number; hosts: number; slaStatus: Record<string, number> };
+    expect(summary.total).toBe(res.json.total);
+    expect(Object.values(summary.slaStatus).reduce((a, b) => a + b, 0)).toBe(summary.total);
+    for (const r of res.json.items as { firstSeen: string | null; slaCisa: number | null; slaDue: string | null }[]) {
+      if (!r.firstSeen || r.slaCisa === null) expect(r.slaDue).toBeNull();
+      else expect(r.slaDue).toBe(new Date(Date.parse(`${r.firstSeen.slice(0, 10)}T00:00:00Z`) + r.slaCisa * 86_400_000).toISOString().slice(0, 10));
+    }
+    const layout = await call('GET', '/patching/layout', { as: 'viewer.ops' });
+    expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due']);
+  });
+
+  it('filters by agingStatus and SLA status', async () => {
+    const overdue = await call('GET', '/patching?agingStatus=Overdue&pageSize=200', { as: 'viewer.ops' });
+    for (const r of overdue.json.items as { agingStatus: string }[]) expect(r.agingStatus).toBe('Overdue');
+    const passed = await call('GET', '/patching?slaStatus=PASSED&pageSize=200', { as: 'viewer.ops' });
+    const today = new Date().toISOString().slice(0, 10);
+    for (const r of passed.json.items as { slaDue: string }[]) expect(r.slaDue <= today).toBe(true);
+    const opts = await call('GET', '/patching/filter-options', { as: 'viewer.ops' });
+    expect(opts.status).toBe(200);
+    expect(Array.isArray(opts.json.tindakLanjut)).toBe(true);
+  });
+
+  it('only Capacity Management can add, edit and delete findings', async () => {
+    const values = { ipAddress: '10.251.1.1', pluginName: PLUGIN, firstSeen: 'Oct 29, 2026 @ 05:20:17.000', slaCisa: '180', tindakLanjut: 'Patch', remark: 'Baris 1\nBaris 2' };
+    expect((await call('POST', '/patching', { as: 'viewer.ops', body: { values } })).status).toBe(403);
+    expect((await call('POST', '/patching', { as: 'cm.rina', body: { values: { ...values, timeline: 'minggu depan' } } })).status).toBe(400);
+    const created = await call('POST', '/patching', { as: 'cm.rina', body: { values } });
+    expect(created.status).toBe(201);
+    const id = Number(created.json.id);
+    try {
+      expect((await call('POST', '/patching', { as: 'cm.rina', body: { values: { ipAddress: '10.251.1.1', pluginName: PLUGIN } } })).status).toBe(409);
+      const patched = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { timeline: '22-Oct-26', status: 'Not Done' } } });
+      expect(patched.status).toBe(200);
+      expect((patched.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['status', 'timeline', 'timelineRaw']);
+      const detail = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
+      expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaCisa: 180, slaDue: '2027-04-27', timeline: '2026-10-22', remark: 'Baris 1\nBaris 2', ipAddressNormalized: '10.251.1.1' });
+      expect((detail.json.history as { action: string }[]).map((h) => h.action)).toEqual(['PATCHING_UPDATE', 'PATCHING_CREATE']);
+      expect((await call('DELETE', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(403);
+      expect((await call('DELETE', `/patching/${id}`, { as: 'cm.rina' })).status).toBe(204);
+      expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(404);
+    } finally {
+      await prisma.patchingItem.deleteMany({ where: { pluginName: { startsWith: PLUGIN } } });
+    }
+  });
+
+  it('imports a sheet: preview first, then commit; a re-import updates by ip + pluginName', async () => {
+    const sheet = async (rows: unknown[][]) => {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Patching');
+      ws.addRow(PATCHING_COLUMNS.map((c) => c.header));
+      for (const r of rows) ws.addRow(r);
+      return Buffer.from(await wb.xlsx.writeBuffer());
+    };
+    const upload = async (as: string, buffer: Buffer) => {
+      const form = new FormData();
+      form.append('file', new Blob([buffer]), 'patching-test.xlsx');
+      const res = await fetch(`${base}/api/patching/import/preview`, { method: 'POST', headers: { Cookie: cookies[as], 'X-Requested-With': 'XMLHttpRequest' }, body: form });
+      return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+    };
+    const first = await sheet([
+      ['10.251.2.1', 'App A', `${PLUGIN} a`, 'Apply update', 'Oct 29, 2026 @ 05:20:17.000', 'pic.a@example.local', 'INFRA', 'On Track', 180, 'OPEN', 'Priority 1 (High)', 'Patch', '22-Oct-26', 29, 'Not Done', 'Done', 'Rencana patch', 'Jadwal diubah'],
+      ['10.251.2.1', 'App A', `${PLUGIN} b`, 'Terminate', 'May 28, 2024 @ 10:53:46.000', 'pic.a@example.local', 'INFRA', 'Overdue', 180, 'OPEN', 'Priority 1 (High)', 'Terminate', null, null, null, null, 'Dokumen security control', null],
+      [null, 'No ip and no plugin'],
+      ['10.251.2.1', 'App A', `${PLUGIN} a`, 'Duplicate row'],
+    ]);
+    expect((await upload('viewer.ops', first)).status).toBe(403);
+    try {
+      const preview = await upload('cm.rina', first);
+      expect(preview.status).toBe(200);
+      expect(preview.json.summary).toMatchObject({ rows: 4, NEW: 2, FAILED: 1, DUPLICATE: 1 });
+      expect((preview.json.columns as { key: string | null }[]).every((c) => c.key)).toBe(true);
+      expect(await prisma.patchingItem.count({ where: { pluginName: { startsWith: PLUGIN } } })).toBe(0);
+      const commit = await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: preview.json.token } });
+      expect(commit.json).toMatchObject({ created: 2, updated: 0, failed: 1, duplicate: 1 });
+      const a = await prisma.patchingItem.findFirstOrThrow({ where: { pluginName: `${PLUGIN} a` }, include: { sourceValues: true } });
+      expect(a).toMatchObject({ slaCisa: 180, countDays: 29, tindakLanjut: 'Patch', note: 'Jadwal diubah', origin: 'IMPORT', sourceRowNumber: 2 });
+      expect(a.firstSeen?.toISOString()).toBe('2026-10-29T05:20:17.000Z');
+      expect(a.timeline?.toISOString().slice(0, 10)).toBe('2026-10-22');
+      expect(a.sourceValues.find((s) => s.sourceColumn === 'First Seen')?.rawValue).toBe('Oct 29, 2026 @ 05:20:17.000');
+
+      // Second file: a changed Tindak Lanjut updates the finding; blank cells keep stored values.
+      const second = await sheet([['10.251.2.1', null, `${PLUGIN} a`, null, null, null, null, null, null, null, null, 'Assessment']]);
+      const again = await upload('cm.rina', second);
+      expect(again.json.summary).toMatchObject({ UPDATE: 1, NEW: 0 });
+      await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: again.json.token } });
+      const a2 = await prisma.patchingItem.findUniqueOrThrow({ where: { id: a.id } });
+      expect(a2).toMatchObject({ tindakLanjut: 'Assessment', appName: 'App A', slaCisa: 180 });
+    } finally {
+      await prisma.patchingItem.deleteMany({ where: { pluginName: { startsWith: PLUGIN } } });
+    }
+  });
+
+  it('exports with the sheet columns and the SLA due column, and offers a template', async () => {
+    const res = await fetch(`${base}/api/patching/export?format=csv`, { headers: { Cookie: cookies['cm.rina'] } });
+    expect(res.status).toBe(200);
+    const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
+    expect(header.startsWith('ip,appname,pluginName,solution,First Seen')).toBe(true);
+    expect(header.endsWith('SLA due (app)')).toBe(true);
+    const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies['viewer.ops'] } });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await tpl.arrayBuffer());
+    expect((wb.getWorksheet('Patching')!.getRow(1).values as unknown[]).slice(1)).toEqual(PATCHING_COLUMNS.map((c) => c.header));
   });
 });

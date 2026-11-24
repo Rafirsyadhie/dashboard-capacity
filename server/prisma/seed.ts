@@ -5,7 +5,7 @@
  * product lifecycle dates are public approximations.
  *
  * Usage:  npm run db:seed            (adds dummy records only when the table is empty)
- *         npm run db:seed -- --fresh (deletes all EOS records and inventory rows first, then reseeds)
+ *         npm run db:seed -- --fresh (deletes all EOS records, inventory rows and patching findings first, then reseeds)
  *         npm run db:seed -- --fresh --scale=12000 (performance test volume)
  */
 import { randomUUID } from 'node:crypto';
@@ -19,6 +19,7 @@ import { getValueMaps, invalidateValueMaps } from '../src/domain/mappings';
 import { recomputeRecommendations } from '../src/domain/recommendation/service';
 import { createRecord, WriterCache, type RecordInput } from '../src/domain/records/writer';
 import { inventoryKey } from '../src/domain/inventory';
+import { patchingKey } from '../src/domain/patching';
 import { addDaysUtc, quarterOf, todayUtc, utcDate } from '../src/lib/dates';
 import { normalizeIpv4 } from '../src/lib/ip';
 
@@ -619,6 +620,102 @@ async function seedInventory() {
   console.log(`Created ${unique.length} dummy inventory rows.`);
 }
 
+// --- Patching (fictional findings on their own hosts; not linked to inventory or EOS) --
+// Vulnerability names are public scanner plugin titles; hosts, PICs and remarks are invented.
+const WINDOWS_PLUGINS: [string, string][] = [
+  ['KB5053603: Windows Server 2022 / Azure Stack HCI 22H2 Security Update (March 2025)', 'Apply Security Update 5053603'],
+  ['KB5055526: Windows Server 2022 / Azure Stack HCI 22H2 Security Update (April 2025)', 'Apply Security Update 5055526'],
+  ['MS15-051: Vulnerabilities in Windows Kernel-Mode Drivers Could Allow Elevation of Privilege', 'Microsoft has released a set of patches for Windows Server 2008, 2008 R2, 2012 and 2012 R2.'],
+  ['Microsoft Edge (Chromium) < 103.0.1264.49 Vulnerability', 'Upgrade to Microsoft Edge version 103.0.1264.49 or later.'],
+  ['Security Updates for Microsoft Office Products (April 2017)', 'Microsoft has released a set of patches for Microsoft Office.'],
+  ['Oracle Java SE Multiple Vulnerabilities (February 2013 CPU)', 'Update to JDK / JRE 7 Update 13 or 6 Update 39 or later.'],
+];
+const LINUX_PLUGINS: [string, string][] = [
+  ['RHEL 8 : kernel (RHSA-2024:1404)', 'Update the RHEL kernel package based on the guidance in RHSA-2024:1404.'],
+  ['RHEL 8 : kernel (RHSA-2024:1607)', 'Update the affected packages.'],
+  ['RHEL 8 : openssh (RHSA-2024:4312)', 'Update the RHEL openssh packages based on the guidance in RHSA-2024:4312.'],
+  ['OpenSSL 1.1.1 < 1.1.1w Vulnerability', 'Upgrade to OpenSSL version 1.1.1w or later.'],
+  ['Apache Tomcat 9.0.0.M1 < 9.0.83 Multiple Vulnerabilities', 'Upgrade to Apache Tomcat version 9.0.83 or later.'],
+];
+const PATCH_REMARKS = [
+  'Rencana patch pada window maintenance berikutnya',
+  'Menunggu approval CAB',
+  'Akan dilakukan patching setelah backup selesai',
+  'Patch offline dari site DR (perlu konfirmasi tim security)',
+];
+
+async function seedPatching() {
+  if (FRESH) {
+    const real = await prisma.patchingItem.count({ where: { origin: { in: ['IMPORT', 'MANUAL'] } } });
+    if (real > 0 && !process.argv.includes('--force')) {
+      throw new Error(`${real} patching findings were imported or entered by hand; --fresh would delete them. Use scripts/clear-data.ps1 (it backs up first) or add --force.`);
+    }
+    await prisma.patchingItem.deleteMany();
+  }
+  if ((await prisma.patchingItem.count()) > 0) {
+    console.log('Patching findings already exist — skipping dummy patching (use --fresh to reseed).');
+    return;
+  }
+  const r = mulberry32(20261124);
+  const pk = <T>(items: readonly T[]): T => items[Math.floor(r() * items.length)];
+  const today = todayUtc();
+  const picked = Array.from({ length: Math.max(4, Math.round((12 * SCALE) / 46)) }, (_, i) => {
+    const app = APPS[(i * 5) % APPS.length];
+    const ip = `10.160.${10 + i}.${20 + ((i * 37) % 200)}`;
+    return { ipAddress: ip, ipAddressNormalized: ip, application: app.name, pic: pk(app.pics), groupName: app.group, windows: r() < 0.5 };
+  });
+  const email = (name: string | null) => (name ? `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@example.local` : null);
+  const rows: Prisma.PatchingItemCreateManyInput[] = [];
+
+  for (const h of picked) {
+    const catalog = h.windows ? WINDOWS_PLUGINS : LINUX_PLUGINS;
+    const count = 1 + Math.floor(r() * 4);
+    const plugins = [...catalog].sort(() => r() - 0.5).slice(0, count);
+    for (const [pluginName, solution] of plugins) {
+      const firstSeen = new Date(addDaysUtc(today, -Math.floor(20 + r() * 560)).getTime() + Math.floor(r() * 86_400) * 1000);
+      const sla = 180;
+      const overdue = addDaysUtc(firstSeen, sla) < today;
+      const tindakLanjut = pk(['Patch', 'Patch', 'Patch', 'Terminate', 'Assessment', null]);
+      const planned = tindakLanjut === 'Patch' && r() < 0.6 ? addDaysUtc(today, Math.floor(-40 + r() * 60)) : null;
+      const done = planned !== null && planned < today && r() < 0.4;
+      rows.push({
+        ipAddress: h.ipAddress,
+        ipAddressNormalized: h.ipAddressNormalized,
+        appName: h.application,
+        pluginName,
+        solution,
+        firstSeen,
+        firstSeenRaw: null,
+        pic: email(h.pic),
+        department: h.groupName,
+        agingStatus: overdue ? 'Overdue' : 'On Track',
+        slaCisa: sla,
+        vulnStatus: done ? 'CLOSED' : 'OPEN',
+        priorityCisa: pk(['Priority 1 (High)', 'Priority 1 (High)', 'Priority 2 (Medium)']),
+        tindakLanjut,
+        timeline: planned,
+        timelineRaw: null,
+        countDays: planned ? Math.round((today.getTime() - planned.getTime()) / 86_400_000) : null,
+        status: planned ? (done ? 'Done' : 'Not Done') : null,
+        dac: planned && r() < 0.5 ? 'Done' : null,
+        remark:
+          tindakLanjut === 'Terminate'
+            ? 'Tindak lanjut dengan pemenuhan dokumen security control'
+            : tindakLanjut === 'Assessment'
+              ? 'Versi yang tersedia belum mendukung patch ini, perlu assessment vendor'
+              : tindakLanjut === 'Patch'
+                ? pk(PATCH_REMARKS)
+                : null,
+        note: planned && r() < 0.25 ? 'Jadwal patch diubah setelah approval kepala divisi' : null,
+        identityKey: patchingKey({ ipAddressNormalized: h.ipAddressNormalized, pluginName }) ?? '',
+        origin: 'SEED',
+      });
+    }
+  }
+  await prisma.patchingItem.createMany({ data: rows });
+  console.log(`Created ${rows.length} dummy patching findings.`);
+}
+
 async function main() {
   await seedAccessControl();
   await seedConfiguration();
@@ -628,6 +725,7 @@ async function main() {
   }
   await seedRecords();
   await seedInventory();
+  await seedPatching();
   const n = await recomputeRecommendations(undefined, prisma);
   await prisma.auditLog.create({ data: { username: 'system', action: 'SEED', entityType: 'database', summary: `Development seed executed (${n} recommendations computed)` } });
   console.log(`Recommendations computed for ${n} records.`);

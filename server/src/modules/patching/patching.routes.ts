@@ -1,0 +1,399 @@
+import path from 'node:path';
+import { Prisma } from '@prisma/client';
+import ExcelJS from 'exceljs';
+import { Router } from 'express';
+import multer from 'multer';
+import { z } from 'zod';
+import { currentUser, requirePermission } from '../../auth/middleware';
+import { PERMISSIONS } from '../../auth/permissions';
+import { env } from '../../config/env';
+import { PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_LAYOUT, RAW_OF } from '../../domain/patching';
+import { auditContext, writeAudit } from '../../lib/audit';
+import { cached, invalidateCache } from '../../lib/cache';
+import { todayUtc } from '../../lib/dates';
+import { badRequest, conflict, notFound, parse } from '../../lib/http';
+import { prisma } from '../../lib/prisma';
+import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
+import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type TabularColumn } from '../exports/tabular';
+import { parseCsv, parseXlsx, type ParsedFile } from '../imports/parser';
+import { buildPreview, commitPreview, diffPatching, dropPreview, getPreview, labelOf, parsePatchingValue, summarizePreview, toData, withDerived, type PatchingPreview, type PatchingValues } from './patching.service';
+import { buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, selectSql, SLA_STATUSES, slaStatusSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
+
+export const patchingRouter = Router();
+
+const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
+const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
+const exportPerm = requirePermission(PERMISSIONS.REPORTS_EXPORT);
+const importPerm = requirePermission(PERMISSIONS.IMPORT_RUN);
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.IMPORT_MAX_FILE_MB * 1024 * 1024, files: 1 } });
+const CACHE_KEY = 'patching-filters';
+
+// ---------------------------------------------------------------------------
+// Layout, list, summary, filter options
+// ---------------------------------------------------------------------------
+patchingRouter.get('/layout', view, (_req, res) => {
+  res.json({ columns: PATCHING_LAYOUT });
+});
+
+type Count = { value: string; count: number };
+
+async function summaryFor(filters: PatchingFilters, today: Date) {
+  const by = async (column: 'aging_status' | 'vuln_status', skip: 'agingStatus' | 'vulnStatus'): Promise<Count[]> => {
+    const rows = await prisma.$queryRaw<{ v: string | null; n: bigint }[]>`
+      SELECT p.${Prisma.raw(column)} AS v, COUNT(*) AS n ${FROM_SQL} ${buildWhere(filters, today, { skip })} GROUP BY v ORDER BY n DESC`;
+    return rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), count: Number(r.n) }));
+  };
+  const [totals, agingStatus, vulnStatus, sla] = await Promise.all([
+    prisma.$queryRaw<{ n: bigint; hosts: bigint }[]>`SELECT COUNT(*) AS n, COUNT(DISTINCT COALESCE(p.ip_address_normalized, p.ip_address)) AS hosts ${FROM_SQL} ${buildWhere(filters, today)}`,
+    by('aging_status', 'agingStatus'),
+    by('vuln_status', 'vulnStatus'),
+    prisma.$queryRaw<{ s: string; n: bigint }[]>`SELECT ${slaStatusSql(today)} AS s, COUNT(*) AS n ${FROM_SQL} ${buildWhere(filters, today, { skip: 'slaStatus' })} GROUP BY s`,
+  ]);
+  const slaStatus = Object.fromEntries(SLA_STATUSES.map((s) => [s, 0])) as Record<(typeof SLA_STATUSES)[number], number>;
+  for (const r of sla) slaStatus[r.s as keyof typeof slaStatus] = Number(r.n);
+  return { total: Number(totals[0]?.n ?? 0), hosts: Number(totals[0]?.hosts ?? 0), agingStatus, vulnStatus, slaStatus };
+}
+
+patchingRouter.get('/', view, async (req, res) => {
+  const filters = parse(filterSchema, req.query);
+  const { page, pageSize, sort, dir } = parse(listQuerySchema, req.query);
+  const today = todayUtc();
+  const where = buildWhere(filters, today);
+  const [rows, countRows, summary] = await Promise.all([
+    prisma.$queryRaw<Record<string, unknown>[]>`${selectSql(today)} ${FROM_SQL} ${where} ${orderBySql(sort, dir)} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+    prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n ${FROM_SQL} ${where}`,
+    summaryFor(filters, today),
+  ]);
+  res.json({ items: rows.map(mapRow), total: Number(countRows[0]?.n ?? 0), page, pageSize, sort: sort ?? null, dir: dir ?? null, summary });
+});
+
+type Opt = { value: string; label: string; count: number };
+
+patchingRouter.get('/filter-options', view, async (_req, res) => {
+  const data = await cached(CACHE_KEY, 60_000, async () => {
+    const out: Record<string, Opt[]> = {};
+    await Promise.all(
+      Object.entries(VALUE_FILTERS).map(async ([key, column]) => {
+        const rows = await prisma.$queryRaw<{ v: unknown; n: bigint }[]>`
+          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n FROM patching_items p GROUP BY v ORDER BY v IS NULL, v`;
+        out[key] = rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
+      }),
+    );
+    const ips = await prisma.$queryRaw<{ v: string | null; n: bigint }[]>`
+      SELECT COALESCE(p.ip_address_normalized, p.ip_address) AS v, COUNT(*) AS n FROM patching_items p GROUP BY v ORDER BY INET_ATON(v) IS NULL, INET_ATON(v), v LIMIT 2000`;
+    out.ip = ips.filter((r) => r.v).map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
+    const years = await prisma.$queryRaw<{ y: number | null; n: bigint }[]>`SELECT YEAR(p.first_seen) AS y, COUNT(*) AS n FROM patching_items p GROUP BY y ORDER BY y`;
+    out.firstSeenYear = years.filter((r) => r.y !== null).map((r) => ({ value: String(r.y), label: String(r.y), count: Number(r.n) }));
+    return out;
+  });
+  res.json(data);
+});
+
+// ---------------------------------------------------------------------------
+// Template and export
+// ---------------------------------------------------------------------------
+
+const TEMPLATE_HINTS: Record<string, string> = {
+  ipAddress: 'IPv4 address of the host, e.g. 10.20.30.40',
+  appName: 'Application name',
+  pluginName: 'Vulnerability (plugin) name, e.g. "KB5053603: Windows Server 2022 ..."',
+  solution: 'Solution given by the scanner',
+  firstSeen: 'Date and time, e.g. Oct 29, 2026 @ 05:20:17.000 (or an Excel date)',
+  pic: 'PIC e-mail address',
+  agingStatus: 'e.g. On Track / Overdue',
+  slaCisa: 'Number of days, e.g. 180',
+  vulnStatus: 'e.g. OPEN',
+  priorityCisa: 'e.g. Priority 1 (High)',
+  tindakLanjut: 'e.g. Patch / Terminate / Assessment',
+  timeline: 'Date, e.g. 22-Oct-26',
+  countDays: 'Number',
+  status: 'e.g. Done / Not Done',
+  dac: 'e.g. Done',
+  note: 'Free-text note',
+};
+
+patchingRouter.get('/template', view, async (_req, res) => {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'EOS Monitoring System';
+  const ws = wb.addWorksheet('Patching', { views: [{ state: 'frozen', ySplit: 1 }] });
+  ws.columns = PATCHING_COLUMNS.map((c) => ({ header: c.header, width: c.type === 'longtext' || c.key === 'pluginName' ? 40 : Math.max(12, c.header.length + 4) }));
+  styleHeader(ws.getRow(1));
+  const notes = wb.addWorksheet('How to fill');
+  notes.columns = [{ header: 'Column', width: 18 }, { header: 'Values', width: 70 }];
+  styleHeader(notes.getRow(1));
+  for (const c of PATCHING_COLUMNS) notes.addRow([c.header, TEMPLATE_HINTS[c.key] ?? 'Text']);
+  notes.addRow([]);
+  notes.addRow(['Rows', 'One row per finding: a vulnerability (pluginName) on a host (ip). A row needs an ip or a pluginName; ip + pluginName identify the finding on the next import.']);
+  res.setHeader('Content-Disposition', 'attachment; filename="Patching-template.xlsx"');
+  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  await wb.xlsx.write(res);
+  res.end();
+});
+
+const d = (iso: string | null | undefined) => (iso ? new Date(`${iso}T00:00:00.000Z`) : null);
+const dt = (iso: string | null | undefined) => (iso ? new Date(`${iso}.000Z`) : null);
+
+function exportColumns(): TabularColumn<PatchingRow>[] {
+  return PATCHING_LAYOUT.map((c): TabularColumn<PatchingRow> => {
+    const header = c.app ? `${c.header} (app)` : c.header;
+    if (c.id === 'slaDue') return { header, value: (r) => d(r.slaDue), numFmt: 'd mmm yyyy', width: 14 };
+    if (c.id === 'firstSeen') return { header, value: (r) => dt(r.firstSeen) ?? r.firstSeenRaw, numFmt: 'mmm d, yyyy hh:mm:ss', width: 22 };
+    if (c.id === 'timeline') return { header, value: (r) => d(r.timeline) ?? r.timelineRaw, numFmt: 'd-mmm-yy', width: 12 };
+    const key = c.id as keyof PatchingRow;
+    const wide = c.type === 'longtext' || c.id === 'pluginName';
+    return { header, value: (r) => r[key] as string | number | null, width: wide ? 45 : Math.min(40, Math.max(12, c.header.length + 4)) };
+  });
+}
+
+const exportQuery = z.object({ format: z.enum(['xlsx', 'csv']).default('xlsx'), sort: z.string().optional(), dir: z.enum(['asc', 'desc']).optional() });
+
+patchingRouter.get('/export', exportPerm, async (req, res) => {
+  const user = currentUser(req);
+  const filters = parse(filterSchema, req.query);
+  const { format, dir } = parse(exportQuery, req.query);
+  const { sort } = parse(listQuerySchema, req.query);
+  const today = todayUtc();
+  const rows = (await prisma.$queryRaw<Record<string, unknown>[]>`${selectSql(today)} ${FROM_SQL} ${buildWhere(filters, today)} ${orderBySql(sort, dir)} LIMIT ${MAX_EXPORT_ROWS + 1}`).map(mapRow);
+  if (rows.length > MAX_EXPORT_ROWS) throw badRequest(`The export is limited to ${MAX_EXPORT_ROWS.toLocaleString('en-US')} rows. Narrow the filters and try again.`);
+  const columns = exportColumns();
+  const filterText = describeFilters(filters);
+  const name = `Patching-${fileStamp()}.${format}`;
+  await writeAudit(prisma, auditContext(req), { action: 'EXPORT', entityType: 'patching_item', summary: `Exported ${rows.length} patching findings as ${format.toUpperCase()} (${filterText})`.slice(0, 500) });
+
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  if (format === 'csv') {
+    res.type('text/csv; charset=utf-8').send(toCsv(columns, rows));
+    return;
+  }
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'EOS Monitoring System';
+  wb.created = new Date();
+  addTableSheet(wb, { name: 'Patching', columns, rows });
+  addInfoSheet(wb, 'Patching export', [
+    ['Generated', new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC'],
+    ['Generated by', `${user.fullName} (${user.username})`],
+    ['Rows', String(rows.length)],
+    ['Filters', filterText],
+    ['Note', 'SLA due (app) is computed by the app: First Seen + sla_cisa days.'],
+  ]);
+  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  await wb.xlsx.write(res);
+  res.end();
+});
+
+// ---------------------------------------------------------------------------
+// Import: upload -> preview -> commit
+// ---------------------------------------------------------------------------
+const importOptions = z.object({
+  mode: z.enum(['UPSERT', 'INSERT_ONLY']).default('UPSERT'),
+  sheetName: z.string().trim().max(200).optional().transform((v) => v || undefined),
+});
+
+function previewResponse(p: PatchingPreview) {
+  const problemRows = p.rows.filter((r) => r.messages.length || r.outcome === 'FAILED' || r.outcome === 'DUPLICATE');
+  const shown = [...problemRows, ...p.rows.filter((r) => !problemRows.includes(r) && r.outcome !== 'UNCHANGED')].slice(0, 500);
+  shown.sort((a, b) => a.rowNumber - b.rowNumber);
+  return {
+    token: p.token,
+    fileName: p.fileName,
+    sheetName: p.sheetName,
+    headerRow: p.headerRow,
+    options: p.options,
+    columns: p.columns,
+    summary: summarizePreview(p),
+    rows: shown.map((r) => ({ rowNumber: r.rowNumber, outcome: r.outcome, label: r.label, existingId: r.existingId, changes: r.changes, messages: r.messages })),
+    rowsShown: shown.length,
+  };
+}
+
+patchingRouter.post('/import/preview', importPerm, upload.single('file'), async (req, res) => {
+  const user = currentUser(req);
+  const options = parse(importOptions, req.body ?? {});
+  const file = req.file;
+  if (!file) throw badRequest('Choose an Excel (.xlsx) or CSV file to upload.');
+  const ext = path.extname(file.originalname).toLowerCase();
+  if (ext === '.xls') throw badRequest('Legacy .xls files are not supported. Open the file in Excel and save it as .xlsx.');
+  if (!['.xlsx', '.xlsm', '.csv'].includes(ext)) throw badRequest('Only .xlsx and .csv files can be imported.');
+  let parsed: ParsedFile;
+  try {
+    parsed = ext === '.csv' ? parseCsv(file.buffer, file.originalname) : await parseXlsx(file.buffer);
+  } catch {
+    throw badRequest('The file could not be read. Check that it is a valid, unprotected Excel or CSV file.');
+  }
+  if (parsed.sheets.every((s) => s.rowCount === 0)) throw badRequest('The file does not contain any data.');
+  const { sheetName, ...opts } = options;
+  const result = await buildPreview({ file: parsed, fileName: file.originalname.slice(0, 255), userId: user.id, sheetName, options: opts });
+  if ('error' in result) throw badRequest(result.error);
+  res.json({ ...previewResponse(result), sheets: parsed.sheets.filter((s) => s.rowCount > 0).map((s) => s.name) });
+});
+
+const commitSchema = z.object({ token: z.string().uuid() });
+
+patchingRouter.post('/import/commit', importPerm, async (req, res) => {
+  const user = currentUser(req);
+  const { token } = parse(commitSchema, req.body);
+  const p = getPreview(token, user.id);
+  if (!p) throw conflict('This preview has expired. Upload the file again.');
+  dropPreview(token);
+  const counts = await commitPreview(p, user.id);
+  const s = summarizePreview(p);
+  await writeAudit(prisma, auditContext(req), {
+    action: 'PATCHING_IMPORT',
+    entityType: 'patching_item',
+    summary: `Imported patching "${p.fileName}" (sheet ${p.sheetName}): ${counts.created} new, ${counts.updated} updated, ${s.UNCHANGED} unchanged, ${s.SKIPPED} skipped, ${s.FAILED} failed, ${s.DUPLICATE} duplicate`.slice(0, 500),
+  });
+  invalidateCache(CACHE_KEY);
+  res.json({ ...counts, unchanged: s.UNCHANGED, skipped: s.SKIPPED, failed: s.FAILED, duplicate: s.DUPLICATE });
+});
+
+// ---------------------------------------------------------------------------
+// Detail
+// ---------------------------------------------------------------------------
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+
+patchingRouter.get('/:id', view, async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const today = todayUtc();
+  const rows = await prisma.$queryRaw<Record<string, unknown>[]>`${selectSql(today)} ${FROM_SQL} WHERE p.id = ${id}`;
+  if (!rows.length) throw notFound('Patching finding not found');
+  const row = mapRow(rows[0]);
+  const item = await prisma.patchingItem.findUniqueOrThrow({
+    where: { id },
+    include: { sourceValues: { orderBy: { columnIndex: 'asc' } }, createdBy: { select: { fullName: true } }, updatedBy: { select: { fullName: true } } },
+  });
+
+  // Other findings on the same host. Patching is not linked to the inventory or the EOS records (decided 2026-11-24).
+  const [sameHost, history] = await Promise.all([
+    item.ipAddressNormalized
+      ? prisma.$queryRaw<Record<string, unknown>[]>`${selectSql(today)} ${FROM_SQL} WHERE p.ip_address_normalized = ${item.ipAddressNormalized} AND p.id <> ${id} ${orderBySql(undefined, undefined)} LIMIT 100`
+      : Promise.resolve([]),
+    prisma.auditLog.findMany({
+      where: { entityType: 'patching_item', entityId: String(id) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+      include: { changes: true },
+    }),
+  ]);
+
+  res.json({
+    ...row,
+    sameHost: sameHost.map(mapRow).map((r) => ({ id: r.id, pluginName: r.pluginName, tindakLanjut: r.tindakLanjut, agingStatus: r.agingStatus, vulnStatus: r.vulnStatus, firstSeen: r.firstSeen, slaDue: r.slaDue, slaStatus: r.slaStatus })),
+    sourceValues: item.sourceValues.map((s) => ({ columnIndex: s.columnIndex, sourceColumn: s.sourceColumn, rawValue: s.rawValue })),
+    provenance: {
+      origin: item.origin,
+      sourceRowNumber: item.sourceRowNumber,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      createdBy: item.createdBy?.fullName ?? null,
+      updatedBy: item.updatedBy?.fullName ?? null,
+    },
+    history: history.map((h) => ({ id: h.id, action: h.action, summary: h.summary, username: h.username, createdAt: h.createdAt, changes: h.changes.map((c) => ({ field: c.fieldName, oldValue: c.oldValue, newValue: c.newValue })) })),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Create / edit / delete
+// ---------------------------------------------------------------------------
+const FORM_ERRORS = new Set(['too-long', 'invalid-date', 'invalid-number', 'not-integer']);
+
+function formValues(raw: Record<string, unknown>): PatchingValues {
+  const values: PatchingValues = {};
+  const errors: { path: string; message: string }[] = [];
+  for (const [key, input] of Object.entries(raw)) {
+    const col = PATCHING_COLUMN.get(key);
+    if (!col) {
+      errors.push({ path: key, message: 'Unknown field' });
+      continue;
+    }
+    if (input !== null && typeof input !== 'string' && typeof input !== 'number') {
+      errors.push({ path: key, message: 'Must be text' });
+      continue;
+    }
+    const p = parsePatchingValue(col, input);
+    if (p.problem && FORM_ERRORS.has(p.problem)) {
+      errors.push({ path: key, message: p.message ?? 'Invalid value' });
+      continue;
+    }
+    values[key] = p.value;
+    if (RAW_OF[key]) values[RAW_OF[key]] = p.raw ?? null;
+  }
+  if (errors.length) throw badRequest('Validation failed', errors);
+  return values;
+}
+
+async function ensureUnique(identityKey: string, exceptId?: number) {
+  const dup = await prisma.patchingItem.findFirst({ where: { identityKey, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
+  if (dup) throw conflict(`A finding with the same ip and pluginName already exists (#${dup.id}).`, { existingId: dup.id });
+}
+
+const bodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
+const NEEDS_ID = [{ path: 'ipAddress', message: 'Provide at least an ip or a pluginName' }];
+
+patchingRouter.post('/', edit, async (req, res) => {
+  const user = currentUser(req);
+  const { values: raw } = parse(bodySchema, req.body);
+  const values = withDerived(formValues(raw));
+  if (!values.ipAddress && !values.pluginName) throw badRequest('Validation failed', NEEDS_ID);
+  await ensureUnique(String(values.identityKey));
+  const created = await prisma.$transaction(async (tx) => {
+    const item = await tx.patchingItem.create({
+      data: { ...(toData(values) as Prisma.PatchingItemUncheckedCreateInput), identityKey: String(values.identityKey), origin: 'MANUAL', createdById: user.id, updatedById: user.id },
+    });
+    await writeAudit(tx, auditContext(req), {
+      action: 'PATCHING_CREATE',
+      entityType: 'patching_item',
+      entityId: item.id,
+      summary: `Added patching finding "${labelOf(item)}"`.slice(0, 500),
+      changes: diffPatching({}, values),
+    });
+    return item;
+  });
+  invalidateCache(CACHE_KEY);
+  res.status(201).json({ id: created.id });
+});
+
+patchingRouter.patch('/:id', edit, async (req, res) => {
+  const user = currentUser(req);
+  const { id } = parse(idParam, req.params);
+  const { values: raw } = parse(bodySchema, req.body);
+  const existing = await prisma.patchingItem.findUnique({ where: { id } });
+  if (!existing) throw notFound('Patching finding not found');
+  const values = withDerived(formValues(raw), existing);
+  const merged = { ...existing, ...values };
+  if (!merged.ipAddress && !merged.pluginName) throw badRequest('Validation failed', NEEDS_ID);
+  if (values.identityKey !== existing.identityKey) await ensureUnique(String(values.identityKey), id);
+  const changes = diffPatching(existing, values);
+  if (changes.length) {
+    await prisma.$transaction(async (tx) => {
+      await tx.patchingItem.update({ where: { id }, data: { ...toData(values), updatedById: user.id } });
+      await writeAudit(tx, auditContext(req), {
+        action: 'PATCHING_UPDATE',
+        entityType: 'patching_item',
+        entityId: id,
+        summary: `Updated patching finding "${labelOf(merged)}" (${changes.map((c) => PATCHING_COLUMN.get(c.field)?.header ?? c.field).join(', ')})`.slice(0, 500),
+        changes,
+      });
+    });
+    invalidateCache(CACHE_KEY);
+  }
+  res.json({ id, changed: changes });
+});
+
+patchingRouter.delete('/:id', edit, async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const existing = await prisma.patchingItem.findUnique({ where: { id } });
+  if (!existing) throw notFound('Patching finding not found');
+  await prisma.$transaction(async (tx) => {
+    await tx.patchingItem.delete({ where: { id } });
+    await writeAudit(tx, auditContext(req), {
+      action: 'PATCHING_DELETE',
+      entityType: 'patching_item',
+      entityId: id,
+      summary: `Deleted patching finding "${labelOf(existing)}"`.slice(0, 500),
+      changes: diffPatching(existing, Object.fromEntries(PATCHING_COLUMNS.map((c) => [c.key, null]))),
+    });
+  });
+  invalidateCache(CACHE_KEY);
+  res.status(204).end();
+});

@@ -8,7 +8,7 @@ Internal web application for the **Capacity Management** team to monitor, analys
 4. What is the risk if nothing is done?
 5. How far has mitigation progressed?
 
-> Scope: EOS monitoring, plus a server **inventory** (added 2026-11-21 at the project owner's request) that lists every server with its OS, database and hardware and when each reaches EOS.
+> Scope: EOS monitoring, plus a server **inventory** (added 2026-11-21 at the project owner's request) that lists every server with its OS, database and hardware and when each reaches EOS, and **Patching** for vulnerability assessment findings (added 2026-11-24).
 
 ## Features
 
@@ -17,6 +17,7 @@ Internal web application for the **Capacity Management** team to monitor, analys
 | **Executive dashboard** | KPI figures with OS/DB/HW breakdowns; EOS by year, quarter, criticality, application, support group, mitigation and action status; year × category heatmap (cells open the matching records); next-12-months timeline; mitigation progress. Every number comes from the database and every chart follows the filters. |
 | **EOS OS / DB / Hardware** | Server-side search, multi-filter, sort and pagination; filters persist and are shareable via URL; filtered export to Excel/CSV. |
 | **Inventory** | All / Server / DB / Hardware views of the inventory sheet; every view has the sheet's 22 columns (IP_Address … Version) in order with the exact headers. Server = every host with its OS and EOS_EOES_OS; DB = Function "Database" or a Database Type; Hardware = IsVirtual "Physic". EOS DB and EOS Hardware dates are looked up from the EOS records by IP address (and host name). EOS-status tiles, filters, export, add/edit/delete with history, and an import with preview. |
+| **Patching** (Monitoring) | Vulnerability findings from the patching sheet, with its 18 columns (ip … Note; Dept shown as Department, Column2 and Column3 not imported) in order with the exact headers; one row per ip + pluginName. Summary tiles (findings, hosts, OPEN, Overdue, On Track, SLA passed), filters, export, add/edit/delete with history, an import with preview, and a detail page with the other findings of the same ip. Not linked to the inventory or the EOS records. The app adds one column, **SLA due** = First Seen + sla_cisa days. |
 | **Record detail** | General info, specifications, EOS information and classification, recommended mitigation, action timeline, risk assessment, escalation, monitoring history, remarks and notes, related records, and every original Excel cell. |
 | **Recommendation engine** | Deterministic, explainable rules: phase windows per category, lead times, priority score with a written reason for every point. Thresholds are configurable by administrators; nothing assumes an upgrade by default. |
 | **Risk assessment** | Category-level general risks kept strictly apart from facts recorded for the asset. |
@@ -40,15 +41,15 @@ React 19 · TypeScript · Vite · Tailwind CSS 4 · shadcn/ui · Recharts · Luc
 ```
 ├── client/                 React app (Vite)
 │   └── src/
-│       ├── pages/          Dashboard, monitoring, record detail, inventory, recommendations, follow-up, import, reports, users, settings, audit
-│       ├── components/     ui/ (shadcn), common/, dashboard/, records/, inventory/, import/, layout/
+│       ├── pages/          Dashboard, monitoring, record detail, patching, inventory, recommendations, follow-up, import, reports, users, settings, audit
+│       ├── components/     ui/ (shadcn), common/, dashboard/, records/, inventory/, patching/, import/, layout/
 │       └── lib/            API client, auth, filters, formatting
 ├── server/                 Express API
 │   ├── prisma/             schema.prisma, migrations/ (SQL), seed.ts
 │   ├── src/
 │   │   ├── auth/           sessions, password hashing, permissions, middleware
-│   │   ├── domain/         field catalog, sheet layouts, inventory columns, matching keys, value mappings, recommendation engine, record writer
-│   │   ├── modules/        records, inventory, actions, dashboard, imports, reports, exports, settings, users, audit
+│   │   ├── domain/         field catalog, sheet layouts, inventory and patching columns, matching keys, value mappings, recommendation engine, record writer
+│   │   ├── modules/        records, inventory, patching, actions, dashboard, imports, reports, exports, settings, users, audit
 │   │   └── lib/            dates, IP normalisation, audit, cache
 │   └── test/               unit + API integration tests
 ├── database/               create-database SQL, consolidated schema SQL, sample import files

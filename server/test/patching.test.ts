@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_LAYOUT, patchingKey } from '../src/domain/patching';
+import { parseDateCell } from '../src/lib/dates';
+import { diffPatching, parsePatchingValue, withDerived } from '../src/modules/patching/patching.service';
+
+/** Headers as the app shows and templates them: the sheet's columns A–R, Dept shown as Department. */
+const SHEET_HEADERS = [
+  'ip', 'appname', 'pluginName', 'solution', 'First Seen', 'pic', 'Department', 'agingStatus', 'sla_cisa', 'vuln_status',
+  'priority_cisa', 'Tindak Lanjut', 'Timeline', 'Count Days', 'Status', 'DAC', 'Remark', 'Note',
+];
+
+describe('patching sheet layout', () => {
+  it('has the 18 sheet columns in order, then the SLA due column of the app', () => {
+    expect(PATCHING_COLUMNS.map((c) => c.header)).toEqual(SHEET_HEADERS);
+    expect(PATCHING_LAYOUT.map((c) => c.header)).toEqual([...SHEET_HEADERS, 'SLA due']);
+    expect(PATCHING_LAYOUT.filter((c) => c.app).map((c) => c.id)).toEqual(['slaDue']);
+  });
+  it('reads the sheet headers and a template round-trips', () => {
+    const mapped = mapPatchingHeaders(SHEET_HEADERS.map((header, i) => ({ columnIndex: i + 1, header })));
+    expect(mapped.map((m) => m.key)).toEqual(PATCHING_COLUMNS.map((c) => c.key));
+  });
+  it("reads the team's sheet: Dept as Department, Column2 and Column3 not imported", () => {
+    const team = [...SHEET_HEADERS.map((h) => (h === 'Department' ? 'Dept' : h)), 'Column2', 'Column3'];
+    const mapped = mapPatchingHeaders(team.map((header, i) => ({ columnIndex: i + 1, header })));
+    expect(mapped.map((m) => m.key)).toEqual([...PATCHING_COLUMNS.map((c) => c.key), null, null]);
+  });
+  it('recognises variants, ignores unknown headers and repeated columns', () => {
+    const mapped = mapPatchingHeaders([
+      { columnIndex: 1, header: 'IP Address' },
+      { columnIndex: 2, header: 'Plugin Name' },
+      { columnIndex: 3, header: 'Dept' },
+      { columnIndex: 4, header: 'Aging Status' },
+      { columnIndex: 5, header: 'Something else' },
+      { columnIndex: 6, header: 'ip' },
+    ]);
+    expect(mapped.map((m) => m.key)).toEqual([null, 'pluginName', 'department', 'agingStatus', null, 'ipAddress']);
+    expect(mapped[0].duplicate).toBe(true);
+  });
+});
+
+describe('patching values', () => {
+  it('reads First Seen as written in the sheet, keeping the time', () => {
+    const col = PATCHING_COLUMN.get('firstSeen')!;
+    expect(parsePatchingValue(col, 'Oct 29, 2026 @ 05:20:17.000')).toEqual({ value: new Date('2026-10-29T05:20:17Z'), raw: 'Oct 29, 2026 @ 05:20:17.000' });
+    expect(parsePatchingValue(col, 'May 28, 2024 @ 10:53:46.000').value).toEqual(new Date('2024-05-28T10:53:46Z'));
+    expect(parsePatchingValue(col, '2026-10-29T05:20').value).toEqual(new Date('2026-10-29T05:20:00Z'));
+    expect(parsePatchingValue(col, 'kemarin')).toMatchObject({ value: null, raw: 'kemarin', problem: 'invalid-date' });
+    // Other date columns still drop the time.
+    expect(parseDateCell('Oct 29, 2026 @ 05:20:17.000').date).toEqual(new Date('2026-10-29T00:00:00Z'));
+  });
+  it('reads Timeline in the sheet format 22-Oct-26', () => {
+    expect(parsePatchingValue(PATCHING_COLUMN.get('timeline')!, '22-Oct-26').value).toEqual(new Date('2026-10-22T00:00:00Z'));
+  });
+  it('reads numbers and flags bad ones', () => {
+    expect(parsePatchingValue(PATCHING_COLUMN.get('slaCisa')!, '180')).toEqual({ value: 180 });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('countDays')!, 29)).toEqual({ value: 29 });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('slaCisa')!, 'banyak')).toMatchObject({ value: null, problem: 'invalid-number' });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('countDays')!, '2.5')).toMatchObject({ value: 3, problem: 'not-integer' });
+  });
+  it('keeps line breaks in long text and flags Excel errors and invalid IPs', () => {
+    expect(parsePatchingValue(PATCHING_COLUMN.get('remark')!, 'Baris 1\r\n  Baris 2 ').value).toBe('Baris 1\nBaris 2');
+    expect(parsePatchingValue(PATCHING_COLUMN.get('pic')!, '#N/A')).toMatchObject({ value: null, problem: 'excel-error' });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('ipAddress')!, '10.1.1')).toMatchObject({ value: '10.1.1', problem: 'invalid-ip' });
+  });
+  it('derives the normalised IP and the key (ip + pluginName)', () => {
+    const v = withDerived({ ipAddress: ' 10.204.2.248 ', pluginName: '  RHEL 8 :  kernel (RHSA-2024:1404) ' });
+    expect(v.ipAddressNormalized).toBe('10.204.2.248');
+    expect(v.identityKey).toBe('ip:10.204.2.248|p:rhel 8 : kernel (rhsa-2024:1404)');
+    expect(patchingKey({})).toBeNull();
+  });
+  it('lists only the fields that changed', () => {
+    expect(diffPatching({ tindakLanjut: 'Patch', slaCisa: 180 }, { tindakLanjut: 'Terminate', slaCisa: 180 })).toEqual([{ field: 'tindakLanjut', oldValue: 'Patch', newValue: 'Terminate' }]);
+  });
+});

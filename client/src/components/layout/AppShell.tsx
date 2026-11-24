@@ -15,6 +15,7 @@ import {
   Server,
   ServerCog,
   Settings,
+  ShieldCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -42,6 +43,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { to: '/monitoring/os', label: 'EOS Operating System', icon: Server, permission: 'records.view' },
       { to: '/monitoring/db', label: 'EOS DB', icon: Database, permission: 'records.view' },
       { to: '/monitoring/hw', label: 'EOS Hardware', icon: Cpu, permission: 'records.view' },
+      { to: '/monitoring/patching', label: 'Patching', icon: ShieldCheck, permission: 'records.view' },
     ],
   },
   {

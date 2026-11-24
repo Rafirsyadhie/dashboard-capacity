@@ -1,0 +1,156 @@
+import type { FilterDef } from './filters';
+
+export type SlaStatus = 'PASSED' | 'WITHIN_30' | 'LATER' | 'NO_DATE';
+type FieldType = 'text' | 'longtext' | 'ip' | 'date' | 'datetime' | 'int';
+
+export interface PatchingRow {
+  id: number;
+  ipAddress: string | null;
+  ipAddressNormalized: string | null;
+  appName: string | null;
+  pluginName: string | null;
+  solution: string | null;
+  /** Wall-clock date-time as written in the sheet, "2026-10-29T05:20:17". */
+  firstSeen: string | null;
+  firstSeenRaw: string | null;
+  pic: string | null;
+  department: string | null;
+  agingStatus: string | null;
+  slaCisa: number | null;
+  vulnStatus: string | null;
+  priorityCisa: string | null;
+  tindakLanjut: string | null;
+  timeline: string | null;
+  timelineRaw: string | null;
+  countDays: number | null;
+  status: string | null;
+  dac: string | null;
+  remark: string | null;
+  note: string | null;
+  origin: 'IMPORT' | 'MANUAL' | 'SEED';
+  updatedAt: string | null;
+  /** First Seen + sla_cisa days, computed by the server. */
+  slaDue: string | null;
+  slaStatus: SlaStatus;
+}
+
+export interface PatchingSummary {
+  total: number;
+  hosts: number;
+  agingStatus: { value: string; count: number }[];
+  vulnStatus: { value: string; count: number }[];
+  slaStatus: Record<SlaStatus, number>;
+}
+
+export interface PatchingList {
+  items: PatchingRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: PatchingSummary;
+}
+
+export interface PatchingColumnDef {
+  id: string;
+  header: string;
+  type: FieldType | 'sla';
+  sortKey: string;
+  app?: boolean;
+}
+
+export interface PatchingDetail extends PatchingRow {
+  sameHost: { id: number; pluginName: string | null; tindakLanjut: string | null; agingStatus: string | null; vulnStatus: string | null; firstSeen: string | null; slaDue: string | null; slaStatus: SlaStatus }[];
+  sourceValues: { columnIndex: number; sourceColumn: string; rawValue: string | null }[];
+  provenance: { origin: string; sourceRowNumber: number | null; createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null };
+  history: { id: number; action: string; summary: string; username: string | null; createdAt: string; changes: { field: string; oldValue: string | null; newValue: string | null }[] }[];
+}
+
+export type PatchingField = { key: keyof PatchingRow; header: string; type: FieldType; maxLength?: number };
+
+/** The 18 columns of the patching sheet (A–R), with the sheet's headers and order (Dept shown as Department). */
+export const PATCHING_FIELDS: PatchingField[] = [
+  { key: 'ipAddress', header: 'ip', type: 'ip', maxLength: 100 },
+  { key: 'appName', header: 'appname', type: 'text', maxLength: 200 },
+  { key: 'pluginName', header: 'pluginName', type: 'text', maxLength: 500 },
+  { key: 'solution', header: 'solution', type: 'longtext', maxLength: 10_000 },
+  { key: 'firstSeen', header: 'First Seen', type: 'datetime' },
+  { key: 'pic', header: 'pic', type: 'text', maxLength: 150 },
+  { key: 'department', header: 'Department', type: 'text', maxLength: 100 },
+  { key: 'agingStatus', header: 'agingStatus', type: 'text', maxLength: 50 },
+  { key: 'slaCisa', header: 'sla_cisa', type: 'int' },
+  { key: 'vulnStatus', header: 'vuln_status', type: 'text', maxLength: 50 },
+  { key: 'priorityCisa', header: 'priority_cisa', type: 'text', maxLength: 100 },
+  { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100 },
+  { key: 'timeline', header: 'Timeline', type: 'date' },
+  { key: 'countDays', header: 'Count Days', type: 'int' },
+  { key: 'status', header: 'Status', type: 'text', maxLength: 100 },
+  { key: 'dac', header: 'DAC', type: 'text', maxLength: 100 },
+  { key: 'remark', header: 'Remark', type: 'longtext', maxLength: 10_000 },
+  { key: 'note', header: 'Note', type: 'longtext', maxLength: 10_000 },
+];
+
+export const PATCHING_HEADER = Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])) as Record<string, string>;
+
+export const SLA_STATUS_LABEL: Record<SlaStatus, string> = {
+  PASSED: 'SLA passed',
+  WITHIN_30: 'Due within 30 days',
+  LATER: 'Due later',
+  NO_DATE: 'No SLA date',
+};
+export const SLA_STATUS_TEXT: Record<SlaStatus, string> = {
+  PASSED: 'text-sev-critical',
+  WITHIN_30: 'text-sev-high',
+  LATER: 'text-foreground',
+  NO_DATE: 'text-muted-foreground',
+};
+export const SLA_STATUS_DOT: Record<SlaStatus, string> = {
+  PASSED: 'bg-sev-critical',
+  WITHIN_30: 'bg-sev-high',
+  LATER: 'bg-sev-low',
+  NO_DATE: 'bg-transparent border border-muted-foreground/50',
+};
+
+const opts = (rec: Record<string, string>) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));
+
+export const PATCHING_FILTERS: FilterDef[] = [
+  { key: 'agingStatus', label: 'agingStatus', group: 'SLA', allowEmpty: true },
+  { key: 'slaStatus', label: 'SLA due (app)', group: 'SLA', staticOptions: opts(SLA_STATUS_LABEL) },
+  { key: 'slaCisa', label: 'sla_cisa', group: 'SLA', allowEmpty: true },
+  { key: 'firstSeenYear', label: 'First Seen year', group: 'SLA' },
+  { key: 'vulnStatus', label: 'vuln_status', group: 'Finding', allowEmpty: true },
+  { key: 'priorityCisa', label: 'priority_cisa', group: 'Finding', allowEmpty: true },
+  { key: 'ip', label: 'ip', group: 'Finding' },
+  { key: 'tindakLanjut', label: 'Tindak Lanjut', group: 'Follow-up', allowEmpty: true },
+  { key: 'status', label: 'Status', group: 'Follow-up', allowEmpty: true },
+  { key: 'dac', label: 'DAC', group: 'Follow-up', allowEmpty: true },
+  { key: 'appName', label: 'appname', group: 'Ownership', allowEmpty: true },
+  { key: 'pic', label: 'pic', group: 'Ownership', allowEmpty: true },
+  { key: 'department', label: 'Department', group: 'Ownership', allowEmpty: true },
+];
+export const PATCHING_FILTER_KEYS = PATCHING_FILTERS.map((f) => f.key);
+export const PATCHING_PRIMARY = ['agingStatus', 'vulnStatus', 'priorityCisa', 'tindakLanjut', 'appName'];
+export const DEFAULT_SORT = 'slaDue';
+
+export function findingLabel(r: Pick<PatchingRow, 'pluginName' | 'ipAddress' | 'id'>): string {
+  return r.pluginName ?? r.ipAddress ?? `Finding #${r.id}`;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-10-29T05:20:17" -> "Oct 29, 2026 @ 05:20:17" (as written in the sheet). */
+export function formatFirstSeen(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const [date, time = '00:00:00'] = iso.split('T');
+  const [y, m, d] = date.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  return `${MONTHS[m - 1]} ${d}, ${y} @ ${time.slice(0, 8)}`;
+}
+
+/** Value for a datetime-local input. */
+export const toDateTimeInput = (iso: string | null | undefined) => (iso ? iso.slice(0, 19) : '');
+
+/** Case-insensitive count of one value in a summary breakdown. */
+export function countOf(list: { value: string; count: number }[] | undefined, value: string): { value: string; count: number } {
+  const hit = list?.find((x) => x.value.trim().toLowerCase() === value.toLowerCase());
+  return hit ?? { value, count: 0 };
+}

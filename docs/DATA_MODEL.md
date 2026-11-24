@@ -4,7 +4,7 @@ Database: **MySQL 8.x**, schema `eos_monitoring`, character set `utf8mb4` / coll
 Schema source of truth: [`server/prisma/schema.prisma`](../server/prisma/schema.prisma); SQL migrations in [`server/prisma/migrations`](../server/prisma/migrations); consolidated SQL in [`database/02_schema.sql`](../database/02_schema.sql).
 Column-by-column mapping from the workbook: [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
-> An EOS record describes the support lifecycle of an asset that already exists. The **inventory** (`inventory_items`, added 2026-11-21) is a separate list of servers taken from the inventory sheet; it is linked to EOS records only at query time, by IP address (see [BUSINESS_RULES.md §6](BUSINESS_RULES.md#6-inventory)). There are no stock, purchase or transaction tables.
+> An EOS record describes the support lifecycle of an asset that already exists. The **inventory** (`inventory_items`, added 2026-11-21) is a separate list of servers taken from the inventory sheet; it is linked to EOS records only at query time, by IP address (see [BUSINESS_RULES.md §6](BUSINESS_RULES.md#6-inventory)). **Patching** findings (`patching_items`, added 2026-11-24) are another separate list, from the vulnerability assessment sheet: one row per ip + pluginName, not linked to the inventory or the EOS records (see [BUSINESS_RULES.md §7](BUSINESS_RULES.md#7-patching-vulnerability-assessment)). There are no stock, purchase or transaction tables.
 
 ## How the workbook was analysed
 
@@ -37,6 +37,7 @@ erDiagram
     eos_records ||--o{ eos_record_notes : notes
     inventory_items ||--o{ inventory_source_values : "original cells"
     inventory_items }o..o{ infrastructure_assets : "same IP (lookup, no FK)"
+    patching_items ||--o{ patching_source_values : "original cells"
 
     import_batches ||--o{ import_column_mappings : "mapping used"
     import_batches ||--o{ import_logs : "validation messages"
@@ -104,6 +105,21 @@ erDiagram
         varchar database_type
         varchar database_version "Version"
         varchar identity_key "IP + hostname + DB type"
+        enum origin "IMPORT | MANUAL | SEED"
+    }
+    patching_items {
+        int id PK
+        varchar ip_address "ip (original)"
+        varchar ip_address_normalized
+        varchar app_name "appname"
+        varchar plugin_name "pluginName"
+        datetime first_seen "First Seen"
+        varchar aging_status "agingStatus"
+        int sla_cisa
+        varchar vuln_status
+        varchar tindak_lanjut "Tindak Lanjut"
+        date timeline
+        varchar identity_key "ip + pluginName"
         enum origin "IMPORT | MANUAL | SEED"
     }
     eos_status_snapshots {

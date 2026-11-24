@@ -1,4 +1,4 @@
-# Empties the EOS data (records, inventory, import and report history) before loading real data.
+# Empties the EOS data (records, inventory, patching, import and report history) before loading real data.
 # Users, roles, settings, mappings and the audit log are kept. A backup is made first,
 # so the old data can be brought back with restore.ps1.
 #   .\scripts\clear-data.ps1

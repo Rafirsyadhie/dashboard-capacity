@@ -6,7 +6,7 @@ import type { FilterOption } from './types';
 export interface FilterDef {
   key: string;
   label: string;
-  group: 'Ownership' | 'EOS lifecycle' | 'Follow-up' | 'Infrastructure' | 'Operating system' | 'Database' | 'Server' | 'Hardware';
+  group: 'Ownership' | 'EOS lifecycle' | 'Follow-up' | 'Infrastructure' | 'Operating system' | 'Database' | 'Server' | 'Hardware' | 'Finding' | 'SLA';
   categories?: Category[];
   staticOptions?: FilterOption[];
   allowEmpty?: boolean;

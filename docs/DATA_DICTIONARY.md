@@ -130,6 +130,31 @@ Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is
 | Database Type | `databaseType` | `database_type` | text (≤ 150) | DB Type, DatabaseType |
 | Version | `databaseVersion` | `database_version` | text (≤ 100) | Database Version, DB Version |
 
+## Patching
+
+Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginName on an ip; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.
+
+| Sheet header | Field | Column | Type | Also accepted |
+|---|---|---|---|---|
+| ip | `ipAddress` | `ip_address` | ip (≤ 100) | IP Address, IP_Address, Host IP |
+| appname | `appName` | `app_name` | text (≤ 200) | App Name, app_name, Application, Aplikasi |
+| pluginName | `pluginName` | `plugin_name` | text (≤ 500) | Plugin Name, plugin_name, Plugin, Vulnerability |
+| solution | `solution` | `solution` | longtext (≤ 10000) | Solusi |
+| First Seen | `firstSeen` | `first_seen` | datetime | FirstSeen, first_seen |
+| pic | `pic` | `pic` | text (≤ 150) | PIC Email |
+| Department | `department` | `department` | text (≤ 100) | Dept, Dep, Departemen |
+| agingStatus | `agingStatus` | `aging_status` | text (≤ 50) | Aging Status, aging_status, Aging |
+| sla_cisa | `slaCisa` | `sla_cisa` | int | SLA CISA, slaCisa, SLA |
+| vuln_status | `vulnStatus` | `vuln_status` | text (≤ 50) | Vuln Status, vulnStatus, Vulnerability Status |
+| priority_cisa | `priorityCisa` | `priority_cisa` | text (≤ 100) | Priority CISA, priorityCisa, Priority |
+| Tindak Lanjut | `tindakLanjut` | `tindak_lanjut` | text (≤ 100) | TindakLanjut, Follow Up, Follow-up |
+| Timeline | `timeline` | `timeline` | date | Target Date |
+| Count Days | `countDays` | `count_days` | int | CountDays, count_days |
+| Status | `status` | `status` | text (≤ 100) |  |
+| DAC | `dac` | `dac` | text (≤ 100) |  |
+| Remark | `remark` | `remark` | longtext (≤ 10000) | Remarks |
+| Note | `note` | `note` | longtext (≤ 10000) | Notes, Catatan |
+
 ## Derived columns (computed, never typed in by users)
 
 | Column | Derived from | Purpose |
@@ -145,3 +170,7 @@ Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is
 | `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS DB / Hardware records by IP |
 | `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |
 | `inventory_items.eos_os_date_raw` | EOS_EOES_OS cell text | Keeps a value that is not a valid date |
+| `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |
+| `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |
+| `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |
+| SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |

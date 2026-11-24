@@ -1,5 +1,5 @@
 /**
- * Removes every EOS record and inventory row together with import and report history, so real data can be
+ * Removes every EOS record, inventory row and patching finding together with import and report history, so real data can be
  * loaded on a laptop that ran with demo data. Kept: users, roles, teams, recommendation
  * settings, value and column mappings, and the audit log (which records this action).
  *
@@ -15,7 +15,7 @@ import { prisma } from '../lib/prisma';
 
 async function main() {
   const apply = process.argv.includes('--yes');
-  const [byCategory, byOrigin, assets, applications, actions, notes, batches, reports, inventoryByOrigin] = await Promise.all([
+  const [byCategory, byOrigin, assets, applications, actions, notes, batches, reports, inventoryByOrigin, patchingByOrigin] = await Promise.all([
     prisma.eosRecord.groupBy({ by: ['category'], _count: true }),
     prisma.eosRecord.groupBy({ by: ['origin'], _count: true }),
     prisma.infrastructureAsset.count(),
@@ -25,12 +25,15 @@ async function main() {
     prisma.importBatch.count(),
     prisma.reportHistory.count(),
     prisma.inventoryItem.groupBy({ by: ['origin'], _count: true }),
+    prisma.patchingItem.groupBy({ by: ['origin'], _count: true }),
   ]);
   const records = byCategory.reduce((n, c) => n + c._count, 0);
   const count = (origin: string) => byOrigin.find((o) => o.origin === origin)?._count ?? 0;
   const notDemo = count('IMPORT') + count('MANUAL');
   const inventory = inventoryByOrigin.reduce((n, c) => n + c._count, 0);
   const inventoryDemo = inventoryByOrigin.find((o) => o.origin === 'SEED')?._count ?? 0;
+  const patching = patchingByOrigin.reduce((n, c) => n + c._count, 0);
+  const patchingDemo = patchingByOrigin.find((o) => o.origin === 'SEED')?._count ?? 0;
 
   console.log('Will be removed:');
   console.log(`  EOS records         ${records}  (${byCategory.map((c) => `${c.category} ${c._count}`).join(', ') || 'none'})`);
@@ -39,10 +42,11 @@ async function main() {
   console.log(`  Follow-up actions   ${actions}   Notes ${notes}`);
   console.log(`  Assets              ${assets}   Applications ${applications}`);
   console.log(`  Inventory rows      ${inventory}  (demo ${inventoryDemo}, imported/manual ${inventory - inventoryDemo})`);
+  console.log(`  Patching findings   ${patching}  (demo ${patchingDemo}, imported/manual ${patching - patchingDemo})`);
   console.log(`  Import history      ${batches}   Report history ${reports}`);
   console.log('Kept: users, roles, teams, recommendation settings, value/column mappings, audit log.');
 
-  if (records + assets + applications + batches + reports + inventory === 0) {
+  if (records + assets + applications + batches + reports + inventory + patching === 0) {
     console.log('Nothing to remove.');
     return;
   }
@@ -52,17 +56,21 @@ async function main() {
   if (inventory > inventoryDemo) {
     console.warn(`WARNING: ${inventory - inventoryDemo} inventory row(s) were imported or entered by hand. They will be removed too.`);
   }
+  if (patching > patchingDemo) {
+    console.warn(`WARNING: ${patching - patchingDemo} patching finding(s) were imported or entered by hand. They will be removed too.`);
+  }
   if (!apply) {
     console.log('Dry run: nothing was changed. Add --yes to remove.');
     return;
   }
 
-  const summary = `Cleared EOS data: ${records} records (${count('SEED')} demo, ${notDemo} imported/manual), ${assets} assets, ${applications} applications, ${inventory} inventory rows, ${batches} imports, ${reports} report history entries`;
+  const summary = `Cleared EOS data: ${records} records (${count('SEED')} demo, ${notDemo} imported/manual), ${assets} assets, ${applications} applications, ${inventory} inventory rows, ${patching} patching findings, ${batches} imports, ${reports} report history entries`;
   // Deleting records cascades to details, actions, action history, snapshots, source
   // values, recommendations and notes; deleting batches cascades to their logs and results.
   await prisma.$transaction([
     prisma.eosRecord.deleteMany(),
     prisma.inventoryItem.deleteMany(),
+    prisma.patchingItem.deleteMany(),
     prisma.infrastructureAsset.deleteMany(),
     prisma.application.deleteMany(),
     prisma.importBatch.deleteMany(),
