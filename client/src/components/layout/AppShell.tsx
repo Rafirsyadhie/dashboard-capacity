@@ -84,8 +84,9 @@ function Brand() {
     <div className="flex items-center gap-2.5 px-4 py-4">
       <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden>
         <rect width="32" height="32" rx="7" fill="#16304f" />
-        <path d="M10 22V10h5.5a3.5 3.5 0 0 1 0 7H10" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="23" cy="21" r="3" fill="#e5a33a" />
+        <path d="M14 16 21.37 10.84A9 9 0 1 0 21.37 21.16Z" fill="#f5c542" />
+        <circle cx="14" cy="11.5" r="1.2" fill="#16304f" />
+        <circle cx="26" cy="16" r="1.8" fill="#e5a33a" />
       </svg>
       <div className="leading-tight">
         <div className="text-sm font-semibold text-white">PAC-MAN Monitoring</div>
