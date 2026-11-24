@@ -178,8 +178,6 @@ inventoryRouter.get('/export', exportPerm, async (req, res) => {
 // ---------------------------------------------------------------------------
 const importOptions = z.object({
   mode: z.enum(['UPSERT', 'INSERT_ONLY']).default('UPSERT'),
-  blankCellsClear: z.preprocess((v) => v === true || v === 'true', z.boolean()).default(false),
-  removeMissing: z.preprocess((v) => v === true || v === 'true', z.boolean()).default(false),
   sheetName: z.string().trim().max(200).optional().transform((v) => v || undefined),
 });
 
@@ -197,7 +195,6 @@ function previewResponse(p: InventoryPreview) {
     summary: summarizePreview(p),
     rows: shown.map((r) => ({ rowNumber: r.rowNumber, outcome: r.outcome, label: r.label, existingId: r.existingId, changes: r.changes, messages: r.messages })),
     rowsShown: shown.length,
-    missing: p.missing.slice(0, 200),
   };
 }
 
@@ -235,7 +232,7 @@ inventoryRouter.post('/import/commit', importPerm, async (req, res) => {
   await writeAudit(prisma, auditContext(req), {
     action: 'INVENTORY_IMPORT',
     entityType: 'inventory_item',
-    summary: `Imported inventory "${p.fileName}" (sheet ${p.sheetName}): ${counts.created} new, ${counts.updated} updated, ${s.UNCHANGED} unchanged, ${s.SKIPPED} skipped, ${s.FAILED} failed, ${s.DUPLICATE} duplicate, ${counts.removed} removed`,
+    summary: `Imported inventory "${p.fileName}" (sheet ${p.sheetName}): ${counts.created} new, ${counts.updated} updated, ${s.UNCHANGED} unchanged, ${s.SKIPPED} skipped, ${s.FAILED} failed, ${s.DUPLICATE} duplicate`,
   });
   invalidateCache('inventory-filters');
   res.json({ ...counts, unchanged: s.UNCHANGED, skipped: s.SKIPPED, failed: s.FAILED, duplicate: s.DUPLICATE });

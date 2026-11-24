@@ -1,9 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Download, FileSpreadsheet, Loader2 } from 'lucide-react';
+import { ArrowLeft, Download, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,10 +19,9 @@ interface Preview {
   sheets: string[];
   headerRow: number;
   columns: { columnIndex: number; letter: string; header: string; key: string | null; label: string | null }[];
-  summary: Record<Outcome, number> & { rows: number; remove: number; warnings: number };
+  summary: Record<Outcome, number> & { rows: number; warnings: number };
   rows: { rowNumber: number; outcome: Outcome; label: string; existingId: number | null; changes: { field: string; oldValue: string | null; newValue: string | null }[]; messages: { level: 'error' | 'warning'; text: string }[] }[];
   rowsShown: number;
-  missing: { id: number; label: string; ipAddress: string | null }[];
 }
 
 const OUTCOME: Record<Outcome, { label: string; className: string }> = {
@@ -41,8 +39,6 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
   const [file, setFile] = useState<File | null>(null);
   const [sheetName, setSheetName] = useState('');
   const [mode, setMode] = useState<'UPSERT' | 'INSERT_ONLY'>('UPSERT');
-  const [blankCellsClear, setBlankCellsClear] = useState(false);
-  const [removeMissing, setRemoveMissing] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
 
   const check = useMutation({
@@ -50,8 +46,6 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
       const form = new FormData();
       form.append('file', file!);
       form.append('mode', mode);
-      form.append('blankCellsClear', String(blankCellsClear));
-      form.append('removeMissing', String(removeMissing));
       if (sheetName) form.append('sheetName', sheetName);
       return api.post<Preview>('/inventory/import/preview', form);
     },
@@ -60,10 +54,10 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
   });
 
   const commit = useMutation({
-    mutationFn: () => api.post<{ created: number; updated: number; removed: number }>('/inventory/import/commit', { token: preview!.token }),
+    mutationFn: () => api.post<{ created: number; updated: number }>('/inventory/import/commit', { token: preview!.token }),
     onSuccess: async (r) => {
       await qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('inventory') });
-      toast.success(`Inventory imported: ${r.created} new, ${r.updated} updated${r.removed ? `, ${r.removed} removed` : ''}`);
+      toast.success(`Inventory imported: ${r.created} new, ${r.updated} updated`);
       onOpenChange(false);
     },
     onError: (err) => toast.error(errorMessage(err)),
@@ -83,7 +77,7 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
   }
 
   const s = preview?.summary;
-  const writes = s ? s.NEW + s.UPDATE + s.remove : 0;
+  const writes = s ? s.NEW + s.UPDATE : 0;
   const unrecognised = preview?.columns.filter((c) => !c.key && c.header) ?? [];
 
   return (
@@ -128,36 +122,16 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
                 </label>
               ))}
             </fieldset>
-            <div className="space-y-3">
-              <label className="flex items-start gap-2.5 text-sm">
-                <Checkbox checked={blankCellsClear} onCheckedChange={(v) => setBlankCellsClear(v === true)} className="mt-0.5" />
-                <span>
-                  Blank cells clear existing values
-                  <span className="block text-xs text-muted-foreground">Off: a blank cell keeps what is already stored.</span>
-                </span>
-              </label>
-              <label className="flex items-start gap-2.5 text-sm">
-                <Checkbox checked={removeMissing} onCheckedChange={(v) => setRemoveMissing(v === true)} className="mt-0.5" />
-                <span>
-                  Remove servers that are not in this file
-                  <span className="block text-xs text-muted-foreground">Use when the file is the complete inventory. The preview lists what would be removed.</span>
-                </span>
-              </label>
-            </div>
           </form>
         ) : (
           <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 scrollbar-thin">
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-7">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               {(['NEW', 'UPDATE', 'UNCHANGED', 'SKIPPED', 'DUPLICATE', 'FAILED'] as Outcome[]).map((o) => (
                 <div key={o} className="rounded-md border px-3 py-2">
                   <div className="text-xs text-muted-foreground">{OUTCOME[o].label}</div>
                   <div className="num text-lg font-semibold">{s![o].toLocaleString('en-US')}</div>
                 </div>
               ))}
-              <div className={cn('rounded-md border px-3 py-2', s!.remove > 0 && 'border-sev-critical/40 bg-sev-critical-soft')}>
-                <div className="text-xs text-muted-foreground">Remove</div>
-                <div className="num text-lg font-semibold">{s!.remove.toLocaleString('en-US')}</div>
-              </div>
             </div>
 
             <section>
@@ -176,16 +150,6 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
               {unrecognised.length > 0 && <p className="mt-1.5 text-xs text-muted-foreground">Crossed-out headers are not inventory columns; their cells are still kept with each row.</p>}
               {preview.sheets.length > 1 && <p className="mt-1.5 text-xs text-muted-foreground">Sheets in the file: {preview.sheets.join(', ')}. To use another sheet, go back and enter its name.</p>}
             </section>
-
-            {preview.missing.length > 0 && (
-              <section className="rounded-md border border-sev-critical/40 bg-sev-critical-soft/50 p-3">
-                <h3 className="flex items-center gap-1.5 text-sm font-medium text-sev-critical">
-                  <AlertTriangle className="size-4" />
-                  {s!.remove.toLocaleString('en-US')} server(s) are not in the file and will be removed
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">{preview.missing.slice(0, 30).map((m) => m.label).join(', ')}{s!.remove > 30 ? ', …' : ''}</p>
-              </section>
-            )}
 
             <section>
               <h3 className="mb-2 text-sm font-medium">
@@ -240,9 +204,9 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
                 <ArrowLeft />
                 Back
               </Button>
-              <Button type="button" onClick={() => commit.mutate()} disabled={commit.isPending || writes === 0} variant={s!.remove > 0 ? 'destructive' : 'default'}>
+              <Button type="button" onClick={() => commit.mutate()} disabled={commit.isPending || writes === 0}>
                 {commit.isPending && <Loader2 className="animate-spin" />}
-                {writes === 0 ? 'Nothing to import' : `Import ${(s!.NEW + s!.UPDATE).toLocaleString('en-US')} row(s)${s!.remove ? ` and remove ${s!.remove}` : ''}`}
+                {writes === 0 ? 'Nothing to import' : `Import ${(s!.NEW + s!.UPDATE).toLocaleString('en-US')} row(s)`}
               </Button>
             </>
           ) : (

@@ -130,8 +130,6 @@ export interface PreviewRow {
 
 export interface ImportOptions {
   mode: 'UPSERT' | 'INSERT_ONLY';
-  blankCellsClear: boolean;
-  removeMissing: boolean;
 }
 
 export interface InventoryPreview {
@@ -144,8 +142,6 @@ export interface InventoryPreview {
   options: ImportOptions;
   columns: { columnIndex: number; letter: string; header: string; key: string | null; label: string | null }[];
   rows: PreviewRow[];
-  /** Existing rows not present in the file (removed on commit when removeMissing is on). */
-  missing: { id: number; label: string; ipAddress: string | null }[];
 }
 
 const TTL = 30 * 60_000;
@@ -217,7 +213,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
       const p = cell ? parseInventoryValue(col, cell.error ? cell.text : cell.value, cell.text) : { value: null };
       if (p.message) messages.push({ level: 'warning', text: p.message });
       const blank = p.value === null && !p.raw;
-      // Blank cells keep existing values unless "blank cells clear existing values" is on (decided on compare).
+      // Blank cells keep existing values (decided on compare).
       values[m.key] = p.value;
       if (m.key === 'eosOsDate') values.eosOsDateRaw = p.raw ?? null;
       if (blank) values[`__blank_${m.key}`] = 1;
@@ -270,14 +266,12 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
       stripBlankMarkers(row.values);
       continue;
     }
-    // Blank cells keep existing values unless the option says otherwise.
+    // A blank cell never clears a stored value; clearing is done in the edit form.
     for (const k of Object.keys(row.values)) {
       if (!k.startsWith('__blank_')) continue;
       const field = k.slice('__blank_'.length);
-      if (!args.options.blankCellsClear) {
-        delete row.values[field];
-        if (field === 'eosOsDate') delete row.values.eosOsDateRaw;
-      }
+      delete row.values[field];
+      if (field === 'eosOsDate') delete row.values.eosOsDateRaw;
     }
     stripBlankMarkers(row.values);
     delete row.values.ipAddressNormalized;
@@ -287,10 +281,6 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     if (row.values.identityKey === target.identityKey) delete row.values.identityKey;
     row.outcome = row.changes.length ? 'UPDATE' : 'UNCHANGED';
   }
-
-  const missing = args.options.removeMissing
-    ? existing.filter((e) => !matched.has(e.id)).map((e) => ({ id: e.id, label: labelOf(e), ipAddress: e.ipAddress }))
-    : [];
 
   const preview: InventoryPreview = {
     token: randomUUID(),
@@ -302,7 +292,6 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     options: args.options,
     columns: mapped.map((m) => ({ columnIndex: m.columnIndex, letter: columnLetter(m.columnIndex), header: m.header, key: m.key, label: m.key ? INVENTORY_COLUMN.get(m.key)!.header : null })),
     rows: parsedRows,
-    missing,
   };
   storePreview(preview);
   return preview;
@@ -319,12 +308,12 @@ export function summarizePreview(p: InventoryPreview) {
     counts[r.outcome]++;
     warnings += r.messages.filter((m) => m.level === 'warning').length;
   }
-  return { rows: p.rows.length, ...counts, remove: p.missing.length, warnings };
+  return { rows: p.rows.length, ...counts, warnings };
 }
 
 /** Writes a preview in one transaction. Returns the counts that were applied. */
 export async function commitPreview(p: InventoryPreview, userId: number) {
-  const counts = { created: 0, updated: 0, removed: 0 };
+  const counts = { created: 0, updated: 0 };
   await prisma.$transaction(
     async (tx) => {
       const sourceRows: Prisma.InventorySourceValueCreateManyInput[] = [];
@@ -346,10 +335,6 @@ export async function commitPreview(p: InventoryPreview, userId: number) {
       }
       for (let i = 0; i < replaceSourcesFor.length; i += 1000) await tx.inventorySourceValue.deleteMany({ where: { inventoryItemId: { in: replaceSourcesFor.slice(i, i + 1000) } } });
       for (let i = 0; i < sourceRows.length; i += 2000) await tx.inventorySourceValue.createMany({ data: sourceRows.slice(i, i + 2000) });
-      if (p.missing.length) {
-        const ids = p.missing.map((m) => m.id);
-        for (let i = 0; i < ids.length; i += 1000) counts.removed += (await tx.inventoryItem.deleteMany({ where: { id: { in: ids.slice(i, i + 1000) } } })).count;
-      }
     },
     { timeout: 15 * 60_000, maxWait: 30_000 },
   );
