@@ -60,7 +60,7 @@ Keep it running with a service manager (Windows: NSSM or a scheduled task; Linux
 - [ ] Demo accounts removed; administrator password changed (your name at the bottom-left → Change password)
 - [ ] Recommendation thresholds reviewed and agreed by the team (Settings → Recommendation rules)
 - [ ] Value mappings reviewed against the real workbook (Settings → Value mappings → unmapped values)
-- [ ] Real workbook imported through Data Import; validation results reviewed
+- [ ] Real workbooks imported with the Import button of each EOS page; validation results reviewed
 - [ ] Viewer report access decided (Settings → Viewer access)
 - [ ] Database backups scheduled and a restore tested
 - [ ] Optional: integrate company SSO — `auth/session.ts` and `modules/auth.routes.ts` are the single places that create sessions.

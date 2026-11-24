@@ -24,7 +24,7 @@ npm run local:clear-data
 
 It shows what will be removed, asks you to type `DELETE`, **backs the database up first**, then removes every EOS record and every inventory row together with the import and report history. Users, roles, recommendation settings, value and column mappings and the audit log are kept; the audit log records the clearing.
 
-Then open **Data Import** in the app and import the OS, DB and Hardware sheets, and import the inventory sheet from **Inventory → Import**. The dashboard shows "No EOS records yet" with a link to Data Import until the first import.
+Then import each sheet from its own page: **EOS Operating System → Import**, **EOS DB → Import**, **EOS Hardware → Import**, and the inventory sheet from **Inventory → Import**. Past imports are under **Import history** on each EOS page. The dashboard shows "No EOS records yet" until the first import.
 
 > Run it again later only if you deliberately want to start over: it removes real imported data too (a backup is still made first). `npm run db:seed -- --fresh` refuses to run once imported or hand-entered records exist, so demo data cannot overwrite real data by accident.
 

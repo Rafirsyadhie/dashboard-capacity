@@ -6,7 +6,6 @@ import {
   Database,
   DatabaseZap,
   FileBarChart,
-  FileUp,
   HardDrive,
   KeyRound,
   LayoutDashboard,
@@ -39,7 +38,7 @@ interface NavItem {
 const NAV: { heading: string; items: NavItem[] }[] = [
   { heading: 'Overview', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', end: true }] },
   {
-    heading: 'EOS Monitoring',
+    heading: 'Monitoring',
     items: [
       { to: '/monitoring/os', label: 'EOS Operating System', icon: Server, permission: 'records.view' },
       { to: '/monitoring/db', label: 'EOS DB', icon: Database, permission: 'records.view' },
@@ -66,7 +65,6 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     heading: 'Data',
     items: [
       { to: '/reports', label: 'Reports', icon: FileBarChart, permission: 'reports.export' },
-      { to: '/import', label: 'Data Import', icon: FileUp, permission: 'import.view' },
     ],
   },
   {

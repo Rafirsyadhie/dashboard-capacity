@@ -241,7 +241,7 @@ function ColumnMappingsTab() {
   return (
     <Panel title="Saved column mappings" description="Header choices remembered from earlier imports. Built-in header names (from the workbook) are recognised automatically and are not listed here." bodyClassName="p-0">
       {q.data && q.data.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-muted-foreground">No saved mappings yet. They are created when you confirm a column mapping during Data Import.</p>
+        <p className="px-4 py-6 text-sm text-muted-foreground">No saved mappings yet. They are created when you confirm a column mapping while importing an EOS sheet.</p>
       ) : (
         <table className="w-full text-sm">
           <thead>

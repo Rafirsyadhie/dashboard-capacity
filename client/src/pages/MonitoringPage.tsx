@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { FileUp, History, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CategoryTag, PriorityBadge, StatusBadge } from '@/components/common/badges';
@@ -7,6 +7,7 @@ import { DataTable, Pagination, type Column } from '@/components/common/DataTabl
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
 import { NoDataYet, PageHeader } from '@/components/common/states';
+import { EosImportDialog } from '@/components/import/EosImportDialog';
 import { RecordFormDialog } from '@/components/records/RecordFormDialog';
 import { Button } from '@/components/ui/button';
 import { api, toQuery } from '@/lib/api';
@@ -143,6 +144,7 @@ export function MonitoringPage({ category }: { category: Category }) {
   const location = useLocation();
   const filters = useUrlFilters(`monitoring:${category}`, { sort: 'priority' });
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const from = `${location.pathname}${location.search}`;
 
   const params = { ...filters.apiParams, category, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
@@ -166,16 +168,32 @@ export function MonitoringPage({ category }: { category: Category }) {
   return (
     <>
       <PageHeader
-        eyebrow={<span className="inline-flex items-center gap-2">EOS Monitoring <CategoryTag category={category} long /></span>}
+        eyebrow={<span className="inline-flex items-center gap-2">Monitoring <CategoryTag category={category} long /></span>}
         title={CATEGORY_PAGE[category]}
         description={DESCRIPTIONS[category]}
         actions={
-          can('records.edit') && (
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <Plus />
-              New record
-            </Button>
-          )
+          <>
+            {can('import.view') && (
+              <Button size="sm" variant="outline" asChild>
+                <Link to={`/import${toQuery({ category })}`}>
+                  <History />
+                  Import history
+                </Link>
+              </Button>
+            )}
+            {can('import.run') && (
+              <Button size="sm" variant="outline" onClick={() => setImporting(true)}>
+                <FileUp />
+                Import
+              </Button>
+            )}
+            {can('records.edit') && (
+              <Button size="sm" onClick={() => setCreating(true)}>
+                <Plus />
+                New record
+              </Button>
+            )}
+          </>
         }
       />
       <div className="rounded-lg border bg-card">
@@ -206,13 +224,14 @@ export function MonitoringPage({ category }: { category: Category }) {
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/records/${r.id}`, { state: { from } })}
           mobileCard={(r) => <MobileCard row={r} />}
-          empty={filters.activeCount === 0 ? <NoDataYet what={`${CATEGORY_PAGE[category]} records`} /> : undefined}
+          empty={filters.activeCount === 0 ? <NoDataYet what={`${CATEGORY_PAGE[category]} records`} onImport={() => setImporting(true)} /> : undefined}
           minWidth={Math.max(1040, columns.length * 115)}
         />
         {list.data && list.data.total > 0 && (
           <Pagination page={filters.page} pageSize={filters.pageSize} total={list.data.total} onPage={filters.setPage} onPageSize={filters.setPageSize} />
         )}
       </div>
+      {importing && <EosImportDialog category={category} open onOpenChange={setImporting} />}
       {creating && <RecordFormDialog category={category} open onOpenChange={setCreating} onSaved={(id) => navigate(`/records/${id}`, { state: { from } })} />}
     </>
   );

@@ -30,8 +30,11 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   );
 }
 
-/** Shown when there are no EOS records at all yet (e.g. right after the demo data was cleared). */
-export function NoDataYet({ what = 'EOS records', className }: { what?: string; className?: string }) {
+/**
+ * Shown when there are no EOS records at all yet (e.g. right after the demo data was cleared).
+ * On an EOS page, `onImport` opens that page's import; elsewhere it links to the EOS pages.
+ */
+export function NoDataYet({ what = 'EOS records', className, onImport }: { what?: string; className?: string; onImport?: () => void }) {
   const { can } = useAuth();
   const canImport = can('import.run');
   return (
@@ -40,14 +43,23 @@ export function NoDataYet({ what = 'EOS records', className }: { what?: string; 
       title={`No ${what} yet`}
       description={
         canImport
-          ? 'Import the EOS workbook sheets (OS, DB and Hardware) to start monitoring. Every row is checked before anything is saved.'
+          ? onImport
+            ? 'Import the sheet to start monitoring. Every row is checked before anything is saved.'
+            : 'Import the EOS workbook sheets with the Import button on each EOS page (Operating System, DB and Hardware). Every row is checked before anything is saved.'
           : 'The Capacity Management team has not imported the EOS data yet.'
       }
       action={
         canImport ? (
-          <Button asChild>
-            <Link to="/import">Go to Data Import</Link>
-          </Button>
+          onImport ? (
+            <Button onClick={onImport}>
+              <FileUp />
+              Import
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link to="/monitoring/os">Open EOS Operating System</Link>
+            </Button>
+          )
         ) : undefined
       }
       className={className}

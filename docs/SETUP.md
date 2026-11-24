@@ -92,7 +92,7 @@ npm run db:seed                    # roles, demo users, default settings, ~46 fi
 npm run db:seed -- --fresh         # wipe EOS records and reseed (keeps users and settings)
 ```
 
-The seed contains **fictional data only** (`*.corp.example.local` host names, invented applications and people). Real workbooks are loaded later through *Data Import* in the application.
+The seed contains **fictional data only** (`*.corp.example.local` host names, invented applications and people). Real workbooks are loaded later with the *Import* button on each EOS page (and on the Inventory page) in the application.
 
 Demo accounts (development only — change passwords or disable before sharing the environment):
 

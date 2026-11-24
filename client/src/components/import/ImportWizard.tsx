@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
-import { CATEGORY_LABEL, CATEGORY_PATH, type Category } from '@/lib/format';
+import { CATEGORY_LABEL, CATEGORY_PAGE, type Category } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 interface UploadResult {
@@ -123,10 +123,10 @@ function MessageLine({ m }: { m: Msg }) {
   );
 }
 
-export function ImportWizard() {
+/** Import wizard for one EOS category, opened from that category's page. */
+export function ImportWizard({ category, onClose }: { category: Category; onClose?: () => void }) {
   const qc = useQueryClient();
   const [step, setStep] = useState(0);
-  const [category, setCategory] = useState<Category>('OS');
   const [file, setFile] = useState<File | null>(null);
   const [upload, setUpload] = useState<UploadResult | null>(null);
   const [sheetName, setSheetName] = useState('');
@@ -257,22 +257,8 @@ export function ImportWizard() {
       <Stepper step={step} />
 
       {step === 0 && (
-        <Panel title="Upload an EOS workbook" description="Excel (.xlsx) or CSV. Nothing is saved until you confirm the import in the review step.">
+        <Panel title={`Upload the ${CATEGORY_LABEL[category]} sheet`} description="Excel (.xlsx) or CSV. Nothing is saved until you confirm the import in the review step.">
           <div className="space-y-5">
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">Data category</legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {(['OS', 'DB', 'HW'] as Category[]).map((c) => (
-                  <label key={c} className={cn('flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm', category === c ? 'border-primary bg-accent' : 'hover:bg-muted/50')}>
-                    <input type="radio" name="category" value={c} checked={category === c} onChange={() => setCategory(c)} className="mt-0.5 accent-[var(--primary)]" />
-                    <span>
-                      <span className="block font-medium">EOS {c === 'HW' ? 'Hardware' : c}</span>
-                      <span className="block text-xs text-muted-foreground">{CATEGORY_LABEL[c]} sheet</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -310,7 +296,7 @@ export function ImportWizard() {
       )}
 
       {step === 1 && upload && (
-        <Panel title="Choose the worksheet" description={`${upload.fileName} contains ${upload.sheets.length} sheet(s). Pick the one with the EOS ${category === 'HW' ? 'Hardware' : category} rows.`}>
+        <Panel title="Choose the worksheet" description={`${upload.fileName} contains ${upload.sheets.length} sheet(s). Pick the one with the ${CATEGORY_PAGE[category]} rows.`}>
           {upload.previousImport && (
             <div className="mb-4 flex gap-2 rounded-md border border-sev-medium/30 bg-sev-medium-soft px-3 py-2 text-sm text-sev-medium">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -682,10 +668,10 @@ export function ImportWizard() {
                 <Download />
                 Download validation results
               </Button>
-              <Button asChild variant="outline">
-                <Link to={CATEGORY_PATH[category]}>Open EOS {category === 'HW' ? 'Hardware' : category}</Link>
+              <Button variant="outline" onClick={reset}>
+                Import another file
               </Button>
-              <Button onClick={reset}>Import another file</Button>
+              {onClose && <Button onClick={onClose}>Done</Button>}
             </div>
           </div>
         </Panel>

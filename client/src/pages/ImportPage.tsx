@@ -5,12 +5,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { DataTable, Pagination } from '@/components/common/DataTable';
 import { DefinitionList, EmptyState, ErrorState, PageHeader, Panel } from '@/components/common/states';
-import { ImportWizard } from '@/components/import/ImportWizard';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
-import { formatDateTime } from '@/lib/format';
+import { CATEGORY_PAGE, CATEGORY_PATH, formatDateTime, type Category } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 interface Batch {
@@ -46,11 +44,14 @@ function BatchStatus({ s }: { s: Batch['status'] }) {
   return <span className={cn('rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap', STATUS_STYLE[s])}>{STATUS_TEXT[s]}</span>;
 }
 
-function History() {
+function History({ category }: { category: Category | null }) {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const q = useQuery({ queryKey: ['imports', page, pageSize], queryFn: () => api.get<{ total: number; items: Batch[] }>(`/imports${toQuery({ page, pageSize })}`) });
+  const q = useQuery({
+    queryKey: ['imports', category, page, pageSize],
+    queryFn: () => api.get<{ total: number; items: Batch[] }>(`/imports${toQuery({ category: category ?? undefined, page, pageSize })}`),
+  });
   return (
     <div className="rounded-lg border bg-card">
       <DataTable
@@ -79,7 +80,7 @@ function History() {
         error={q.error}
         onRetry={() => q.refetch()}
         onRowClick={(b) => navigate(`/import/${b.id}`)}
-        empty={<EmptyState icon={FileUp} title="No imports yet" description="Imports appear here with their results once a file has been uploaded." />}
+        empty={<EmptyState icon={FileUp} title="No imports yet" description="Imports appear here with their results once a file has been uploaded with the Import button of an EOS page." />}
       />
       {q.data && q.data.total > 0 && <Pagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={setPageSize} noun="imports" />}
     </div>
@@ -114,7 +115,7 @@ function Detail({ id }: { id: number }) {
   const d = b.data;
   return (
     <>
-      <Link to="/import?tab=history" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link to={`/import?category=${d.category}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" />
         Import history
       </Link>
@@ -246,32 +247,37 @@ function Detail({ id }: { id: number }) {
   );
 }
 
+const CATEGORIES: Category[] = ['OS', 'DB', 'HW'];
+
+/** Import history (all EOS categories or one) and the details of each import. New imports start from each EOS page. */
 export function ImportPage() {
   const params = useParams();
-  const { can } = useAuth();
   const navigate = useNavigate();
   const [sp] = useSearchParams();
   const sub = params['*'] ?? '';
   const id = Number(sub);
   if (sub && Number.isInteger(id) && id > 0) return <Detail id={id} />;
-  const tab = sp.get('tab') ?? (can('import.run') ? 'new' : 'history');
+  const category = CATEGORIES.find((c) => c === sp.get('category')) ?? null;
   return (
     <>
-      <PageHeader title="Data Import" description="Load EOS OS, DB and Hardware workbooks. Every column is preserved, every row is validated, and nothing is saved until you confirm." />
-      <Tabs value={tab} onValueChange={(v) => navigate(`/import?tab=${v}`, { replace: true })}>
+      {category && (
+        <Link to={CATEGORY_PATH[category]} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" />
+          {CATEGORY_PAGE[category]}
+        </Link>
+      )}
+      <PageHeader title="Import history" description="Every EOS import with its results. To import a file, use the Import button on the EOS page of that sheet." />
+      <Tabs value={category ?? 'all'} onValueChange={(v) => navigate(v === 'all' ? '/import' : `/import?category=${v}`, { replace: true })}>
         <TabsList className="mb-4">
-          {can('import.run') && <TabsTrigger value="new">New import</TabsTrigger>}
-          <TabsTrigger value="history">Import history</TabsTrigger>
+          <TabsTrigger value="all">All</TabsTrigger>
+          {CATEGORIES.map((c) => (
+            <TabsTrigger key={c} value={c}>
+              {CATEGORY_PAGE[c]}
+            </TabsTrigger>
+          ))}
         </TabsList>
-        {can('import.run') && (
-          <TabsContent value="new" forceMount className="data-[state=inactive]:hidden">
-            <ImportWizard />
-          </TabsContent>
-        )}
-        <TabsContent value="history">
-          <History />
-        </TabsContent>
       </Tabs>
+      <History key={category ?? 'all'} category={category} />
     </>
   );
 }
