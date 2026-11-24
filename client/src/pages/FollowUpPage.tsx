@@ -5,6 +5,7 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { CategoryTag, MitigationLabel, PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
 import { FilterBar } from '@/components/common/FilterBar';
+import { EMPTY_TOKEN } from '@/components/common/MultiSelect';
 import { EmptyState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Term } from '@/components/common/Term';
 import { ActionDialog } from '@/components/records/ActionDialog';
@@ -14,7 +15,7 @@ import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useUrlFilters } from '@/lib/filters';
 import { formatDate, formatDateTime, formatRelativeDays, type ActionStatus, type Category, type DisplayStatus, type Mitigation, type Priority } from '@/lib/format';
-import type { ActionItem, FilterOptions } from '@/lib/types';
+import type { ActionItem, FilterOption, FilterOptions } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface FollowUpItem {
@@ -57,6 +58,24 @@ const VIEW_HELP: Record<string, string> = {
   completed: 'Follow-ups recorded as completed.',
 };
 
+/**
+ * Values come from the whole dataset (so every value stays pickable); counts come from
+ * the current tab and filters (so a count matches the rows shown when it is ticked).
+ * A value with no follow-ups in this context shows 0.
+ */
+function withContextCounts(all: FilterOptions | undefined, context: FilterOptions | undefined): FilterOptions | undefined {
+  if (!all || !context) return all;
+  const merged: FilterOptions = { ...all };
+  for (const [key, ctx] of Object.entries(context)) {
+    const counts = new Map(ctx.map((o) => [o.value, o.count]));
+    const known = all[key] ?? [];
+    const extra = ctx.filter((o) => o.value !== EMPTY_TOKEN && !known.some((k) => k.value === o.value));
+    const values: FilterOption[] = [...known, ...extra].map((o) => ({ ...o, count: counts.get(o.value) ?? 0 }));
+    merged[key] = [...values, { value: EMPTY_TOKEN, label: '(blank)', count: counts.get(EMPTY_TOKEN) ?? 0 }];
+  }
+  return merged;
+}
+
 function toActionItem(i: FollowUpItem): ActionItem {
   return {
     id: i.id,
@@ -96,6 +115,9 @@ export function FollowUpPage() {
   const list = useQuery({ queryKey: ['follow-up', params], queryFn: () => api.get<{ total: number; items: FollowUpItem[] }>(`/actions${toQuery(params)}`), placeholderData: keepPreviousData });
   const summary = useQuery({ queryKey: ['follow-up-summary', filters.apiParams], queryFn: () => api.get<Record<string, number>>(`/actions/summary${toQuery(filters.apiParams)}`), placeholderData: keepPreviousData });
   const options = useQuery({ queryKey: ['filter-options', 'ALL'], queryFn: () => api.get<FilterOptions>('/records/filter-options'), staleTime: 60_000 });
+  const contextParams = { ...filters.apiParams, view };
+  const contextOptions = useQuery({ queryKey: ['follow-up-filter-options', contextParams], queryFn: () => api.get<FilterOptions>(`/actions/filter-options${toQuery(contextParams)}`), placeholderData: keepPreviousData });
+  const filterOptions = withContextCounts(options.data, contextOptions.data);
 
   const setView = (v: string) =>
     setSp(
@@ -264,7 +286,7 @@ export function FollowUpPage() {
 
       <div className="rounded-lg border bg-card">
         <div className="border-b p-3">
-          <FilterBar category={null} filters={filters} options={options.data} optionsLoading={options.isLoading} searchPlaceholder="Search name, IP, application" total={list.data?.total} />
+          <FilterBar category={null} filters={filters} options={filterOptions} optionsLoading={options.isLoading} searchPlaceholder="Search name, IP, application" total={list.data?.total} />
         </div>
         <DataTable
           minWidth={1100}

@@ -10,7 +10,7 @@ import { auditContext, diffFields, writeAudit } from '../lib/audit';
 import { addDaysUtc, todayUtc, toIsoDate } from '../lib/dates';
 import { badRequest, notFound, parse } from '../lib/http';
 import { prisma } from '../lib/prisma';
-import { buildWhere, displayStatusSql, DISPLAY_STATUSES, filterSchema, inList, MITIGATIONS } from './records/query';
+import { buildWhere, displayStatusSql, DISPLAY_STATUSES, EMPTY_TOKEN, filterSchema, inList, MITIGATIONS, type RecordFilters } from './records/query';
 
 export const actionsRouter = Router();
 
@@ -59,7 +59,10 @@ function viewCondition(v: (typeof VIEWS)[number], today: Date): Prisma.Sql {
 
 /** Record-level filters plus action-level ones applied to the action row itself. */
 function actionWhere(query: unknown, today: Date) {
-  const f = parse(filterSchema, query);
+  return actionWhereFor(parse(filterSchema, query), today);
+}
+
+function actionWhereFor(f: RecordFilters, today: Date) {
   const actionLevel: Prisma.Sql[] = [];
   if (f.mitigationType.length) actionLevel.push(Prisma.sql`act.mitigation_type IN (${Prisma.join(f.mitigationType)})`);
   if (f.actionStatus.length) actionLevel.push(Prisma.sql`${displayStatusSql(today, 'act')} IN (${Prisma.join(f.actionStatus)})`);
@@ -67,6 +70,13 @@ function actionWhere(query: unknown, today: Date) {
   if (trigger) actionLevel.push(trigger);
   const base = buildWhere({ ...f, mitigationType: [], actionStatus: [], escalationTrigger: [] }, today);
   return { base, actionLevel };
+}
+
+/** The tab (view) and the "responsible" search, shared by the list and its filter counts. */
+function scopeConditions(v: (typeof VIEWS)[number], responsible: string | undefined, today: Date): Prisma.Sql[] {
+  const extra = [viewCondition(v, today)];
+  if (responsible) extra.push(Prisma.sql`(act.responsible_pic LIKE ${`%${responsible}%`} OR act.responsible_team LIKE ${`%${responsible}%`} OR r.pic LIKE ${`%${responsible}%`})`);
+  return extra;
 }
 
 function combine(base: Prisma.Sql, extra: Prisma.Sql[]): Prisma.Sql {
@@ -79,9 +89,7 @@ actionsRouter.get('/', view, async (req, res) => {
   const today = todayUtc();
   const { view: v, page, pageSize, sort, dir, responsible } = parse(listSchema, req.query);
   const { base, actionLevel } = actionWhere(req.query, today);
-  const extra = [...actionLevel, viewCondition(v, today)];
-  if (responsible) extra.push(Prisma.sql`(act.responsible_pic LIKE ${`%${responsible}%`} OR act.responsible_team LIKE ${`%${responsible}%`} OR r.pic LIKE ${`%${responsible}%`})`);
-  const where = combine(base, extra);
+  const where = combine(base, [...actionLevel, ...scopeConditions(v, responsible, today)]);
   const sortExpr = {
     targetDate: Prisma.sql`act.target_date`,
     eosDate: Prisma.sql`r.eos_date`,
@@ -164,6 +172,67 @@ actionsRouter.get('/summary', view, async (req, res) => {
     ${ACTION_FROM} ${combine(base, actionLevel)}`;
   const r = rows[0] ?? {};
   res.json(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v ?? 0)])));
+});
+
+/**
+ * Filter-option counts for Follow-up Management. Unlike /records/filter-options
+ * (whole dataset, primary follow-up only), these count the follow-ups in the current
+ * tab with every other active filter applied, so a count equals the rows shown when
+ * that value is ticked. A facet ignores its own selection, so the other values stay
+ * pickable. Blank values come back under EMPTY_TOKEN.
+ */
+const FACETS = {
+  criticality: Prisma.sql`r.criticality`,
+  supportGroup: Prisma.sql`r.support_group`,
+  pic: Prisma.sql`r.pic`,
+  serverLocation: Prisma.sql`r.server_location`,
+  environment: Prisma.sql`r.environment`,
+  systemEnvironment: Prisma.sql`r.system_environment`,
+  networkType: Prisma.sql`r.network_type`,
+  eosYear: Prisma.sql`r.eos_year`,
+  kategoriNotaTahun: Prisma.sql`r.kategori_nota_tahun`,
+  eosNearStatus: Prisma.sql`r.eos_near_status`,
+  escalationTrigger: Prisma.sql`act.escalation_trigger`,
+  osName: Prisma.sql`od.os_name`,
+  osVersion: Prisma.sql`od.os_version`,
+  osNormalized: Prisma.sql`od.os_normalized`,
+  eosAction: Prisma.sql`od.eos_action`,
+  dbTechnology: Prisma.sql`dd.db_technology`,
+  dbVersion: Prisma.sql`dd.db_version`,
+  hardwareVendor: Prisma.sql`r.hardware_vendor`,
+  hardwareModel: Prisma.sql`r.hardware_model`,
+} as const;
+
+type Opt = { value: string; label: string; count: number };
+
+actionsRouter.get('/filter-options', view, async (req, res) => {
+  const today = todayUtc();
+  const { view: v, responsible } = parse(listSchema, req.query);
+  const filters = parse(filterSchema, req.query);
+  const scope = scopeConditions(v, responsible, today);
+  const whereWithout = (key: keyof RecordFilters) => {
+    const { base, actionLevel } = actionWhereFor({ ...filters, [key]: [] }, today);
+    return combine(base, [...actionLevel, ...scope]);
+  };
+  const toOpts = (rows: { v: unknown; label?: unknown; n: bigint }[]): Opt[] =>
+    rows.map((r) => {
+      const blank = r.v === null || r.v === '';
+      return { value: blank ? EMPTY_TOKEN : String(r.v), label: blank ? '(blank)' : String(r.label ?? r.v), count: Number(r.n) };
+    });
+
+  const [application, ...rest] = await Promise.all([
+    prisma.$queryRaw<{ v: unknown; label: unknown; n: bigint }[]>`
+      SELECT r.application_id AS v, app.name AS label, COUNT(*) AS n ${ACTION_FROM} ${whereWithout('application')}
+      GROUP BY r.application_id, app.name ORDER BY app.name`,
+    ...Object.entries(FACETS).map(
+      ([key, column]) => prisma.$queryRaw<{ v: unknown; n: bigint }[]>`
+        SELECT ${column} AS v, COUNT(*) AS n ${ACTION_FROM} ${whereWithout(key as keyof RecordFilters)}
+        GROUP BY v ORDER BY v IS NULL, v`,
+    ),
+  ]);
+  const out: Record<string, Opt[]> = { application: toOpts(application) };
+  Object.keys(FACETS).forEach((key, i) => (out[key] = toOpts(rest[i])));
+  res.json(out);
 });
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });

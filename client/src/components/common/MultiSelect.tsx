@@ -13,7 +13,7 @@ interface Props {
   options: FilterOption[];
   value: string[];
   onChange: (value: string[]) => void;
-  /** Offer a "(blank)" choice for records where the field is empty. */
+  /** Offer a "(blank)" choice for records where the field is empty. Options may carry their own EMPTY_TOKEN entry (with a count). */
   allowEmpty?: boolean;
   className?: string;
   loading?: boolean;
@@ -22,7 +22,9 @@ interface Props {
 export function MultiSelect({ label, options, value, onChange, allowEmpty, className, loading }: Props) {
   const [open, setOpen] = useState(false);
   const selected = new Set(value);
-  const all = allowEmpty ? [...options, { value: EMPTY_TOKEN, label: '(blank)', count: NaN }] : options;
+  const withoutBlank = options.filter((o) => o.value !== EMPTY_TOKEN);
+  const blank = options.find((o) => o.value === EMPTY_TOKEN) ?? { value: EMPTY_TOKEN, label: '(blank)', count: NaN };
+  const all = allowEmpty ? [...withoutBlank, blank] : withoutBlank;
   const toggle = (v: string) => {
     const next = new Set(selected);
     if (next.has(v)) next.delete(v);
