@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileUp, History, Plus } from 'lucide-react';
+import { FileBarChart, FileUp, History, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CategoryTag, PriorityBadge, StatusBadge } from '@/components/common/badges';
@@ -9,6 +9,7 @@ import { FilterBar } from '@/components/common/FilterBar';
 import { NoDataYet, PageHeader } from '@/components/common/states';
 import { EosImportDialog } from '@/components/import/EosImportDialog';
 import { RecordFormDialog } from '@/components/records/RecordFormDialog';
+import { EosReportDialog } from '@/components/reports/EosReportDialog';
 import { Button } from '@/components/ui/button';
 import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -145,6 +146,7 @@ export function MonitoringPage({ category }: { category: Category }) {
   const filters = useUrlFilters(`monitoring:${category}`, { sort: 'priority' });
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const from = `${location.pathname}${location.search}`;
 
   const params = { ...filters.apiParams, category, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
@@ -205,7 +207,17 @@ export function MonitoringPage({ category }: { category: Category }) {
             optionsLoading={options.isLoading}
             searchPlaceholder={SEARCH_PLACEHOLDER[category]}
             total={list.data?.total}
-            actions={can('reports.export') && <ExportButton path="/exports/records" params={{ ...filters.apiParams, category }} label={CATEGORY_PAGE[category]} />}
+            actions={
+              can('reports.export') && (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
+                    <FileBarChart />
+                    Report
+                  </Button>
+                  <ExportButton path="/exports/records" params={{ ...filters.apiParams, category }} label={CATEGORY_PAGE[category]} />
+                </>
+              )
+            }
           />
         </div>
         <DataTable
@@ -231,6 +243,7 @@ export function MonitoringPage({ category }: { category: Category }) {
           <Pagination page={filters.page} pageSize={filters.pageSize} total={list.data.total} onPage={filters.setPage} onPageSize={filters.setPageSize} />
         )}
       </div>
+      {reporting && <EosReportDialog category={category} params={filters.apiParams} activeFilters={filters.activeCount} open onOpenChange={setReporting} />}
       {importing && <EosImportDialog category={category} open onOpenChange={setImporting} />}
       {creating && <RecordFormDialog category={category} open onOpenChange={setCreating} onSaved={(id) => navigate(`/records/${id}`, { state: { from } })} />}
     </>

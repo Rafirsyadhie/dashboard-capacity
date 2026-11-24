@@ -19,7 +19,6 @@ const MonitoringPage = lazy(async () => ({ default: (await import('@/pages/Monit
 const RecordDetailPage = page(() => import('@/pages/RecordDetailPage'), 'RecordDetailPage');
 const RecommendationsPage = page(() => import('@/pages/RecommendationsPage'), 'RecommendationsPage');
 const FollowUpPage = page(() => import('@/pages/FollowUpPage'), 'FollowUpPage');
-const ReportsPage = page(() => import('@/pages/ReportsPage'), 'ReportsPage');
 const ImportPage = page(() => import('@/pages/ImportPage'), 'ImportPage');
 const UsersPage = page(() => import('@/pages/UsersPage'), 'UsersPage');
 const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
@@ -102,7 +101,7 @@ const router = createBrowserRouter([
           { path: 'inventory/:id', element: <Guard permission="records.view"><InventoryDetailPage /></Guard> },
           { path: 'recommendations', element: <Guard permission="records.view"><RecommendationsPage /></Guard> },
           { path: 'follow-up', element: <Guard permission="records.view"><FollowUpPage /></Guard> },
-          { path: 'reports', element: <Guard permission="reports.export"><ReportsPage /></Guard> },
+          { path: 'reports', element: <Navigate to="/monitoring/os" replace /> },
           { path: 'import/*', element: <Guard permission="import.view"><ImportPage /></Guard> },
           { path: 'users', element: <Guard permission="users.manage"><UsersPage /></Guard> },
           { path: 'settings', element: <Guard permission="settings.manage"><SettingsPage /></Guard> },

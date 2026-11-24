@@ -47,7 +47,7 @@ All endpoints are under `/api`, require a session (except `auth/login` and `heal
 | `POST /imports` (multipart), `POST /imports/:id/analyze`, `POST /imports/:id/preview`, `GET /imports/:id/preview/rows`, `POST /imports/:id/commit`, `POST /imports/:id/cancel` | import.run | Import workflow |
 | `GET /imports`, `GET /imports/:id`, `GET /imports/:id/rows`, `GET /imports/:id/results.xlsx`, `GET /imports/template` | import.view | History, results, templates |
 | `GET /exports/records` | reports.export | Filtered export (xlsx/csv) |
-| `GET /reports/types`, `GET /reports/history`, `GET /reports/:key?format=` | reports.export | Ten report types in xlsx/csv/pdf |
+| `GET /reports/types`, `GET /reports/history?category=`, `GET /reports/:key?format=` | reports.export | One report per EOS category (`os`, `db`, `hw`) in xlsx/csv/pdf, generated from each EOS page |
 | `GET/POST /users`, `PATCH /users/:id` | users.manage | User management |
 | `GET /audit`, `GET /audit/export` | audit.view | Audit trail |
 

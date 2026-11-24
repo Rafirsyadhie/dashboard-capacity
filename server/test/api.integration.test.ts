@@ -206,6 +206,57 @@ describe('deleting an EOS record', () => {
   });
 });
 
+describe('reports (one per EOS category)', () => {
+  it('offers exactly the OS, DB and Hardware reports', async () => {
+    const res = await call('GET', '/reports/types', { as: 'cm.rina' });
+    expect(res.status).toBe(200);
+    expect((res.json as unknown as { key: string; category: string }[]).map((t) => `${t.key}:${t.category}`)).toEqual(['os:OS', 'db:DB', 'hw:HW']);
+    expect((await call('GET', '/reports/summary?format=csv', { as: 'cm.rina' })).status).toBe(400);
+  });
+
+  it('generates a category report and lists it in that category history only', async () => {
+    const before = await prisma.reportHistory.findFirst({ orderBy: { id: 'desc' } });
+    const res = await fetch(`${base}/api/reports/db?format=csv`, { headers: { Cookie: cookies['cm.rina'] } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/csv');
+    await res.text();
+    // The history row is written right after the file is sent.
+    let created = await prisma.reportHistory.findMany({ where: { id: { gt: before?.id ?? 0 } } });
+    for (let i = 0; i < 20 && created.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      created = await prisma.reportHistory.findMany({ where: { id: { gt: before?.id ?? 0 } } });
+    }
+    try {
+      expect(created.map((h) => h.reportType)).toEqual(['db']);
+      expect(created[0].filters).toContain('category=DB');
+      type History = { total: number; items: { id: number; reportType: string }[] };
+      const db = (await call('GET', '/reports/history?category=DB&pageSize=100', { as: 'cm.rina' })).json as unknown as History;
+      expect(db.items.length).toBeGreaterThan(0);
+      expect(new Set(db.items.map((i) => i.reportType))).toEqual(new Set(['db']));
+      expect(db.items.some((i) => i.id === created[0].id)).toBe(true);
+      const os = (await call('GET', '/reports/history?category=OS&pageSize=100', { as: 'cm.rina' })).json as unknown as History;
+      expect(os.items.every((i) => i.reportType === 'os')).toBe(true);
+    } finally {
+      await prisma.reportHistory.deleteMany({ where: { id: { in: created.map((h) => h.id) } } });
+    }
+  });
+
+  it('builds the Excel and PDF versions', async () => {
+    const before = await prisma.reportHistory.findFirst({ orderBy: { id: 'desc' } });
+    try {
+      for (const [format, type] of [['xlsx', 'spreadsheetml'], ['pdf', 'application/pdf']] as const) {
+        const res = await fetch(`${base}/api/reports/hw?format=${format}`, { headers: { Cookie: cookies['cm.rina'] } });
+        expect(res.status, format).toBe(200);
+        expect(res.headers.get('content-type'), format).toContain(type);
+        expect((await res.arrayBuffer()).byteLength, format).toBeGreaterThan(1000);
+      }
+    } finally {
+      await new Promise((r) => setTimeout(r, 200));
+      await prisma.reportHistory.deleteMany({ where: { id: { gt: before?.id ?? 0 } } });
+    }
+  });
+});
+
 describe('inventory', () => {
   const HOST = `zz-test-inventory-${Date.now()}`;
 

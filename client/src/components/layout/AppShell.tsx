@@ -5,7 +5,6 @@ import {
   Cpu,
   Database,
   DatabaseZap,
-  FileBarChart,
   HardDrive,
   KeyRound,
   LayoutDashboard,
@@ -59,12 +58,6 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     items: [
       { to: '/recommendations', label: 'Recommendations', icon: Lightbulb, permission: 'records.view' },
       { to: '/follow-up', label: 'Follow-up Management', icon: ClipboardCheck, permission: 'records.view' },
-    ],
-  },
-  {
-    heading: 'Data',
-    items: [
-      { to: '/reports', label: 'Reports', icon: FileBarChart, permission: 'reports.export' },
     ],
   },
   {
