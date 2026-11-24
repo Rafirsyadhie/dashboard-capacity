@@ -41,7 +41,7 @@ export const SNAPSHOT_TARGET = 'snapshot';
 export const FIELDS: FieldDef[] = [
   // --- Identification -------------------------------------------------------
   { key: 'assetName', label: 'Asset name', source: 'Name', categories: ALL, store: 'asset', column: 'assetName', type: 'text', maxLength: 255, group: 'identification',
-    aliases: ['Name', 'Server Name', 'Hostname', 'Host Name', 'Nama Server', 'Asset Name'] },
+    aliases: ['Name', 'Fullname', 'Full Name', 'Server Name', 'Hostname', 'Host Name', 'Nama Server', 'Asset Name'] },
   { key: 'ipAddress', label: 'IP address (original)', source: 'IP_Address', categories: ALL, store: 'asset', column: 'ipAddress', type: 'text', maxLength: 100, group: 'identification',
     aliases: ['IP_Address', 'IP Address', 'IP'], description: 'Original value as written in the workbook, kept even when it is not a valid IPv4 address.' },
   { key: 'ipAddressNormalized', label: 'IP address (normalized)', source: 'IP_Address (Normalized)', categories: ALL, store: 'asset', column: 'ipAddressNormalized', type: 'ip', maxLength: 45, group: 'identification',

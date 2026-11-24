@@ -237,12 +237,21 @@ const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
 /** Wall-clock date-time as the workbook shows it: 2026-12-18 14:00:00.000 */
 const dateTime = (v: unknown) => (v instanceof Date ? v.toISOString().replace('T', ' ').slice(0, 23) : null);
 
+/** "pcrdbatch05.corp.example.local" → "pcrdbatch05"; a name that is an IP address stays whole. */
+export function shortHostname(name: string | null): string | null {
+  if (!name) return null;
+  const trimmed = name.trim();
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(trimmed)) return trimmed;
+  return trimmed.split('.')[0] || trimmed;
+}
+
 /** Values keyed by field catalog key, as shown in the workbook layout (domain/sheet-layout.ts). */
 function sheetValues(r: Row): Record<string, string | null> {
   return {
     assetName: str(r.asset_name),
     ipAddress: str(r.ip_address),
     ipAddressNormalized: str(r.ip_address_normalized),
+    hostname: shortHostname(str(r.asset_name)),
     ipDisplay: str(r.ip_address_normalized ?? r.ip_address),
     systemEnvironment: str(r.system_environment),
     application: str(r.application),

@@ -20,7 +20,10 @@ export type SheetFormat =
 
 export interface SheetColumn {
   header: string;
-  /** Field catalog key, 'ipDisplay' (normalised IP, else original) or 'snapshot'. */
+  /**
+   * Field catalog key, a derived display value ('ipDisplay': normalised IP, else original;
+   * 'hostname': the Name up to its first dot) or 'snapshot'.
+   */
   field: string;
   format: SheetFormat;
   /** Sort key accepted by GET /records (modules/records/query.ts SORTS). */
@@ -41,9 +44,10 @@ const DECISION_FLAGS = ['esuExceptionFlag', 'terminateFlag', 'waitingProjectFlag
 export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
   // OS-Isi Disini, columns A–AO
   OS: [
-    col('Name', 'assetName', 'text', 'assetName'),
-    col('IP_Address', 'ipAddress', 'text', 'ipAddress'),
-    col('IP_Address', 'ipAddressNormalized', 'text', 'ipAddress'),
+    // The workbook's "Name" (an FQDN), its short host name, and one IP column.
+    col('Fullname', 'assetName', 'text', 'assetName'),
+    col('Hostname', 'hostname', 'text', 'assetName'),
+    col('IP_Address', 'ipDisplay', 'text', 'ipAddress'),
     col('SystemEnvironment', 'systemEnvironment', 'text', 'systemEnvironment'),
     col('Application', 'application', 'text', 'application'),
     col('Critical', 'criticality', 'text', 'criticality'),

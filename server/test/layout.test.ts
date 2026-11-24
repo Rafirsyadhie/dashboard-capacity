@@ -9,7 +9,7 @@ describe('workbook sheet layout', () => {
     expect(SHEET_LAYOUT.OS).toHaveLength(41); // A–AO
     expect(SHEET_LAYOUT.DB).toHaveLength(13);
     expect(SHEET_LAYOUT.HW).toHaveLength(19);
-    expect(SHEET_LAYOUT.OS[0].header).toBe('Name');
+    expect(SHEET_LAYOUT.OS.slice(0, 3).map((c) => c.header)).toEqual(['Fullname', 'Hostname', 'IP_Address']);
     expect(SHEET_LAYOUT.OS.at(-1)!.header).toBe('XX');
     expect(SHEET_LAYOUT.DB.map((c) => c.header)).toEqual([
       'IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOES of DB',
@@ -22,7 +22,7 @@ describe('workbook sheet layout', () => {
     for (const cat of CATEGORIES) {
       const keys = new Set(fieldsForCategory(cat).map((f) => f.key));
       for (const c of SHEET_LAYOUT[cat]) {
-        if (c.field === SNAPSHOT_TARGET || c.field === 'ipDisplay') continue;
+        if (c.field === SNAPSHOT_TARGET || c.field === 'ipDisplay' || c.field === 'hostname') continue;
         expect(keys.has(c.field), `${cat}: ${c.header} -> ${c.field}`).toBe(true);
       }
     }
@@ -33,7 +33,8 @@ describe('workbook sheet layout', () => {
       const layout = resolveLayout(cat, ['Backup Summary Status per 170626'], true);
       const mapped = suggestMapping(cat, layout.map((c, i) => ({ columnIndex: i + 1, header: c.header })), []);
       layout.forEach((c, i) => {
-        const expected = c.id.startsWith('snapshot:') ? SNAPSHOT_TARGET : c.field === 'ipDisplay' ? 'ipAddress' : c.field;
+        // Hostname is derived from Fullname, so the importer leaves it unmapped.
+        const expected = c.id.startsWith('snapshot:') ? SNAPSHOT_TARGET : c.field === 'ipDisplay' ? 'ipAddress' : c.field === 'hostname' ? null : c.field;
         expect(mapped[i].targetField, `${cat} column ${i + 1} "${c.header}"`).toBe(expected);
       });
     }

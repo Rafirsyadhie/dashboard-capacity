@@ -23,7 +23,7 @@ const DESCRIPTIONS: Record<Category, string> = {
 };
 
 const SEARCH_PLACEHOLDER: Record<Category, string> = {
-  OS: 'Search server name or IP address',
+  OS: 'Search fullname, hostname or IP address',
   DB: 'Search database name or IP address',
   HW: 'Search name, IP or serial number',
 };
