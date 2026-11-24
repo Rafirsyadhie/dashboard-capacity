@@ -101,13 +101,11 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
             <div className="space-y-1.5">
               <Label htmlFor="inv-file">Excel (.xlsx) or CSV file</Label>
               <Input id="inv-file" type="file" accept=".xlsx,.xlsm,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <p className="text-xs text-muted-foreground">
-                Columns are recognised by their headers (IP_Address, Hostname, … Database Type, Version), in any order.{' '}
-                <button type="button" onClick={template} className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline">
-                  <Download className="size-3" />
-                  Download the template
-                </button>
-              </p>
+              <p className="text-xs text-muted-foreground">Columns are recognised by their headers (IP_Address, Hostname, … Database Type, Version), in any order.</p>
+              <Button type="button" variant="outline" size="sm" onClick={template} className="mt-1">
+                <Download />
+                Download the template
+              </Button>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="inv-sheet">Sheet name (optional)</Label>
