@@ -92,14 +92,23 @@ export function InventoryImportDialog({ open, onOpenChange }: { open: boolean; o
 
         {!preview ? (
           <form id="inventory-import" onSubmit={submit} className="flex-1 space-y-5 overflow-y-auto px-6 py-5 scrollbar-thin">
+            <div className="flex flex-col gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3 sm:flex-row sm:items-center">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <FileSpreadsheet className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium">Inventory template</div>
+                <p className="text-xs text-muted-foreground">An Excel file with every inventory column header, ready to fill in.</p>
+              </div>
+              <Button type="button" size="sm" variant="outline" onClick={template} className="shrink-0 border-primary/30 bg-card text-primary hover:bg-primary/10 hover:text-primary">
+                <Download />
+                Download
+              </Button>
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="inv-file">Excel (.xlsx) or CSV file</Label>
               <Input id="inv-file" type="file" accept=".xlsx,.xlsm,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               <p className="text-xs text-muted-foreground">Columns are recognised by their headers (IP_Address, Hostname, … Database Type, Version), in any order.</p>
-              <Button type="button" variant="outline" size="sm" onClick={template} className="mt-1">
-                <Download />
-                Download the template
-              </Button>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="inv-sheet">Sheet name (optional)</Label>
