@@ -100,7 +100,7 @@ export function displayStatusSql(today: Date, alias: 'pa' | 'act' = 'pa') {
 
 const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-function inList(column: Prisma.Sql, values: (string | number)[]): Prisma.Sql | null {
+export function inList(column: Prisma.Sql, values: (string | number)[]): Prisma.Sql | null {
   if (values.length === 0) return null;
   const real = values.filter((v) => v !== EMPTY_TOKEN);
   const parts: Prisma.Sql[] = [];

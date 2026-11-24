@@ -10,7 +10,7 @@ import { auditContext, diffFields, writeAudit } from '../lib/audit';
 import { addDaysUtc, todayUtc, toIsoDate } from '../lib/dates';
 import { badRequest, notFound, parse } from '../lib/http';
 import { prisma } from '../lib/prisma';
-import { buildWhere, displayStatusSql, DISPLAY_STATUSES, filterSchema, MITIGATIONS } from './records/query';
+import { buildWhere, displayStatusSql, DISPLAY_STATUSES, filterSchema, inList, MITIGATIONS } from './records/query';
 
 export const actionsRouter = Router();
 
@@ -63,7 +63,8 @@ function actionWhere(query: unknown, today: Date) {
   const actionLevel: Prisma.Sql[] = [];
   if (f.mitigationType.length) actionLevel.push(Prisma.sql`act.mitigation_type IN (${Prisma.join(f.mitigationType)})`);
   if (f.actionStatus.length) actionLevel.push(Prisma.sql`${displayStatusSql(today, 'act')} IN (${Prisma.join(f.actionStatus)})`);
-  if (f.escalationTrigger.length) actionLevel.push(Prisma.sql`act.escalation_trigger IN (${Prisma.join(f.escalationTrigger)})`);
+  const trigger = inList(Prisma.sql`act.escalation_trigger`, f.escalationTrigger);
+  if (trigger) actionLevel.push(trigger);
   const base = buildWhere({ ...f, mitigationType: [], actionStatus: [], escalationTrigger: [] }, today);
   return { base, actionLevel };
 }

@@ -18,7 +18,7 @@ import { badRequest, parse } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { columnsFor, describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type TabularColumn } from '../exports/tabular';
-import { attachSnapshots, buildWhere, displayStatusSql, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
+import { attachSnapshots, buildWhere, displayStatusSql, filterSchema, inList, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
 import { horizontalBarsSvg, stackedColumnsSvg } from './svg';
 
 export const reportsRouter = Router();
@@ -132,7 +132,8 @@ async function followRows(filters: RecordFilters, today: Date): Promise<FollowRo
   const extra: Prisma.Sql[] = [];
   if (filters.mitigationType.length) extra.push(Prisma.sql`act.mitigation_type IN (${Prisma.join(filters.mitigationType)})`);
   if (filters.actionStatus.length) extra.push(Prisma.sql`${displayStatusSql(today, 'act')} IN (${Prisma.join(filters.actionStatus)})`);
-  if (filters.escalationTrigger.length) extra.push(Prisma.sql`act.escalation_trigger IN (${Prisma.join(filters.escalationTrigger)})`);
+  const trigger = inList(Prisma.sql`act.escalation_trigger`, filters.escalationTrigger);
+  if (trigger) extra.push(trigger);
   const full = extra.length ? andExtra(where, Prisma.join(extra, ' AND ')) : where;
   const rows = await prisma.$queryRaw<Record<string, unknown>[]>`
     SELECT act.id, act.is_primary, act.title, act.mitigation_type, act.tindak_lanjut_raw, act.target_date, act.source_status, act.progress_percent,
