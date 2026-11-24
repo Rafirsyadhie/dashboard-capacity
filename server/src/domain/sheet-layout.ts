@@ -1,5 +1,5 @@
 import type { EosCategory } from '@prisma/client';
-import { FIELD_BY_KEY, SNAPSHOT_TARGET } from './fields';
+import { SNAPSHOT_TARGET } from './fields';
 
 /**
  * Column layout of the EOS workbook sheets (OS-Isi Disini, DB-Isi Disini, HW-Isi Disini):
@@ -31,15 +31,11 @@ export interface SheetColumn {
 }
 
 const col = (header: string, field: string, format: SheetFormat = 'text', sortKey?: string): SheetColumn => ({ header, field, format, sortKey });
-const fromCatalog = (key: string, format: SheetFormat = 'text', sortKey?: string) => col(FIELD_BY_KEY.get(key)!.source, key, format, sortKey);
 
 const TINDAK_LANJUT = 'Tindak Lanjut (Upgrade, Terminate atau Manage)';
 const NEAR = 'EOES/Nearly?';
 const KATEGORI = 'Kategori Nota tahun';
 const SNAPSHOT_PLACEHOLDER = 'Backup Summary Status per DDMMYY';
-
-/** The six Ya/Tidak decision columns between Timeline and Remark (OS sheet). */
-const DECISION_FLAGS = ['esuExceptionFlag', 'terminateFlag', 'waitingProjectFlag', 'upgradeFlag', 'manageFlag', 'noClarityFlag'].map((k) => fromCatalog(k));
 
 export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
   // OS-Isi Disini, columns A–AO
@@ -71,16 +67,11 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     col('EOS_Remarks', 'eosRemarks', 'longtext'),
     col(TINDAK_LANJUT, 'tindakLanjut', 'text', 'mitigationType'),
     col('Timeline', 'timeline', 'date-short', 'targetDate'),
-    ...DECISION_FLAGS,
     col('Remark', 'remark', 'longtext'),
     col('Escalation Trigger', 'escalationTrigger', 'text', 'escalationTrigger'),
     col('Waktu Pelaporan Tindak Lanjut', 'waktuPelaporanTindakLanjut'),
-    col("OS Januari '26", 'osJanuari26'),
-    col('Cek OS M vs Jan26', 'cekOsMVsJan26'),
     col('Summary Status', 'summaryStatus', 'text', 'sourceStatus'),
     col(SNAPSHOT_PLACEHOLDER, SNAPSHOT_TARGET),
-    col('LKTI OJK', 'lktiOjk'),
-    col('XX', 'xx'),
   ],
   // DB-Isi Disini, visible columns D–AI
   DB: [

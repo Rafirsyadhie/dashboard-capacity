@@ -8,7 +8,6 @@ import { currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { MITIGATION_LABEL } from '../../domain/defaults';
 import { getValueMaps, mapCriticality } from '../../domain/mappings';
-import { parseFlag } from '../../domain/normalize';
 import { computeRecommendation, type RecommendationInput } from '../../domain/recommendation/engine';
 import { assessRisk, GENERAL_RISKS } from '../../domain/recommendation/risk';
 import { loadRecommendationConfig } from '../../domain/recommendation/service';
@@ -196,14 +195,6 @@ async function riskFacts(rows: ListRow[]) {
         sourceStatus: r.sourceStatus,
         targetDate: d(r.targetDate),
         escalationTrigger: r.escalationTrigger,
-        flags: {
-          esuException: parseFlag(r.flags.esuException),
-          terminate: parseFlag(r.flags.terminate),
-          waitingProject: parseFlag(r.flags.waitingProject),
-          upgrade: parseFlag(r.flags.upgrade),
-          manage: parseFlag(r.flags.manage),
-          noClarity: parseFlag(r.flags.noClarity),
-        },
       };
       const risk = assessRisk(input, computeRecommendation(input, config, today));
       return [r.id, risk.facts.map((f) => f.text).join(' ')];

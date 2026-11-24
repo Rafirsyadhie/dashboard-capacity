@@ -3,7 +3,6 @@ import { todayUtc } from '../../lib/dates';
 import { prisma, type Db } from '../../lib/prisma';
 import { DEFAULT_THRESHOLDS, SETTING_KEYS, type ThresholdValues } from '../defaults';
 import { getValueMaps, mapCriticality, type ValueMaps } from '../mappings';
-import { parseFlag } from '../normalize';
 import { computeRecommendation, type RecommendationConfig, type RecommendationInput, type RecommendationOutput } from './engine';
 
 export async function loadRecommendationConfig(db: Db = prisma): Promise<RecommendationConfig & { approachingWindowMonths: number }> {
@@ -55,14 +54,6 @@ export function buildRecommendationInput(record: RecordWithPrimary, maps: ValueM
     sourceStatus: action?.sourceStatus ?? null,
     targetDate: action?.targetDate ?? null,
     escalationTrigger: action?.escalationTrigger ?? null,
-    flags: {
-      esuException: parseFlag(record.esuExceptionFlag),
-      terminate: parseFlag(record.terminateFlag),
-      waitingProject: parseFlag(record.waitingProjectFlag),
-      upgrade: parseFlag(record.upgradeFlag),
-      manage: parseFlag(record.manageFlag),
-      noClarity: parseFlag(record.noClarityFlag),
-    },
   };
 }
 

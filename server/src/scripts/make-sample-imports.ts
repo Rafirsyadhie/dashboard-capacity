@@ -12,11 +12,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
 import '../config/env';
+import { isWorkbookNoteHeader } from '../domain/fields';
 import { prisma } from '../lib/prisma';
 
 const OUT = path.resolve(__dirname, '../../../database/samples');
 
-const OS_HEADERS = [
+/** Positions as in the OS workbook (row values below are keyed by these column numbers). */
+const WORKBOOK_OS_HEADERS = [
   'Name', 'IP_Address', 'IP_Address', 'SystemEnvironment', 'Application', 'Critical', 'Support Group', 'PIC', 'OS_Normalized',
   'EOS_EOES', 'EOS_EOS', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Nearly?', 'SerialNumber', 'Environment',
   'Hardware Vendor', 'Model', 'Lokasi Server', 'Jenis Jaringan', 'EOS_Action', 'EOSActionTargetDate', 'EOS_Remarks',
@@ -30,6 +32,9 @@ const OS_HEADERS = [
   'Remark', 'Escalation Trigger', 'Waktu Pelaporan Tindak Lanjut', "OS Januari '26", 'Cek OS M vs Jan26', 'Summary Status',
   'Backup Summary Status per 170626', 'LKTI OJK', 'XX', 'Catatan Internal',
 ];
+/** The workbook's note columns are not data, so the sample leaves them out. */
+const KEEP = WORKBOOK_OS_HEADERS.map((h, i) => (isWorkbookNoteHeader(h) ? -1 : i)).filter((i) => i >= 0);
+const OS_HEADERS = KEEP.map((i) => WORKBOOK_OS_HEADERS[i]);
 
 function styleHeader(ws: ExcelJS.Worksheet) {
   const row = ws.getRow(1);
@@ -47,7 +52,7 @@ async function osSample() {
   const ws = wb.addWorksheet('OS-Isi Disini');
   ws.addRow(OS_HEADERS);
   styleHeader(ws);
-  const row = (v: Partial<Record<number, unknown>>) => OS_HEADERS.map((_, i) => v[i + 1] ?? null);
+  const row = (v: Partial<Record<number, unknown>>) => KEEP.map((i) => v[i + 1] ?? null);
 
   // 1. New, clean row
   ws.addRow(row({ 1: 'pnewapp01.corp.example.local', 2: '10.140.101.11', 3: '10.140.101.11', 4: 'Production', 5: 'Core Banking System', 6: 'Critical', 7: 'APPS', 8: 'Arif Hidayat', 9: 'Windows Server 2016', 10: d('2027-01-12'), 11: '27-Q1', 12: '26-Q4', 13: '3. EOES 2027', 14: 'Mendekati', 15: 'Mendekati', 16: 'a1b2c3d4-0000-4000-8000-000000000001', 17: 'Virtual', 18: 'oVirt', 19: 'RHEL', 20: 'DC North', 21: 'VPC', 22: 'Upgrade Create New Server', 23: '2026-12-18 14:00:00.000', 24: 'Sudah masuk inisiatif project tahun 2026', 25: 'Upgrade', 26: d('2026-11-23'), 27: 'Tidak', 28: 'Tidak', 29: 'Tidak', 30: 'Ya', 31: 'Tidak', 32: 'Tidak', 33: 'Sudah masuk inisiatif project tahun 2026 dan akan create server baru', 34: 'In Progress Completion', 35: 'Laporan Awal tahun 2026', 36: 'Windows Server 2016', 37: 'Sama', 38: 'In Progress', 39: '1. In Progress', 40: { formula: 'NA()', result: { error: '#N/A' } }, 42: 'kolom tambahan (tidak dikenal)' }));

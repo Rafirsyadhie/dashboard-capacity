@@ -67,7 +67,7 @@ const GROUP_LABEL: Record<string, string> = {
   classification: 'EOS classification',
   os: 'OS columns',
   db: 'DB columns',
-  mitigation: 'Mitigation & decision flags',
+  mitigation: 'Mitigation',
   monitoring: 'Monitoring & escalation',
 };
 const PRESERVE = '__preserve';

@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
 import { CATEGORY_PAGE, type Category } from '@/lib/format';
@@ -20,9 +19,8 @@ const GROUP_TITLES: Record<string, string> = {
   classification: 'EOS classification',
   os: 'Operating system columns',
   db: 'Database columns',
-  mitigation: 'Decision flags (Ya/Tidak)',
 };
-const GROUP_ORDER = ['identification', 'specification', 'eos', 'classification', 'os', 'db', 'mitigation'];
+const GROUP_ORDER = ['identification', 'specification', 'eos', 'classification', 'os', 'db'];
 
 interface Props {
   category: Category;
@@ -91,25 +89,6 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     if (f.type === 'longtext') return <Textarea {...common} value={v} onChange={(e) => set(f.key, e.target.value)} rows={3} />;
     if (f.type === 'date') return <Input {...common} type="date" value={v.slice(0, 10)} onChange={(e) => set(f.key, e.target.value)} />;
     if (f.type === 'datetime') return <Input {...common} type="datetime-local" value={v.replace(' ', 'T').slice(0, 16)} onChange={(e) => set(f.key, e.target.value.replace('T', ' '))} />;
-    if (f.type === 'flag') {
-      const choices = ['Ya', 'Tidak'];
-      if (v && !choices.includes(v)) choices.push(v);
-      return (
-        <Select value={v || '__none'} onValueChange={(x) => set(f.key, x === '__none' ? '' : x)}>
-          <SelectTrigger {...common} className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none">Not recorded</SelectItem>
-            {choices.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      );
-    }
     return <Input {...common} value={v} maxLength={f.maxLength ?? undefined} onChange={(e) => set(f.key, e.target.value)} className={f.type === 'ip' || f.key === 'ipAddress' || f.key === 'serialNumber' ? 'font-mono' : undefined} />;
   }
 

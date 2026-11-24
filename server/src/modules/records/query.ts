@@ -93,8 +93,7 @@ export function displayStatusSql(today: Date, alias: 'pa' | 'act' = 'pa') {
   return Prisma.sql`(CASE
     WHEN ${t}.status = 'COMPLETED' THEN 'COMPLETED'
     WHEN ${t}.target_date IS NOT NULL AND ${t}.target_date < ${today} THEN 'OVERDUE'
-    WHEN ${t}.id IS NULL OR ${t}.status = 'UNMAPPED' OR ${t}.mitigation_type = 'UNDECIDED' OR ${t}.target_date IS NULL
-      OR LOWER(r.no_clarity_flag) IN ('ya', 'yes', 'y', 'true') THEN 'REQUIRES_ATTENTION'
+    WHEN ${t}.id IS NULL OR ${t}.status = 'UNMAPPED' OR ${t}.mitigation_type = 'UNDECIDED' OR ${t}.target_date IS NULL THEN 'REQUIRES_ATTENTION'
     ELSE ${t}.status END)`;
 }
 
@@ -206,10 +205,9 @@ export function selectListSql(today: Date) {
     app.name AS application, r.criticality, r.support_group, r.pic, r.server_location, r.environment,
     r.system_environment, r.hardware_vendor, r.hardware_model, r.serial_number, r.network_type,
     r.eos_date, r.eos_year, r.eos_quarter, r.tahun_eos, r.kategori_nota_tahun, r.eos_near_status,
-    r.esu_exception_flag, r.terminate_flag, r.waiting_project_flag, r.upgrade_flag, r.manage_flag, r.no_clarity_flag,
     DATEDIFF(r.eos_date, ${today}) AS days_to_eos,
     od.os_normalized, od.os_name, od.os_version, od.eos_action,
-    od.eos_eos, od.q_penyelesaian, od.eos_action_target_date, od.eos_remarks, od.os_januari_26, od.cek_os_m_vs_jan26, od.lkti_ojk, od.xx,
+    od.eos_eos, od.q_penyelesaian, od.eos_action_target_date, od.eos_remarks,
     dd.db_name, dd.db_technology, dd.db_version,
     pa.id AS action_id, pa.mitigation_type, pa.tindak_lanjut_raw, pa.target_date, pa.status AS action_status,
     pa.source_status, pa.escalation_trigger, pa.waktu_pelaporan_tindak_lanjut, pa.progress_percent, pa.remark,
@@ -276,20 +274,10 @@ function sheetValues(r: Row): Record<string, string | null> {
     eosRemarks: str(r.eos_remarks),
     tindakLanjut: str(r.tindak_lanjut_raw),
     timeline: date(r.target_date),
-    esuExceptionFlag: str(r.esu_exception_flag),
-    terminateFlag: str(r.terminate_flag),
-    waitingProjectFlag: str(r.waiting_project_flag),
-    upgradeFlag: str(r.upgrade_flag),
-    manageFlag: str(r.manage_flag),
-    noClarityFlag: str(r.no_clarity_flag),
     remark: str(r.remark),
     escalationTrigger: str(r.escalation_trigger),
     waktuPelaporanTindakLanjut: str(r.waktu_pelaporan_tindak_lanjut),
-    osJanuari26: str(r.os_januari_26),
-    cekOsMVsJan26: str(r.cek_os_m_vs_jan26),
     summaryStatus: str(r.source_status),
-    lktiOjk: str(r.lkti_ojk),
-    xx: str(r.xx),
     dbName: str(r.db_name),
   };
 }
@@ -319,14 +307,6 @@ export function mapListRow(r: Row) {
     tahunEos: r.tahun_eos as string | null,
     kategoriNotaTahun: r.kategori_nota_tahun as string | null,
     eosNearStatus: r.eos_near_status as string | null,
-    flags: {
-      esuException: r.esu_exception_flag as string | null,
-      terminate: r.terminate_flag as string | null,
-      waitingProject: r.waiting_project_flag as string | null,
-      upgrade: r.upgrade_flag as string | null,
-      manage: r.manage_flag as string | null,
-      noClarity: r.no_clarity_flag as string | null,
-    },
     daysToEos: num(r.days_to_eos),
     osNormalized: r.os_normalized as string | null,
     osName: r.os_name as string | null,

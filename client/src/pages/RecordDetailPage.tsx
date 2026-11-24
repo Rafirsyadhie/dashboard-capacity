@@ -298,14 +298,6 @@ export function RecordDetailPage() {
   const today = new Date().toISOString().slice(0, 10);
   const startPassed = rec.suggestedStartDate && rec.suggestedStartDate < today;
   const r = d.record;
-  const flags: [string, string][] = [
-    ['esuExceptionFlag', 'Ada ESU/Eksepsi?'],
-    ['terminateFlag', 'Terminate?'],
-    ['waitingProjectFlag', 'Menunggu Proyek?'],
-    ['upgradeFlag', 'Upgrade?'],
-    ['manageFlag', 'Manage?'],
-    ['noClarityFlag', 'Tidak ada kejelasan?'],
-  ];
   const ipDiffers = d.asset.ipAddress && d.asset.ipAddressNormalized && d.asset.ipAddress !== d.asset.ipAddressNormalized;
 
   const initialForm: Record<string, string | null> = {
@@ -529,9 +521,6 @@ export function RecordDetailPage() {
                       { label: <Term term="Q Penyelesaian" />, value: d.os.qPenyelesaian },
                       { label: 'EOS_Action', value: d.os.eosAction },
                       { label: 'EOS action target', value: d.os.eosActionTargetDate, hint: 'EOSActionTargetDate' },
-                      { label: "OS Januari '26", value: d.os.osJanuari26 },
-                      { label: 'Cek OS M vs Jan26', value: d.os.cekOsMVsJan26 },
-                      { label: 'LKTI OJK', value: d.os.lktiOjk },
                     ]
                   : []),
               ]}
@@ -544,7 +533,6 @@ export function RecordDetailPage() {
                 { label: <Term term="Tahun EOS" />, value: r.tahunEos },
                 { label: <Term term="Kategori Nota Tahun" />, value: r.kategoriNotaTahun },
                 { label: 'EOES/Near', value: r.eosNearStatus },
-                ...flags.map(([k, label]) => ({ label, value: r[k] as string | null })),
               ]}
             />
           </Panel>

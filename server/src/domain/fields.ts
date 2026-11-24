@@ -11,7 +11,7 @@ import { normKey } from '../lib/text';
  * choice is saved to source_column_mappings.
  */
 
-export type FieldType = 'text' | 'longtext' | 'date' | 'datetime' | 'ip' | 'flag';
+export type FieldType = 'text' | 'longtext' | 'date' | 'datetime' | 'ip';
 export type FieldStore = 'asset' | 'record' | 'os' | 'db' | 'action' | 'application';
 export type FieldGroup = 'identification' | 'specification' | 'eos' | 'classification' | 'mitigation' | 'monitoring' | 'os' | 'db';
 
@@ -100,14 +100,6 @@ export const FIELDS: FieldDef[] = [
     aliases: ['EOSActionTargetDate', 'EOS Action Target Date'] },
   { key: 'eosRemarks', label: 'EOS_Remarks', source: 'EOS_Remarks', categories: ['OS'], store: 'os', column: 'eosRemarks', type: 'longtext', group: 'os',
     aliases: ['EOS_Remarks', 'EOS Remarks'] },
-  { key: 'osJanuari26', label: "OS Januari '26", source: "OS Januari '26", categories: ['OS'], store: 'os', column: 'osJanuari26', type: 'text', maxLength: 150, group: 'os',
-    aliases: ["OS Januari '26", 'OS Januari 26', 'OS Jan 26'], description: 'Operating system recorded in January 2026.' },
-  { key: 'cekOsMVsJan26', label: 'Cek OS M vs Jan26', source: 'Cek OS M vs Jan26', categories: ['OS'], store: 'os', column: 'cekOsMVsJan26', type: 'text', maxLength: 50, group: 'os',
-    aliases: ['Cek OS M vs Jan26', 'Cek OS M vs Jan 26'], description: 'Comparison result (e.g. "Sama"/"Beda"); the meaning of "M" is not confirmed.' },
-  { key: 'lktiOjk', label: 'LKTI OJK', source: 'LKTI OJK', categories: ['OS'], store: 'os', column: 'lktiOjk', type: 'text', maxLength: 100, group: 'os',
-    aliases: ['LKTI OJK'] },
-  { key: 'xx', label: 'XX', source: 'XX', categories: ['OS'], store: 'os', column: 'xx', type: 'text', maxLength: 255, group: 'os',
-    aliases: ['XX'], description: 'Purpose unknown; preserved as written.' },
 
   // --- DB-only columns -----------------------------------------------------------
   { key: 'dbName', label: 'DB name', source: 'DB Name', categories: ['DB'], store: 'db', column: 'dbName', type: 'text', maxLength: 200, group: 'db',
@@ -118,18 +110,6 @@ export const FIELDS: FieldDef[] = [
     aliases: ['Tindak Lanjut (Upgrade, Terminate, atau Manage)', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Tindak Lanjut'], prefixAliases: ['tindak lanjut('] },
   { key: 'timeline', label: 'Timeline (target date)', source: 'Timeline', categories: ALL, store: 'action', column: 'targetDate', type: 'date', group: 'mitigation',
     aliases: ['Timeline'] },
-  { key: 'esuExceptionFlag', label: 'Ada ESU/Eksepsi?', source: 'Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak', categories: ALL, store: 'record', column: 'esuExceptionFlag', type: 'flag', maxLength: 20, group: 'mitigation',
-    prefixAliases: ['ada esu/eksepsi?'] },
-  { key: 'terminateFlag', label: 'Terminate?', source: 'Terminate? Apakah akan/sudah terminate?Ya/Tidak', categories: ALL, store: 'record', column: 'terminateFlag', type: 'flag', maxLength: 20, group: 'mitigation',
-    prefixAliases: ['terminate?'] },
-  { key: 'waitingProjectFlag', label: 'Menunggu Proyek?', source: 'Menunggu Proyek? Apakah tertahan karena menunggu aplikasi/HW baru siap?Ya/Tidak', categories: ALL, store: 'record', column: 'waitingProjectFlag', type: 'flag', maxLength: 20, group: 'mitigation',
-    prefixAliases: ['menunggu proyek?'] },
-  { key: 'upgradeFlag', label: 'Upgrade?', source: 'Upgrade? Apakah akan menaikkan versi OS?Ya/Tidak', categories: ALL, store: 'record', column: 'upgradeFlag', type: 'flag', maxLength: 20, group: 'mitigation',
-    prefixAliases: ['upgrade?'] },
-  { key: 'manageFlag', label: 'Manage?', source: 'Manage? Menyusun Eksepsi untuk aset EoES?Ya/Tidak', categories: ALL, store: 'record', column: 'manageFlag', type: 'flag', maxLength: 20, group: 'mitigation',
-    prefixAliases: ['manage?'] },
-  { key: 'noClarityFlag', label: 'Tidak ada kejelasan?', source: 'Tidak ada kejelasan? Belum ada action plan sama sekali dari SME?Ya/Tidak', categories: ALL, store: 'record', column: 'noClarityFlag', type: 'flag', maxLength: 20, group: 'mitigation',
-    prefixAliases: ['tidak ada kejelasan?'] },
   { key: 'remark', label: 'Remark', source: 'Remark', categories: ALL, store: 'action', column: 'remark', type: 'longtext', group: 'mitigation',
     aliases: ['Remark', 'Remarks', 'Keterangan'] },
 
@@ -150,6 +130,19 @@ export function fieldsForCategory(category: EosCategory): FieldDef[] {
 
 export function sourceHeaderFor(field: FieldDef, category: EosCategory): string {
   return field.sourceByCategory?.[category] ?? field.source;
+}
+
+/**
+ * Workbook columns that are only notes for the people filling in the sheet, not data:
+ * the import skips them entirely (no field, no preserved source value).
+ */
+const WORKBOOK_NOTE_HEADERS = new Set(["OS Januari '26", 'OS Januari 26', 'OS Jan 26', 'Cek OS M vs Jan26', 'Cek OS M vs Jan 26', 'LKTI OJK', 'XX'].map(normKey));
+/** The six Ya/Tidak decision columns, matched by their opening question. */
+const WORKBOOK_NOTE_PREFIXES = ['ada esu/eksepsi?', 'terminate?', 'menunggu proyek?', 'upgrade?', 'manage?', 'tidak ada kejelasan?'];
+
+export function isWorkbookNoteHeader(header: string): boolean {
+  const key = normKey(header);
+  return WORKBOOK_NOTE_HEADERS.has(key) || WORKBOOK_NOTE_PREFIXES.some((p) => key.startsWith(p));
 }
 
 /** Matches dated snapshot headers such as "Backup Summary Status per 170626". */
@@ -200,8 +193,11 @@ export function suggestMapping(category: EosCategory, headers: { columnIndex: nu
 
     if (!header.trim()) return { columnIndex, header, occurrence, targetField: null, matchedBy: null };
 
+    if (isWorkbookNoteHeader(header)) return { columnIndex, header, occurrence, targetField: null, matchedBy: null };
+
     const fromSaved = savedByKey.get(`${key}#${occurrence}`);
-    if (fromSaved !== undefined) {
+    // A saved choice for a field that no longer exists is ignored.
+    if (fromSaved !== undefined && (fromSaved === '' || fromSaved === SNAPSHOT_TARGET || fields.some((f) => f.key === fromSaved))) {
       const r = fromSaved === '' ? { columnIndex, header, occurrence, targetField: null, matchedBy: 'saved' as const } : pick(fromSaved, 'saved');
       if (r) return r;
     }

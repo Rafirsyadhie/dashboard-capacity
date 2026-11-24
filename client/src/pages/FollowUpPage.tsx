@@ -52,7 +52,7 @@ const VIEWS = [
 const VIEW_HELP: Record<string, string> = {
   all: 'Every follow-up action: the workbook follow-up of each record plus additional actions added by the team.',
   overdue: 'Target date passed and not completed. Overdue is derived from the date — statuses are never changed automatically.',
-  attention: 'Open follow-ups without a clear action plan: no decision, no target date, an unmapped status, or “Tidak ada kejelasan”.',
+  attention: 'Open follow-ups without a clear action plan: no decision, no target date, or an unmapped status.',
   escalated: 'Open follow-ups with an escalation trigger recorded.',
   dueSoon: 'Open follow-ups whose target date falls in the next 30 days.',
   completed: 'Follow-ups recorded as completed.',

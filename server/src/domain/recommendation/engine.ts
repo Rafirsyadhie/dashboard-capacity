@@ -24,14 +24,6 @@ export interface RecommendationInput {
   sourceStatus: string | null;
   targetDate: Date | null;
   escalationTrigger: string | null;
-  flags: {
-    esuException: boolean | null;
-    terminate: boolean | null;
-    waitingProject: boolean | null;
-    upgrade: boolean | null;
-    manage: boolean | null;
-    noClarity: boolean | null;
-  };
 }
 
 export interface RecommendationConfig {
@@ -65,7 +57,6 @@ export const POINTS = {
   targetAfterEos: 10,
   startPassedNotStarted: 10,
   unmappedStatus: 5,
-  esuException: -10,
 } as const;
 
 const AVG_DAYS_PER_MONTH = 30.4375;
@@ -111,7 +102,7 @@ export function computeRecommendation(input: RecommendationInput, config: Recomm
   const daysToEos = input.eosDate ? diffDays(input.eosDate, today) : null;
   const phase = classifyPhase(daysToEos, t);
   const completed = input.actionStatus === 'COMPLETED';
-  const hasDecision = input.mitigationType !== 'UNDECIDED' && input.flags.noClarity !== true;
+  const hasDecision = input.mitigationType !== 'UNDECIDED';
   const hasActionPlan = hasDecision && input.targetDate !== null;
   const isOverdue = !completed && input.targetDate !== null && input.targetDate.getTime() < today.getTime();
 
@@ -133,18 +124,9 @@ export function computeRecommendation(input: RecommendationInput, config: Recomm
   } else if (hasDecision) {
     recommendedAction = input.mitigationType;
     nextStep = nextStepFor(input.mitigationType, input.category);
-    if (input.flags.waitingProject) nextStep += ' Track the dependent project and confirm it lands before EOS.';
   } else {
-    const hint: MitigationType = input.flags.terminate
-      ? 'TERMINATE'
-      : input.flags.upgrade
-        ? 'UPGRADE'
-        : input.flags.manage || input.flags.esuException
-          ? 'MANAGE'
-          : 'UNDECIDED';
-    recommendedAction = hint;
+    recommendedAction = 'UNDECIDED';
     nextStep = nextStepFor('UNDECIDED', input.category);
-    if (hint !== 'UNDECIDED') nextStep += ` The workbook decision flags point to "${hint.toLowerCase()}".`;
   }
   if (!completed && phase === 'REACHED') nextStep = `EOS has passed — act as soon as possible. ${nextStep}`;
 
@@ -187,8 +169,7 @@ export function computeRecommendation(input: RecommendationInput, config: Recomm
 
   if (!hasDecision) {
     const near = phase === 'REACHED' || phase === 'IMMEDIATE' || phase === 'MEDIUM_TERM' || phase === 'NO_DATE';
-    add(near ? POINTS.noDecisionNear : POINTS.noDecisionFar,
-      input.flags.noClarity ? 'Workbook flags "Tidak ada kejelasan" (no action plan from SME)' : 'No mitigation decision (Tindak Lanjut) recorded');
+    add(near ? POINTS.noDecisionNear : POINTS.noDecisionFar, 'No mitigation decision (Tindak Lanjut) recorded');
   } else if (!input.targetDate) {
     add(POINTS.noTargetDate, 'No target date (Timeline) recorded');
   }
@@ -205,8 +186,6 @@ export function computeRecommendation(input: RecommendationInput, config: Recomm
   }
 
   if (input.actionStatus === 'UNMAPPED') add(POINTS.unmappedStatus, `Status "${input.sourceStatus}" is not mapped to a standard status`);
-
-  if (input.flags.esuException) add(POINTS.esuException, 'ESU or exception recorded, which reduces residual risk while it is valid');
 
   if (input.escalationTrigger) add(0, `Escalation trigger: "${input.escalationTrigger}"`);
 

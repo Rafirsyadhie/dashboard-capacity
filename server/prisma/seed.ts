@@ -232,7 +232,6 @@ interface FollowUp {
   backup: string | null;
   escalation: string | null;
   remark: string | null;
-  flags: Record<string, string | null>;
 }
 
 function followUp(eos: Date, crit: string, category: EosCategory): FollowUp {
@@ -270,18 +269,7 @@ function followUp(eos: Date, crit: string, category: EosCategory): FollowUp {
       ? weighted([['No Action Plan', 60], ['Project Dependency', 15], [null, 25]] as const)
       : weighted([['In Progress Completion', 55], ['Project Dependency', 20], ['Vendor Dependency', 9], ['Budget Approval', 8], [null, 8]] as const);
 
-  const flagStyle = weighted([['yn', 50], ['blank', 30], ['zero', 20]] as const);
-  const yn = (v: boolean) => (flagStyle === 'yn' ? (v ? 'Ya' : 'Tidak') : flagStyle === 'zero' ? '0' : null);
-  const flags = {
-    esuExceptionFlag: yn(mitigation === 'MANAGE' && chance(0.6)),
-    terminateFlag: yn(mitigation === 'TERMINATE'),
-    waitingProjectFlag: yn(escalation === 'Project Dependency'),
-    upgradeFlag: yn(mitigation === 'UPGRADE'),
-    manageFlag: yn(mitigation === 'MANAGE'),
-    noClarityFlag: yn(mitigation === 'UNDECIDED' && chance(0.7)),
-  };
-
-  return { tindakLanjut, mitigation, timeline, status, backup, escalation, remark: chance(0.92) ? pick(REMARKS[mitigation]) : null, flags };
+  return { tindakLanjut, mitigation, timeline, status, backup, escalation, remark: chance(0.92) ? pick(REMARKS[mitigation]) : null };
 }
 
 function finish(category: EosCategory, values: RecordInput['values'], fu: FollowUp, row: number): RecordInput {
@@ -291,7 +279,6 @@ function finish(category: EosCategory, values: RecordInput['values'], fu: Follow
   values.escalationTrigger = fu.escalation;
   values.waktuPelaporanTindakLanjut = weighted([['Laporan Awal tahun 2026', 60], ['Laporan Jun 2026', 25], ['Laporan Akhir tahun 2026', 15]] as const);
   values.summaryStatus = fu.status;
-  Object.assign(values, fu.flags);
 
   // Simulated source row with the canonical workbook headers, so the
   // "original source values" view works for seeded records too.
@@ -342,7 +329,6 @@ function buildOs(i: number): RecordInput {
   const fu = followUp(eos, app.crit, 'OS');
   const eosAction =
     fu.mitigation === 'UPGRADE' ? pick(['Upgrade', 'Upgrade Create New Server', 'Upgrade In Place']) : fu.mitigation === 'TERMINATE' ? 'Terminate' : null;
-  const prevOs = chance(0.82) ? os : (OS_CATALOG[Math.max(0, OS_CATALOG.findIndex((o) => o[0] === os) - 1)][0]);
 
   const values: RecordInput['values'] = {
     assetName: name,
@@ -369,10 +355,6 @@ function buildOs(i: number): RecordInput {
     eosAction,
     eosActionTargetDate: fu.timeline ? new Date(addDaysUtc(fu.timeline, -int(5, 40)).getTime() + pick([7, 14]) * 3_600_000) : null,
     eosRemarks: fu.remark,
-    osJanuari26: prevOs,
-    cekOsMVsJan26: prevOs === os ? 'Sama' : 'Beda',
-    lktiOjk: chance(0.7) ? '#N/A' : null,
-    xx: null,
   };
   return finish('OS', values, fu, 2 + i);
 }

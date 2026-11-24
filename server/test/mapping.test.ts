@@ -27,13 +27,14 @@ describe('suggestMapping', () => {
     expect(target(10)).toBe('eosDate');
     expect(target(12)).toBe('qPenyelesaian');
     expect(target(25)).toBe('tindakLanjut');
-    expect(target(27)).toBe('esuExceptionFlag');
-    expect(target(29)).toBe('waitingProjectFlag');
-    expect(target(30)).toBe('upgradeFlag');
-    expect(target(32)).toBe('noClarityFlag');
     expect(target(39)).toBe('snapshot');
-    expect(target(41)).toBe('xx');
-    expect(m.filter((c) => c.targetField === null)).toEqual([]);
+    // Workbook note columns (decision flags, OS Januari '26, Cek OS, LKTI OJK, XX) are not data.
+    expect(m.filter((c) => c.targetField === null).map((c) => c.columnIndex)).toEqual([27, 28, 29, 30, 31, 32, 36, 37, 40, 41]);
+  });
+
+  it('ignores a saved mapping to a field that no longer exists', () => {
+    const m = suggestMapping('OS', h(['Name', 'Old Column']), [{ sourceHeader: 'Old Column', occurrence: 1, targetField: 'lktiOjk' }]);
+    expect(m[1].targetField).toBeNull();
   });
 
   it('uses category-specific EOS date headers', () => {

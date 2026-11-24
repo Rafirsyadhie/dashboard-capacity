@@ -4,7 +4,7 @@
 
 Every original cell is also stored verbatim in `eos_record_source_values` (with its original header), so columns that are not mapped to a typed field are never lost. Dated snapshot columns such as **"Backup Summary Status per 170626"** are stored in `eos_status_snapshots` with the snapshot date decoded from the header (DDMMYY → 2026-06-17).
 
-## EOS OS
+## EOS Operating System
 
 | Workbook header | Field | Stored in | Column | Type | Notes |
 |---|---|---|---|---|---|
@@ -32,18 +32,8 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | EOS_Action | `eosAction` | os_details | `eos_action` | text |  |
 | EOSActionTargetDate | `eosActionTargetDate` | os_details | `eos_action_target_date` | datetime |  |
 | EOS_Remarks | `eosRemarks` | os_details | `eos_remarks` | longtext |  |
-| OS Januari '26 | `osJanuari26` | os_details | `os_januari26` | text | Operating system recorded in January 2026. |
-| Cek OS M vs Jan26 | `cekOsMVsJan26` | os_details | `cek_os_m_vs_jan26` | text | Comparison result (e.g. "Sama"/"Beda"); the meaning of "M" is not confirmed. |
-| LKTI OJK | `lktiOjk` | os_details | `lkti_ojk` | text |  |
-| XX | `xx` | os_details | `xx` | text | Purpose unknown; preserved as written. |
 | Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
-| Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak | `esuExceptionFlag` | eos_records | `esu_exception_flag` | flag |  |
-| Terminate? Apakah akan/sudah terminate?Ya/Tidak | `terminateFlag` | eos_records | `terminate_flag` | flag |  |
-| Menunggu Proyek? Apakah tertahan karena menunggu aplikasi/HW baru siap?Ya/Tidak | `waitingProjectFlag` | eos_records | `waiting_project_flag` | flag |  |
-| Upgrade? Apakah akan menaikkan versi OS?Ya/Tidak | `upgradeFlag` | eos_records | `upgrade_flag` | flag |  |
-| Manage? Menyusun Eksepsi untuk aset EoES?Ya/Tidak | `manageFlag` | eos_records | `manage_flag` | flag |  |
-| Tidak ada kejelasan? Belum ada action plan sama sekali dari SME?Ya/Tidak | `noClarityFlag` | eos_records | `no_clarity_flag` | flag |  |
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |
@@ -75,12 +65,6 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | DB Name | `dbName` | database_details | `db_name` | text | Database product and version as written, e.g. "Oracle 11g Release 2". |
 | Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
-| Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak | `esuExceptionFlag` | eos_records | `esu_exception_flag` | flag |  |
-| Terminate? Apakah akan/sudah terminate?Ya/Tidak | `terminateFlag` | eos_records | `terminate_flag` | flag |  |
-| Menunggu Proyek? Apakah tertahan karena menunggu aplikasi/HW baru siap?Ya/Tidak | `waitingProjectFlag` | eos_records | `waiting_project_flag` | flag |  |
-| Upgrade? Apakah akan menaikkan versi OS?Ya/Tidak | `upgradeFlag` | eos_records | `upgrade_flag` | flag |  |
-| Manage? Menyusun Eksepsi untuk aset EoES?Ya/Tidak | `manageFlag` | eos_records | `manage_flag` | flag |  |
-| Tidak ada kejelasan? Belum ada action plan sama sekali dari SME?Ya/Tidak | `noClarityFlag` | eos_records | `no_clarity_flag` | flag |  |
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |
@@ -111,12 +95,6 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
 | Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
-| Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak | `esuExceptionFlag` | eos_records | `esu_exception_flag` | flag |  |
-| Terminate? Apakah akan/sudah terminate?Ya/Tidak | `terminateFlag` | eos_records | `terminate_flag` | flag |  |
-| Menunggu Proyek? Apakah tertahan karena menunggu aplikasi/HW baru siap?Ya/Tidak | `waitingProjectFlag` | eos_records | `waiting_project_flag` | flag |  |
-| Upgrade? Apakah akan menaikkan versi OS?Ya/Tidak | `upgradeFlag` | eos_records | `upgrade_flag` | flag |  |
-| Manage? Menyusun Eksepsi untuk aset EoES?Ya/Tidak | `manageFlag` | eos_records | `manage_flag` | flag |  |
-| Tidak ada kejelasan? Belum ada action plan sama sekali dari SME?Ya/Tidak | `noClarityFlag` | eos_records | `no_clarity_flag` | flag |  |
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |

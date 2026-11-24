@@ -237,7 +237,7 @@ export function DashboardPage() {
                 />
                 <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
                   <strong className="font-medium text-foreground">On track</strong> = in progress, pending, on hold or not started with a future target date.{' '}
-                  <strong className="font-medium text-foreground">Requires attention</strong> = no decision, no target date, an unmapped status or “Tidak ada kejelasan”. Overdue is derived from the target date and never stored.
+                  <strong className="font-medium text-foreground">Requires attention</strong> = no decision, no target date or an unmapped status. Overdue is derived from the target date and never stored.
                 </p>
               </div>
             </ChartPanel>

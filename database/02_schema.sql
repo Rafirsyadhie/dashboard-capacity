@@ -660,3 +660,19 @@ ALTER TABLE `inventory_items` ADD CONSTRAINT `inventory_items_updated_by_fkey` F
 
 -- AddForeignKey
 ALTER TABLE `inventory_source_values` ADD CONSTRAINT `inventory_source_values_inventory_item_id_fkey` FOREIGN KEY (`inventory_item_id`) REFERENCES `inventory_items`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Migration: 20261124080000_drop_workbook_note_columns
+-- Workbook note columns: kept in the Excel sheet for the people filling it in, not data.
+ALTER TABLE `eos_records`
+    DROP COLUMN `esu_exception_flag`,
+    DROP COLUMN `terminate_flag`,
+    DROP COLUMN `waiting_project_flag`,
+    DROP COLUMN `upgrade_flag`,
+    DROP COLUMN `manage_flag`,
+    DROP COLUMN `no_clarity_flag`;
+
+ALTER TABLE `os_details`
+    DROP COLUMN `os_januari_26`,
+    DROP COLUMN `cek_os_m_vs_jan26`,
+    DROP COLUMN `lkti_ojk`,
+    DROP COLUMN `xx`;

@@ -284,14 +284,6 @@ model EosRecord {
   kategoriNotaTahun String?   @map("kategori_nota_tahun") @db.VarChar(50)
   eosNearStatus     String?   @map("eos_near_status") @db.VarChar(50)
 
-  // Ya/Tidak decision columns that sit between "Timeline" and "Remark" in the workbook
-  esuExceptionFlag   String? @map("esu_exception_flag") @db.VarChar(20)
-  terminateFlag      String? @map("terminate_flag") @db.VarChar(20)
-  waitingProjectFlag String? @map("waiting_project_flag") @db.VarChar(20)
-  upgradeFlag        String? @map("upgrade_flag") @db.VarChar(20)
-  manageFlag         String? @map("manage_flag") @db.VarChar(20)
-  noClarityFlag      String? @map("no_clarity_flag") @db.VarChar(20)
-
   // Provenance
   origin            ValueOrigin @default(MANUAL)
   sourceSheet       String?     @map("source_sheet") @db.VarChar(100)
@@ -352,10 +344,6 @@ model OsDetail {
   eosActionTargetDate        DateTime? @map("eos_action_target_date")
   eosActionTargetDateRaw     String?   @map("eos_action_target_date_raw") @db.VarChar(100)
   eosRemarks                 String?   @map("eos_remarks") @db.Text
-  osJanuari26                String?   @map("os_januari_26") @db.VarChar(150)
-  cekOsMVsJan26              String?   @map("cek_os_m_vs_jan26") @db.VarChar(50)
-  lktiOjk                    String?   @map("lkti_ojk") @db.VarChar(100)
-  xx                         String?   @db.VarChar(255)
   record                     EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
 
   @@index([osNormalized])

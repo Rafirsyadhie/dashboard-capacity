@@ -1,5 +1,5 @@
 import type { EosCategory, ImportLogLevel, ImportStrategy } from '@prisma/client';
-import { FIELD_BY_KEY, SNAPSHOT_TARGET, type FieldDef } from '../../domain/fields';
+import { FIELD_BY_KEY, isWorkbookNoteHeader, SNAPSHOT_TARGET, type FieldDef } from '../../domain/fields';
 import { getValueMaps, isStatusMapped, mapMitigation, type ValueMaps } from '../../domain/mappings';
 import { createRecord, diffRecord, FULL_RECORD_INCLUDE, updateRecord, WriterCache, type FieldDiff, type FullRecord, type RecordInput } from '../../domain/records/writer';
 import { computeRecordKey } from '../../domain/records/writer';
@@ -85,7 +85,16 @@ export function validateMapping(category: EosCategory, columns: ColumnChoice[]):
   }
   if (!mapped.has('eosDate')) warnings.push({ level: 'WARNING', code: 'EOS_DATE_NOT_MAPPED', column: null, message: 'No column is mapped to the EOS date. Records will be imported without EOS dates.' });
   if (category === 'DB' && !mapped.has('dbName')) warnings.push({ level: 'WARNING', code: 'DB_NAME_NOT_MAPPED', column: null, message: 'No column is mapped to DB Name; databases on the same server cannot be told apart.' });
-  const unmapped = columns.filter((c) => !c.targetField && c.header);
+  const notes = columns.filter((c) => !c.targetField && c.header && isWorkbookNoteHeader(c.header));
+  if (notes.length) {
+    warnings.push({
+      level: 'INFO',
+      code: 'NOTE_COLUMNS_SKIPPED',
+      column: null,
+      message: `${notes.length} workbook note column(s) are not imported: ${notes.map((c) => `"${c.header}"`).join(', ')}.`,
+    });
+  }
+  const unmapped = columns.filter((c) => !c.targetField && c.header && !isWorkbookNoteHeader(c.header));
   if (unmapped.length) {
     warnings.push({
       level: 'INFO',
@@ -102,7 +111,7 @@ export function validateMapping(category: EosCategory, columns: ColumnChoice[]):
 function convert(f: FieldDef, cell: { value: unknown; text: string | null; error?: string } | undefined, colLabel: string, msgs: RowMessage[]): { value: string | Date | null; raw: string | null } {
   if (!cell || cell.text === null) return { value: null, raw: null };
   const raw = cell.text;
-  if (cell.error && f.type !== 'text' && f.type !== 'longtext' && f.type !== 'flag') {
+  if (cell.error && f.type !== 'text' && f.type !== 'longtext') {
     msgs.push({ level: 'WARNING', code: 'EXCEL_ERROR_VALUE', column: colLabel, message: `Excel error value ${cell.error} in ${f.label}; stored as empty, original kept.`, rawValue: raw });
     return { value: null, raw };
   }
@@ -124,7 +133,7 @@ function convert(f: FieldDef, cell: { value: unknown; text: string | null; error
     case 'longtext':
       return { value: cleanMultiline(raw, 10_000), raw };
     default: {
-      const v = f.type === 'flag' ? clean(raw) : clean(raw);
+      const v = clean(raw);
       if (v && f.maxLength && v.length > f.maxLength) {
         msgs.push({ level: 'WARNING', code: 'VALUE_TOO_LONG', column: colLabel, message: `${f.label} is longer than ${f.maxLength} characters and was shortened; the full text is kept in the source values.`, rawValue: raw });
         return { value: v.slice(0, f.maxLength), raw };
@@ -179,7 +188,7 @@ export async function buildPreview(args: {
     for (const h of headers) {
       const cell = cells.get(h.columnIndex);
       const colLabel = `${columnLetter(h.columnIndex)} ${h.header}`.trim();
-      if (cell?.text) sourceValues.push({ columnIndex: h.columnIndex, sourceColumn: (h.header || `Column ${columnLetter(h.columnIndex)}`).slice(0, 255), rawValue: cell.text });
+      if (cell?.text && !(h.header && isWorkbookNoteHeader(h.header))) sourceValues.push({ columnIndex: h.columnIndex, sourceColumn: (h.header || `Column ${columnLetter(h.columnIndex)}`).slice(0, 255), rawValue: cell.text });
       const choice = byIndex.get(h.columnIndex);
       if (!choice?.targetField) continue;
       if (choice.targetField === SNAPSHOT_TARGET) {

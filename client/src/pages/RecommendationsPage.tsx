@@ -34,7 +34,6 @@ interface RulesData {
     targetAfterEos: number;
     startPassedNotStarted: number;
     unmappedStatus: number;
-    esuException: number;
   };
   generalRisks: Record<Category, string[]>;
   riskDisclaimer: string;
@@ -63,7 +62,6 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
     ['Target date after the EOS date', `+${p.targetAfterEos}`],
     ['Recommended start passed, work not started', `+${p.startPassedNotStarted}`],
     ['Status value not mapped', `+${p.unmappedStatus}`],
-    ['ESU or approved exception recorded', String(p.esuException)],
   ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -119,7 +117,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
           </table>
           <p className="text-xs text-muted-foreground">
             Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. Completed follow-ups are always Low. When no decision is recorded the engine
-            never assumes an upgrade: it asks for a decision and only mentions the path the workbook decision flags point to.
+            never assumes an upgrade: it asks for a decision.
           </p>
         </section>
       </DialogContent>

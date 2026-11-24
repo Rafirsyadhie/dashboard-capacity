@@ -214,12 +214,6 @@ recordsRouter.get('/:id', view, async (req, res) => {
       tahunEos: record.tahunEos,
       kategoriNotaTahun: record.kategoriNotaTahun,
       eosNearStatus: record.eosNearStatus,
-      esuExceptionFlag: record.esuExceptionFlag,
-      terminateFlag: record.terminateFlag,
-      waitingProjectFlag: record.waitingProjectFlag,
-      upgradeFlag: record.upgradeFlag,
-      manageFlag: record.manageFlag,
-      noClarityFlag: record.noClarityFlag,
     },
     os: record.osDetail
       ? { ...record.osDetail, eosActionTargetDate: record.osDetail.eosActionTargetDate?.toISOString().replace('T', ' ').slice(0, 16) ?? null }

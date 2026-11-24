@@ -52,13 +52,5 @@ export function parseDb(dbName: string | null | undefined): { dbTechnology: stri
   return { dbTechnology: name, dbVersion: version };
 }
 
-/** Ya/Tidak decision columns. Anything else (including "0") is treated as unknown. */
-export function parseFlag(value: string | null | undefined): boolean | null {
-  const v = clean(value)?.toLowerCase();
-  if (!v) return null;
-  if (['ya', 'yes', 'y', 'true'].includes(v)) return true;
-  if (['tidak', 'no', 'n', 'false'].includes(v)) return false;
-  return null;
-}
 
 export const CATEGORY_LABEL: Record<EosCategory, string> = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addMonthsUtc, parseDateCell, parseSnapshotHeader, todayUtc, toIsoDate } from '../src/lib/dates';
 import { normalizeIpv4 } from '../src/lib/ip';
 import { assetIdentityKey, recordKey } from '../src/domain/keys';
-import { parseDb, parseFlag, parseOs } from '../src/domain/normalize';
+import { parseDb, parseOs } from '../src/domain/normalize';
 
 describe('parseDateCell', () => {
   const iso = (v: unknown, keepTime = false) => {
@@ -83,12 +83,6 @@ describe('derived values', () => {
     expect(parseDb('Microsoft SQL 2017')).toEqual({ dbTechnology: 'Microsoft SQL Server', dbVersion: '2017' });
     expect(parseDb('PostgreSQL 14.15')).toEqual({ dbTechnology: 'PostgreSQL', dbVersion: '14.15' });
     expect(parseDb('SomeNewDB 3')).toEqual({ dbTechnology: 'SomeNewDB', dbVersion: '3' });
-  });
-  it('reads Ya/Tidak flags and treats anything else as unknown', () => {
-    expect(parseFlag('Ya')).toBe(true);
-    expect(parseFlag('Tidak')).toBe(false);
-    expect(parseFlag('0')).toBeNull();
-    expect(parseFlag(null)).toBeNull();
   });
 });
 

@@ -20,7 +20,6 @@ function input(over: Partial<RecommendationInput> = {}): RecommendationInput {
     sourceStatus: '1. In Progress',
     targetDate: day('2026-12-15'),
     escalationTrigger: null,
-    flags: { esuException: null, terminate: null, waitingProject: null, upgrade: null, manage: null, noClarity: null },
     ...over,
   };
 }
@@ -54,13 +53,9 @@ describe('computeRecommendation', () => {
     expect(r.reasons.some((x) => x.includes('No mitigation decision'))).toBe(true);
   });
 
-  it('does not assume an upgrade: decision flags only hint the path', () => {
-    const r = computeRecommendation(
-      input({ mitigationType: 'UNDECIDED', tindakLanjutRaw: null, flags: { ...input().flags, terminate: true } }),
-      config,
-      today,
-    );
-    expect(r.recommendedAction).toBe('TERMINATE');
+  it('does not assume an upgrade when no decision is recorded', () => {
+    const r = computeRecommendation(input({ mitigationType: 'UNDECIDED', tindakLanjutRaw: null }), config, today);
+    expect(r.recommendedAction).toBe('UNDECIDED');
     expect(r.nextStep).toContain('No mitigation decision');
   });
 
@@ -75,12 +70,6 @@ describe('computeRecommendation', () => {
     expect(r.priority).toBe('LOW');
     expect(r.score).toBe(0);
     expect(r.reasons[0]).toContain('Done Terminate');
-  });
-
-  it('reduces the score when an ESU/exception is recorded', () => {
-    const base = computeRecommendation(input({ mitigationType: 'MANAGE' }), config, today);
-    const esu = computeRecommendation(input({ mitigationType: 'MANAGE', flags: { ...input().flags, esuException: true } }), config, today);
-    expect(esu.score).toBe(base.score - 10);
   });
 
   it('uses the longer hardware windows', () => {

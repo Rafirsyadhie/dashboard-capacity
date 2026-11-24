@@ -69,15 +69,13 @@ export function assessRisk(input: RecommendationInput, rec: RecommendationOutput
   if (input.systemEnvironment && /prod/i.test(input.systemEnvironment)) facts.push({ severity: 'medium', text: 'The asset runs in a production environment.' });
 
   if (!completed) {
-    if (input.mitigationType === 'UNDECIDED' || input.flags.noClarity) facts.push({ severity: 'high', text: 'No mitigation decision has been recorded.' });
+    if (input.mitigationType === 'UNDECIDED') facts.push({ severity: 'high', text: 'No mitigation decision has been recorded.' });
     if (rec.isOverdue) facts.push({ severity: 'high', text: `The recorded target date ${formatDisplayDate(input.targetDate)} has passed without completion.` });
     if (input.targetDate && input.eosDate && input.targetDate > input.eosDate) facts.push({ severity: 'medium', text: 'The recorded target date is after the EOS date, leaving an unsupported gap.' });
-    if (input.flags.waitingProject) facts.push({ severity: 'medium', text: 'Mitigation depends on another project (Menunggu Proyek = Ya).' });
     if (input.escalationTrigger) facts.push({ severity: 'info', text: `Escalation trigger recorded: "${input.escalationTrigger}".` });
   } else {
     facts.push({ severity: 'info', text: 'Mitigation is recorded as completed.' });
   }
-  if (input.flags.esuException) facts.push({ severity: 'info', text: 'An ESU or approved exception is recorded (Ada ESU/Eksepsi = Ya).' });
   if (input.actionStatus === 'UNMAPPED') facts.push({ severity: 'low', text: `Status "${input.sourceStatus}" is not mapped, so progress cannot be classified.` });
 
   return {

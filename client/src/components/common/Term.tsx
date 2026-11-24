@@ -17,7 +17,7 @@ export const GLOSSARY: Record<string, string> = {
   'Normalized IP': 'IP address cleaned into dotted form. The original value is kept because Excel converted some IPs into numbers.',
   Priority: 'Rule-based priority from the recommendation engine. Open the record to see every rule that contributed.',
   Phase: 'Time window until EOS, using the thresholds configured in Settings.',
-  'Requires attention': 'Open follow-up without a clear plan: no decision, no target date, an unmapped status, or "Tidak ada kejelasan".',
+  'Requires attention': 'Open follow-up without a clear plan: no decision, no target date, or an unmapped status.',
   Overdue: 'The target date has passed and the follow-up is not completed. Derived — never stored.',
 };
 
