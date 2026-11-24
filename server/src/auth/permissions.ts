@@ -39,7 +39,7 @@ const ALL = Object.values(PERMISSIONS);
 export const ROLE_DEFINITIONS: Record<RoleCode, { name: string; description: string; permissions: PermissionCode[] }> = {
   ADMIN: {
     name: 'Administrator',
-    description: 'Capacity Management administrator: full access including users and settings',
+    description: 'Full access including users and settings',
     permissions: ALL,
   },
   CAPACITY: {
