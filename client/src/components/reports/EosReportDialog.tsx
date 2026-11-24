@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
 import { CATEGORY_PAGE, formatDateTime, type Category } from '@/lib/format';
-import { cn } from '@/lib/utils';
 
 const REPORT_KEY: Record<Category, string> = { OS: 'os', DB: 'db', HW: 'hw' };
 
@@ -76,11 +75,11 @@ export function EosReportDialog({ category, params, activeFilters, open, onOpenC
             <div className="mb-2 text-xs font-medium text-muted-foreground">Download as</div>
             <div className="grid gap-2 sm:grid-cols-3">
               {FORMATS.map((f) => (
-                <Button key={f.key} variant={f.key === 'xlsx' ? 'default' : 'outline'} className="h-auto justify-start py-2.5" disabled={!!busy} onClick={() => generate(f.key)}>
+                <Button key={f.key} variant="outline" className="h-auto justify-start py-2.5" disabled={!!busy} onClick={() => generate(f.key)}>
                   {busy === f.key ? <Loader2 className="animate-spin" /> : <f.icon />}
                   <span className="text-left">
                     <span className="block">{f.label}</span>
-                    <span className={cn('block text-[11px] font-normal', f.key === 'xlsx' ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{f.hint}</span>
+                    <span className="block text-[11px] font-normal text-muted-foreground">{f.hint}</span>
                   </span>
                 </Button>
               ))}
