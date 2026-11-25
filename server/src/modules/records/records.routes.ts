@@ -18,7 +18,7 @@ import { normalizeIpv4 } from '../../lib/ip';
 import { prisma } from '../../lib/prisma';
 import { clean, cleanMultiline } from '../../lib/text';
 import { resolveLayout } from '../../domain/sheet-layout';
-import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, snapshotHeaders } from './query';
+import { attachSnapshots, buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, snapshotHeaders } from './query';
 
 export const recordsRouter = Router();
 
@@ -40,6 +40,15 @@ recordsRouter.get('/', view, async (req, res) => {
   const items = rows.map(mapListRow);
   await attachSnapshots(items);
   res.json({ items, total: Number(countRows[0]?.n ?? 0), page, pageSize, sort, dir: dir ?? null });
+});
+
+/** Counts for the tabs of the EOS monitoring pages, with every filter except the tab itself. */
+recordsRouter.get('/summary', view, async (req, res) => {
+  const filters = { ...parse(filterSchema, req.query), tab: undefined };
+  const today = todayUtc();
+  const parts = RECORD_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`SUM(${tabConditionSql(t, today)}) AS ${Prisma.raw(t)}`);
+  const rows = await prisma.$queryRaw<Record<string, bigint | null>[]>`SELECT COUNT(*) AS total, ${Prisma.join(parts)} ${FROM_SQL} ${buildWhere(filters, today)}`;
+  res.json(Object.fromEntries(Object.entries(rows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])));
 });
 
 // ---------------------------------------------------------------------------

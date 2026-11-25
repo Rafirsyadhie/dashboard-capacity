@@ -192,7 +192,7 @@ export function PatchingDetailPage() {
         <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCisa ? ` · ${d.priorityCisa}` : ''}`}>
           <PriorityBadge priority={d.priority} />
         </Tile>
-        <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'}`}>
+        <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'} · Progress ${d.progressPercent}%`}>
           <StatusBadge status={d.actionStatus} />
         </Tile>
       </div>

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PatchingItem, Prisma } from '@prisma/client';
 import { parseNumberCell } from '../../domain/inventory';
-import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_STORED_COLUMNS, patchingKey, RAW_OF, type PatchingColumn } from '../../domain/patching';
+import { isDoneStatus, mapPatchingHeaders, PATCHING_COLUMN, PATCHING_PROGRESS, PATCHING_STORED_COLUMNS, patchingKey, RAW_OF, type PatchingColumn } from '../../domain/patching';
 import { stringifyValue, type FieldChange } from '../../lib/audit';
 import { isExcelError, parseDateCell } from '../../lib/dates';
 import { normalizeIpv4 } from '../../lib/ip';
@@ -69,6 +69,8 @@ export function withDerived(values: PatchingValues, base?: Partial<PatchingItem>
   const out = { ...values };
   if ('ipAddress' in values) out.ipAddressNormalized = normalizeIpv4((values.ipAddress as string | null) ?? null).normalized;
   const merged = { ...base, ...out } as Record<string, unknown>;
+  // Status becoming Done sets Progress to 100% (unless a progress is given), like the EOS follow-up.
+  if ('status' in values && isDoneStatus(values.status) && !isDoneStatus(base?.status) && !(PATCHING_PROGRESS.key in values)) out[PATCHING_PROGRESS.key] = 100;
   out.identityKey =
     patchingKey({
       ipAddress: merged.ipAddress as string | null,
@@ -80,7 +82,7 @@ export function withDerived(values: PatchingValues, base?: Partial<PatchingItem>
 
 export const FIELD_KEYS = PATCHING_STORED_COLUMNS.map((c) => c.key);
 const RAW_KEYS = Object.values(RAW_OF);
-const COMPARE_KEYS = [...FIELD_KEYS, ...RAW_KEYS];
+const COMPARE_KEYS = [...FIELD_KEYS, ...RAW_KEYS, PATCHING_PROGRESS.key];
 
 /** Field-by-field changes (only keys present in `next`). */
 export function diffPatching(before: Partial<PatchingItem> | Record<string, unknown>, next: PatchingValues): FieldChange[] {
@@ -103,7 +105,7 @@ export function labelOf(v: { pluginName?: unknown; ipAddress?: unknown }): strin
 /** Prisma data for create/update from parsed values (unknown keys dropped). */
 export function toData(values: PatchingValues): Prisma.PatchingItemUncheckedUpdateInput {
   const data: Record<string, unknown> = {};
-  for (const key of [...FIELD_KEYS, ...RAW_KEYS, 'ipAddressNormalized', 'identityKey']) if (key in values) data[key] = values[key];
+  for (const key of [...FIELD_KEYS, ...RAW_KEYS, PATCHING_PROGRESS.key, 'ipAddressNormalized', 'identityKey']) if (key in values) data[key] = values[key];
   return data as Prisma.PatchingItemUncheckedUpdateInput;
 }
 

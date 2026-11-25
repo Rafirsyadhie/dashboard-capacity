@@ -1,13 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileBarChart, FileUp, History, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ClipboardCheck, FileBarChart, FileUp, History, Plus } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CategoryTag, PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
-import { NoDataYet, PageHeader } from '@/components/common/states';
+import { EmptyState, NoDataYet, PageHeader } from '@/components/common/states';
+import { TableLayoutToggle, useTableLayout } from '@/components/common/TableLayoutToggle';
+import { useUrlTab, ViewTabs } from '@/components/common/ViewTabs';
 import { EosImportDialog } from '@/components/import/EosImportDialog';
+import { compactRecordColumns } from '@/components/records/compactColumns';
+import { RecordFollowUpDialog } from '@/components/records/RecordFollowUpDialog';
 import { RecordFormDialog } from '@/components/records/RecordFormDialog';
 import { EosReportDialog } from '@/components/reports/EosReportDialog';
 import { Button } from '@/components/ui/button';
@@ -28,6 +32,23 @@ const SEARCH_PLACEHOLDER: Record<Category, string> = {
   OS: 'Search fullname, hostname or IP address',
   DB: 'Search database name or IP address',
   HW: 'Search name, IP or serial number',
+};
+
+/** Tabs as in Follow-up Management (without Escalated), on each record's follow-up. */
+const TAB_KEYS = ['all', 'overdue', 'attention', 'dueSoon', 'completed'] as const;
+const TABS = [
+  { key: 'all', label: 'All records' },
+  { key: 'overdue', label: 'Overdue', alert: true },
+  { key: 'attention', label: 'Requires attention' },
+  { key: 'dueSoon', label: 'Due in 30 days' },
+  { key: 'completed', label: 'Completed' },
+];
+const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
+  all: 'Every record of this sheet.',
+  overdue: 'Target date passed and the follow-up is not completed. Overdue is derived from the date — statuses are never changed automatically.',
+  attention: 'Open follow-ups without a clear action plan: no decision, no target date, or an unmapped status.',
+  dueSoon: 'Open follow-ups whose target date falls in the next 30 days.',
+  completed: 'Follow-ups recorded as completed.',
 };
 
 const MONO_FIELDS = new Set(['ipAddress', 'ipAddressNormalized', 'ipDisplay', 'serialNumber']);
@@ -147,9 +168,14 @@ export function MonitoringPage({ category }: { category: Category }) {
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [updating, setUpdating] = useState<number | null>(null);
+  const closeUpdate = useCallback(() => setUpdating(null), []);
+  const [tableLayout, setTableLayout] = useTableLayout();
+  const [tab, setTab] = useUrlTab(TAB_KEYS, 'tab');
   const from = `${location.pathname}${location.search}`;
+  const tabParam: Record<string, string> = tab === 'all' ? {} : { tab };
 
-  const params = { ...filters.apiParams, category, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
+  const params = { ...filters.apiParams, ...tabParam, category, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
   const list = useQuery({
     queryKey: ['records', params],
     queryFn: () => api.get<Paged<RecordRow>>(`/records${toQuery(params)}`),
@@ -165,7 +191,18 @@ export function MonitoringPage({ category }: { category: Category }) {
     queryFn: () => api.get<FilterOptions>(`/records/filter-options${toQuery({ category })}`),
     staleTime: 60_000,
   });
-  const columns = useMemo(() => (layout.data ? [...sheetColumns(layout.data.columns, from), ...APP_COLUMNS] : PLACEHOLDER_COLUMNS), [layout.data, from]);
+  const summary = useQuery({
+    queryKey: ['records-summary', category, filters.apiParams],
+    queryFn: () => api.get<Record<string, number>>(`/records/summary${toQuery({ ...filters.apiParams, category })}`),
+    placeholderData: keepPreviousData,
+  });
+  const tabCounts = summary.data ? { ...summary.data, all: summary.data.total } : undefined;
+  const canUpdate = can('actions.edit');
+  const columns = useMemo(() => {
+    if (tableLayout === 'compact') return compactRecordColumns(category, { from, canUpdate, onUpdate: (r) => setUpdating(r.id) });
+    return layout.data ? [...sheetColumns(layout.data.columns, from), ...APP_COLUMNS] : PLACEHOLDER_COLUMNS;
+  }, [tableLayout, category, layout.data, from, canUpdate]);
+  const sheetLoading = tableLayout === 'sheet' && layout.isLoading;
 
   return (
     <>
@@ -198,6 +235,8 @@ export function MonitoringPage({ category }: { category: Category }) {
           </>
         }
       />
+      <ViewTabs tabs={TABS} active={tab} counts={tabCounts} onChange={setTab} label={`${CATEGORY_PAGE[category]} views`} />
+      <p className="mb-4 text-sm text-muted-foreground">{TAB_HELP[tab]}</p>
       <div className="rounded-lg border bg-card">
         <div className="border-b p-3">
           <FilterBar
@@ -208,15 +247,18 @@ export function MonitoringPage({ category }: { category: Category }) {
             searchPlaceholder={SEARCH_PLACEHOLDER[category]}
             total={list.data?.total}
             actions={
-              can('reports.export') && (
-                <>
-                  <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
-                    <FileBarChart />
-                    Report
-                  </Button>
-                  <ExportButton path="/exports/records" params={{ ...filters.apiParams, category }} label={CATEGORY_PAGE[category]} />
-                </>
-              )
+              <>
+                <TableLayoutToggle value={tableLayout} onChange={setTableLayout} />
+                {can('reports.export') && (
+                  <>
+                    <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
+                      <FileBarChart />
+                      Report
+                    </Button>
+                    <ExportButton path="/exports/records" params={{ ...filters.apiParams, ...tabParam, category }} label={CATEGORY_PAGE[category]} />
+                  </>
+                )}
+              </>
             }
           />
         </div>
@@ -224,9 +266,9 @@ export function MonitoringPage({ category }: { category: Category }) {
           columns={columns}
           rows={list.data?.items}
           rowKey={(r) => r.id}
-          loading={list.isLoading || layout.isLoading}
+          loading={list.isLoading || sheetLoading}
           fetching={list.isFetching}
-          error={list.error ?? layout.error}
+          error={list.error ?? (tableLayout === 'sheet' ? layout.error : null)}
           onRetry={() => {
             void list.refetch();
             void layout.refetch();
@@ -236,14 +278,21 @@ export function MonitoringPage({ category }: { category: Category }) {
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/records/${r.id}`, { state: { from } })}
           mobileCard={(r) => <MobileCard row={r} />}
-          empty={filters.activeCount === 0 ? <NoDataYet what={`${CATEGORY_PAGE[category]} records`} onImport={() => setImporting(true)} /> : undefined}
-          minWidth={Math.max(1040, columns.length * 115)}
+          empty={
+            summary.data?.total === 0 && filters.activeCount === 0 ? (
+              <NoDataYet what={`${CATEGORY_PAGE[category]} records`} onImport={() => setImporting(true)} />
+            ) : tab !== 'all' ? (
+              <EmptyState icon={ClipboardCheck} title="No records in this view" description="Nothing matches this view and the current filters." />
+            ) : undefined
+          }
+          minWidth={tableLayout === 'compact' ? 1100 : Math.max(1040, columns.length * 115)}
         />
         {list.data && list.data.total > 0 && (
           <Pagination page={filters.page} pageSize={filters.pageSize} total={list.data.total} onPage={filters.setPage} onPageSize={filters.setPageSize} />
         )}
       </div>
-      {reporting && <EosReportDialog category={category} params={filters.apiParams} activeFilters={filters.activeCount} open onOpenChange={setReporting} />}
+      {updating !== null && <RecordFollowUpDialog recordId={updating} onClose={closeUpdate} />}
+      {reporting && <EosReportDialog category={category} params={{ ...filters.apiParams, ...tabParam }} activeFilters={filters.activeCount} open onOpenChange={setReporting} />}
       {importing && <EosImportDialog category={category} open onOpenChange={setImporting} />}
       {creating && <RecordFormDialog category={category} open onOpenChange={setCreating} onSaved={(id) => navigate(`/records/${id}`, { state: { from } })} />}
     </>

@@ -31,6 +31,8 @@ export interface PatchingRow {
   dac: string | null;
   remark: string | null;
   note: string | null;
+  /** Progress (%) of the follow-up; not a sheet column. Status Done sets it to 100. */
+  progressPercent: number;
   origin: 'IMPORT' | 'MANUAL' | 'SEED';
   updatedAt: string | null;
   /** First Seen + sla_cisa days, computed by the server. */
@@ -48,6 +50,8 @@ export interface PatchingSummary {
   agingStatus: { value: string; count: number }[];
   vulnStatus: { value: string; count: number }[];
   slaStatus: Record<SlaStatus, number>;
+  /** Counts of the page tabs (every filter except the tab). */
+  tabs: Record<string, number>;
 }
 
 export interface PatchingList {
@@ -61,7 +65,7 @@ export interface PatchingList {
 export interface PatchingColumnDef {
   id: string;
   header: string;
-  type: FieldType | 'sla' | 'priority' | 'actionStatus';
+  type: FieldType | 'sla' | 'priority' | 'actionStatus' | 'progress';
   sortKey: string;
   app?: boolean;
 }
@@ -99,9 +103,9 @@ export const PATCHING_FIELDS: PatchingField[] = [
 ];
 
 /** Columns the "Update follow-up" dialog changes; same list as the server's PATCHING_FOLLOW_UP_KEYS. */
-export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note'] as const satisfies readonly (keyof PatchingRow)[];
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const satisfies readonly (keyof PatchingRow)[];
 
-export const PATCHING_HEADER =Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])) as Record<string, string>;
+export const PATCHING_HEADER = { ...Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])), progressPercent: 'Progress' } as Record<string, string>;
 
 export const SLA_STATUS_LABEL: Record<SlaStatus, string> = {
   PASSED: 'SLA passed',
@@ -129,6 +133,7 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 export const APP_COLUMN_HINT: Record<string, string> = {
   slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column',
   priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; Completed or vuln_status CLOSED is always Low',
+  progressPercent: 'Progress (%) of the follow-up, filled in Update follow-up; Status Done sets it to 100%',
   actionStatus: 'Computed by the app from Status: Done = Completed, Not Done = In progress, blank = Not started; a passed Timeline shows Overdue',
 };
 
@@ -142,7 +147,7 @@ export const PATCHING_FILTERS: FilterDef[] = [
   { key: 'vulnStatus', label: 'vuln_status', group: 'Finding', allowEmpty: true },
   { key: 'priorityCisa', label: 'priority_cisa', group: 'Finding', allowEmpty: true },
   { key: 'ip', label: 'ip', group: 'Finding' },
-  { key: 'priority', label: 'Priority (app)', group: 'Follow-up', staticOptions: opts(PRIORITY_LABEL) },
+  { key: 'priority', label: 'Priority', group: 'Follow-up', staticOptions: opts(PRIORITY_LABEL) },
   { key: 'actionStatus', label: 'Action status (app)', group: 'Follow-up', staticOptions: opts(PATCHING_ACTION_STATUS_LABEL) },
   { key: 'tindakLanjut', label: 'Tindak Lanjut', group: 'Follow-up', allowEmpty: true },
   { key: 'status', label: 'Status', group: 'Follow-up', allowEmpty: true },
@@ -152,8 +157,9 @@ export const PATCHING_FILTERS: FilterDef[] = [
   { key: 'department', label: 'Department', group: 'Ownership', allowEmpty: true },
 ];
 export const PATCHING_FILTER_KEYS = PATCHING_FILTERS.map((f) => f.key);
-export const PATCHING_PRIMARY = ['agingStatus', 'vulnStatus', 'priorityCisa', 'tindakLanjut', 'appName'];
-export const DEFAULT_SORT = 'slaDue';
+/** Filters shown next to the search box, like the EOS pages: four, in the order of the Compact table. */
+export const PATCHING_PRIMARY = ['priority', 'appName', 'tindakLanjut', 'department'];
+export const DEFAULT_SORT = 'priority';
 /** Sorts that start descending, as on the server. */
 export const defaultDir = (sort: string | null) => (sort === 'updatedAt' || sort === 'priority' ? 'desc' : 'asc');
 

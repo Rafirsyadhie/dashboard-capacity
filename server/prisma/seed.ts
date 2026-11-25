@@ -703,6 +703,8 @@ async function seedPatching() {
                 ? pk(PATCH_REMARKS)
                 : null,
         note: planned && r() < 0.25 ? 'Jadwal patch diubah setelah approval kepala divisi' : null,
+        // Done = 100% (like the EOS follow-up); a planned patch shows some progress.
+        progressPercent: done ? 100 : planned ? Math.round((20 + r() * 60) / 5) * 5 : 0,
         identityKey: patchingKey({ ipAddressNormalized: h.ipAddressNormalized, pluginName }) ?? '',
         origin: 'SEED',
       });

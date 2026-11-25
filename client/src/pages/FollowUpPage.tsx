@@ -8,6 +8,7 @@ import { FilterBar } from '@/components/common/FilterBar';
 import { EMPTY_TOKEN } from '@/components/common/MultiSelect';
 import { EmptyState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Term } from '@/components/common/Term';
+import { ViewTabs } from '@/components/common/ViewTabs';
 import { ActionDialog } from '@/components/records/ActionDialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -48,6 +49,8 @@ const VIEWS = [
   { key: 'dueSoon', label: 'Due in 30 days', count: 'dueSoon' },
   { key: 'completed', label: 'Completed', count: 'completed' },
 ] as const;
+
+const VIEW_TABS = VIEWS.map((v) => ({ key: v.key, label: v.label, alert: v.key === 'overdue' }));
 
 const VIEW_HELP: Record<string, string> = {
   all: 'Every follow-up action: the workbook follow-up of each record plus additional actions added by the team.',
@@ -118,6 +121,7 @@ export function FollowUpPage() {
   const contextParams = { ...filters.apiParams, view };
   const contextOptions = useQuery({ queryKey: ['follow-up-filter-options', contextParams], queryFn: () => api.get<FilterOptions>(`/actions/filter-options${toQuery(contextParams)}`), placeholderData: keepPreviousData });
   const filterOptions = withContextCounts(options.data, contextOptions.data);
+  const tabCounts = summary.data ? Object.fromEntries(VIEWS.map((v) => [v.key, summary.data[v.count] ?? 0])) : undefined;
 
   const setView = (v: string) =>
     setSp(
@@ -256,32 +260,7 @@ export function FollowUpPage() {
     <>
       <PageHeader title="Follow-up Management" description="Track every EOS mitigation action: who owns it, when it is due, how far it has progressed, and what is blocking it." />
 
-      <div className="mb-3 flex gap-1 overflow-x-auto border-b scrollbar-thin" role="tablist" aria-label="Follow-up views">
-        {VIEWS.map((v) => {
-          const n = summary.data?.[v.count];
-          const active = view === v.key;
-          return (
-            <button
-              key={v.key}
-              role="tab"
-              aria-selected={active}
-              type="button"
-              onClick={() => setView(v.key)}
-              className={cn(
-                '-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                active ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {v.label}
-              {n !== undefined && (
-                <span className={cn('num rounded-sm px-1 text-xs', active ? 'bg-primary text-primary-foreground' : 'bg-muted', v.key === 'overdue' && n > 0 && !active && 'bg-st-overdue-soft text-st-overdue')}>
-                  {n.toLocaleString('en-US')}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <ViewTabs tabs={VIEW_TABS} active={view} counts={tabCounts} onChange={setView} label="Follow-up views" />
       <p className="mb-4 text-sm text-muted-foreground">{VIEW_HELP[view]}</p>
 
       <div className="rounded-lg border bg-card">

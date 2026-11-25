@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileUp, Plus, ShieldCheck } from 'lucide-react';
+import { ClipboardCheck, FileUp, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
@@ -7,17 +7,21 @@ import { ExportButton } from '@/components/common/ExportButton';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, PageHeader } from '@/components/common/states';
+import { TableLayoutToggle, useTableLayout } from '@/components/common/TableLayoutToggle';
+import { useUrlTab, ViewTabs } from '@/components/common/ViewTabs';
+import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
 import { PatchingImportDialog } from '@/components/patching/PatchingImportDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useUrlFilters } from '@/lib/filters';
-import { formatDateShort, formatNumber } from '@/lib/format';
+import { formatDateShort, formatNumber, formatRelativeDays } from '@/lib/format';
+import { daysUntil } from '@/lib/inventory';
 import {
   APP_COLUMN_HINT,
-  countOf,
   DEFAULT_SORT,
   defaultDir,
   findingLabel,
@@ -25,11 +29,9 @@ import {
   PATCHING_FILTER_KEYS,
   PATCHING_FILTERS,
   PATCHING_PRIMARY,
-  SLA_STATUS_DOT,
   type PatchingColumnDef,
   type PatchingList,
   type PatchingRow,
-  type PatchingSummary,
 } from '@/lib/patching';
 import type { FilterOptions } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -52,10 +54,21 @@ function Truncated({ value, width = 'max-w-[240px]', mono }: { value: string; wi
   );
 }
 
+/** The progress bar of Follow-up Management. */
+function ProgressBar({ value }: { value: number }) {
+  return (
+    <div className="flex w-[72px] items-center gap-1.5">
+      <Progress value={value} className="h-1.5" aria-label="Progress" />
+      <span className="num w-8 text-right text-xs text-muted-foreground">{value}%</span>
+    </div>
+  );
+}
+
 function cellFor(c: PatchingColumnDef, r: PatchingRow) {
   if (c.type === 'sla') return <SlaDate date={r.slaDue} status={r.slaStatus} />;
   if (c.type === 'priority') return <span title={`Score ${r.priorityScore}`}><PriorityBadge priority={r.priority} /></span>;
   if (c.type === 'actionStatus') return <StatusBadge status={r.actionStatus} />;
+  if (c.type === 'progress') return <ProgressBar value={r.progressPercent} />;
   if (c.id === 'firstSeen') {
     if (r.firstSeen) return <span className="num whitespace-nowrap">{formatFirstSeen(r.firstSeen)}</span>;
     return r.firstSeenRaw ? <span className="italic text-muted-foreground" title="Not a valid date">{r.firstSeenRaw}</span> : null;
@@ -107,59 +120,171 @@ function tableColumns(layout: PatchingColumnDef[], from: string): Column<Patchin
 
 const PLACEHOLDER: Column<PatchingRow>[] = Array.from({ length: 8 }, (_, i) => ({ key: `ph${i}`, header: '', cell: () => null, skeleton: 'w-24' }));
 
-interface Tile {
-  key: string;
-  label: string;
-  count: number | undefined;
-  dot?: string;
-  /** Filter the tile toggles; omitted for plain counts. */
-  filter?: { key: string; value: string };
-}
+/** Tabs of the Patching page (they replace the summary tiles). */
+const TAB_KEYS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed'] as const;
+const TABS = [
+  { key: 'all', label: 'All findings' },
+  { key: 'overdue', label: 'Overdue', alert: true },
+  { key: 'slaPassed', label: 'SLA passed', alert: true },
+  { key: 'dueSoon', label: 'Due in 30 days' },
+  { key: 'notStarted', label: 'Not started' },
+  { key: 'completed', label: 'Completed' },
+];
+const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
+  all: 'Every finding of the patching sheet.',
+  overdue: 'Timeline passed and Status is not Done. Overdue is derived from the date — Status is never changed automatically.',
+  slaPassed: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not completed.',
+  dueSoon: 'SLA due falls in the next 30 days and the finding is not completed.',
+  notStarted: 'Status is blank and the Timeline has not passed.',
+  completed: 'Status is Done.',
+};
 
-/** Counts of the filtered findings; a tile with a filter narrows the table to it. */
-function Summary({ summary, multi, onToggle }: { summary: PatchingSummary | undefined; multi: Record<string, string[]>; onToggle: (key: string, value: string) => void }) {
-  const open = countOf(summary?.vulnStatus, 'OPEN');
-  const overdue = countOf(summary?.agingStatus, 'Overdue');
-  const onTrack = countOf(summary?.agingStatus, 'On Track');
-  const tiles: Tile[] = [
-    { key: 'total', label: 'Findings', count: summary?.total },
-    { key: 'hosts', label: 'Hosts (ip)', count: summary?.hosts },
-    { key: 'open', label: 'vuln_status OPEN', count: summary && open.count, filter: { key: 'vulnStatus', value: open.value } },
-    { key: 'overdue', label: 'Overdue', count: summary && overdue.count, dot: 'bg-sev-critical', filter: { key: 'agingStatus', value: overdue.value } },
-    { key: 'ontrack', label: 'On Track', count: summary && onTrack.count, dot: 'bg-sev-low', filter: { key: 'agingStatus', value: onTrack.value } },
-    { key: 'sla', label: 'SLA passed · app', count: summary?.slaStatus.PASSED, dot: SLA_STATUS_DOT.PASSED, filter: { key: 'slaStatus', value: 'PASSED' } },
-  ];
-  return (
-    <section aria-label="Summary" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-      {tiles.map((t) => {
-        const active = !!t.filter && (multi[t.filter.key] ?? []).some((v) => v.toLowerCase() === t.filter!.value.toLowerCase());
-        const body = (
-          <>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {t.dot && <span aria-hidden className={cn('size-2 rounded-full', t.dot)} />}
-              {t.label}
-            </div>
-            <div className="num mt-1 text-xl font-semibold leading-none text-foreground">{t.count === undefined ? '–' : t.count.toLocaleString('en-US')}</div>
-          </>
-        );
-        if (!t.filter) return <div key={t.key} className="rounded-lg border bg-card px-3 py-2.5">{body}</div>;
+const dash = <span className="text-muted-foreground">—</span>;
+
+/** The Compact table: the Follow-up Management look, Priority first, no Escalation column. */
+function compactColumns(from: string, canUpdate: boolean, onUpdate: (r: PatchingRow) => void): Column<PatchingRow>[] {
+  const head = 'align-bottom pb-2';
+  return [
+    {
+      key: 'priority',
+      header: 'Priority',
+      sortKey: 'priority',
+      headClassName: head,
+      skeleton: 'w-16',
+      cell: (r) => (
+        <span title={`Score ${r.priorityScore}`}>
+          <PriorityBadge priority={r.priority} />
+        </span>
+      ),
+    },
+    {
+      key: 'finding',
+      header: 'Finding',
+      sortKey: 'pluginName',
+      headClassName: head,
+      skeleton: 'w-48',
+      cell: (r) => {
+        const text = findingLabel(r);
         return (
-          <button
-            key={t.key}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onToggle(t.filter!.key, t.filter!.value)}
-            className={cn(
-              'rounded-lg border bg-card px-3 py-2.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50',
-              active && 'border-primary ring-1 ring-primary',
+          <div className="min-w-0 max-w-[195px]">
+            <Link
+              to={`/monitoring/patching/${r.id}`}
+              state={{ from }}
+              onClick={(e) => e.stopPropagation()}
+              title={text}
+              className="block truncate rounded-sm font-medium text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {text}
+            </Link>
+            {r.appName && (
+              <div className="truncate text-xs text-muted-foreground" title={r.appName}>
+                {r.appName}
+              </div>
             )}
-          >
-            {body}
-          </button>
+          </div>
         );
-      })}
-    </section>
-  );
+      },
+    },
+    {
+      key: 'ip',
+      header: 'IP address',
+      sortKey: 'ipAddress',
+      headClassName: head,
+      skeleton: 'w-24',
+      cell: (r) => (r.ipAddress ? <span className="whitespace-nowrap font-mono text-[13px] leading-5">{r.ipAddress}</span> : dash),
+    },
+    {
+      key: 'sla',
+      header: <AppHeader label="SLA due" hint={APP_COLUMN_HINT.slaDue} />,
+      sortKey: 'slaDue',
+      headClassName: head,
+      skeleton: 'w-20',
+      cell: (r) =>
+        r.slaDue ? (
+          <div className="whitespace-nowrap">
+            <SlaDate date={r.slaDue} status={r.slaStatus} />
+            <div className={cn('num text-xs', r.slaStatus === 'PASSED' ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(daysUntil(r.slaDue))}</div>
+          </div>
+        ) : (
+          dash
+        ),
+    },
+    {
+      key: 'tindakLanjut',
+      header: 'Tindak Lanjut',
+      sortKey: 'tindakLanjut',
+      headClassName: head,
+      skeleton: 'w-24',
+      cell: (r) => (
+        <div className="max-w-[130px]">
+          <div className="truncate">{r.tindakLanjut ?? <span className="text-muted-foreground">Not decided</span>}</div>
+          <div className={cn('num whitespace-nowrap text-xs', r.actionStatus === 'OVERDUE' ? 'text-st-overdue' : 'text-muted-foreground')}>
+            {r.timeline ? `Timeline ${formatDateShort(r.timeline)}` : r.timelineRaw ? `Timeline ${r.timelineRaw}` : 'No Timeline'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'actionStatus',
+      header: <AppHeader label="Action status" hint={APP_COLUMN_HINT.actionStatus} />,
+      sortKey: 'actionStatus',
+      headClassName: head,
+      skeleton: 'w-20',
+      cell: (r) => (
+        <div>
+          <StatusBadge status={r.actionStatus} />
+          <div className="mt-0.5 max-w-[130px] truncate text-[11px] text-muted-foreground">
+            Status {r.status || '—'} · DAC {r.dac || '—'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'progress',
+      header: 'Progress',
+      sortKey: 'progressPercent',
+      headClassName: head,
+      skeleton: 'w-20',
+      cell: (r) => <ProgressBar value={r.progressPercent} />,
+    },
+    {
+      key: 'pic',
+      header: 'PIC',
+      sortKey: 'pic',
+      headClassName: head,
+      skeleton: 'w-24',
+      cell: (r) =>
+        r.pic || r.department ? (
+          <div className="min-w-0 max-w-[130px]">
+            <div className="truncate" title={r.pic ?? undefined}>
+              {r.pic ?? '—'}
+            </div>
+            {r.department && <div className="truncate text-xs text-muted-foreground">{r.department}</div>}
+          </div>
+        ) : (
+          dash
+        ),
+    },
+    {
+      key: 'update',
+      header: <span className="sr-only">Update</span>,
+      headClassName: head,
+      cell: (r) =>
+        canUpdate ? (
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              onUpdate(r);
+            }}
+          >
+            <Pencil />
+            Update
+          </Button>
+        ) : null,
+    },
+  ];
 }
 
 function MobileCard({ row }: { row: PatchingRow }) {
@@ -187,21 +312,24 @@ export function PatchingPage() {
   const filters = useUrlFilters('patching', { sort: DEFAULT_SORT }, PATCHING_FILTER_KEYS);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [updating, setUpdating] = useState<PatchingRow | null>(null);
+  const [tableLayout, setTableLayout] = useTableLayout();
+  const [tab, setTab] = useUrlTab(TAB_KEYS, 'tab');
+  const tabParam: Record<string, string> = tab === 'all' ? {} : { tab };
+  const canUpdate = can('actions.edit');
 
-  const params = { ...filters.apiParams, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
+  const params = { ...filters.apiParams, ...tabParam, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
   const list = useQuery({ queryKey: ['patching', params], queryFn: () => api.get<PatchingList>(`/patching${toQuery(params)}`), placeholderData: keepPreviousData });
   const layout = useQuery({ queryKey: ['patching-layout'], queryFn: () => api.get<{ columns: PatchingColumnDef[] }>('/patching/layout'), staleTime: 5 * 60_000 });
   const options = useQuery({ queryKey: ['patching-filter-options'], queryFn: () => api.get<FilterOptions>('/patching/filter-options'), staleTime: 60_000 });
-  const columns = useMemo(() => (layout.data ? tableColumns(layout.data.columns, from) : PLACEHOLDER), [layout.data, from]);
-
-  const toggle = (key: string, value: string) => {
-    const current = filters.multi[key] ?? [];
-    const has = current.some((v) => v.toLowerCase() === value.toLowerCase());
-    filters.setMulti(key, has ? current.filter((v) => v.toLowerCase() !== value.toLowerCase()) : [...current, value]);
-  };
+  const columns = useMemo(() => {
+    if (tableLayout === 'compact') return compactColumns(from, canUpdate, setUpdating);
+    return layout.data ? tableColumns(layout.data.columns, from) : PLACEHOLDER;
+  }, [tableLayout, layout.data, from, canUpdate]);
+  const tabCounts = list.data?.summary.tabs;
 
   const empty =
-    filters.activeCount === 0 ? (
+    filters.activeCount === 0 && (tabCounts?.all ?? 0) === 0 ? (
       <EmptyState
         icon={ShieldCheck}
         title="No patching findings yet"
@@ -215,6 +343,8 @@ export function PatchingPage() {
           ) : undefined
         }
       />
+    ) : tab !== 'all' ? (
+      <EmptyState icon={ClipboardCheck} title="No findings in this view" description="Nothing matches this view and the current filters." />
     ) : undefined;
 
   return (
@@ -240,7 +370,8 @@ export function PatchingPage() {
           </>
         }
       />
-      <Summary summary={list.data?.summary} multi={filters.multi} onToggle={toggle} />
+      <ViewTabs tabs={TABS} active={tab} counts={tabCounts} onChange={setTab} label="Patching views" />
+      <p className="mb-4 text-sm text-muted-foreground">{TAB_HELP[tab]}</p>
       <div className="rounded-lg border bg-card">
         <div className="border-b p-3">
           <FilterBar
@@ -254,27 +385,32 @@ export function PatchingPage() {
             optionsLoading={options.isLoading}
             searchPlaceholder="Search ip, appname, pluginName, pic, remark…"
             total={list.data?.total}
-            actions={can('reports.export') && <ExportButton path="/patching/export" params={{ ...filters.apiParams, ...(filters.sort ? { sort: filters.sort } : {}), ...(filters.dir ? { dir: filters.dir } : {}) }} label="Patching" />}
+            actions={
+              <>
+                <TableLayoutToggle value={tableLayout} onChange={setTableLayout} />
+                {can('reports.export') && <ExportButton path="/patching/export" params={{ ...filters.apiParams, ...tabParam, ...(filters.sort ? { sort: filters.sort } : {}), ...(filters.dir ? { dir: filters.dir } : {}) }} label="Patching" />}
+              </>
+            }
           />
         </div>
         <DataTable
           columns={columns}
           rows={list.data?.items}
           rowKey={(r) => r.id}
-          loading={list.isLoading || layout.isLoading}
+          loading={list.isLoading || (tableLayout === 'sheet' && layout.isLoading)}
           fetching={list.isFetching}
-          error={list.error ?? layout.error}
+          error={list.error ?? (tableLayout === 'sheet' ? layout.error : null)}
           onRetry={() => {
             void list.refetch();
             void layout.refetch();
           }}
           sort={filters.sort ?? DEFAULT_SORT}
-          dir={filters.dir ?? defaultDir(filters.sort)}
+          dir={filters.dir ?? defaultDir(filters.sort ?? DEFAULT_SORT)}
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/monitoring/patching/${r.id}`, { state: { from } })}
           mobileCard={(r) => <MobileCard row={r} />}
           empty={empty}
-          minWidth={Math.max(1040, columns.length * 130)}
+          minWidth={tableLayout === 'compact' ? 1100 : Math.max(1040, columns.length * 130)}
         />
         {list.data && list.data.total > 0 && (
           <Pagination page={filters.page} pageSize={filters.pageSize} total={list.data.total} onPage={filters.setPage} onPageSize={filters.setPageSize} noun="findings" />
@@ -282,6 +418,7 @@ export function PatchingPage() {
       </div>
       {creating && <PatchingFormDialog open onOpenChange={setCreating} onSaved={(id) => navigate(`/monitoring/patching/${id}`, { state: { from } })} />}
       {importing && <PatchingImportDialog open onOpenChange={setImporting} />}
+      {updating && <PatchingFollowUpDialog row={updating} open onOpenChange={(o) => !o && setUpdating(null)} />}
     </>
   );
 }

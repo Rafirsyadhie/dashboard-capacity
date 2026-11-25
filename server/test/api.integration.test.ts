@@ -481,7 +481,7 @@ describe('patching', () => {
       else expect(r.slaDue).toBe(new Date(Date.parse(`${r.firstSeen.slice(0, 10)}T00:00:00Z`) + r.slaCisa * 86_400_000).toISOString().slice(0, 10));
     }
     const layout = await call('GET', '/patching/layout', { as: 'viewer.ops' });
-    expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due', 'Priority', 'Action status']);
+    expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due', 'Priority', 'Action status', 'Progress']);
   });
 
   it('filters by agingStatus and SLA status', async () => {
@@ -536,15 +536,22 @@ describe('patching', () => {
       const outside = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { ...followUp, department: 'IT', countDays: '3' } } });
       expect(outside.status).toBe(400);
       expect((outside.json.details as { path: string }[]).map((e) => e.path).sort()).toEqual(['countDays', 'department']);
+      // Progress is typed in Update follow-up (0–100) …
+      const bad = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { progressPercent: '150' } } });
+      expect(bad.status).toBe(400);
+      expect((bad.json.details as { path: string }[]).map((e) => e.path)).toEqual(['progressPercent']);
+      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { progressPercent: '40' } } })).status).toBe(200);
+      expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json.progressPercent).toBe(40);
+      // … and Status becoming Done sets it to 100%.
       const fu = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: followUp, changeNote: 'Patch dipasang saat maintenance window' } });
       expect(fu.status).toBe(200);
-      expect((fu.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['dac', 'note', 'pic', 'status']);
+      expect((fu.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['dac', 'note', 'pic', 'progressPercent', 'status']);
       // A change note alone is recorded too, as on the EOS follow-up.
       expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: {}, changeNote: 'Sudah dicek ulang' } })).status).toBe(200);
       const afterFu = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
-      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', priority: 'LOW', priorityScore: 0 });
+      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', priority: 'LOW', priorityScore: 0, progressPercent: 100 });
       const history = afterFu.json.history as { action: string; changes: { field: string; newValue: string | null }[] }[];
-      expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
+      expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
       expect(history[0].changes).toEqual([{ field: 'changeNote', oldValue: null, newValue: 'Sudah dicek ulang' }]);
       expect(history[1].changes.find((c) => c.field === 'changeNote')?.newValue).toBe('Patch dipasang saat maintenance window');
 
@@ -611,10 +618,46 @@ describe('patching', () => {
     expect(res.status).toBe(200);
     const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
     expect(header.startsWith('ip,appname,pluginName,solution,First Seen')).toBe(true);
-    expect(header.endsWith('SLA due (app),Priority (app),Action status (app)')).toBe(true);
+    expect(header.endsWith('SLA due (app),Priority (app),Action status (app),Progress % (app)')).toBe(true);
     const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies['viewer.ops'] } });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await tpl.arrayBuffer());
     expect((wb.getWorksheet('Patching')!.getRow(1).values as unknown[]).slice(1)).toEqual(PATCHING_COLUMNS.map((c) => c.header));
+  });
+});
+
+describe('tabs of the EOS and Patching pages', () => {
+  it('counts each EOS tab like the list filtered by that tab', async () => {
+    for (const category of ['OS', 'DB', 'HW']) {
+      const summary = await call('GET', `/records/summary?category=${category}`, { as: 'viewer.ops' });
+      expect(summary.status).toBe(200);
+      const all = await call('GET', `/records?category=${category}&pageSize=1`, { as: 'viewer.ops' });
+      expect(summary.json.total).toBe(all.json.total);
+      for (const tab of ['overdue', 'attention', 'dueSoon', 'completed']) {
+        const list = await call('GET', `/records?category=${category}&tab=${tab}&pageSize=200`, { as: 'viewer.ops' });
+        expect(list.json.total).toBe(summary.json[tab]);
+        const items = list.json.items as { displayStatus: string }[];
+        if (tab === 'overdue') for (const r of items) expect(r.displayStatus).toBe('OVERDUE');
+        if (tab === 'attention') for (const r of items) expect(r.displayStatus).toBe('REQUIRES_ATTENTION');
+        if (tab === 'completed') for (const r of items) expect(r.displayStatus).toBe('COMPLETED');
+      }
+    }
+    // An unknown tab is ignored rather than rejected.
+    expect((await call('GET', '/records?category=OS&tab=escalated&pageSize=1', { as: 'viewer.ops' })).status).toBe(200);
+  });
+
+  it('counts each Patching tab like the list filtered by that tab', async () => {
+    const base = await call('GET', '/patching?pageSize=1', { as: 'viewer.ops' });
+    const tabs = (base.json.summary as { tabs: Record<string, number> }).tabs;
+    expect(tabs.all).toBe(base.json.total);
+    for (const tab of ['overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed']) {
+      const list = await call('GET', `/patching?tab=${tab}&pageSize=200`, { as: 'viewer.ops' });
+      expect(list.json.total).toBe(tabs[tab]);
+      // The tab counts ignore the selected tab.
+      expect((list.json.summary as { tabs: Record<string, number> }).tabs.all).toBe(tabs.all);
+      const items = list.json.items as { actionStatus: string; slaStatus: string }[];
+      if (tab === 'slaPassed') for (const r of items) expect([r.slaStatus, r.actionStatus === 'COMPLETED']).toEqual(['PASSED', false]);
+      if (tab === 'completed') for (const r of items) expect(r.actionStatus).toBe('COMPLETED');
+    }
   });
 });

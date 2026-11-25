@@ -60,7 +60,18 @@ export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.compute
  * Columns the "Update follow-up" dialog may change. Scanner columns and Department
  * are left to the full Edit form; Count Days is computed.
  */
-export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note'] as const;
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const;
+
+/**
+ * Progress (%) of a finding (added 2026-11-25): not a sheet column. Filled in "Update follow-up";
+ * Status becoming Done sets it to 100, like the EOS follow-up (Completed = 100%).
+ */
+export const PATCHING_PROGRESS = { key: 'progressPercent', header: 'Progress' } as const;
+
+/** Header of a stored field, for the audit trail. */
+export function patchingFieldLabel(key: string): string {
+  return key === PATCHING_PROGRESS.key ? PATCHING_PROGRESS.header : (PATCHING_COLUMN.get(key)?.header ?? key);
+}
 
 /** Columns that keep the original cell text next to the parsed date. */
 export const RAW_OF: Record<string, string> = { firstSeen: 'firstSeenRaw', timeline: 'timelineRaw' };
@@ -80,6 +91,10 @@ export const PATCHING_STATUS_MAP: Record<'COMPLETED' | 'IN_PROGRESS', string[]> 
   // "Not Done" = not finished yet (the project owner, 2026-11-25).
   IN_PROGRESS: ['not done'],
 };
+/** True when a Status value maps to Completed. */
+export function isDoneStatus(status: unknown): boolean {
+  return typeof status === 'string' && PATCHING_STATUS_MAP.COMPLETED.includes(status.trim().toLowerCase());
+}
 /** Action statuses shown for a finding: the mapped Status, or Overdue when the Timeline has passed and it is not Completed. */
 export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'] as const;
 export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
@@ -109,7 +124,7 @@ export const PATCHING_ACTION_STATUS_LABEL: Record<PatchingActionStatus, string> 
 export interface PatchingViewColumn {
   id: string;
   header: string;
-  type: PatchingFieldType | 'sla' | 'priority' | 'actionStatus';
+  type: PatchingFieldType | 'sla' | 'priority' | 'actionStatus' | 'progress';
   sortKey: string;
   app?: boolean;
 }
@@ -119,6 +134,7 @@ export const PATCHING_LAYOUT: PatchingViewColumn[] = [
   { id: 'slaDue', header: PATCHING_APP_COLUMNS.slaDue, type: 'sla', sortKey: 'slaDue', app: true },
   { id: 'priority', header: PATCHING_APP_COLUMNS.priority, type: 'priority', sortKey: 'priority', app: true },
   { id: 'actionStatus', header: PATCHING_APP_COLUMNS.actionStatus, type: 'actionStatus', sortKey: 'actionStatus', app: true },
+  { id: 'progressPercent', header: PATCHING_PROGRESS.header, type: 'progress', sortKey: 'progressPercent', app: true },
 ];
 
 /**

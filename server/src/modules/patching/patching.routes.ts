@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { env } from '../../config/env';
-import { PATCHING_ACTION_STATUS_LABEL, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_FOLLOW_UP_KEYS, PATCHING_LAYOUT, PATCHING_PRIORITY_LABEL, RAW_OF } from '../../domain/patching';
+import { PATCHING_ACTION_STATUS_LABEL, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_FOLLOW_UP_KEYS, PATCHING_LAYOUT, PATCHING_PRIORITY_LABEL, PATCHING_PROGRESS, patchingFieldLabel, RAW_OF } from '../../domain/patching';
 import { auditContext, writeAudit } from '../../lib/audit';
 import { cached, invalidateCache } from '../../lib/cache';
 import { todayUtc } from '../../lib/dates';
@@ -17,7 +17,7 @@ import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type TabularColumn } from '../exports/tabular';
 import { parseCsv, parseXlsx, type ParsedFile } from '../imports/parser';
 import { buildPreview, commitPreview, diffPatching, dropPreview, getPreview, labelOf, parsePatchingValue, summarizePreview, toData, withDerived, type PatchingPreview, type PatchingValues } from './patching.service';
-import { buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, selectSql, SLA_STATUSES, slaStatusSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
+import { buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, selectSql, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
 
 export const patchingRouter = Router();
 
@@ -47,15 +47,19 @@ async function summaryFor(filters: PatchingFilters, today: Date) {
       SELECT p.${Prisma.raw(column)} AS v, COUNT(*) AS n ${FROM_SQL} ${buildWhere(filters, today, { skip })} GROUP BY v ORDER BY n DESC`;
     return rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), count: Number(r.n) }));
   };
-  const [totals, agingStatus, vulnStatus, sla] = await Promise.all([
+  const tabParts = PATCHING_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`SUM(${tabConditionSql(t, today)}) AS ${Prisma.raw(t)}`);
+  const [totals, agingStatus, vulnStatus, sla, tabRows] = await Promise.all([
     prisma.$queryRaw<{ n: bigint; hosts: bigint }[]>`SELECT COUNT(*) AS n, COUNT(DISTINCT COALESCE(p.ip_address_normalized, p.ip_address)) AS hosts ${FROM_SQL} ${buildWhere(filters, today)}`,
     by('aging_status', 'agingStatus'),
     by('vuln_status', 'vulnStatus'),
     prisma.$queryRaw<{ s: string; n: bigint }[]>`SELECT ${slaStatusSql(today)} AS s, COUNT(*) AS n ${FROM_SQL} ${buildWhere(filters, today, { skip: 'slaStatus' })} GROUP BY s`,
+    // Tab counts: every filter except the tab itself.
+    prisma.$queryRaw<Record<string, bigint | null>[]>`SELECT COUNT(*) AS ${Prisma.raw('`all`')}, ${Prisma.join(tabParts)} ${FROM_SQL} ${buildWhere(filters, today, { skip: 'tab' })}`,
   ]);
+  const tabs = Object.fromEntries(Object.entries(tabRows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])) as Record<(typeof PATCHING_TABS)[number], number>;
   const slaStatus = Object.fromEntries(SLA_STATUSES.map((s) => [s, 0])) as Record<(typeof SLA_STATUSES)[number], number>;
   for (const r of sla) slaStatus[r.s as keyof typeof slaStatus] = Number(r.n);
-  return { total: Number(totals[0]?.n ?? 0), hosts: Number(totals[0]?.hosts ?? 0), agingStatus, vulnStatus, slaStatus };
+  return { total: Number(totals[0]?.n ?? 0), hosts: Number(totals[0]?.hosts ?? 0), agingStatus, vulnStatus, slaStatus, tabs };
 }
 
 patchingRouter.get('/', view, async (req, res) => {
@@ -143,6 +147,7 @@ function exportColumns(): TabularColumn<PatchingRow>[] {
     if (c.id === 'slaDue') return { header, value: (r) => d(r.slaDue), numFmt: 'd mmm yyyy', width: 14 };
     if (c.id === 'priority') return { header, value: (r) => PATCHING_PRIORITY_LABEL[r.priority], width: 14 };
     if (c.id === 'actionStatus') return { header, value: (r) => PATCHING_ACTION_STATUS_LABEL[r.actionStatus], width: 20 };
+    if (c.id === 'progressPercent') return { header: 'Progress % (app)', value: (r) => r.progressPercent, width: 16 };
     if (c.id === 'firstSeen') return { header, value: (r) => dt(r.firstSeen) ?? r.firstSeenRaw, numFmt: 'mmm d, yyyy hh:mm:ss', width: 22 };
     if (c.id === 'timeline') return { header, value: (r) => d(r.timeline) ?? r.timelineRaw, numFmt: 'd-mmm-yy', width: 12 };
     const key = c.id as keyof PatchingRow;
@@ -306,6 +311,12 @@ function formValues(raw: Record<string, unknown>): PatchingValues {
   const values: PatchingValues = {};
   const errors: { path: string; message: string }[] = [];
   for (const [key, input] of Object.entries(raw)) {
+    if (key === PATCHING_PROGRESS.key) {
+      const n = typeof input === 'number' ? input : typeof input === 'string' && input.trim() !== '' ? Number(input) : NaN;
+      if (!Number.isInteger(n) || n < 0 || n > 100) errors.push({ path: key, message: 'Progress must be a whole number from 0 to 100' });
+      else values[key] = n;
+      continue;
+    }
     const col = PATCHING_COLUMN.get(key);
     if (!col) {
       errors.push({ path: key, message: 'Unknown field' });
@@ -396,7 +407,7 @@ async function updateItem(req: Request, id: number, raw: Record<string, unknown>
   if (changes.length || changeNote) {
     await prisma.$transaction(async (tx) => {
       if (changes.length) await tx.patchingItem.update({ where: { id }, data: { ...toData(values), updatedById: user.id } });
-      const fields = changes.map((c) => PATCHING_COLUMN.get(c.field)?.header ?? c.field).join(', ');
+      const fields = changes.map((c) => patchingFieldLabel(c.field)).join(', ');
       await writeAudit(tx, auditContext(req), {
         action: kind === 'follow-up' ? 'PATCHING_FOLLOW_UP' : 'PATCHING_UPDATE',
         entityType: 'patching_item',

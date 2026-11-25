@@ -30,6 +30,13 @@ export const EMPTY_TOKEN = '__EMPTY__';
 export const SLA_STATUSES = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE'] as const;
 export type SlaStatus = (typeof SLA_STATUSES)[number];
 
+/**
+ * Tabs of the Patching page. SLA passed and Due in 30 days count only findings that are not
+ * Completed, like "Due in 30 days" in Follow-up Management.
+ */
+export const PATCHING_TABS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed'] as const;
+export type PatchingTab = (typeof PATCHING_TABS)[number];
+
 /** Columns that can be filtered by value (multi-select), keyed by filter name -> SQL column. */
 export const VALUE_FILTERS = {
   appName: 'p.app_name',
@@ -50,6 +57,7 @@ export const filterSchema = z.object({
   ip: list,
   slaStatus: list.transform((v) => v.filter((x): x is SlaStatus => (SLA_STATUSES as readonly string[]).includes(x))),
   firstSeenYear: list.transform((v) => v.map(Number).filter((n) => Number.isInteger(n))),
+  tab: z.enum(PATCHING_TABS).optional().catch(undefined),
   priority: list.transform((v) => v.filter((x): x is PatchingPriority => (PATCHING_PRIORITIES as readonly string[]).includes(x))),
   actionStatus: list.transform((v) => v.filter((x): x is PatchingActionStatus => (PATCHING_ACTION_STATUSES as readonly string[]).includes(x))),
   ...(Object.fromEntries(Object.keys(VALUE_FILTERS).map((k) => [k, list])) as Record<ValueFilterKey, typeof list>),
@@ -112,6 +120,25 @@ export function prioritySql(today: Date): Prisma.Sql {
   return Prisma.sql`(CASE WHEN ${score} >= ${c.critical} THEN 'CRITICAL' WHEN ${score} >= ${c.high} THEN 'HIGH' WHEN ${score} >= ${c.medium} THEN 'MEDIUM' ELSE 'LOW' END)`;
 }
 
+/** Condition of one tab; null for "all". */
+export function tabConditionSql(tab: PatchingTab, today: Date): Prisma.Sql | null {
+  const action = actionStatusSql(today);
+  switch (tab) {
+    case 'overdue':
+      return Prisma.sql`${action} = 'OVERDUE'`;
+    case 'slaPassed':
+      return Prisma.sql`(${slaStatusSql(today)} = 'PASSED' AND ${action} <> 'COMPLETED')`;
+    case 'dueSoon':
+      return Prisma.sql`(${slaStatusSql(today)} = 'WITHIN_30' AND ${action} <> 'COMPLETED')`;
+    case 'notStarted':
+      return Prisma.sql`${action} = 'NOT_STARTED'`;
+    case 'completed':
+      return Prisma.sql`${action} = 'COMPLETED'`;
+    default:
+      return null;
+  }
+}
+
 const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 function inList(column: Prisma.Sql, values: (string | number)[]): Prisma.Sql | null {
@@ -124,7 +151,7 @@ function inList(column: Prisma.Sql, values: (string | number)[]): Prisma.Sql | n
 }
 
 /** Filters; `skip` leaves one filter out (for the summary tiles of that dimension). */
-export function buildWhere(f: PatchingFilters, today: Date, opts: { skip?: 'agingStatus' | 'vulnStatus' | 'slaStatus' } = {}): Prisma.Sql {
+export function buildWhere(f: PatchingFilters, today: Date, opts: { skip?: 'agingStatus' | 'vulnStatus' | 'slaStatus' | 'tab' } = {}): Prisma.Sql {
   const c: (Prisma.Sql | null)[] = [];
   if (f.q) {
     const like = escapeLike(f.q);
@@ -140,6 +167,7 @@ export function buildWhere(f: PatchingFilters, today: Date, opts: { skip?: 'agin
   if (opts.skip !== 'slaStatus' && f.slaStatus.length) c.push(Prisma.sql`${slaStatusSql(today)} IN (${Prisma.join(f.slaStatus)})`);
   if (f.priority.length) c.push(Prisma.sql`${prioritySql(today)} IN (${Prisma.join(f.priority)})`);
   if (f.actionStatus.length) c.push(Prisma.sql`${actionStatusSql(today)} IN (${Prisma.join(f.actionStatus)})`);
+  if (f.tab && opts.skip !== 'tab') c.push(tabConditionSql(f.tab, today));
   const conditions = c.filter((x): x is Prisma.Sql => x !== null);
   return conditions.length ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
 }
@@ -152,6 +180,7 @@ const COLUMN_SQL: Record<string, string> = Object.fromEntries(
   PATCHING_STORED_COLUMNS.map((c) => [c.key, `p.${c.key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`]),
 );
 COLUMN_SQL.ipAddress = 'INET_ATON(p.ip_address_normalized)';
+COLUMN_SQL.progressPercent = 'p.progress_percent';
 // Long text columns sort by their first characters.
 for (const k of ['solution', 'remark', 'note']) COLUMN_SQL[k] = `LEFT(p.${k}, 100)`;
 
@@ -166,7 +195,7 @@ export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
   updatedAt: () => Prisma.sql`p.updated_at`,
 };
 
-export const DEFAULT_SORT = 'slaDue';
+export const DEFAULT_SORT = 'priority';
 /** Sorts that start descending (newest / most urgent first). */
 export const DESC_FIRST = new Set(['updatedAt', 'priority']);
 
@@ -225,6 +254,7 @@ export function mapRow(r: Row) {
     dac: str(r.dac),
     remark: str(r.remark),
     note: str(r.note),
+    progressPercent: num(r.progress_percent) ?? 0,
     origin: str(r.origin),
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,
     slaDue: date(r.sla_due),

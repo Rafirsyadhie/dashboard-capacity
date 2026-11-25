@@ -47,10 +47,14 @@ export const FILTERS: FilterDef[] = [
   { key: 'dbVersion', label: 'DB version', group: 'Database', categories: ['DB'] },
 ];
 
+/**
+ * Filters shown next to the search box; the rest are under "All filters". The EOS pages keep
+ * four, in the order of the Compact table (the tabs already cover the action status).
+ */
 export const PRIMARY_FILTERS: Record<Category | 'ALL', string[]> = {
-  OS: ['application', 'criticality', 'eosYear', 'priority', 'actionStatus', 'osName'],
-  DB: ['application', 'criticality', 'eosYear', 'priority', 'actionStatus', 'dbTechnology'],
-  HW: ['application', 'criticality', 'eosYear', 'priority', 'actionStatus', 'hardwareVendor', 'hardwareModel'],
+  OS: ['priority', 'application', 'osName', 'eosYear'],
+  DB: ['priority', 'application', 'dbTechnology', 'eosYear'],
+  HW: ['priority', 'application', 'hardwareVendor', 'eosYear'],
   ALL: ['application', 'criticality', 'eosYear', 'priority', 'actionStatus'],
 };
 

@@ -801,6 +801,8 @@ model PatchingItem {
   dac                 String?     @db.VarChar(100)
   remark              String?     @db.Text
   note                String?     @db.Text
+  /// Progress (%) of the follow-up; not a sheet column. Status Done sets it to 100 (like the EOS follow-up).
+  progressPercent     Int         @default(0) @map("progress_percent")
   /// Duplicate detection on import: IP + pluginName.
   identityKey         String      @map("identity_key") @db.VarChar(600)
   origin              ValueOrigin @default(MANUAL)

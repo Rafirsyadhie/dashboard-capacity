@@ -1,6 +1,6 @@
 import { Prisma, type EosCategory } from '@prisma/client';
 import { z } from 'zod';
-import { quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates';
+import { addDaysUtc, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates';
 import { prisma } from '../../lib/prisma';
 import { shortHostname } from '../../lib/text';
 
@@ -31,6 +31,9 @@ export const DISPLAY_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HO
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export const PHASES = ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE'] as const;
 export const MITIGATIONS = ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'] as const;
+/** Tabs of the EOS monitoring pages (as in Follow-up Management, without Escalated), applied to the primary follow-up. */
+export const RECORD_TABS = ['all', 'overdue', 'attention', 'dueSoon', 'completed'] as const;
+export type RecordTab = (typeof RECORD_TABS)[number];
 
 export const filterSchema = z.object({
   category: enumList(CATEGORIES),
@@ -66,6 +69,8 @@ export const filterSchema = z.object({
   dbVersion: list,
   hardwareVendor: list,
   hardwareModel: list,
+  /** Tab of the EOS monitoring pages; "all" or absent = no condition. Named "tab" because Follow-up Management uses "view". */
+  tab: z.enum(RECORD_TABS).optional().catch(undefined),
   /** "true" = only records whose follow-up is not completed. */
   open: z
     .string()
@@ -96,6 +101,23 @@ export function displayStatusSql(today: Date, alias: 'pa' | 'act' = 'pa') {
     WHEN ${t}.target_date IS NOT NULL AND ${t}.target_date < ${today} THEN 'OVERDUE'
     WHEN ${t}.id IS NULL OR ${t}.status = 'UNMAPPED' OR ${t}.mitigation_type = 'UNDECIDED' OR ${t}.target_date IS NULL THEN 'REQUIRES_ATTENTION'
     ELSE ${t}.status END)`;
+}
+
+/** Condition of one tab, on the record's primary follow-up (same rules as the Follow-up Management tabs). */
+export function tabConditionSql(tab: RecordTab, today: Date): Prisma.Sql | null {
+  const status = displayStatusSql(today);
+  switch (tab) {
+    case 'overdue':
+      return Prisma.sql`${status} = 'OVERDUE'`;
+    case 'attention':
+      return Prisma.sql`${status} = 'REQUIRES_ATTENTION'`;
+    case 'dueSoon':
+      return Prisma.sql`(pa.status <> 'COMPLETED' AND pa.target_date BETWEEN ${today} AND ${addDaysUtc(today, 30)})`;
+    case 'completed':
+      return Prisma.sql`pa.status = 'COMPLETED'`;
+    default:
+      return null;
+  }
 }
 
 const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -154,6 +176,7 @@ export function buildWhere(f: RecordFilters, today = todayUtc()): Prisma.Sql {
   c.push(inList(Prisma.sql`r.hardware_vendor`, f.hardwareVendor));
   c.push(inList(Prisma.sql`r.hardware_model`, f.hardwareModel));
   if (f.open) c.push(Prisma.sql`(pa.status IS NULL OR pa.status <> 'COMPLETED')`);
+  if (f.tab) c.push(tabConditionSql(f.tab, today));
 
   const conditions = c.filter((x): x is Prisma.Sql => x !== null);
   return conditions.length ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
