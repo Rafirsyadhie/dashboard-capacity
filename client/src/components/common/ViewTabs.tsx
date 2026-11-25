@@ -14,7 +14,13 @@ export interface ViewTab {
  */
 export function ViewTabs({ tabs, active, counts, onChange, label }: { tabs: readonly ViewTab[]; active: string; counts: Record<string, number> | undefined; onChange: (key: string) => void; label: string }) {
   return (
-    <div className="mb-3 flex gap-1 overflow-x-auto border-b scrollbar-thin" role="tablist" aria-label={label}>
+    // No scrollbar (it showed up for a 1px overflow): the baseline is an inset shadow the selected tab's
+    // underline covers, vertical overflow is hidden, and on narrow screens the row still swipes sideways.
+    <div
+      className="mb-3 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--border)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      role="tablist"
+      aria-label={label}
+    >
       {tabs.map((v) => {
         const n = counts?.[v.key];
         const selected = active === v.key;
@@ -26,7 +32,7 @@ export function ViewTabs({ tabs, active, counts, onChange, label }: { tabs: read
             type="button"
             onClick={() => onChange(v.key)}
             className={cn(
-              '-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+              'flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
               selected ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
