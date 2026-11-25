@@ -84,7 +84,7 @@ Two lists are always kept apart:
 
 ## 5. Open questions for the business
 
-These were not invented; the application preserves the data and behaves neutrally until they are confirmed. Status as of 2026-11-25: questions 7–11 are **still open** (1 and 2 were decided 2026-11-25); questions 12–15 were added 2026-11-24 with Patching: 12 is decided, 13 is decided for Count Days (2026-11-25) but open for agingStatus, 15 is open, 14 is decided except for DAC (the project owner does not know the answers yet and will ask the team); questions 3–6 are **decided**.
+These were not invented; the application preserves the data and behaves neutrally until they are confirmed. Status as of 2026-11-25: questions 8–11 are **still open** (1, 2 and 7 were decided 2026-11-25); questions 12–15 were added 2026-11-24 with Patching: 12 is decided, 13 is decided for Count Days (2026-11-25) but open for agingStatus, 15 is open, 14 is decided except for DAC (the project owner does not know the answers yet and will ask the team); questions 3–6 are **decided**.
 
 | # | Question | Current handling |
 |---|---|---|
@@ -94,7 +94,7 @@ These were not invented; the application preserves the data and behaves neutrall
 | 4 | Purpose of **LKTI OJK** and **XX**? | **Decided 2026-11-24: workbook notes, not data.** Skipped on import, together with *OS Januari '26* (section 1). |
 | 5 | The Ya/Tidak flag columns show `0` in the screenshots. Do they hold `Ya`/`Tidak` in other rows, or formula results? | **Decided 2026-11-24: the flag columns are workbook notes, not data.** Skipped on import (section 1). |
 | 6 | Content of the **hidden DB and HW columns** (DB: A–C, E, H, K–N, Q–U, X–AC, AG–AH; HW: A–B, D, F, H, J, T–Y, AC–AD, AG–AH). | **Decided 2026-11-21: leave as is.** They are not mapped to fields; whatever they contain is still preserved as original source values on import. |
-| 7 | Which date is authoritative for OS — **EOS_EOES_OS** (used) or EOSActionTargetDate? And for HW, the exact header (`EOSEOES_W…`)? | **HW header decided 2026-11-25: `EOS_EOES_HW`** (column N; the earlier guess `EOSEOES_WIB` is still recognised on import). **Still open for OS:** EOS_EOES_OS (header confirmed 2026-11-25) is mapped to the EOS date; the import wizard lets the user choose another column. |
+| 7 | Which date is authoritative for OS — **EOS_EOES_OS** (used) or EOSActionTargetDate? And for HW, the exact header (`EOSEOES_W…`)? | **HW header decided 2026-11-25: `EOS_EOES_HW`** (column N; the earlier guess `EOSEOES_WIB` is still recognised on import). **OS decided 2026-11-25: EOS_EOES_OS is the reference date** (column J) for countdowns, quarters and recommendations; EOSActionTargetDate is kept and shown for information only. |
 | 8 | Official **lead times and windows** per category and criticality. | Configurable placeholders (section 2). |
 | 9 | Should **"In Progress Completion"** count as an escalation? It appears in the Escalation Trigger column. | Any non-empty Escalation Trigger counts as escalated in Follow-up Management. |
 | 10 | The inventory and the OS sheet each have an **EOS_EOES_OS** column (the same header, confirmed 2026-11-25). When the two dates differ for the same server, which one is right? | Both are kept and shown as they are; the inventory Server view uses the inventory's, EOS OS monitoring uses the OS sheet's. They are not compared. |
