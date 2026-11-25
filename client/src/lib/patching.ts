@@ -89,7 +89,10 @@ export const PATCHING_FIELDS: PatchingField[] = [
   { key: 'note', header: 'Note', type: 'longtext', maxLength: 10_000 },
 ];
 
-export const PATCHING_HEADER = Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])) as Record<string, string>;
+/** Columns the "Update follow-up" dialog changes; same list as the server's PATCHING_FOLLOW_UP_KEYS. */
+export const PATCHING_FOLLOW_UP_KEYS: (keyof PatchingRow)[] = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note'];
+
+export const PATCHING_HEADER =Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])) as Record<string, string>;
 
 export const SLA_STATUS_LABEL: Record<SlaStatus, string> = {
   PASSED: 'SLA passed',

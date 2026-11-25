@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ClipboardCheck, Pencil, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -26,7 +26,7 @@ import { findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, SLA_ST
 import { cn } from '@/lib/utils';
 
 const ORIGIN_LABEL: Record<string, string> = { IMPORT: 'Imported', MANUAL: 'Entered in the app', SEED: 'Demo data' };
-const ACTION_LABEL: Record<string, string> = { PATCHING_CREATE: 'Added', PATCHING_UPDATE: 'Updated', PATCHING_DELETE: 'Deleted' };
+const ACTION_LABEL: Record<string, string> = { PATCHING_CREATE: 'Added', PATCHING_UPDATE: 'Updated', PATCHING_FOLLOW_UP: 'Follow-up updated', PATCHING_DELETE: 'Deleted' };
 
 function Tile({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
   return (
@@ -46,6 +46,7 @@ export function PatchingDetailPage() {
   const qc = useQueryClient();
   const { can } = useAuth();
   const [editing, setEditing] = useState(false);
+  const [updatingFollowUp, setUpdatingFollowUp] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showSource, setShowSource] = useState(false);
   const q = useQuery({ queryKey: ['patching-item', itemId], queryFn: () => api.get<PatchingDetail>(`/patching/${itemId}`), enabled: Number.isFinite(itemId) });
@@ -120,6 +121,10 @@ export function PatchingDetailPage() {
         </div>
         {can('records.edit') && (
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setUpdatingFollowUp(true)}>
+              <ClipboardCheck />
+              Update follow-up
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil />
               Edit
@@ -232,6 +237,7 @@ export function PatchingDetailPage() {
       </div>
 
       {editing && <PatchingFormDialog open onOpenChange={setEditing} row={d} onSaved={() => void q.refetch()} />}
+      {updatingFollowUp && <PatchingFormDialog open onOpenChange={setUpdatingFollowUp} row={d} followUp onSaved={() => void q.refetch()} />}
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>

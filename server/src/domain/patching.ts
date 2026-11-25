@@ -48,6 +48,12 @@ export const PATCHING_COLUMNS: PatchingColumn[] = [
 
 export const PATCHING_COLUMN = new Map(PATCHING_COLUMNS.map((c) => [c.key, c]));
 
+/**
+ * Columns the "Update follow-up" dialog may change. Scanner columns, Department and
+ * Count Days (possibly a sheet formula, §5 Q13) are left to the full Edit form.
+ */
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note'] as const;
+
 /** Columns that keep the original cell text next to the parsed date. */
 export const RAW_OF: Record<string, string> = { firstSeen: 'firstSeenRaw', timeline: 'timelineRaw' };
 

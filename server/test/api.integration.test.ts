@@ -476,6 +476,20 @@ describe('patching', () => {
       const detail = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
       expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaCisa: 180, slaDue: '2027-04-27', timeline: '2026-10-22', remark: 'Baris 1\nBaris 2', ipAddressNormalized: '10.251.1.1' });
       expect((detail.json.history as { action: string }[]).map((h) => h.action)).toEqual(['PATCHING_UPDATE', 'PATCHING_CREATE']);
+
+      // Update follow-up: only the follow-up columns, audited separately.
+      const followUp = { status: 'Done', dac: 'Done', pic: 'budi@example.co.id', note: 'Patched 25 Nov' };
+      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'viewer.ops', body: { values: followUp } })).status).toBe(403);
+      const outside = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { ...followUp, department: 'IT', countDays: '3' } } });
+      expect(outside.status).toBe(400);
+      expect((outside.json.details as { path: string }[]).map((e) => e.path).sort()).toEqual(['countDays', 'department']);
+      const fu = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: followUp } });
+      expect(fu.status).toBe(200);
+      expect((fu.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['dac', 'note', 'pic', 'status']);
+      const afterFu = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
+      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22' });
+      expect((afterFu.json.history as { action: string }[]).map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
+
       expect((await call('DELETE', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(403);
       expect((await call('DELETE', `/patching/${id}`, { as: 'cm.rina' })).status).toBe(204);
       expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(404);

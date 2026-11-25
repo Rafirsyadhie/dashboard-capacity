@@ -1,13 +1,13 @@
 import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import ExcelJS from 'exceljs';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { env } from '../../config/env';
-import { PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_LAYOUT, RAW_OF } from '../../domain/patching';
+import { PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_FOLLOW_UP_KEYS, PATCHING_LAYOUT, RAW_OF } from '../../domain/patching';
 import { auditContext, writeAudit } from '../../lib/audit';
 import { cached, invalidateCache } from '../../lib/cache';
 import { todayUtc } from '../../lib/dates';
@@ -353,10 +353,24 @@ patchingRouter.post('/', edit, async (req, res) => {
   res.status(201).json({ id: created.id });
 });
 
-patchingRouter.patch('/:id', edit, async (req, res) => {
-  const user = currentUser(req);
+/** Follow-up only: rejects any column outside PATCHING_FOLLOW_UP_KEYS, audited as PATCHING_FOLLOW_UP. */
+patchingRouter.patch('/:id/follow-up', edit, async (req, res) => {
   const { id } = parse(idParam, req.params);
   const { values: raw } = parse(bodySchema, req.body);
+  const allowed = new Set<string>(PATCHING_FOLLOW_UP_KEYS);
+  const outside = Object.keys(raw).filter((k) => !allowed.has(k));
+  if (outside.length) throw badRequest('Validation failed', outside.map((path) => ({ path, message: 'Not a follow-up field' })));
+  res.json(await updateItem(req, id, raw, 'follow-up'));
+});
+
+patchingRouter.patch('/:id', edit, async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const { values: raw } = parse(bodySchema, req.body);
+  res.json(await updateItem(req, id, raw, 'edit'));
+});
+
+async function updateItem(req: Request, id: number, raw: Record<string, unknown>, kind: 'edit' | 'follow-up') {
+  const user = currentUser(req);
   const existing = await prisma.patchingItem.findUnique({ where: { id } });
   if (!existing) throw notFound('Patching finding not found');
   const values = withDerived(formValues(raw), existing);
@@ -368,17 +382,17 @@ patchingRouter.patch('/:id', edit, async (req, res) => {
     await prisma.$transaction(async (tx) => {
       await tx.patchingItem.update({ where: { id }, data: { ...toData(values), updatedById: user.id } });
       await writeAudit(tx, auditContext(req), {
-        action: 'PATCHING_UPDATE',
+        action: kind === 'follow-up' ? 'PATCHING_FOLLOW_UP' : 'PATCHING_UPDATE',
         entityType: 'patching_item',
         entityId: id,
-        summary: `Updated patching finding "${labelOf(merged)}" (${changes.map((c) => PATCHING_COLUMN.get(c.field)?.header ?? c.field).join(', ')})`.slice(0, 500),
+        summary: `${kind === 'follow-up' ? 'Updated follow-up of' : 'Updated'} patching finding "${labelOf(merged)}" (${changes.map((c) => PATCHING_COLUMN.get(c.field)?.header ?? c.field).join(', ')})`.slice(0, 500),
         changes,
       });
     });
     invalidateCache(CACHE_KEY);
   }
-  res.json({ id, changed: changes });
-});
+  return { id, changed: changes };
+}
 
 patchingRouter.delete('/:id', edit, async (req, res) => {
   const { id } = parse(idParam, req.params);
