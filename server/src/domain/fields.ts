@@ -73,9 +73,9 @@ export const FIELDS: FieldDef[] = [
     aliases: ['Jenis Jaringan', 'Network Type'] },
 
   // --- EOS information -------------------------------------------------------
-  { key: 'eosDate', label: 'EOS date', source: 'EOS date', sourceByCategory: { OS: 'EOS_EOES', DB: 'EOES of DB', HW: 'EOSEOES_WIB' }, categories: ALL, store: 'record', column: 'eosDate', type: 'date', group: 'eos',
+  { key: 'eosDate', label: 'EOS date', source: 'EOS date', sourceByCategory: { OS: 'EOS_EOES_OS', DB: 'EOES of DB', HW: 'EOSEOES_WIB' }, categories: ALL, store: 'record', column: 'eosDate', type: 'date', group: 'eos',
     aliasesByCategory: {
-      OS: ['EOS_EOES', 'EOS EOES'],
+      OS: ['EOS_EOES_OS', 'EOS EOES OS', 'EOS_EOES', 'EOS EOES'],
       DB: ['EOS of DB', 'EOES of DB', 'EOS DB', 'EOS_DB'],
       HW: ['EOS Date', 'EOS_Date', 'EOSEOES_WIB', 'EOSEOES'],
     },
@@ -90,10 +90,8 @@ export const FIELDS: FieldDef[] = [
   // --- OS-only columns ---------------------------------------------------------
   { key: 'osNormalized', label: 'Operating system', source: 'OS_Normalized', categories: ['OS'], store: 'os', column: 'osNormalized', type: 'text', maxLength: 150, group: 'os',
     aliases: ['OS_Normalized', 'OS Normalized', 'Operating System'] },
-  { key: 'eosEos', label: 'EOS_EOS', source: 'EOS_EOS', categories: ['OS'], store: 'os', column: 'eosEos', type: 'text', maxLength: 50, group: 'os',
-    aliases: ['EOS_EOS', 'Q EOS'], description: 'Observed values look like quarter labels ("27-Q1"); stored as text.' },
-  { key: 'qPenyelesaian', label: 'Q Penyelesaian', source: 'Q Penyelesaian', categories: ['OS'], store: 'os', column: 'qPenyelesaian', type: 'text', maxLength: 50, group: 'os',
-    aliases: ['Q Penyelesaian'], description: 'Business meaning not yet confirmed; stored exactly as written without extra logic.' },
+  // Q EOES and Q Penyelesaian are workbook formulas (decided 2026-11-25): the quarter of
+  // EOS_EOES_OS and of Timeline. The app computes them (sheet-layout.ts) and does not import them.
   { key: 'eosAction', label: 'EOS_Action', source: 'EOS_Action', categories: ['OS'], store: 'os', column: 'eosAction', type: 'text', maxLength: 100, group: 'os',
     aliases: ['EOS_Action', 'EOS Action'] },
   { key: 'eosActionTargetDate', label: 'EOS action target date', source: 'EOSActionTargetDate', categories: ['OS'], store: 'os', column: 'eosActionTargetDate', type: 'datetime', group: 'os',

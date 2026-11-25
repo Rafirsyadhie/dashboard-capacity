@@ -22,13 +22,11 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
 | Lokasi Server | `serverLocation` | eos_records | `server_location` | text |  |
 | Jenis Jaringan | `networkType` | eos_records | `network_type` | text |  |
-| EOS_EOES | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
+| EOS_EOES_OS | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
 | OS_Normalized | `osNormalized` | os_details | `os_normalized` | text |  |
-| EOS_EOS | `eosEos` | os_details | `eos_eos` | text | Observed values look like quarter labels ("27-Q1"); stored as text. |
-| Q Penyelesaian | `qPenyelesaian` | os_details | `q_penyelesaian` | text | Business meaning not yet confirmed; stored exactly as written without extra logic. |
 | EOS_Action | `eosAction` | os_details | `eos_action` | text |  |
 | EOSActionTargetDate | `eosActionTargetDate` | os_details | `eos_action_target_date` | datetime |  |
 | EOS_Remarks | `eosRemarks` | os_details | `eos_remarks` | longtext |  |
@@ -173,5 +171,7 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |
 | `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |
 | `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |
+| Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |
+| Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |
 | Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
 | SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |

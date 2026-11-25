@@ -12,7 +12,7 @@ import { afterRecordsChanged } from '../../domain/records/changes';
 import { createRecord, FULL_RECORD_INCLUDE, updateRecord, WriterCache, type RecordInput } from '../../domain/records/writer';
 import { auditContext, stringifyValue, writeAudit } from '../../lib/audit';
 import { cached, invalidateCache } from '../../lib/cache';
-import { parseDateCell, todayUtc, toIsoDate } from '../../lib/dates';
+import { parseDateCell, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates';
 import { badRequest, notFound, parse } from '../../lib/http';
 import { normalizeIpv4 } from '../../lib/ip';
 import { prisma } from '../../lib/prisma';
@@ -216,7 +216,13 @@ recordsRouter.get('/:id', view, async (req, res) => {
       eosNearStatus: record.eosNearStatus,
     },
     os: record.osDetail
-      ? { ...record.osDetail, eosActionTargetDate: record.osDetail.eosActionTargetDate?.toISOString().replace('T', ' ').slice(0, 16) ?? null }
+      ? {
+          ...record.osDetail,
+          eosActionTargetDate: record.osDetail.eosActionTargetDate?.toISOString().replace('T', ' ').slice(0, 16) ?? null,
+          // Workbook formulas (decided 2026-11-25): the quarter of EOS_EOES_OS and of the primary Timeline.
+          qEoes: quarterLabelOf(record.eosDate),
+          qPenyelesaian: quarterLabelOf(primary[0]?.targetDate),
+        }
       : null,
     db: record.dbDetail,
     actions: record.actions.map((a) => ({

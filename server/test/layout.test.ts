@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldsForCategory, SNAPSHOT_TARGET, suggestMapping } from '../src/domain/fields';
-import { resolveLayout, SHEET_LAYOUT } from '../src/domain/sheet-layout';
+import { COMPUTED_SHEET_FIELDS, resolveLayout, SHEET_LAYOUT } from '../src/domain/sheet-layout';
 
 const CATEGORIES = ['OS', 'DB', 'HW'] as const;
 
@@ -11,6 +11,7 @@ describe('workbook sheet layout', () => {
     expect(SHEET_LAYOUT.HW).toHaveLength(19);
     expect(SHEET_LAYOUT.OS.slice(0, 3).map((c) => c.header)).toEqual(['Fullname', 'Hostname', 'IP_Address']);
     expect(SHEET_LAYOUT.OS.at(-1)!.header).toBe('Backup Summary Status per DDMMYY');
+    expect(SHEET_LAYOUT.OS.slice(9, 12).map((c) => c.header)).toEqual(['EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian']);
     expect(SHEET_LAYOUT.DB.map((c) => c.header)).toEqual([
       'IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOES of DB',
       'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger',
@@ -22,7 +23,7 @@ describe('workbook sheet layout', () => {
     for (const cat of CATEGORIES) {
       const keys = new Set(fieldsForCategory(cat).map((f) => f.key));
       for (const c of SHEET_LAYOUT[cat]) {
-        if (c.field === SNAPSHOT_TARGET || c.field === 'ipDisplay' || c.field === 'hostname') continue;
+        if (c.field === SNAPSHOT_TARGET || c.field === 'ipDisplay' || COMPUTED_SHEET_FIELDS.includes(c.field)) continue;
         expect(keys.has(c.field), `${cat}: ${c.header} -> ${c.field}`).toBe(true);
       }
     }
@@ -33,8 +34,8 @@ describe('workbook sheet layout', () => {
       const layout = resolveLayout(cat, ['Backup Summary Status per 170626'], true);
       const mapped = suggestMapping(cat, layout.map((c, i) => ({ columnIndex: i + 1, header: c.header })), []);
       layout.forEach((c, i) => {
-        // Hostname is derived from Fullname, so the importer leaves it unmapped.
-        const expected = c.id.startsWith('snapshot:') ? SNAPSHOT_TARGET : c.field === 'ipDisplay' ? 'ipAddress' : c.field === 'hostname' ? null : c.field;
+        // Computed columns (Hostname, Q EOES, Q Penyelesaian) are left unmapped by the importer.
+        const expected = c.id.startsWith('snapshot:') ? SNAPSHOT_TARGET : c.field === 'ipDisplay' ? 'ipAddress' : COMPUTED_SHEET_FIELDS.includes(c.field) ? null : c.field;
         expect(mapped[i].targetField, `${cat} column ${i + 1} "${c.header}"`).toBe(expected);
       });
     }

@@ -338,10 +338,6 @@ model OsDetail {
   osName                     String?   @map("os_name") @db.VarChar(100)
   /// Derived from os_normalized for filtering (e.g. "2016").
   osVersion                  String?   @map("os_version") @db.VarChar(100)
-  /// Source column "EOS_EOS" (observed values look like "27-Q1"); kept as text.
-  eosEos                     String?   @map("eos_eos") @db.VarChar(50)
-  /// Source column "Q Penyelesaian"; business meaning not yet confirmed, kept as text.
-  qPenyelesaian              String?   @map("q_penyelesaian") @db.VarChar(50)
   eosAction                  String?   @map("eos_action") @db.VarChar(100)
   eosActionTargetDate        DateTime? @map("eos_action_target_date")
   eosActionTargetDateRaw     String?   @map("eos_action_target_date_raw") @db.VarChar(100)

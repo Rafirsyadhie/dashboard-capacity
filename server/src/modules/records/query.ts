@@ -1,6 +1,6 @@
 import { Prisma, type EosCategory } from '@prisma/client';
 import { z } from 'zod';
-import { todayUtc, toIsoDate } from '../../lib/dates';
+import { quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates';
 import { prisma } from '../../lib/prisma';
 import { shortHostname } from '../../lib/text';
 
@@ -208,7 +208,7 @@ export function selectListSql(today: Date) {
     r.eos_date, r.eos_year, r.eos_quarter, r.tahun_eos, r.kategori_nota_tahun, r.eos_near_status,
     DATEDIFF(r.eos_date, ${today}) AS days_to_eos,
     od.os_normalized, od.os_name, od.os_version, od.eos_action,
-    od.eos_eos, od.q_penyelesaian, od.eos_action_target_date, od.eos_remarks,
+    od.eos_action_target_date, od.eos_remarks,
     dd.db_name, dd.db_technology, dd.db_version,
     pa.id AS action_id, pa.mitigation_type, pa.tindak_lanjut_raw, pa.target_date, pa.status AS action_status,
     pa.source_status, pa.escalation_trigger, pa.waktu_pelaporan_tindak_lanjut, pa.progress_percent, pa.remark,
@@ -251,8 +251,9 @@ function sheetValues(r: Row): Record<string, string | null> {
     pic: str(r.pic),
     osNormalized: str(r.os_normalized),
     eosDate: date(r.eos_date),
-    eosEos: str(r.eos_eos),
-    qPenyelesaian: str(r.q_penyelesaian),
+    // Workbook formulas (decided 2026-11-25): the quarter of EOS_EOES_OS and of Timeline.
+    qEoes: quarterLabelOf(r.eos_date instanceof Date ? r.eos_date : null),
+    qPenyelesaian: quarterLabelOf(r.target_date instanceof Date ? r.target_date : null),
     tahunEos: str(r.tahun_eos),
     kategoriNotaTahun: str(r.kategori_nota_tahun),
     eosNearStatus: str(r.eos_near_status),

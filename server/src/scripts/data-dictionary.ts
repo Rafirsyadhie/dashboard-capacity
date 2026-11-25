@@ -86,6 +86,8 @@ lines.push('| `inventory_items.eos_os_date_raw` | EOS_EOES_OS cell text | Keeps 
 lines.push('| `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |');
 lines.push('| `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |');
 lines.push('| `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |');
+lines.push('| Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |');
+lines.push('| Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |');
 lines.push('| Count Days (not stored) | \\|Timeline − today\\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |');
 lines.push('| SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |');
 lines.push('');

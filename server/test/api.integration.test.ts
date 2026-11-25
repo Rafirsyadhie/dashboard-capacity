@@ -149,6 +149,22 @@ describe('data integrity', () => {
     const list = await call('GET', '/records?pageSize=1', { as: 'viewer.ops' });
     expect(list.json.total).toBe(total);
   });
+  it('computes Q EOES and Q Penyelesaian from EOS_EOES_OS and Timeline', async () => {
+    const label = (iso: string | null) => (iso ? `${iso.slice(2, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}` : null);
+    const list = await call('GET', '/records?category=OS&pageSize=200', { as: 'viewer.ops' });
+    const items = list.json.items as { id: number; sheet: Record<string, string | null> }[];
+    expect(items.length).toBeGreaterThan(0);
+    for (const r of items) {
+      expect(r.sheet.qEoes, `record ${r.id}`).toBe(label(r.sheet.eosDate));
+      expect(r.sheet.qPenyelesaian, `record ${r.id}`).toBe(label(r.sheet.timeline));
+    }
+    const withTimeline = items.find((r) => r.sheet.timeline)!;
+    const detail = await call('GET', `/records/${withTimeline.id}`, { as: 'viewer.ops' });
+    expect(detail.json.os).toMatchObject({ qEoes: withTimeline.sheet.qEoes, qPenyelesaian: withTimeline.sheet.qPenyelesaian });
+    const layout = await call('GET', '/records/layout?category=OS', { as: 'viewer.ops' });
+    expect((layout.json.columns as { header: string }[]).slice(9, 12).map((c) => c.header)).toEqual(['EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian']);
+  });
+
   it('every record has exactly one primary follow-up and a recommendation', async () => {
     const [noPrimary, multiPrimary, noRec] = await Promise.all([
       prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM eos_records r WHERE NOT EXISTS (SELECT 1 FROM eos_actions a WHERE a.eos_record_id = r.id AND a.is_primary = 1)`,

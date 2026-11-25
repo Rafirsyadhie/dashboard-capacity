@@ -20,7 +20,7 @@ import { recomputeRecommendations } from '../src/domain/recommendation/service';
 import { createRecord, WriterCache, type RecordInput } from '../src/domain/records/writer';
 import { inventoryKey } from '../src/domain/inventory';
 import { patchingKey } from '../src/domain/patching';
-import { addDaysUtc, quarterOf, todayUtc, utcDate } from '../src/lib/dates';
+import { addDaysUtc, todayUtc, utcDate } from '../src/lib/dates';
 import { normalizeIpv4 } from '../src/lib/ip';
 
 const prisma = new PrismaClient();
@@ -210,7 +210,6 @@ function nearLabel(eos: Date): string {
   return eos.getUTCFullYear() <= today.getUTCFullYear() + 1 ? 'Mendekati' : 'Belum Mendekati';
 }
 
-const quarterLabel = (date: Date) => `${String(date.getUTCFullYear()).slice(2)}-Q${quarterOf(date)}`;
 
 let ipCounter = 0;
 function nextIp(): { original: string; normalized: string } {
@@ -342,8 +341,6 @@ function buildOs(i: number): RecordInput {
     pic: pick(appliance ? ['Lukman Hakim'] : hypervisor ? ['Joko Santoso', 'Teguh Wibowo'] : app.pics),
     osNormalized: os,
     eosDate: eos,
-    eosEos: quarterLabel(eos),
-    qPenyelesaian: fu.timeline ? quarterLabel(fu.timeline) : null,
     tahunEos: tahunEosLabel(eos.getUTCFullYear()),
     kategoriNotaTahun: nearLabel(eos),
     eosNearStatus: nearLabel(eos),

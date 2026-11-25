@@ -20,7 +20,7 @@ const OUT = path.resolve(__dirname, '../../../database/samples');
 /** Positions as in the OS workbook (row values below are keyed by these column numbers). */
 const WORKBOOK_OS_HEADERS = [
   'Name', 'IP_Address', 'IP_Address', 'SystemEnvironment', 'Application', 'Critical', 'Support Group', 'PIC', 'OS_Normalized',
-  'EOS_EOES', 'EOS_EOS', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Nearly?', 'SerialNumber', 'Environment',
+  'EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Nearly?', 'SerialNumber', 'Environment',
   'Hardware Vendor', 'Model', 'Lokasi Server', 'Jenis Jaringan', 'EOS_Action', 'EOSActionTargetDate', 'EOS_Remarks',
   'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline',
   'Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak',

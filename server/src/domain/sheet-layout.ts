@@ -22,7 +22,7 @@ export interface SheetColumn {
   header: string;
   /**
    * Field catalog key, a derived display value ('ipDisplay': normalised IP, else original;
-   * 'hostname': the Name up to its first dot) or 'snapshot'.
+   * see COMPUTED_SHEET_FIELDS for the others) or 'snapshot'.
    */
   field: string;
   format: SheetFormat;
@@ -50,9 +50,9 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     col('Support Group', 'supportGroup', 'text', 'supportGroup'),
     col('PIC', 'pic', 'text', 'pic'),
     col('OS_Normalized', 'osNormalized', 'text', 'osNormalized'),
-    col('EOS_EOES', 'eosDate', 'date', 'eosDate'),
-    col('EOS_EOS', 'eosEos'),
-    col('Q Penyelesaian', 'qPenyelesaian'),
+    col('EOS_EOES_OS', 'eosDate', 'date', 'eosDate'),
+    col('Q EOES', 'qEoes', 'text', 'eosDate'),
+    col('Q Penyelesaian', 'qPenyelesaian', 'text', 'targetDate'),
     col('Tahun EOS', 'tahunEos', 'text', 'tahunEos'),
     col(KATEGORI, 'kategoriNotaTahun', 'text', 'kategoriNotaTahun'),
     col(NEAR, 'eosNearStatus', 'text', 'eosNearStatus'),
@@ -113,6 +113,15 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     col('Lokasi Server', 'serverLocation', 'text', 'serverLocation'),
   ],
 };
+
+/**
+ * Columns the app works out itself, so the importer leaves them unmapped (their cells are
+ * still kept as original values):
+ *   hostname       the Name up to its first dot
+ *   qEoes          Q EOES, the quarter of EOS_EOES_OS ("27-Q1"), a workbook formula (decided 2026-11-25)
+ *   qPenyelesaian  Q Penyelesaian, the quarter of Timeline, a workbook formula (decided 2026-11-25)
+ */
+export const COMPUTED_SHEET_FIELDS: readonly string[] = ['hostname', 'qEoes', 'qPenyelesaian'];
 
 export interface ResolvedSheetColumn extends SheetColumn {
   /** Unique id used to look values up: the field key, or `snapshot:<header>`. */

@@ -514,15 +514,14 @@ export function RecordDetailPage() {
                 { label: 'EOS date', value: formatDate(r.eosDate as string | null), hint: hint('eosDate') },
                 { label: 'As written', value: r.eosDateRaw, hint: 'Original cell text' },
                 { label: 'Remaining time', value: formatRelativeDays(rec.daysToEos) },
-                { label: 'EOS quarter', value: quarterLabel(r.eosYear as number | null, r.eosQuarter as number | null) },
                 ...(d.os
                   ? [
-                      { label: 'EOS_EOS', value: d.os.eosEos },
+                      { label: <Term term="Q EOES" />, value: d.os.qEoes },
                       { label: <Term term="Q Penyelesaian" />, value: d.os.qPenyelesaian },
                       { label: 'EOS_Action', value: d.os.eosAction },
                       { label: 'EOS action target', value: d.os.eosActionTargetDate, hint: 'EOSActionTargetDate' },
                     ]
-                  : []),
+                  : [{ label: 'EOS quarter', value: quarterLabel(r.eosYear as number | null, r.eosQuarter as number | null) }]),
               ]}
             />
           </Panel>

@@ -7,7 +7,7 @@ describe('suggestMapping', () => {
   it('maps the EOS OS headers seen in the workbook', () => {
     const headers = h([
       'Name', 'IP_Address', 'IP_Address', 'SystemEnvironment', 'Application', 'Critical', 'Support Group', 'PIC',
-      'OS_Normalized', 'EOS_EOES', 'EOS_EOS', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Near?',
+      'OS_Normalized', 'EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Near?',
       'SerialNumber', 'Environment', 'Hardware Vendor', 'Model', 'Lokasi Server', 'Jenis Jaringan', 'EOS_Action',
       'EOSActionTargetDate', 'EOS_Remarks', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline',
       'Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak',
@@ -25,11 +25,17 @@ describe('suggestMapping', () => {
     expect(target(2)).toBe('ipAddress');
     expect(target(3)).toBe('ipAddressNormalized');
     expect(target(10)).toBe('eosDate');
-    expect(target(12)).toBe('qPenyelesaian');
+    // Q EOES and Q Penyelesaian are workbook formulas the app computes: not imported.
+    expect(target(11)).toBeNull();
+    expect(target(12)).toBeNull();
     expect(target(25)).toBe('tindakLanjut');
     expect(target(39)).toBe('snapshot');
     // Workbook note columns (decision flags, OS Januari '26, Cek OS, LKTI OJK, XX) are not data.
-    expect(m.filter((c) => c.targetField === null).map((c) => c.columnIndex)).toEqual([27, 28, 29, 30, 31, 32, 36, 37, 40, 41]);
+    expect(m.filter((c) => c.targetField === null).map((c) => c.columnIndex)).toEqual([11, 12, 27, 28, 29, 30, 31, 32, 36, 37, 40, 41]);
+  });
+
+  it('still reads the older OS EOS date header EOS_EOES', () => {
+    expect(suggestMapping('OS', h(['Name', 'EOS_EOES']), [])[1].targetField).toBe('eosDate');
   });
 
   it('ignores a saved mapping to a field that no longer exists', () => {
