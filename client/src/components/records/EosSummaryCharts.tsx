@@ -56,7 +56,7 @@ export function EosSummaryCharts({
 
   return (
     <div className="mb-4 grid gap-3 md:grid-cols-3">
-      <Card title="Follow-up status">
+      <Card title="Action status">
         <div className="mb-2.5 flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-muted" aria-hidden>
           {PROGRESS_STATES.map((st) => {
             const v = summary?.[st.key] ?? 0;

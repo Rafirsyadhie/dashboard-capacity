@@ -1,14 +1,17 @@
 import { Card, PRIORITIES, PRIORITY_BAR } from '@/components/records/EosSummaryCharts';
 import { PRIORITY_LABEL } from '@/lib/format';
-import { PATCHING_ACTION_STATUS_LABEL, SLA_STATUS_LABEL, type PatchingActionStatus, type PatchingSummary, type SlaStatus } from '@/lib/patching';
+import { SLA_STATUS_LABEL, type PatchingSummary, type SlaStatus } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
-const ACTION_ORDER: { key: PatchingActionStatus; bar: string; hint: string }[] = [
-  { key: 'OVERDUE', bar: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
-  { key: 'NOT_STARTED', bar: 'bg-st-notstarted', hint: 'Status is blank.' },
-  { key: 'IN_PROGRESS', bar: 'bg-st-progress', hint: 'Status is Not Done.' },
-  { key: 'COMPLETED', bar: 'bg-st-completed', hint: 'Status is Done.' },
-  { key: 'UNMAPPED', bar: 'bg-st-unmapped', hint: 'Status has another value; it is not guessed.' },
+/**
+ * The Action status card lists the page tabs (except All and Due in 30 days), with the tab counts.
+ * The groups overlap (a finding can be Overdue and SLA passed), so there is no stacked bar.
+ */
+const TAB_ITEMS: { tab: string; label: string; dot: string; hint: string }[] = [
+  { tab: 'overdue', label: 'Overdue', dot: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
+  { tab: 'slaPassed', label: 'SLA passed', dot: 'bg-sev-high', hint: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not completed.' },
+  { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the Timeline has not passed.' },
+  { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'Status is Done.' },
 ];
 const SLA_ORDER: { key: SlaStatus; bar: string; label: string }[] = [
   { key: 'PASSED', bar: 'bg-sev-critical', label: 'SLA passed' },
@@ -40,31 +43,49 @@ function Row({ label, value, max, total, bar, active, title, onClick }: { label:
 
 /**
  * Short charts above the Patching table, like the EOS pages: action status, priority and SLA due
- * of the findings matching the filters (whatever the tab). Each row toggles that filter.
+ * of the findings matching the filters (whatever the tab). Action status lists the page tabs
+ * (Overdue, SLA passed, Not started, Completed) with their counts; a row opens its tab (again:
+ * back to All). Priority and SLA due rows toggle their filter.
  * On phones only the action status card is shown.
  */
-export function PatchingSummaryCharts({ summary, active, onToggle }: { summary: PatchingSummary | undefined; active: Record<string, string[]>; onToggle: (key: string, value: string) => void }) {
+export function PatchingSummaryCharts({
+  summary,
+  active,
+  onToggle,
+  activeTab,
+  onTab,
+}: {
+  summary: PatchingSummary | undefined;
+  active: Record<string, string[]>;
+  onToggle: (key: string, value: string) => void;
+  activeTab: string;
+  onTab: (tab: string) => void;
+}) {
   const charts = summary?.charts;
-  const total = Object.values(charts?.actionStatus ?? {}).reduce((a, b) => a + b, 0);
+  const tabs = summary?.tabs;
+  const total = tabs?.all ?? 0;
   const max = (rec: Record<string, number> | undefined) => Math.max(1, ...Object.values(rec ?? {}));
   const is = (key: string, value: string) => (active[key] ?? []).includes(value);
   return (
     <div className="mb-4 grid gap-3 md:grid-cols-3">
+      {/* The page tabs with their counts, as bars like the Priority card; a full bar = every finding. A row opens its tab. */}
       <Card title="Action status">
-        <ul className="space-y-1">
-          {ACTION_ORDER.map((a) => (
-            <Row
-              key={a.key}
-              label={PATCHING_ACTION_STATUS_LABEL[a.key]}
-              value={charts?.actionStatus[a.key] ?? 0}
-              max={max(charts?.actionStatus)}
-              total={total}
-              bar={a.bar}
-              active={is('actionStatus', a.key)}
-              title={a.hint}
-              onClick={() => onToggle('actionStatus', a.key)}
-            />
-          ))}
+        <ul className="space-y-1.5">
+          {TAB_ITEMS.map((a) => {
+            const selected = activeTab === a.tab;
+            return (
+              <Row
+                key={a.tab}
+                label={a.label}
+                value={tabs?.[a.tab] ?? 0}
+                max={total}
+                bar={a.dot}
+                active={selected}
+                title={`${a.hint} Opens the ${a.label} tab.`}
+                onClick={() => onTab(selected ? 'all' : a.tab)}
+              />
+            );
+          })}
         </ul>
       </Card>
       <Card title="Priority" className="hidden md:block">
