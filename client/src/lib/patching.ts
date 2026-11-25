@@ -52,6 +52,8 @@ export interface PatchingSummary {
   slaStatus: Record<SlaStatus, number>;
   /** Counts of the page tabs (every filter except the tab). */
   tabs: Record<string, number>;
+  /** Summary charts (every filter except the tab). */
+  charts: { actionStatus: Record<string, number>; priority: Record<string, number>; sla: Record<string, number> };
 }
 
 export interface PatchingList {

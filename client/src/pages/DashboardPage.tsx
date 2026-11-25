@@ -12,6 +12,7 @@ import { api, toQuery } from '@/lib/api';
 import { useUrlFilters } from '@/lib/filters';
 import { CATEGORY_PATH, formatDate, formatRelativeDays, type Category, type Priority } from '@/lib/format';
 import type { FilterOptions } from '@/lib/types';
+import { PROGRESS_STATES } from '@/lib/progress';
 import { cn } from '@/lib/utils';
 
 type Breakdown = { OS: number; DB: number; HW: number; total: number };
@@ -65,13 +66,6 @@ function Tile({ label, value, sub, b, categories, tone }: { label: string; value
   );
 }
 
-/** The four states of Mitigation progress: each record is in exactly one, and each is a tab of the EOS pages. */
-const PROGRESS_STATES = [
-  { key: 'completed', label: 'Completed', color: '#2e7d4f', short: 'Follow-up done', description: 'Follow-up recorded as done.' },
-  { key: 'onTrack', label: 'On track', color: '#3f6fb5', short: 'Target date not passed', description: 'In progress, pending, on hold or not started, and the target date has not passed.' },
-  { key: 'attention', label: 'Requires attention', color: '#c7860a', short: 'No decision or no date', description: 'No decision, no target date, or an unmapped status.' },
-  { key: 'overdue', label: 'Overdue', color: '#c23a2b', short: 'Target date passed', description: 'Target date passed and not completed (derived from the date, never stored).' },
-] as const;
 
 function progressOf(k: DashboardData['kpis'], c: Cat | 'total'): Record<string, number> {
   return { completed: k.completed[c], onTrack: k.ongoing[c] + k.notStarted[c], attention: k.attention[c], overdue: k.overdue[c] };

@@ -10,6 +10,7 @@ import { EmptyState, PageHeader } from '@/components/common/states';
 import { TableLayoutToggle, useTableLayout } from '@/components/common/TableLayoutToggle';
 import { useUrlTab, ViewTabs } from '@/components/common/ViewTabs';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
+import { PatchingSummaryCharts } from '@/components/patching/PatchingSummaryCharts';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
 import { PatchingImportDialog } from '@/components/patching/PatchingImportDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
@@ -327,6 +328,10 @@ export function PatchingPage() {
     return layout.data ? tableColumns(layout.data.columns, from) : PLACEHOLDER;
   }, [tableLayout, layout.data, from, canUpdate]);
   const tabCounts = list.data?.summary.tabs;
+  const toggleFilter = (key: string, value: string) => {
+    const current = filters.multi[key] ?? [];
+    filters.setMulti(key, current.includes(value) ? current.filter((v) => v !== value) : [...current, value]);
+  };
 
   const empty =
     filters.activeCount === 0 && (tabCounts?.all ?? 0) === 0 ? (
@@ -370,6 +375,7 @@ export function PatchingPage() {
           </>
         }
       />
+      <PatchingSummaryCharts summary={list.data?.summary} active={filters.multi} onToggle={toggleFilter} />
       <ViewTabs tabs={TABS} active={tab} counts={tabCounts} onChange={setTab} label="Patching views" />
       <p className="mb-4 text-sm text-muted-foreground">{TAB_HELP[tab]}</p>
       <div className="rounded-lg border bg-card">

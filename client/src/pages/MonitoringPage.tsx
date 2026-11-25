@@ -11,6 +11,7 @@ import { TableLayoutToggle, useTableLayout } from '@/components/common/TableLayo
 import { useUrlTab, ViewTabs } from '@/components/common/ViewTabs';
 import { EosImportDialog } from '@/components/import/EosImportDialog';
 import { compactRecordColumns } from '@/components/records/compactColumns';
+import { EosSummaryCharts, type EosSummary } from '@/components/records/EosSummaryCharts';
 import { RecordFollowUpDialog } from '@/components/records/RecordFollowUpDialog';
 import { RecordFormDialog } from '@/components/records/RecordFormDialog';
 import { EosReportDialog } from '@/components/reports/EosReportDialog';
@@ -195,10 +196,16 @@ export function MonitoringPage({ category }: { category: Category }) {
   });
   const summary = useQuery({
     queryKey: ['records-summary', category, filters.apiParams],
-    queryFn: () => api.get<Record<string, number>>(`/records/summary${toQuery({ ...filters.apiParams, category })}`),
+    queryFn: () => api.get<EosSummary>(`/records/summary${toQuery({ ...filters.apiParams, category })}`),
     placeholderData: keepPreviousData,
   });
-  const tabCounts = summary.data ? { ...summary.data, all: summary.data.total } : undefined;
+  const tabCounts = summary.data
+    ? Object.fromEntries([...Object.entries(summary.data).filter(([, v]) => typeof v === 'number'), ['all', summary.data.total]] as [string, number][])
+    : undefined;
+  const toggleFilter = (key: string, value: string) => {
+    const current = filters.multi[key] ?? [];
+    filters.setMulti(key, current.includes(value) ? current.filter((v) => v !== value) : [...current, value]);
+  };
   const canUpdate = can('actions.edit');
   const columns = useMemo(() => {
     if (tableLayout === 'compact') return compactRecordColumns(category, { from, canUpdate, onUpdate: (r) => setUpdating(r.id) });
@@ -236,6 +243,15 @@ export function MonitoringPage({ category }: { category: Category }) {
             )}
           </>
         }
+      />
+      <EosSummaryCharts
+        summary={summary.data}
+        activeTab={tab}
+        activePriority={filters.multi.priority ?? []}
+        activeYears={filters.multi.eosYear ?? []}
+        onTab={setTab}
+        onPriority={(p) => toggleFilter('priority', p)}
+        onYear={(y) => toggleFilter('eosYear', String(y))}
       />
       <ViewTabs tabs={TABS} active={tab} counts={tabCounts} onChange={setTab} label={`${CATEGORY_PAGE[category]} views`} />
       <p className="mb-4 text-sm text-muted-foreground">{TAB_HELP[tab]}</p>

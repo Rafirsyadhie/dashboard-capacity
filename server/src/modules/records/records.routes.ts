@@ -42,13 +42,25 @@ recordsRouter.get('/', view, async (req, res) => {
   res.json({ items, total: Number(countRows[0]?.n ?? 0), page, pageSize, sort, dir: dir ?? null });
 });
 
-/** Counts for the tabs of the EOS monitoring pages, with every filter except the tab itself. */
+/**
+ * Counts for the tabs of the EOS monitoring pages and their summary charts (priority, EOS year),
+ * with every filter except the tab itself.
+ */
 recordsRouter.get('/summary', view, async (req, res) => {
   const filters = { ...parse(filterSchema, req.query), tab: undefined };
   const today = todayUtc();
+  const where = buildWhere(filters, today);
   const parts = RECORD_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`SUM(${tabConditionSql(t, today)}) AS ${Prisma.raw(t)}`);
-  const rows = await prisma.$queryRaw<Record<string, bigint | null>[]>`SELECT COUNT(*) AS total, ${Prisma.join(parts)} ${FROM_SQL} ${buildWhere(filters, today)}`;
-  res.json(Object.fromEntries(Object.entries(rows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])));
+  const [rows, priorities, years] = await Promise.all([
+    prisma.$queryRaw<Record<string, bigint | null>[]>`SELECT COUNT(*) AS total, ${Prisma.join(parts)} ${FROM_SQL} ${where}`,
+    prisma.$queryRaw<{ p: string | null; n: bigint }[]>`SELECT rec.priority AS p, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY p`,
+    prisma.$queryRaw<{ y: number | null; n: bigint }[]>`SELECT r.eos_year AS y, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY y ORDER BY y IS NULL, y`,
+  ]);
+  res.json({
+    ...Object.fromEntries(Object.entries(rows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])),
+    byPriority: Object.fromEntries(priorities.filter((r) => r.p).map((r) => [r.p, Number(r.n)])),
+    byEosYear: years.map((r) => ({ year: r.y === null ? null : Number(r.y), count: Number(r.n) })),
+  });
 });
 
 // ---------------------------------------------------------------------------

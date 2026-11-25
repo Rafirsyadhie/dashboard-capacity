@@ -17,7 +17,7 @@ import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type TabularColumn } from '../exports/tabular';
 import { parseCsv, parseXlsx, type ParsedFile } from '../imports/parser';
 import { buildPreview, commitPreview, diffPatching, dropPreview, getPreview, labelOf, parsePatchingValue, summarizePreview, toData, withDerived, type PatchingPreview, type PatchingValues } from './patching.service';
-import { buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, selectSql, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
+import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, selectSql, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
 
 export const patchingRouter = Router();
 
@@ -48,6 +48,13 @@ async function summaryFor(filters: PatchingFilters, today: Date) {
     return rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), count: Number(r.n) }));
   };
   const tabParts = PATCHING_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`SUM(${tabConditionSql(t, today)}) AS ${Prisma.raw(t)}`);
+  // Summary charts (action status, priority, SLA due): every filter except the tab, like the tab counts.
+  const chartWhere = buildWhere(filters, today, { skip: 'tab' });
+  const countBy = async (expr: Prisma.Sql) => {
+    const rows = await prisma.$queryRaw<{ s: string | null; n: bigint }[]>`SELECT ${expr} AS s, COUNT(*) AS n ${FROM_SQL} ${chartWhere} GROUP BY s`;
+    return Object.fromEntries(rows.filter((r) => r.s).map((r) => [r.s, Number(r.n)])) as Record<string, number>;
+  };
+  const chartsPromise = Promise.all([countBy(actionStatusSql(today)), countBy(prioritySql(today)), countBy(slaStatusSql(today))]);
   const [totals, agingStatus, vulnStatus, sla, tabRows] = await Promise.all([
     prisma.$queryRaw<{ n: bigint; hosts: bigint }[]>`SELECT COUNT(*) AS n, COUNT(DISTINCT COALESCE(p.ip_address_normalized, p.ip_address)) AS hosts ${FROM_SQL} ${buildWhere(filters, today)}`,
     by('aging_status', 'agingStatus'),
@@ -59,7 +66,8 @@ async function summaryFor(filters: PatchingFilters, today: Date) {
   const tabs = Object.fromEntries(Object.entries(tabRows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])) as Record<(typeof PATCHING_TABS)[number], number>;
   const slaStatus = Object.fromEntries(SLA_STATUSES.map((s) => [s, 0])) as Record<(typeof SLA_STATUSES)[number], number>;
   for (const r of sla) slaStatus[r.s as keyof typeof slaStatus] = Number(r.n);
-  return { total: Number(totals[0]?.n ?? 0), hosts: Number(totals[0]?.hosts ?? 0), agingStatus, vulnStatus, slaStatus, tabs };
+  const [chartAction, chartPriority, chartSla] = await chartsPromise;
+  return { total: Number(totals[0]?.n ?? 0), hosts: Number(totals[0]?.hosts ?? 0), agingStatus, vulnStatus, slaStatus, tabs, charts: { actionStatus: chartAction, priority: chartPriority, sla: chartSla } };
 }
 
 patchingRouter.get('/', view, async (req, res) => {
