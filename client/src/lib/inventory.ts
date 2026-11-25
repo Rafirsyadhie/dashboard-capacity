@@ -2,7 +2,7 @@ import type { FilterDef } from './filters';
 
 export type InventoryView = 'all' | 'server' | 'db' | 'hardware';
 export type EosStatus = 'REACHED' | 'WITHIN_6' | 'WITHIN_12' | 'WITHIN_24' | 'LATER' | 'NO_DATE';
-export type EosColumn = 'eosOsDate' | 'eosDb' | 'eosHw' | 'eosNearest';
+export type EosColumn = 'eosOsDate' | 'eosOs' | 'eosDb' | 'eosHw' | 'eosNearest';
 
 export interface EosLink {
   recordId: number;
@@ -41,6 +41,10 @@ export interface InventoryRow {
   databaseVersion: string | null;
   origin: 'IMPORT' | 'MANUAL' | 'SEED';
   updatedAt: string | null;
+  /** The OS sheet's EOS_EOES_OS (recordId set), else the inventory's own; null when neither has a date. */
+  eosOs: { recordId: number | null; date: string | null; label: string | null; source: 'os-sheet' | 'inventory' } | null;
+  /** The OS sheet and the inventory both have a date for this server, and they differ. */
+  eosOsDiffers: boolean;
   eosDb: EosLink | null;
   eosHw: EosLink | null;
   eosNearest: string | null;
@@ -115,14 +119,14 @@ export const VIEW_TITLE: Record<InventoryView, string> = { all: 'All inventory',
 export const VIEW_NAV: Record<InventoryView, string> = { all: 'All', server: 'Operating System', db: 'DB', hardware: 'Hardware' };
 export const VIEW_DESCRIPTION: Record<InventoryView, string> = {
   all: 'Every server in the inventory sheet with all its columns, plus the EOS dates of its database and hardware.',
-  server: 'Every server with its operating system and the OS End of Support date (EOS_EOES_OS).',
+  server: 'Every server with its operating system and the OS End of Support date: EOS_EOES_OS from the OS sheet, or the inventory one when the server is not in the OS sheet.',
   db: 'Servers that run a database (Function = Database, or a Database Type is filled), with the EOS date of the database.',
   hardware: 'Physical servers (IsVirtual = Physic) with the EOS date of the hardware.',
 };
 /** Which EOS date the view is about, and how to say it. */
 export const VIEW_EOS: Record<InventoryView, { column: EosColumn; label: string }> = {
   all: { column: 'eosNearest', label: 'nearest EOS (OS, DB or Hardware)' },
-  server: { column: 'eosOsDate', label: 'OS EOS' },
+  server: { column: 'eosOs', label: 'OS EOS' },
   db: { column: 'eosDb', label: 'database EOS' },
   hardware: { column: 'eosHw', label: 'hardware EOS' },
 };
@@ -184,9 +188,10 @@ export const INVENTORY_PRIMARY: Record<InventoryView, string[]> = {
   hardware: ['eosStatus', 'application', 'vendorHardware', 'hardwareModel', 'lokasiServer'],
 };
 
-export const DEFAULT_SORT: Record<InventoryView, string> = { all: 'eosNearest', server: 'eosOsDate', db: 'eosDb', hardware: 'eosHw' };
+export const DEFAULT_SORT: Record<InventoryView, string> = { all: 'eosNearest', server: 'eosOs', db: 'eosDb', hardware: 'eosHw' };
 
 export function eosValue(row: InventoryRow, column: EosColumn): string | null {
+  if (column === 'eosOs') return row.eosOs?.date ?? null;
   if (column === 'eosDb') return row.eosDb?.date ?? null;
   if (column === 'eosHw') return row.eosHw?.date ?? null;
   if (column === 'eosNearest') return row.eosNearest;

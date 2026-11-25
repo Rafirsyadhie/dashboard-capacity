@@ -49,9 +49,18 @@ function AppHeader({ label }: { label: string }) {
   );
 }
 
+/** Where the EOS OS date comes from, for the cell tooltip. */
+function eosOsSource(r: InventoryRow): string | null {
+  if (!r.eosOs) return null;
+  if (r.eosOs.source === 'inventory') return 'Not in the OS sheet: the inventory EOS_EOES_OS';
+  const from = `${r.eosOs.label ?? 'EOS OS record'} (record #${r.eosOs.recordId})`;
+  return r.eosOsDiffers ? `${from}; the inventory has a different date` : from;
+}
+
 function cellFor(c: InventoryColumnDef, r: InventoryRow) {
   if (c.type === 'eos') {
     const column = c.id as EosColumn;
+    if (column === 'eosOs') return <EosDate date={r.eosOs?.date ?? null} status={r.status.eosOs} source={eosOsSource(r)} />;
     if (column === 'eosDb') return <EosDate date={r.eosDb?.date ?? null} status={r.status.eosDb} source={r.eosDb ? `${r.eosDb.label ?? 'EOS DB record'} (record #${r.eosDb.recordId})` : null} />;
     if (column === 'eosHw') return <EosDate date={r.eosHw?.date ?? null} status={r.status.eosHw} source={r.eosHw ? `${r.eosHw.label ?? 'EOS Hardware record'} (record #${r.eosHw.recordId})` : null} />;
     if (column === 'eosNearest') return <EosDate date={r.eosNearest} status={r.status.eosNearest} />;

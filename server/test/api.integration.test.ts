@@ -310,10 +310,25 @@ describe('inventory', () => {
     expect(hwRec.asset.ipAddressNormalized).toBe(withHw!.ipAddressNormalized);
   });
 
+  it('takes EOS OS from the OS sheet, and the inventory date only when the server is not in it', async () => {
+    const osRec = await prisma.eosRecord.findFirstOrThrow({ where: { category: 'OS', eosDate: { not: null }, asset: { ipAddressNormalized: { not: null }, assetName: { not: null } } }, include: { asset: true } });
+    const created = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: osRec.asset.assetName, ipAddress: osRec.asset.ipAddressNormalized, databaseType: 'Q10 test', eosOsDate: '2099-01-01' } } });
+    expect(created.status).toBe(201);
+    const id = Number(created.json.id);
+    try {
+      const detail = await call('GET', `/inventory/${id}`, { as: 'viewer.ops' });
+      expect(detail.json).toMatchObject({ eosOsDate: '2099-01-01', eosOsDiffers: true, eosOs: { source: 'os-sheet', date: osRec.eosDate!.toISOString().slice(0, 10) } });
+      expect((detail.json.eosOs as { recordId: number }).recordId).toBe(osRec.id);
+      expect((detail.json.linked as { id: number; usedFor: string | null }[]).find((l) => l.id === osRec.id)?.usedFor).toBe('EOS OS');
+    } finally {
+      await prisma.inventoryItem.delete({ where: { id } });
+    }
+  });
+
   it('filters by EOS status and returns filter options from the data', async () => {
     const reached = await call('GET', '/inventory?view=server&eosStatus=REACHED&pageSize=200', { as: 'viewer.ops' });
     const today = new Date().toISOString().slice(0, 10);
-    for (const r of reached.json.items as { eosOsDate: string }[]) expect(r.eosOsDate < today).toBe(true);
+    for (const r of reached.json.items as { eosOs: { date: string } }[]) expect(r.eosOs.date < today).toBe(true);
     const opts = await call('GET', '/inventory/filter-options?view=hardware', { as: 'viewer.ops' });
     expect((opts.json.isVirtual as { value: string }[]).map((o) => o.value)).toEqual(['Physic']);
   });
@@ -331,6 +346,8 @@ describe('inventory', () => {
       expect((patched.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['core', 'criticality']);
       const detail = await call('GET', `/inventory/${id}`, { as: 'viewer.ops' });
       expect(detail.json).toMatchObject({ hostname: HOST, core: 16, ramGb: 16, eosOsDate: '2029-05-31', ipAddressNormalized: '10.250.1.1' });
+      // Not in the OS sheet: EOS OS falls back to the inventory date.
+      expect(detail.json).toMatchObject({ eosOs: { recordId: null, source: 'inventory', date: '2029-05-31' }, eosOsDiffers: false });
       expect((detail.json.history as { action: string }[]).map((h) => h.action)).toEqual(['INVENTORY_UPDATE', 'INVENTORY_CREATE']);
       expect((await call('DELETE', `/inventory/${id}`, { as: 'viewer.ops' })).status).toBe(403);
       expect((await call('DELETE', `/inventory/${id}`, { as: 'cm.rina' })).status).toBe(204);

@@ -9,7 +9,7 @@ import { clean, normKey } from '../lib/text';
  *
  * Views (decided with the project owner, 2026-11-21):
  *   all       every row, all sheet columns (+ EOS DB, EOS Hardware, nearest EOS)
- *   server    every host (each row runs an OS) – EOS from EOS_EOES_OS
+ *   server    every host (each row runs an OS) – EOS OS: the OS sheet's EOS_EOES_OS, else the row's own
  *   db        Function = Database, or Database Type filled – EOS from the EOS DB records
  *   hardware  IsVirtual = Physic – EOS from the EOS Hardware records
  * EOS DB / EOS Hardware dates are looked up from the EOS records by IP address, plus host
@@ -69,6 +69,7 @@ export const INVENTORY_VIEWS: InventoryView[] = ['all', 'server', 'db', 'hardwar
 
 /** Columns the app adds: EOS dates looked up from the EOS records. */
 export const APP_COLUMNS = {
+  eosOs: 'EOS OS',
   eosDb: 'EOS DB',
   eosHw: 'EOS Hardware',
   eosNearest: 'Nearest EOS',
@@ -97,14 +98,14 @@ const appCol = (id: keyof typeof APP_COLUMNS): ViewColumn => ({ id, header: APP_
  */
 const SHEET_COLUMNS = INVENTORY_SHEET.map((c) => sheetCol(c.key));
 export const VIEW_LAYOUT: Record<InventoryView, ViewColumn[]> = {
-  all: [...SHEET_COLUMNS, appCol('eosDb'), appCol('eosHw'), appCol('eosNearest')],
-  server: [...SHEET_COLUMNS],
+  all: [...SHEET_COLUMNS, appCol('eosOs'), appCol('eosDb'), appCol('eosHw'), appCol('eosNearest')],
+  server: [...SHEET_COLUMNS, appCol('eosOs')],
   db: [...SHEET_COLUMNS, appCol('eosDb')],
   hardware: [...SHEET_COLUMNS, appCol('eosHw')],
 };
 
 /** The EOS date each view is about (default sort and EOS status filter); All uses the nearest of OS, DB and Hardware. */
-export const VIEW_EOS: Record<InventoryView, 'eosOsDate' | 'eosDb' | 'eosHw' | 'eosNearest'> = { all: 'eosNearest', server: 'eosOsDate', db: 'eosDb', hardware: 'eosHw' };
+export const VIEW_EOS: Record<InventoryView, 'eosOs' | 'eosDb' | 'eosHw' | 'eosNearest'> = { all: 'eosNearest', server: 'eosOs', db: 'eosDb', hardware: 'eosHw' };
 
 export const isPhysical = (v: string | null | undefined) => !!v && /^(physic|physical|fisik)$/i.test(v.trim());
 export const isDatabaseHost = (fn: string | null | undefined, dbType: string | null | undefined) => (!!fn && /^database$/i.test(fn.trim())) || !!clean(dbType);

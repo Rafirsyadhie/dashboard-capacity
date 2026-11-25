@@ -51,8 +51,8 @@ describe('inventory sheet layout', () => {
       expect(layout.slice(0, SHEET_HEADERS.length).some((c) => c.app), view).toBe(false);
     }
     const appIds = (view: keyof typeof VIEW_LAYOUT) => VIEW_LAYOUT[view].filter((c) => c.app).map((c) => c.id);
-    expect(appIds('all')).toEqual(['eosDb', 'eosHw', 'eosNearest']);
-    expect(appIds('server')).toEqual([]);
+    expect(appIds('all')).toEqual(['eosOs', 'eosDb', 'eosHw', 'eosNearest']);
+    expect(appIds('server')).toEqual(['eosOs']);
     expect(appIds('db')).toEqual(['eosDb']);
     expect(appIds('hardware')).toEqual(['eosHw']);
   });

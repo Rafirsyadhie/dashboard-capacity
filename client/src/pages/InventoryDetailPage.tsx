@@ -138,7 +138,20 @@ export function InventoryDetailPage() {
       </div>
 
       <div className="mb-5 grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x [&>*]:border-border">
-        <EosTile label="OS EOS (EOS_EOES_OS)" date={d.eosOsDate} status={d.status.eosOsDate} raw={d.eosOsDateRaw} />
+        <EosTile label="EOS OS · app" date={d.eosOs?.date ?? null} status={d.status.eosOs} raw={d.eosOs ? undefined : d.eosOsDateRaw}>
+          {d.eosOs?.recordId ? (
+            <>
+              <Link to={`/records/${d.eosOs.recordId}`} className="text-primary underline-offset-2 hover:underline">
+                {d.eosOs.label ?? `EOS OS record #${d.eosOs.recordId}`}
+              </Link>
+              {d.eosOsDiffers && <span className="block text-muted-foreground" title="The OS sheet date is used (decided 2026-11-25)">Inventory says {formatDate(d.eosOsDate)}</span>}
+            </>
+          ) : d.eosOs ? (
+            <span className="text-muted-foreground">Not in the OS sheet: the inventory EOS_EOES_OS is used</span>
+          ) : (
+            <span className="text-muted-foreground">No EOS OS record for this IP</span>
+          )}
+        </EosTile>
         <EosTile label="EOS DB · app" date={d.eosDb?.date ?? null} status={d.status.eosDb}>
           {d.eosDb ? (
             <Link to={`/records/${d.eosDb.recordId}`} className="text-primary underline-offset-2 hover:underline">
