@@ -6,7 +6,7 @@ import { CategoryTag, PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
-import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, ProgressByCategory, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
+import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, toQuery } from '@/lib/api';
 import { useUrlFilters } from '@/lib/filters';
@@ -50,32 +50,101 @@ function Breakdowns({ b, categories }: { b: Breakdown; categories: Cat[] }) {
   );
 }
 
-function Tile({ label, value, sub, b, categories, to, tone }: { label: string; value: number; sub: string; b: Breakdown; categories: Cat[]; to: string; tone?: 'critical' | 'warning' | 'good' }) {
+/** A KPI tile: information only, not clickable (decided 2026-11-25). */
+function Tile({ label, value, sub, b, categories, tone }: { label: string; value: number; sub: string; b: Breakdown; categories: Cat[]; tone?: 'critical' | 'warning' | 'good' }) {
   return (
-    <Link to={to} className="group flex flex-col rounded-lg border bg-card px-4 py-3 outline-none transition-colors hover:border-primary/30 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/50">
+    <div className="flex flex-col rounded-lg border bg-card px-4 py-3">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {tone && <span className={cn('size-1.5 rounded-full', tone === 'critical' ? 'bg-sev-critical' : tone === 'warning' ? 'bg-sev-medium' : 'bg-st-completed')} aria-hidden />}
         {label}
-        <ArrowRight className="ml-auto size-3.5 opacity-0 transition-opacity group-hover:opacity-60" />
       </div>
       <div className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.01em]">{value.toLocaleString('en-US')}</div>
       <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
       {categories.length > 1 && <Breakdowns b={b} categories={categories} />}
-    </Link>
+    </div>
   );
 }
 
 /** The four states of Mitigation progress: each record is in exactly one, and each is a tab of the EOS pages. */
 const PROGRESS_STATES = [
-  { key: 'completed', label: 'Completed', color: '#2e7d4f', ink: 'white' as const, description: 'Follow-up recorded as done.' },
-  { key: 'onTrack', label: 'On track', color: '#3f6fb5', ink: 'white' as const, description: 'In progress, pending, on hold or not started, and the target date has not passed.' },
-  { key: 'attention', label: 'Requires attention', color: '#c7860a', ink: 'dark' as const, description: 'No decision, no target date, or an unmapped status.' },
-  { key: 'overdue', label: 'Overdue', color: '#c23a2b', ink: 'white' as const, description: 'Target date passed and not completed (derived from the date, never stored).' },
-];
-const CATEGORY_SHORT: Record<Cat, string> = { OS: 'EOS OS', DB: 'EOS DB', HW: 'EOS HW' };
+  { key: 'completed', label: 'Completed', color: '#2e7d4f', short: 'Follow-up done', description: 'Follow-up recorded as done.' },
+  { key: 'onTrack', label: 'On track', color: '#3f6fb5', short: 'Target date not passed', description: 'In progress, pending, on hold or not started, and the target date has not passed.' },
+  { key: 'attention', label: 'Requires attention', color: '#c7860a', short: 'No decision or no date', description: 'No decision, no target date, or an unmapped status.' },
+  { key: 'overdue', label: 'Overdue', color: '#c23a2b', short: 'Target date passed', description: 'Target date passed and not completed (derived from the date, never stored).' },
+] as const;
 
 function progressOf(k: DashboardData['kpis'], c: Cat | 'total'): Record<string, number> {
   return { completed: k.completed[c], onTrack: k.ongoing[c] + k.notStarted[c], attention: k.attention[c], overdue: k.overdue[c] };
+}
+
+/**
+ * Mitigation progress as four number cards (one per state). Each category count opens the tab of
+ * the same name on that category's EOS page; with one category selected the whole card does.
+ */
+function StateCards({ kpis, categories, onOpen }: { kpis: DashboardData['kpis']; categories: Cat[]; onOpen: (c: Cat, tab: string) => void }) {
+  const totals = progressOf(kpis, categories.length > 1 ? 'total' : categories[0]);
+  const all = Object.values(totals).reduce((a, b) => a + b, 0);
+  const byCat = Object.fromEntries(categories.map((c) => [c, progressOf(kpis, c)])) as Record<Cat, Record<string, number>>;
+  const single = categories.length === 1 ? categories[0] : null;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {PROGRESS_STATES.map((st) => {
+        const value = totals[st.key];
+        const share = all ? Math.round((value / all) * 100) : 0;
+        const body = (
+          <>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground" title={st.description}>
+              <span className="size-2 shrink-0 rounded-full" style={{ background: st.color }} aria-hidden />
+              <span className="truncate">{st.label}</span>
+              {single && <ArrowRight className="ml-auto size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" />}
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-1.5">
+              <span className="num text-[26px] font-semibold leading-none tracking-[-0.01em]">{value.toLocaleString('en-US')}</span>
+              <span className="num text-xs text-muted-foreground">{share}%</span>
+            </div>
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div className="h-full rounded-full" style={{ width: `${share}%`, background: st.color }} />
+            </div>
+            <div className="mt-1.5 truncate text-[11px] text-muted-foreground" title={st.description}>
+              {st.short}
+            </div>
+          </>
+        );
+        if (single) {
+          return (
+            <button
+              key={st.key}
+              type="button"
+              onClick={() => onOpen(single, st.key)}
+              title={`${st.description} Select to open them.`}
+              className="group rounded-lg border bg-card px-3 py-2.5 text-left outline-none transition-colors hover:border-primary/30 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {body}
+            </button>
+          );
+        }
+        return (
+          <div key={st.key} className="rounded-lg border bg-card px-3 py-2.5">
+            {body}
+            <div className="mt-2 flex flex-wrap gap-x-2.5 gap-y-0.5 border-t pt-2 text-xs text-muted-foreground">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => onOpen(c, st.key)}
+                  title={`Open EOS ${c}, tab ${st.label}`}
+                  className="flex items-center gap-1 rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <span className="size-2 rounded-[2px]" style={{ background: CAT_COLOR[c] }} aria-hidden />
+                  {c} <span className="num font-medium text-foreground">{byCat[c][st.key].toLocaleString('en-US')}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export function DashboardPage() {
@@ -206,12 +275,12 @@ export function DashboardPage() {
                 {d.noDate.total > 0 && <p className="mt-3 text-xs text-muted-foreground">{d.noDate.total} without an EOS date</p>}
               </div>
             </div>
-            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub={`${d.kpis.eosReachedOpen.total.toLocaleString('en-US')} not yet mitigated`} b={d.kpis.eosReached} categories={categories} tone="critical" to={`/recommendations${toQuery({ phase: 'REACHED' })}`} />
-            <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" to={`/recommendations${toQuery({ eosFrom: d.asOf, eosTo: d.approachingUntil })}`} />
-            <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub={`Critical or High priority, still open · ${d.kpis.critical.total} Critical`} b={d.kpis.immediate} categories={categories} tone="critical" to={`/recommendations${toQuery({ priority: ['CRITICAL', 'HIGH'] })}`} />
-            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target date passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" to="/follow-up?view=overdue" />
-            <Tile label="Mitigation ongoing" value={d.kpis.ongoing.total} sub={`In progress, pending or on hold · ${d.kpis.notStarted.total} not started`} b={d.kpis.ongoing} categories={categories} to="/follow-up?actionStatus=IN_PROGRESS&actionStatus=PENDING&actionStatus=ON_HOLD" />
-            <Tile label="Mitigation completed" value={d.kpis.completed.total} sub={`${Math.round((d.kpis.completed.total / Math.max(1, d.kpis.total.total)) * 100)}% of monitored records`} b={d.kpis.completed} categories={categories} tone="good" to="/follow-up?view=completed" />
+            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub={`${d.kpis.eosReachedOpen.total.toLocaleString('en-US')} not yet mitigated`} b={d.kpis.eosReached} categories={categories} tone="critical" />
+            <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" />
+            <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub={`Critical or High priority, still open · ${d.kpis.critical.total} Critical`} b={d.kpis.immediate} categories={categories} tone="critical" />
+            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target date passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" />
+            <Tile label="Mitigation ongoing" value={d.kpis.ongoing.total} sub={`In progress, pending or on hold · ${d.kpis.notStarted.total} not started`} b={d.kpis.ongoing} categories={categories} />
+            <Tile label="Mitigation completed" value={d.kpis.completed.total} sub={`${Math.round((d.kpis.completed.total / Math.max(1, d.kpis.total.total)) * 100)}% of monitored records`} b={d.kpis.completed} categories={categories} tone="good" />
           </section>
 
           {/* Distribution over time + progress */}
@@ -238,15 +307,11 @@ export function DashboardPage() {
                 ].map(([label, b]) => [label as string, ...categories.map((c) => (b as Breakdown)[c]), ...(categories.length > 1 ? [(b as Breakdown).total] : [])]),
               }}
             >
-              <div className="px-2 pt-2">
-                <ProgressByCategory
-                  states={PROGRESS_STATES}
-                  rows={[
-                    ...(categories.length > 1 ? [{ key: 'all', label: 'All', values: progressOf(d.kpis, 'total') }] : []),
-                    ...categories.map((c) => ({ key: c, label: CATEGORY_SHORT[c], values: progressOf(d.kpis, c), onSelect: (state: string) => open(c, { tab: state }) })),
-                  ]}
-                  footnote="Select a segment of a category to open those records on its EOS page (tab of the same name)."
-                />
+              <div className="px-1 pt-1">
+                <StateCards kpis={d.kpis} categories={categories} onOpen={(c, tab) => open(c, { tab })} />
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {categories.length > 1 ? 'Select a category count to open those records on its EOS page.' : 'Select a card to open those records on the EOS page.'} Hover a state for its meaning.
+                </p>
               </div>
             </ChartPanel>
           </div>

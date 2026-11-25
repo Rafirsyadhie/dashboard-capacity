@@ -123,7 +123,7 @@ Added 2026-11-21 at the project owner's request. The inventory sheet (columns A�
 
 ## 6a. EOS page layout
 
-Added 2026-11-25 at the project owner's request, on behalf of their supervisor: the EOS Operating System, EOS DB and EOS Hardware pages look like the Follow-up Management page did (that page was removed on 2026-11-25 at the project owner's request; follow-ups are updated from these pages and the record page, and the dashboard's Mitigation progress shows one bar per category, each segment opening the tab of the same name on that category's EOS page).
+Added 2026-11-25 at the project owner's request, on behalf of their supervisor: the EOS Operating System, EOS DB and EOS Hardware pages look like the Follow-up Management page did (that page was removed on 2026-11-25 at the project owner's request; follow-ups are updated from these pages and the record page, and the dashboard's Mitigation progress cards open the tab of the same name on each category's EOS page).
 
 | Rule | Detail |
 |---|---|
@@ -131,7 +131,7 @@ Added 2026-11-25 at the project owner's request, on behalf of their supervisor: 
 | **Compact table** (default) | Priority with the EOS date under it · Server (OS: host name, application · SystemEnvironment) or Application (DB, HW) · IP address · OS / Database / Hardware · Target date (Timeline, with how far away it is) · Status (with the workbook Summary Status) · Progress · PIC (Support Group) · Update (opens Update follow-up). No Tindak Lanjut and no Escalation column (both stay on the record page and in the Sheet layout). |
 | **Sheet table** | The workbook columns in sheet order plus Priority and Action status, as before. Compact / Sheet is remembered in the browser. Export and template always use the sheet layout. |
 | **Filters** | Next to the search box only Priority · Application · OS name (DB: DB technology, HW: Hardware vendor) · EOS year; every other filter is under "All filters" (2026-11-25). |
-| **Dashboard: Mitigation progress** (2026-11-25) | A bar for All (when every category is shown; not clickable) and one per category (EOS OS, EOS DB, EOS HW), split into Completed · On track · Requires attention · Overdue with a short description of each state. A segment of a category bar opens the tab of the same name on that category's EOS page, so its count matches the tab. The Table view shows the same counts per category. |
+| **Dashboard: Mitigation progress** (2026-11-25) | Four number cards, Completed · On track · Requires attention · Overdue, each with its count, share of the records, a thin bar and a short meaning (the full meaning on hover). With every category shown, each card lists OS / DB / HW counts; a count opens the tab of the same name on that category's EOS page, so it matches the tab. With one category selected, the whole card opens it. The Table view shows the same counts per category. |
 | **Inventory** | Unchanged (sheet layout). |
 
 ## 7. Patching (vulnerability assessment)
