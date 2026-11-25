@@ -23,6 +23,9 @@ export const patchingRouter = Router();
 
 const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
 const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
+const actionsEdit = requirePermission(PERMISSIONS.ACTIONS_EDIT);
+/** Audit field that carries the follow-up change note; the sheet's own Note column is `note`. */
+const CHANGE_NOTE_FIELD = 'changeNote';
 const exportPerm = requirePermission(PERMISSIONS.REPORTS_EXPORT);
 const importPerm = requirePermission(PERMISSIONS.IMPORT_RUN);
 
@@ -353,14 +356,19 @@ patchingRouter.post('/', edit, async (req, res) => {
   res.status(201).json({ id: created.id });
 });
 
-/** Follow-up only: rejects any column outside PATCHING_FOLLOW_UP_KEYS, audited as PATCHING_FOLLOW_UP. */
-patchingRouter.patch('/:id/follow-up', edit, async (req, res) => {
+const followUpSchema = z.object({ values: z.record(z.string(), z.unknown()), changeNote: z.string().trim().max(2000).optional() });
+
+/**
+ * Follow-up only, like "Update follow-up" on the EOS records: actions.edit, only the
+ * PATCHING_FOLLOW_UP_KEYS columns, an optional change note kept with the history entry.
+ */
+patchingRouter.patch('/:id/follow-up', actionsEdit, async (req, res) => {
   const { id } = parse(idParam, req.params);
-  const { values: raw } = parse(bodySchema, req.body);
+  const { values: raw, changeNote } = parse(followUpSchema, req.body);
   const allowed = new Set<string>(PATCHING_FOLLOW_UP_KEYS);
   const outside = Object.keys(raw).filter((k) => !allowed.has(k));
   if (outside.length) throw badRequest('Validation failed', outside.map((path) => ({ path, message: 'Not a follow-up field' })));
-  res.json(await updateItem(req, id, raw, 'follow-up'));
+  res.json(await updateItem(req, id, raw, 'follow-up', changeNote || undefined));
 });
 
 patchingRouter.patch('/:id', edit, async (req, res) => {
@@ -369,7 +377,7 @@ patchingRouter.patch('/:id', edit, async (req, res) => {
   res.json(await updateItem(req, id, raw, 'edit'));
 });
 
-async function updateItem(req: Request, id: number, raw: Record<string, unknown>, kind: 'edit' | 'follow-up') {
+async function updateItem(req: Request, id: number, raw: Record<string, unknown>, kind: 'edit' | 'follow-up', changeNote?: string) {
   const user = currentUser(req);
   const existing = await prisma.patchingItem.findUnique({ where: { id } });
   if (!existing) throw notFound('Patching finding not found');
@@ -378,18 +386,20 @@ async function updateItem(req: Request, id: number, raw: Record<string, unknown>
   if (!merged.ipAddress && !merged.pluginName) throw badRequest('Validation failed', NEEDS_ID);
   if (values.identityKey !== existing.identityKey) await ensureUnique(String(values.identityKey), id);
   const changes = diffPatching(existing, values);
-  if (changes.length) {
+  // A change note alone is still recorded, as on the EOS follow-up.
+  if (changes.length || changeNote) {
     await prisma.$transaction(async (tx) => {
-      await tx.patchingItem.update({ where: { id }, data: { ...toData(values), updatedById: user.id } });
+      if (changes.length) await tx.patchingItem.update({ where: { id }, data: { ...toData(values), updatedById: user.id } });
+      const fields = changes.map((c) => PATCHING_COLUMN.get(c.field)?.header ?? c.field).join(', ');
       await writeAudit(tx, auditContext(req), {
         action: kind === 'follow-up' ? 'PATCHING_FOLLOW_UP' : 'PATCHING_UPDATE',
         entityType: 'patching_item',
         entityId: id,
-        summary: `${kind === 'follow-up' ? 'Updated follow-up of' : 'Updated'} patching finding "${labelOf(merged)}" (${changes.map((c) => PATCHING_COLUMN.get(c.field)?.header ?? c.field).join(', ')})`.slice(0, 500),
-        changes,
+        summary: `${kind === 'follow-up' ? 'Updated follow-up of' : 'Updated'} patching finding "${labelOf(merged)}"${fields ? ` (${fields})` : ' (change note)'}`.slice(0, 500),
+        changes: changeNote ? [...changes, { field: CHANGE_NOTE_FIELD, oldValue: null, newValue: changeNote }] : changes,
       });
     });
-    invalidateCache(CACHE_KEY);
+    if (changes.length) invalidateCache(CACHE_KEY);
   }
   return { id, changed: changes };
 }

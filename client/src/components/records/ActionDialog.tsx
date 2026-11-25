@@ -125,7 +125,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>Mitigation (Tindak Lanjut)</Label>
+              <Label>Tindak Lanjut</Label>
               <Select value={form.mitigationType} onValueChange={(v) => set('mitigationType', v as Mitigation)}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
@@ -140,7 +140,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="a-target">Target date (Timeline)</Label>
+              <Label htmlFor="a-target">Timeline</Label>
               <Input id="a-target" type="date" value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
               {err('targetDate')}
             </div>

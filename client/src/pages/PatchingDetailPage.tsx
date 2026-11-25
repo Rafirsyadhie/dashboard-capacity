@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, ClipboardCheck, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
+import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
 import {
@@ -27,6 +28,42 @@ import { cn } from '@/lib/utils';
 
 const ORIGIN_LABEL: Record<string, string> = { IMPORT: 'Imported', MANUAL: 'Entered in the app', SEED: 'Demo data' };
 const ACTION_LABEL: Record<string, string> = { PATCHING_CREATE: 'Added', PATCHING_UPDATE: 'Updated', PATCHING_FOLLOW_UP: 'Follow-up updated', PATCHING_DELETE: 'Deleted' };
+
+/** Same look as the EOS "Monitoring history": who and when, field old → new, the change note quoted. */
+function HistoryList({ entries }: { entries: PatchingDetail['history'] }) {
+  const fmt = (field: string, v: string | null) => {
+    if (v === null || v === '') return <span className="italic text-muted-foreground">empty</span>;
+    if (field === 'timeline' && /^\d{4}-\d{2}-\d{2}/.test(v)) return formatDateShort(v.slice(0, 10));
+    return v.length > 120 ? `${v.slice(0, 120)}…` : v;
+  };
+  return (
+    <ol className="relative space-y-4 border-l pl-4">
+      {entries.map((h) => {
+        const note = h.changes.find((c) => c.field === 'changeNote')?.newValue;
+        // Only the sheet columns; the kept raw text of a date (timelineRaw, firstSeenRaw) repeats the column.
+        const fields = h.changes.filter((c) => c.field in PATCHING_HEADER);
+        return (
+          <li key={h.id} className="relative">
+            <span className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-border ring-2 ring-card" />
+            <div className="text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{h.username ?? 'system'}</span> · {formatDateTime(h.createdAt)} · {ACTION_LABEL[h.action] ?? h.action}
+            </div>
+            {fields.length > 0 && h.action !== 'PATCHING_CREATE' && (
+              <ul className="mt-1 space-y-0.5 break-words text-sm">
+                {fields.map((c, i) => (
+                  <li key={i}>
+                    <span className="text-muted-foreground">{PATCHING_HEADER[c.field]}:</span> {fmt(c.field, c.oldValue)} <span className="text-muted-foreground">→</span> {fmt(c.field, c.newValue)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {note && <p className="mt-1 rounded-sm bg-muted px-2 py-1 text-xs">“{note}”</p>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 function Tile({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
   return (
@@ -119,22 +156,26 @@ export function PatchingDetailPage() {
             {d.pic && <span>{d.pic}</span>}
           </div>
         </div>
-        {can('records.edit') && (
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setUpdatingFollowUp(true)}>
-              <ClipboardCheck />
-              Update follow-up
-            </Button>
+        {/* Same buttons, order and permissions as an EOS record. */}
+        <div className="flex flex-wrap gap-2">
+          {can('records.edit') && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil />
-              Edit
+              Edit finding
             </Button>
+          )}
+          {can('records.edit') && (
             <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={() => setConfirmDelete(true)}>
               <Trash2 />
               Delete
             </Button>
-          </div>
-        )}
+          )}
+          {can('actions.edit') && (
+            <Button size="sm" onClick={() => setUpdatingFollowUp(true)}>
+              Update follow-up
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="mb-5 grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x [&>*]:border-border">
@@ -188,31 +229,11 @@ export function PatchingDetailPage() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Panel title="History" bodyClassName="p-0">
+        <Panel title="Monitoring history" description="Every change to this finding and its follow-up: what changed, when, and by whom.">
           {d.history.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground">No changes recorded in the app{d.provenance.origin === 'IMPORT' ? ' (imports are listed in the audit trail)' : ''}.</p>
+            <p className="text-sm text-muted-foreground">No changes recorded yet{d.provenance.origin === 'IMPORT' ? ' (imports are listed in the audit trail)' : ''}.</p>
           ) : (
-            <ol className="divide-y">
-              {d.history.map((h) => (
-                <li key={h.id} className="px-4 py-3 text-sm">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-medium">{ACTION_LABEL[h.action] ?? h.action}</span>
-                    <span className="num text-xs text-muted-foreground">
-                      {formatDateTime(h.createdAt)} · {h.username ?? 'system'}
-                    </span>
-                  </div>
-                  {h.changes.length > 0 && (
-                    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                      {h.changes.slice(0, 12).map((c, i) => (
-                        <li key={i} className="break-words">
-                          <span className="text-foreground">{PATCHING_HEADER[c.field] ?? c.field}</span>: {c.oldValue ?? '(blank)'} → {c.newValue ?? '(blank)'}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ol>
+            <HistoryList entries={d.history} />
           )}
         </Panel>
         <Panel title="Source">
@@ -237,7 +258,7 @@ export function PatchingDetailPage() {
       </div>
 
       {editing && <PatchingFormDialog open onOpenChange={setEditing} row={d} onSaved={() => void q.refetch()} />}
-      {updatingFollowUp && <PatchingFormDialog open onOpenChange={setUpdatingFollowUp} row={d} followUp onSaved={() => void q.refetch()} />}
+      {updatingFollowUp && <PatchingFollowUpDialog open onOpenChange={setUpdatingFollowUp} row={d} onSaved={() => void q.refetch()} />}
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>

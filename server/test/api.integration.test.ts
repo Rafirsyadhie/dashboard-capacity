@@ -483,12 +483,17 @@ describe('patching', () => {
       const outside = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { ...followUp, department: 'IT', countDays: '3' } } });
       expect(outside.status).toBe(400);
       expect((outside.json.details as { path: string }[]).map((e) => e.path).sort()).toEqual(['countDays', 'department']);
-      const fu = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: followUp } });
+      const fu = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: followUp, changeNote: 'Patch dipasang saat maintenance window' } });
       expect(fu.status).toBe(200);
       expect((fu.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['dac', 'note', 'pic', 'status']);
+      // A change note alone is recorded too, as on the EOS follow-up.
+      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: {}, changeNote: 'Sudah dicek ulang' } })).status).toBe(200);
       const afterFu = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
       expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22' });
-      expect((afterFu.json.history as { action: string }[]).map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
+      const history = afterFu.json.history as { action: string; changes: { field: string; newValue: string | null }[] }[];
+      expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
+      expect(history[0].changes).toEqual([{ field: 'changeNote', oldValue: null, newValue: 'Sudah dicek ulang' }]);
+      expect(history[1].changes.find((c) => c.field === 'changeNote')?.newValue).toBe('Patch dipasang saat maintenance window');
 
       expect((await call('DELETE', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(403);
       expect((await call('DELETE', `/patching/${id}`, { as: 'cm.rina' })).status).toBe(204);

@@ -90,7 +90,7 @@ export const PATCHING_FIELDS: PatchingField[] = [
 ];
 
 /** Columns the "Update follow-up" dialog changes; same list as the server's PATCHING_FOLLOW_UP_KEYS. */
-export const PATCHING_FOLLOW_UP_KEYS: (keyof PatchingRow)[] = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note'];
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note'] as const satisfies readonly (keyof PatchingRow)[];
 
 export const PATCHING_HEADER =Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])) as Record<string, string>;
 
