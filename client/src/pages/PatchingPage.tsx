@@ -222,7 +222,7 @@ export function PatchingPage() {
       <PageHeader
         eyebrow="Monitoring · Vulnerability assessment"
         title="Patching"
-        description="Vulnerability findings per host from the patching sheet (columns A–R) and their follow-up. The app adds SLA due (First Seen + sla_cisa days), Priority and Action status."
+        description="Vulnerability findings per host. The app adds SLA due (First Seen + sla_cisa days), Priority and Action status."
         actions={
           <>
             {can('import.run') && (

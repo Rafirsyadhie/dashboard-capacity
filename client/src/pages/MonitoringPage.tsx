@@ -19,9 +19,9 @@ import type { FilterOptions, Paged, RecordRow, SheetColumnDef } from '@/lib/type
 import { cn } from '@/lib/utils';
 
 const DESCRIPTIONS: Record<Category, string> = {
-  OS: 'Operating systems approaching or past End of Support. Columns follow the OS-Isi Disini sheet.',
-  DB: 'Database versions approaching or past End of Support. Columns follow the DB-Isi Disini sheet.',
-  HW: 'Hardware approaching or past End of Support. Columns follow the HW-Isi Disini sheet.',
+  OS: 'Operating systems approaching or past End of Support.',
+  DB: 'Database versions approaching or past End of Support.',
+  HW: 'Hardware approaching or past End of Support.',
 };
 
 const SEARCH_PLACEHOLDER: Record<Category, string> = {
