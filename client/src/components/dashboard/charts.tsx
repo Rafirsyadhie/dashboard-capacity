@@ -415,3 +415,79 @@ export function SegmentedBar({ segments, total }: { segments: Segment[]; total: 
     </div>
   );
 }
+
+export interface ProgressState {
+  key: string;
+  label: string;
+  color: string;
+  ink: 'white' | 'dark';
+  /** What the state means, shown in the legend. */
+  description: string;
+}
+
+export interface ProgressRow {
+  key: string;
+  label: string;
+  values: Record<string, number>;
+  /** Opens the records of one state; rows without it (the total) are not clickable. */
+  onSelect?: (state: string) => void;
+}
+
+/**
+ * Mitigation progress: one bar per category (plus the total on top), split into states that
+ * cover every record once. A segment of a category bar opens that state on its EOS page.
+ */
+export function ProgressByCategory({ states, rows, footnote }: { states: ProgressState[]; rows: ProgressRow[]; footnote?: string }) {
+  const totals = Object.fromEntries(states.map((st) => [st.key, rows.find((r) => !r.onSelect)?.values[st.key] ?? rows.reduce((n, r) => n + (r.values[st.key] ?? 0), 0)]));
+  return (
+    <div>
+      <div className="space-y-2.5">
+        {rows.map((r) => {
+          const total = states.reduce((n, st) => n + (r.values[st.key] ?? 0), 0);
+          return (
+            <div key={r.key} className="flex items-center gap-3">
+              <div className={cn('w-[72px] shrink-0 truncate text-xs', r.onSelect ? 'text-muted-foreground' : 'font-medium text-foreground')}>{r.label}</div>
+              <div className="flex h-6 min-w-0 flex-1 gap-[2px]" role="img" aria-label={`${r.label}: ${states.map((st) => `${st.label} ${r.values[st.key] ?? 0}`).join(', ')}`}>
+                {total === 0 && <div className="h-full w-full rounded-[4px] bg-muted" />}
+                {states.map((st) => {
+                  const value = r.values[st.key] ?? 0;
+                  if (!value) return null;
+                  const share = value / total;
+                  const style = { width: `${share * 100}%`, background: st.color, color: st.ink === 'white' ? '#fff' : '#13213a' };
+                  const title = `${r.label} · ${st.label}: ${fmt(value)} (${Math.round(share * 100)}%)`;
+                  const text = share >= 0.12 ? fmt(value) : '';
+                  const cls = 'flex h-full items-center justify-center overflow-hidden rounded-[4px] px-1 text-[11px] font-semibold';
+                  return r.onSelect ? (
+                    <button key={st.key} type="button" title={`${title}. Select to open them.`} onClick={() => r.onSelect!(st.key)} className={cn(cls, 'outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1')} style={style}>
+                      {text}
+                    </button>
+                  ) : (
+                    <div key={st.key} title={title} className={cls} style={style}>
+                      {text}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="num w-8 shrink-0 text-right text-xs font-medium">{fmt(total)}</div>
+            </div>
+          );
+        })}
+      </div>
+      <ul className="mt-4 space-y-2 border-t pt-3">
+        {states.map((st) => (
+          <li key={st.key} className="flex items-start gap-2 text-sm">
+            <span className="mt-1 size-2.5 shrink-0 rounded-[3px]" style={{ background: st.color }} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-medium">{st.label}</span>
+                <span className="num font-medium">{fmt(totals[st.key] ?? 0)}</span>
+              </div>
+              <p className="text-xs leading-snug text-muted-foreground">{st.description}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {footnote && <p className="mt-3 text-xs text-muted-foreground">{footnote}</p>}
+    </div>
+  );
+}

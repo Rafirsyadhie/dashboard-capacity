@@ -17,7 +17,14 @@ import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS, DEFAULT_VALUE_MAPPINGS } from '..
 import { FIELD_BY_KEY, sourceHeaderFor } from '../src/domain/fields';
 import { getValueMaps, invalidateValueMaps } from '../src/domain/mappings';
 import { recomputeRecommendations } from '../src/domain/recommendation/service';
+import { joinOs, parseOs } from '../src/domain/normalize';
 import { createRecord, WriterCache, type RecordInput } from '../src/domain/records/writer';
+
+/** OS + OS Version, and the combined value kept for search (inventory rows). */
+function osFields(os: string | null) {
+  const { osName, osVersion } = parseOs(os);
+  return { operatingSystem: joinOs(osName, osVersion), osName, osVersion };
+}
 import { inventoryKey } from '../src/domain/inventory';
 import { patchingKey } from '../src/domain/patching';
 import { addDaysUtc, todayUtc, utcDate } from '../src/lib/dates';
@@ -574,7 +581,7 @@ async function seedInventory() {
         klasifikasi: rec.supportGroup === 'INFRA' ? 'Infrastructure' : 'Application',
         systemEnvironment: INVENTORY_ENV[rec.systemEnvironment ?? ''] ?? 'Production',
         application: rec.application?.name ?? null, serverFunction: role, criticality: rec.criticality,
-        groupName: rec.supportGroup, pic: rec.pic, operatingSystem: os, eosOsDate: rec.eosDate, eosOsDateRaw: rec.eosDate?.toISOString().slice(0, 10) ?? null,
+        groupName: rec.supportGroup, pic: rec.pic, ...osFields(os), eosOsDate: rec.eosDate, eosOsDateRaw: rec.eosDate?.toISOString().slice(0, 10) ?? null,
         ...specs(), hardwareModel: rec.hardwareModel, vendorHardware: rec.hardwareVendor, osVendor: OS_VENDOR(os),
         isVirtual: physical ? 'Physic' : 'Virtual', lokasiServer: rec.serverLocation, lokasiVm: physical ? 'Physic' : rec.networkType,
       };
@@ -586,7 +593,7 @@ async function seedInventory() {
       push({
         ipAddress: rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName), klasifikasi: 'Application', systemEnvironment: 'Production',
         application: rec.application?.name ?? null, serverFunction: 'Database', criticality: rec.criticality, groupName: rec.supportGroup, pic: rec.pic,
-        operatingSystem: os, eosOsDate: d(eosIso), eosOsDateRaw: eosIso, ...specs(), hardwareModel: pk(['RHEL', 'VMware Virtual Platform']),
+        ...osFields(os), eosOsDate: d(eosIso), eosOsDateRaw: eosIso, ...specs(), hardwareModel: pk(['RHEL', 'VMware Virtual Platform']),
         vendorHardware: pk(['oVirt', 'VMware, Inc.']), osVendor: OS_VENDOR(os), isVirtual: 'Virtual', lokasiServer: rec.serverLocation,
         lokasiVm: pk(['VPC-OLVM', 'Konven-OLVM', 'VPC']), databaseType: rec.dbDetail?.dbTechnology ?? null, databaseVersion: rec.dbDetail?.dbVersion ?? null,
       });
@@ -596,7 +603,7 @@ async function seedInventory() {
       push({
         ipAddress: rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName), klasifikasi: 'Infrastructure', systemEnvironment: pk(['Production', 'Production', 'Non Production']),
         application: rec.application?.name ?? null, serverFunction: 'Application', criticality: rec.criticality, groupName: rec.supportGroup, pic: rec.pic,
-        operatingSystem: os, eosOsDate: d(eosIso), eosOsDateRaw: eosIso, ...specs(), hardwareModel: rec.hardwareModel, vendorHardware: rec.hardwareVendor,
+        ...osFields(os), eosOsDate: d(eosIso), eosOsDateRaw: eosIso, ...specs(), hardwareModel: rec.hardwareModel, vendorHardware: rec.hardwareVendor,
         osVendor: OS_VENDOR(os), isVirtual: 'Physic', lokasiServer: rec.serverLocation, lokasiVm: 'Physic', databaseType: null, databaseVersion: null,
       });
     }
@@ -607,7 +614,7 @@ async function seedInventory() {
     const app = pk(APPS);
     push({
       ipAddress: `10.140.${100 + i}.${150 + i}`, hostname: `n${app.code}web${String(i).padStart(2, '0')}`, klasifikasi: 'Application', systemEnvironment: 'Non Production',
-      application: app.name, serverFunction: 'Web', criticality: 'Non Critical', groupName: app.group, pic: pk(app.pics), operatingSystem: os,
+      application: app.name, serverFunction: 'Web', criticality: 'Non Critical', groupName: app.group, pic: pk(app.pics), ...osFields(os),
       eosOsDate: ch(0.85) ? d(eosIso) : null, eosOsDateRaw: eosIso, ...specs(), hardwareModel: 'RHEL', vendorHardware: 'oVirt', osVendor: OS_VENDOR(os),
       isVirtual: 'Virtual', lokasiServer: pk(['DC North', 'DC South']), lokasiVm: 'VPC-OLVM', databaseType: null, databaseVersion: null,
     });

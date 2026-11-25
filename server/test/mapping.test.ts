@@ -34,6 +34,11 @@ describe('suggestMapping', () => {
     expect(m.filter((c) => c.targetField === null).map((c) => c.columnIndex)).toEqual([11, 12, 27, 28, 29, 30, 31, 32, 36, 37, 40, 41]);
   });
 
+  it('reads OS_Normalized (split on import) and the app layout with OS + OS Version', () => {
+    expect(suggestMapping('OS', h(['Name', 'OS_Normalized']), [])[1].targetField).toBe('osNormalized');
+    expect(suggestMapping('OS', h(['Name', 'OS', 'OS Version']), []).map((c) => c.targetField)).toEqual(['assetName', 'osName', 'osVersion']);
+  });
+
   it('still reads the older OS EOS date header EOS_EOES', () => {
     expect(suggestMapping('OS', h(['Name', 'EOS_EOES']), [])[1].targetField).toBe('eosDate');
   });

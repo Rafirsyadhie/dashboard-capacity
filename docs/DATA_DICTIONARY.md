@@ -26,7 +26,9 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
-| OS_Normalized | `osNormalized` | os_details | `os_normalized` | text |  |
+| OS | `osName` | os_details | `os_name` | text | Operating system without its version, e.g. "Red Hat Enterprise Linux". Split automatically when a file has only OS_Normalized. |
+| OS Version | `osVersion` | os_details | `os_version` | text | Version of the operating system, e.g. "7.9" or "2012 R2". |
+| OS_Normalized | `osNormalized` | os_details | `os_normalized` | text | The workbook's combined column, e.g. "Red Hat Enterprise Linux 7.9": split into OS and OS Version on import. Ignored when the file also has OS and OS Version. |
 | EOS_Action | `eosAction` | os_details | `eos_action` | text |  |
 | EOSActionTargetDate | `eosActionTargetDate` | os_details | `eos_action_target_date` | datetime |  |
 | EOS_Remarks | `eosRemarks` | os_details | `eos_remarks` | longtext |  |
@@ -114,7 +116,8 @@ Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is
 | Criticality | `criticality` | `criticality` | text (≤ 50) | Critical, Kritikalitas |
 | Group | `groupName` | `group_name` | text (≤ 100) | Support Group |
 | PIC | `pic` | `pic` | text (≤ 150) |  |
-| OperatingSystem | `operatingSystem` | `operating_system` | text (≤ 150) | Operating System, OS, OS_Normalized |
+| OS | `osName` | `os_name` | text (≤ 100) | OS Name, OS_Name, OSName |
+| OS Version | `osVersion` | `os_version` | text (≤ 100) | OS_Version, OSVersion |
 | EOS_EOES_OS | `eosOsDate` | `eos_os_date` | date | EOS EOES OS, EOS_OS, EOS OS |
 | Core | `core` | `core` | int | Cores, CPU, vCPU |
 | RAM (GB) | `ramGb` | `ram_gb` | number | RAM, RAM GB, RAM(GB) |
@@ -160,7 +163,8 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | `eos_records.eos_year`, `eos_quarter` | `eos_date` | Year / quarter grouping and filters |
 | `eos_records.record_key` | name + IP (+ DB name / serial) | Duplicate detection during import |
 | `infrastructure_assets.identity_key` | name + IP, or serial + IP | Linking records of one asset |
-| `os_details.os_name`, `os_version` | `os_normalized` | OS name / version filters |
+| `os_details.os_name`, `os_version` | split from OS_Normalized on import, or typed (then `os_normalized` = OS + version) | OS and OS Version columns, filters |
+| `inventory_items.os_name`, `os_version` | split from OperatingSystem on import, or typed (then `operating_system` = OS + version) | OS and OS Version columns, filters |
 | `database_details.db_technology`, `db_version` | `db_name` | DB technology / version filters |
 | `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |
 | `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |
@@ -176,5 +180,5 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
 | SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |
 | Priority (not stored) | Score from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed or vuln_status CLOSED = Low | Priority column and filter on the Patching page, detail page, exports |
-| Progress (`progress_percent`, stored) | 0–100, typed in Update follow-up; Status becoming Done sets 100 (BUSINESS_RULES §7) | Progress column on the Patching page, detail page, exports |
 | Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), Overdue when Timeline has passed | Action status column and filter on the Patching page, detail page, exports |
+| Progress (`progress_percent`, stored) | 0–100, typed in Update follow-up; Status becoming Done sets 100 (BUSINESS_RULES §7) | Progress column on the Patching page, detail page, exports |

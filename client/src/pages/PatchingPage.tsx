@@ -54,7 +54,7 @@ function Truncated({ value, width = 'max-w-[240px]', mono }: { value: string; wi
   );
 }
 
-/** The progress bar of Follow-up Management. */
+/** The progress bar of the EOS pages. */
 function ProgressBar({ value }: { value: number }) {
   return (
     <div className="flex w-[72px] items-center gap-1.5">
@@ -141,7 +141,7 @@ const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
 
 const dash = <span className="text-muted-foreground">—</span>;
 
-/** The Compact table: the Follow-up Management look, Priority first, no Escalation column. */
+/** The Compact table: summary columns like the EOS pages, Priority first. */
 function compactColumns(from: string, canUpdate: boolean, onUpdate: (r: PatchingRow) => void): Column<PatchingRow>[] {
   const head = 'align-bottom pb-2';
   return [

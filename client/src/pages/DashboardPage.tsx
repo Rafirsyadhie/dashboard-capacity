@@ -6,7 +6,7 @@ import { CategoryTag, PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
-import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, SegmentedBar, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
+import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, ProgressByCategory, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, toQuery } from '@/lib/api';
 import { useUrlFilters } from '@/lib/filters';
@@ -63,6 +63,19 @@ function Tile({ label, value, sub, b, categories, to, tone }: { label: string; v
       {categories.length > 1 && <Breakdowns b={b} categories={categories} />}
     </Link>
   );
+}
+
+/** The four states of Mitigation progress: each record is in exactly one, and each is a tab of the EOS pages. */
+const PROGRESS_STATES = [
+  { key: 'completed', label: 'Completed', color: '#2e7d4f', ink: 'white' as const, description: 'Follow-up recorded as done.' },
+  { key: 'onTrack', label: 'On track', color: '#3f6fb5', ink: 'white' as const, description: 'In progress, pending, on hold or not started, and the target date has not passed.' },
+  { key: 'attention', label: 'Requires attention', color: '#c7860a', ink: 'dark' as const, description: 'No decision, no target date, or an unmapped status.' },
+  { key: 'overdue', label: 'Overdue', color: '#c23a2b', ink: 'white' as const, description: 'Target date passed and not completed (derived from the date, never stored).' },
+];
+const CATEGORY_SHORT: Record<Cat, string> = { OS: 'EOS OS', DB: 'EOS DB', HW: 'EOS HW' };
+
+function progressOf(k: DashboardData['kpis'], c: Cat | 'total'): Record<string, number> {
+  return { completed: k.completed[c], onTrack: k.ongoing[c] + k.notStarted[c], attention: k.attention[c], overdue: k.overdue[c] };
 }
 
 export function DashboardPage() {
@@ -226,19 +239,14 @@ export function DashboardPage() {
               }}
             >
               <div className="px-2 pt-2">
-                <SegmentedBar
-                  total={d.kpis.total.total}
-                  segments={[
-                    { key: 'done', label: 'Completed', value: d.kpis.completed.total, color: '#2e7d4f', ink: 'white', onSelect: () => navigate('/follow-up?view=completed') },
-                    { key: 'track', label: 'On track', value: d.kpis.ongoing.total + d.kpis.notStarted.total, color: '#3f6fb5', ink: 'white', onSelect: () => navigate('/follow-up?actionStatus=IN_PROGRESS&actionStatus=PENDING&actionStatus=ON_HOLD&actionStatus=NOT_STARTED') },
-                    { key: 'attention', label: 'Requires attention', value: d.kpis.attention.total, color: '#c7860a', ink: 'dark', onSelect: () => navigate('/follow-up?view=attention') },
-                    { key: 'overdue', label: 'Overdue', value: d.kpis.overdue.total, color: '#c23a2b', ink: 'white', onSelect: () => navigate('/follow-up?view=overdue') },
+                <ProgressByCategory
+                  states={PROGRESS_STATES}
+                  rows={[
+                    ...(categories.length > 1 ? [{ key: 'all', label: 'All', values: progressOf(d.kpis, 'total') }] : []),
+                    ...categories.map((c) => ({ key: c, label: CATEGORY_SHORT[c], values: progressOf(d.kpis, c), onSelect: (state: string) => open(c, { tab: state }) })),
                   ]}
+                  footnote="Select a segment of a category to open those records on its EOS page (tab of the same name)."
                 />
-                <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
-                  <strong className="font-medium text-foreground">On track</strong> = in progress, pending, on hold or not started with a future target date.{' '}
-                  <strong className="font-medium text-foreground">Requires attention</strong> = no decision, no target date or an unmapped status. Overdue is derived from the target date and never stored.
-                </p>
               </div>
             </ChartPanel>
           </div>

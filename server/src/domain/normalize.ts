@@ -22,6 +22,11 @@ export function parseOs(osNormalized: string | null | undefined) {
   return { osName: name, osVersion: version };
 }
 
+/** OS + version back into one text, e.g. "Red Hat Enterprise Linux" + "7.9" -> "Red Hat Enterprise Linux 7.9". */
+export function joinOs(name: string | null | undefined, version: string | null | undefined): string | null {
+  return [clean(name), clean(version)].filter(Boolean).join(' ') || null;
+}
+
 const DB_TECHNOLOGIES: { pattern: RegExp; name: string }[] = [
   { pattern: /^oracle(\s+database)?\b/i, name: 'Oracle' },
   { pattern: /^(microsoft\s+sql(\s+server)?|ms\s*sql(\s+server)?|mssql|sql\s+server)\b/i, name: 'Microsoft SQL Server' },

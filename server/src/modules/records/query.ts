@@ -31,8 +31,8 @@ export const DISPLAY_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HO
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export const PHASES = ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE'] as const;
 export const MITIGATIONS = ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'] as const;
-/** Tabs of the EOS monitoring pages (as in Follow-up Management, without Escalated), applied to the primary follow-up. */
-export const RECORD_TABS = ['all', 'overdue', 'attention', 'dueSoon', 'completed'] as const;
+/** Tabs of the EOS monitoring pages, applied to the primary follow-up. */
+export const RECORD_TABS = ['all', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'] as const;
 export type RecordTab = (typeof RECORD_TABS)[number];
 
 export const filterSchema = z.object({
@@ -69,7 +69,7 @@ export const filterSchema = z.object({
   dbVersion: list,
   hardwareVendor: list,
   hardwareModel: list,
-  /** Tab of the EOS monitoring pages; "all" or absent = no condition. Named "tab" because Follow-up Management uses "view". */
+  /** Tab of the EOS monitoring pages; "all" or absent = no condition. */
   tab: z.enum(RECORD_TABS).optional().catch(undefined),
   /** "true" = only records whose follow-up is not completed. */
   open: z
@@ -103,7 +103,7 @@ export function displayStatusSql(today: Date, alias: 'pa' | 'act' = 'pa') {
     ELSE ${t}.status END)`;
 }
 
-/** Condition of one tab, on the record's primary follow-up (same rules as the Follow-up Management tabs). */
+/** Condition of one tab, on the record's primary follow-up. */
 export function tabConditionSql(tab: RecordTab, today: Date): Prisma.Sql | null {
   const status = displayStatusSql(today);
   switch (tab) {
@@ -111,6 +111,9 @@ export function tabConditionSql(tab: RecordTab, today: Date): Prisma.Sql | null 
       return Prisma.sql`${status} = 'OVERDUE'`;
     case 'attention':
       return Prisma.sql`${status} = 'REQUIRES_ATTENTION'`;
+    // In progress, pending, on hold or not started, target date not passed (the dashboard's "On track").
+    case 'onTrack':
+      return Prisma.sql`${status} IN ('IN_PROGRESS', 'PENDING', 'ON_HOLD', 'NOT_STARTED')`;
     case 'dueSoon':
       return Prisma.sql`(pa.status <> 'COMPLETED' AND pa.target_date BETWEEN ${today} AND ${addDaysUtc(today, 30)})`;
     case 'completed':
@@ -196,6 +199,8 @@ export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
   serverLocation: () => Prisma.sql`r.server_location`,
   eosDate: () => Prisma.sql`r.eos_date`,
   osNormalized: () => Prisma.sql`od.os_normalized`,
+  osName: () => Prisma.sql`od.os_name`,
+  osVersion: () => Prisma.sql`od.os_version`,
   dbName: () => Prisma.sql`dd.db_name`,
   hardwareVendor: () => Prisma.sql`r.hardware_vendor`,
   hardwareModel: () => Prisma.sql`r.hardware_model`,
@@ -273,6 +278,8 @@ function sheetValues(r: Row): Record<string, string | null> {
     supportGroup: str(r.support_group),
     pic: str(r.pic),
     osNormalized: str(r.os_normalized),
+    osName: str(r.os_name),
+    osVersion: str(r.os_version),
     eosDate: date(r.eos_date),
     // Workbook formulas (decided 2026-11-25): the quarter of EOS_EOES_OS and of Timeline.
     qEoes: quarterLabelOf(r.eos_date instanceof Date ? r.eos_date : null),

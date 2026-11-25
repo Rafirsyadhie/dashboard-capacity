@@ -1,7 +1,7 @@
 import type { EosCategory, ImportLogLevel, ImportStrategy } from '@prisma/client';
 import { FIELD_BY_KEY, isWorkbookNoteHeader, SNAPSHOT_TARGET, type FieldDef } from '../../domain/fields';
 import { getValueMaps, isStatusMapped, mapMitigation, type ValueMaps } from '../../domain/mappings';
-import { createRecord, diffRecord, FULL_RECORD_INCLUDE, updateRecord, WriterCache, type FieldDiff, type FullRecord, type RecordInput } from '../../domain/records/writer';
+import { createRecord, diffRecord, FULL_RECORD_INCLUDE, prepareOsInput, updateRecord, WriterCache, type FieldDiff, type FullRecord, type RecordInput } from '../../domain/records/writer';
 import { computeRecordKey } from '../../domain/records/writer';
 import { parseDateCell, parseSnapshotHeader } from '../../lib/dates';
 import { normalizeIpv4 } from '../../lib/ip';
@@ -84,6 +84,14 @@ export function validateMapping(category: EosCategory, columns: ColumnChoice[]):
     errors.push('Map at least one identifier column: Name, IP_Address or SerialNumber.');
   }
   if (!mapped.has('eosDate')) warnings.push({ level: 'WARNING', code: 'EOS_DATE_NOT_MAPPED', column: null, message: 'No column is mapped to the EOS date. Records will be imported without EOS dates.' });
+  // OS and OS Version are separate in the app (decided 2026-11-25); the workbook's combined column is split.
+  if (category === 'OS' && mapped.has('osNormalized')) {
+    if (mapped.has('osName') || mapped.has('osVersion')) {
+      warnings.push({ level: 'WARNING', code: 'OS_COLUMNS_BOTH', column: null, message: 'The file has both OS_Normalized and OS / OS Version. OS and OS Version are used; OS_Normalized is ignored (its cells are kept as original values).' });
+    } else {
+      warnings.push({ level: 'INFO', code: 'OS_SPLIT', column: null, message: 'OS_Normalized (e.g. "Red Hat Enterprise Linux 7.9") is split automatically into OS and OS Version. A value equal to the stored one keeps any manual correction.' });
+    }
+  }
   if (category === 'DB' && !mapped.has('dbName')) warnings.push({ level: 'WARNING', code: 'DB_NAME_NOT_MAPPED', column: null, message: 'No column is mapped to DB Name; databases on the same server cannot be told apart.' });
   const notes = columns.filter((c) => !c.targetField && c.header && isWorkbookNoteHeader(c.header));
   if (notes.length) {
@@ -279,6 +287,7 @@ export async function buildPreview(args: {
       for (const k of row.keepExisting) delete values[k];
       row.input = { ...row.input, values };
     }
+    row.input = prepareOsInput(row.input, full.get(ids[0]));
     const diffs = diffRecord(full.get(ids[0])!, row.input);
     row.diffs = diffs;
     row.status = diffs.length ? 'UPDATE' : 'UNCHANGED';

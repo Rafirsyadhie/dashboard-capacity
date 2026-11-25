@@ -7,7 +7,7 @@ export type TableLayout = 'compact' | 'sheet';
 const STORAGE_KEY = 'table-layout';
 
 /**
- * Compact (the Follow-up Management look, the default) or Sheet (every workbook column, as in
+ * Compact (summary columns, the default) or Sheet (every workbook column, as in
  * Excel). Remembered in this browser for the EOS and Patching pages.
  */
 export function useTableLayout(): [TableLayout, (v: TableLayout) => void] {
@@ -20,7 +20,7 @@ export function useTableLayout(): [TableLayout, (v: TableLayout) => void] {
 }
 
 const OPTIONS: { value: TableLayout; label: string; icon: typeof Rows3; hint: string }[] = [
-  { value: 'compact', label: 'Compact', icon: Rows3, hint: 'Summary columns, like Follow-up Management' },
+  { value: 'compact', label: 'Compact', icon: Rows3, hint: 'Summary columns with badges and an Update button' },
   { value: 'sheet', label: 'Sheet', icon: Sheet, hint: 'Every column of the sheet, in its order' },
 ];
 

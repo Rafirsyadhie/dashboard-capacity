@@ -75,7 +75,8 @@ lines.push('|---|---|---|');
 lines.push('| `eos_records.eos_year`, `eos_quarter` | `eos_date` | Year / quarter grouping and filters |');
 lines.push('| `eos_records.record_key` | name + IP (+ DB name / serial) | Duplicate detection during import |');
 lines.push('| `infrastructure_assets.identity_key` | name + IP, or serial + IP | Linking records of one asset |');
-lines.push('| `os_details.os_name`, `os_version` | `os_normalized` | OS name / version filters |');
+lines.push('| `os_details.os_name`, `os_version` | split from OS_Normalized on import, or typed (then `os_normalized` = OS + version) | OS and OS Version columns, filters |');
+lines.push('| `inventory_items.os_name`, `os_version` | split from OperatingSystem on import, or typed (then `operating_system` = OS + version) | OS and OS Version columns, filters |');
 lines.push('| `database_details.db_technology`, `db_version` | `db_name` | DB technology / version filters |');
 lines.push('| `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |');
 lines.push('| `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |');
@@ -90,6 +91,9 @@ lines.push('| Q EOES (not stored) | quarter of `eos_records.eos_date`, written `
 lines.push('| Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |');
 lines.push('| Count Days (not stored) | \\|Timeline − today\\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |');
 lines.push('| SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |');
+lines.push('| Priority (not stored) | Score from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed or vuln_status CLOSED = Low | Priority column and filter on the Patching page, detail page, exports |');
+lines.push('| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), Overdue when Timeline has passed | Action status column and filter on the Patching page, detail page, exports |');
+lines.push('| Progress (`progress_percent`, stored) | 0–100, typed in Update follow-up; Status becoming Done sets 100 (BUSINESS_RULES §7) | Progress column on the Patching page, detail page, exports |');
 lines.push('');
 
 const out = path.resolve(__dirname, '../../../docs/DATA_DICTIONARY.md');

@@ -25,7 +25,10 @@ export interface InventoryRow {
   criticality: string | null;
   groupName: string | null;
   pic: string | null;
+  /** OS + space + version (kept for search); shown as osName / osVersion. */
   operatingSystem: string | null;
+  osName: string | null;
+  osVersion: string | null;
   eosOsDate: string | null;
   eosOsDateRaw: string | null;
   core: number | null;
@@ -89,7 +92,8 @@ export const INVENTORY_FIELDS: InventoryField[] = [
   { key: 'criticality', header: 'Criticality', type: 'text', maxLength: 50 },
   { key: 'groupName', header: 'Group', type: 'text', maxLength: 100 },
   { key: 'pic', header: 'PIC', type: 'text', maxLength: 150 },
-  { key: 'operatingSystem', header: 'OperatingSystem', type: 'text', maxLength: 150 },
+  { key: 'osName', header: 'OS', type: 'text', maxLength: 100 },
+  { key: 'osVersion', header: 'OS Version', type: 'text', maxLength: 100 },
   { key: 'eosOsDate', header: 'EOS_EOES_OS', type: 'date' },
   { key: 'core', header: 'Core', type: 'int' },
   { key: 'ramGb', header: 'RAM (GB)', type: 'number' },
@@ -172,7 +176,8 @@ export const INVENTORY_FILTERS: FilterDef[] = [
   { key: 'isVirtual', label: 'IsVirtual', group: 'Server', allowEmpty: true },
   { key: 'lokasiServer', label: 'Lokasi_Server_', group: 'Server', allowEmpty: true },
   { key: 'lokasiVm', label: 'Lokasi_VM_', group: 'Server', allowEmpty: true },
-  { key: 'operatingSystem', label: 'OperatingSystem', group: 'Operating system', allowEmpty: true },
+  { key: 'osName', label: 'OS', group: 'Operating system', allowEmpty: true },
+  { key: 'osVersion', label: 'OS Version', group: 'Operating system', allowEmpty: true },
   { key: 'osVendor', label: 'OSVendor', group: 'Operating system', allowEmpty: true },
   { key: 'vendorHardware', label: 'Vendor Hardware', group: 'Hardware', allowEmpty: true },
   { key: 'hardwareModel', label: 'Model', group: 'Hardware', allowEmpty: true },
@@ -183,7 +188,7 @@ export const INVENTORY_FILTER_KEYS = INVENTORY_FILTERS.map((f) => f.key);
 
 export const INVENTORY_PRIMARY: Record<InventoryView, string[]> = {
   all: ['eosStatus', 'application', 'systemEnvironment', 'serverFunction', 'isVirtual'],
-  server: ['eosStatus', 'application', 'systemEnvironment', 'osVendor', 'operatingSystem'],
+  server: ['eosStatus', 'application', 'systemEnvironment', 'osVendor', 'osName'],
   db: ['eosStatus', 'application', 'systemEnvironment', 'databaseType'],
   hardware: ['eosStatus', 'application', 'vendorHardware', 'hardwareModel', 'lokasiServer'],
 };

@@ -5,7 +5,8 @@ import type { Tx } from '../../lib/prisma';
 import { FIELDS, type FieldDef, type FieldStore } from '../fields';
 import { assetIdentityKey, recordKey } from '../keys';
 import { mapActionStatus, mapMitigation, type ValueMaps } from '../mappings';
-import { parseDb, parseOs } from '../normalize';
+import { clean, normKey } from '../../lib/text';
+import { joinOs, parseDb, parseOs } from '../normalize';
 
 /**
  * A record expressed as flat field values keyed by the field catalog (domain/fields.ts).
@@ -20,6 +21,36 @@ export interface RecordInput {
   snapshots?: { sourceColumn: string; snapshotDate: Date; statusValue: string | null }[];
   sourceValues?: { columnIndex: number; sourceColumn: string; rawValue: string | null }[];
   provenance: { origin: ValueOrigin; sourceSheet?: string | null; sourceRowNumber?: number | null; importBatchId?: number | null };
+}
+
+/**
+ * OS and OS Version are separate fields (decided 2026-11-25):
+ *   - OS / OS Version given (app form, files in the app's layout): used as they are; the
+ *     combined OS_Normalized is rebuilt from them (OS + space + version).
+ *   - only OS_Normalized given (the team's workbook): split automatically into OS + version,
+ *     unless it equals the stored combined value, so a manual correction survives re-imports.
+ * Idempotent: preparing an input twice gives the same result.
+ */
+export function prepareOsInput(input: RecordInput, existing?: Pick<FullRecord, 'osDetail'> | null): RecordInput {
+  if (input.category !== 'OS') return input;
+  const v = { ...input.values };
+  const stored = existing?.osDetail ?? null;
+  if ('osName' in v || 'osVersion' in v) {
+    const name = 'osName' in v ? clean(v.osName as string | null) : (stored?.osName ?? null);
+    const version = 'osVersion' in v ? clean(v.osVersion as string | null) : (stored?.osVersion ?? null);
+    v.osNormalized = joinOs(name, version);
+  } else if ('osNormalized' in v) {
+    const combined = clean(v.osNormalized as string | null);
+    if (stored && normKey(stored.osNormalized ?? '') === normKey(combined ?? '')) {
+      delete v.osNormalized;
+    } else {
+      const { osName, osVersion } = parseOs(combined);
+      v.osName = osName;
+      v.osVersion = osVersion;
+      v.osNormalized = joinOs(osName, osVersion) ?? combined;
+    }
+  }
+  return { ...input, values: v };
 }
 
 export const FULL_RECORD_INCLUDE = {
@@ -166,7 +197,6 @@ function derivedRecordData(input: RecordInput): Record<string, unknown> {
 
 function osData(input: RecordInput): Record<string, unknown> {
   const data = storeData(input, 'os');
-  if (has(input, 'osNormalized')) Object.assign(data, parseOs(str(input, 'osNormalized')));
   if (has(input, 'eosActionTargetDate')) data.eosActionTargetDateRaw = input.raws?.eosActionTargetDate ?? fmt(FIELDS.find((f) => f.key === 'eosActionTargetDate')!, input.values.eosActionTargetDate);
   return data;
 }
@@ -198,7 +228,8 @@ export interface WriteContext {
 }
 
 /** Create a record with its details, primary action, snapshots and source values. */
-export async function createRecord(tx: Tx, input: RecordInput, ctx: WriteContext): Promise<number> {
+export async function createRecord(tx: Tx, rawInput: RecordInput, ctx: WriteContext): Promise<number> {
+  const input = prepareOsInput(rawInput);
   const key = computeRecordKey(input);
   if (!key) throw new Error('A record needs at least one identifier (name, IP address or serial number)');
   const assetId = await resolveAssetId(tx, input);
@@ -266,7 +297,8 @@ const ACTION_FIELD_KEYS = FIELDS.filter((f) => f.store === 'action').map((f) => 
  * The primary action's status follows the workbook when its Summary Status changes;
  * a status set manually in the app is kept while the workbook value is unchanged.
  */
-export async function updateRecord(tx: Tx, existing: FullRecord, input: RecordInput, ctx: WriteContext): Promise<FieldDiff[]> {
+export async function updateRecord(tx: Tx, existing: FullRecord, rawInput: RecordInput, ctx: WriteContext): Promise<FieldDiff[]> {
+  const input = prepareOsInput(rawInput, existing);
   const diffs = diffRecord(existing, input);
   const changed = new Set(diffs.map((d) => d.field));
   const batchId = input.provenance.importBatchId ?? null;

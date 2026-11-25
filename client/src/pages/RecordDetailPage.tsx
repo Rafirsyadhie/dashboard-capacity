@@ -490,7 +490,12 @@ export function RecordDetailPage() {
           <Panel title="Infrastructure specifications">
             <DefinitionList
               items={[
-                ...(d.os ? [{ label: 'Operating system', value: d.os.osNormalized, hint: 'OS_Normalized' }] : []),
+                ...(d.os
+                  ? [
+                      { label: 'OS', value: d.os.osName, hint: 'OS' },
+                      { label: 'OS Version', value: d.os.osVersion, hint: 'OS Version' },
+                    ]
+                  : []),
                 ...(d.db
                   ? [
                       { label: 'DB name', value: d.db.dbName, hint: 'DB Name' },

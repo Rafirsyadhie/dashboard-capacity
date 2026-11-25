@@ -89,6 +89,8 @@ inventoryRouter.get('/filter-options', view, async (req, res) => {
 const TEMPLATE_HINTS: Record<string, string> = {
   hostname: 'Full server name, e.g. srv01.corp.example.local',
   shortHostname: 'Filled by the app from Fullname (the part before the first dot); ignored on import',
+  osName: 'Operating system without its version, e.g. Red Hat Enterprise Linux. A file with the sheet\'s single OperatingSystem column (e.g. Red Hat Enterprise Linux 7.9) is also accepted and split automatically',
+  osVersion: 'Version of the operating system, e.g. 7.9 or 2012 R2',
   systemEnvironment: 'Production / To be Production / Non Production',
   serverFunction: 'Database / Application / Web',
   criticality: 'Critical / Moderate / Non Critical',

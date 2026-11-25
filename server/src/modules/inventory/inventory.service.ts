@@ -6,6 +6,7 @@ import { isExcelError, parseDateCell } from '../../lib/dates';
 import { normalizeIpv4 } from '../../lib/ip';
 import { prisma } from '../../lib/prisma';
 import { clean, normKey } from '../../lib/text';
+import { joinOs, parseOs } from '../../domain/normalize';
 import { columnLetter, guessHeaderRow, headersOf, type ParsedFile, type SheetGrid } from '../imports/parser';
 
 /** Values of one inventory row as stored (keys of INVENTORY_COLUMNS plus derived fields). */
@@ -65,9 +66,27 @@ export function parseInventoryValue(col: InventoryColumn, input: unknown, text?:
   }
 }
 
-/** Derived fields: normalised IP and the duplicate-detection key. */
+/**
+ * OS: a combined OperatingSystem value (the inventory sheet, or an old form) is split into
+ * OS + OS Version; when OS / OS Version are given, the combined value is rebuilt from them.
+ */
+function deriveOs(out: InventoryValues, values: InventoryValues, base?: Partial<InventoryItem>) {
+  if ('osName' in values || 'osVersion' in values) {
+    const name = 'osName' in values ? (values.osName as string | null) : (base?.osName ?? null);
+    const version = 'osVersion' in values ? (values.osVersion as string | null) : (base?.osVersion ?? null);
+    out.operatingSystem = joinOs(name, version);
+  } else if ('operatingSystem' in values) {
+    const { osName, osVersion } = parseOs(values.operatingSystem as string | null);
+    out.osName = osName ? osName.slice(0, 100) : null;
+    out.osVersion = osVersion ? osVersion.slice(0, 100) : null;
+    out.operatingSystem = joinOs(osName, osVersion);
+  }
+}
+
+/** Derived fields: OS / OS Version / combined OS, normalised IP and the duplicate-detection key. */
 export function withDerived(values: InventoryValues, base?: Partial<InventoryItem>): InventoryValues {
   const out = { ...values };
+  deriveOs(out, values, base);
   if ('ipAddress' in values) out.ipAddressNormalized = normalizeIpv4((values.ipAddress as string | null) ?? null).normalized;
   const merged = { ...base, ...out } as Record<string, unknown>;
   out.identityKey =
@@ -82,6 +101,8 @@ export function withDerived(values: InventoryValues, base?: Partial<InventoryIte
 
 export const FIELD_KEYS = INVENTORY_COLUMNS.map((c) => c.key);
 const COMPARE_KEYS = [...FIELD_KEYS, 'eosOsDateRaw'];
+/** Stored but not compared (rebuilt from OS + OS Version). */
+const STORED_EXTRA = ['operatingSystem'];
 
 /** Field-by-field changes (only keys present in `next`). */
 export function diffInventory(before: Partial<InventoryItem> | Record<string, unknown>, next: InventoryValues): FieldChange[] {
@@ -102,7 +123,7 @@ export function labelOf(v: { hostname?: unknown; ipAddress?: unknown }): string 
 /** Prisma data for create/update from parsed values (unknown keys dropped). */
 export function toData(values: InventoryValues): Prisma.InventoryItemUncheckedUpdateInput {
   const data: Record<string, unknown> = {};
-  for (const key of [...FIELD_KEYS, 'eosOsDateRaw', 'ipAddressNormalized', 'identityKey']) if (key in values) data[key] = values[key];
+  for (const key of [...FIELD_KEYS, ...STORED_EXTRA, 'eosOsDateRaw', 'ipAddressNormalized', 'identityKey']) if (key in values) data[key] = values[key];
   return data as Prisma.InventoryItemUncheckedUpdateInput;
 }
 
@@ -220,6 +241,22 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
       if (m.key === 'eosOsDate') values.eosOsDateRaw = p.raw ?? null;
       if (blank) values[`__blank_${m.key}`] = 1;
     }
+    // The sheet's combined OperatingSystem: split into OS + OS Version (a blank cell keeps both).
+    if ('operatingSystem' in values) {
+      const combined = values.operatingSystem as string | null;
+      const blank = !!values.__blank_operatingSystem;
+      delete values.operatingSystem;
+      delete values.__blank_operatingSystem;
+      const { osName, osVersion } = parseOs(combined);
+      values.osName = osName ? osName.slice(0, 100) : null;
+      values.osVersion = osVersion ? osVersion.slice(0, 100) : null;
+      if (blank) {
+        values.__blank_osName = 1;
+        values.__blank_osVersion = 1;
+      } else {
+        values[OS_COMBINED_MARK] = combined;
+      }
+    }
     const derived = withDerived(values);
     const row: PreviewRow = { rowNumber: r, outcome: 'NEW', label: labelOf(values), existingId: null, values: derived, sourceValues, changes: [], messages };
     if (!values.ipAddress && !values.hostname) {
@@ -275,6 +312,13 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
       delete row.values[field];
       if (field === 'eosOsDate') delete row.values.eosOsDateRaw;
     }
+    // Same OperatingSystem as stored: keep OS / OS Version as they are (a manual correction survives).
+    const combined = row.values[OS_COMBINED_MARK] as string | null | undefined;
+    if (combined !== undefined && normKey(target.operatingSystem ?? '') === normKey(combined ?? '')) {
+      delete row.values.osName;
+      delete row.values.osVersion;
+      delete row.values.operatingSystem;
+    }
     stripBlankMarkers(row.values);
     delete row.values.ipAddressNormalized;
     delete row.values.identityKey;
@@ -299,8 +343,11 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
   return preview;
 }
 
+/** Marker of the original combined OperatingSystem of an imported row (compared with the stored one). */
+const OS_COMBINED_MARK = '__os_combined';
+
 function stripBlankMarkers(values: InventoryValues) {
-  for (const k of Object.keys(values)) if (k.startsWith('__blank_')) delete values[k];
+  for (const k of Object.keys(values)) if (k.startsWith('__blank_') || k === OS_COMBINED_MARK) delete values[k];
 }
 
 export function summarizePreview(p: InventoryPreview) {

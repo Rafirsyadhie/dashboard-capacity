@@ -1,7 +1,6 @@
 import {
   Boxes,
   ChevronsUpDown,
-  ClipboardCheck,
   Cpu,
   Database,
   DatabaseZap,
@@ -59,7 +58,6 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     heading: 'Mitigation',
     items: [
       { to: '/recommendations', label: 'Recommendations', icon: Lightbulb, permission: 'records.view' },
-      { to: '/follow-up', label: 'Follow-up Management', icon: ClipboardCheck, permission: 'records.view' },
     ],
   },
   {

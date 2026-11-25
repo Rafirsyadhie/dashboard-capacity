@@ -6,12 +6,12 @@ const CATEGORIES = ['OS', 'DB', 'HW'] as const;
 
 describe('workbook sheet layout', () => {
   it('matches the visible columns of each sheet in the screenshots', () => {
-    expect(SHEET_LAYOUT.OS).toHaveLength(31); // A–AO without the workbook note columns
+    expect(SHEET_LAYOUT.OS).toHaveLength(32); // A–AO without the workbook note columns, OS_Normalized split into OS + OS Version
     expect(SHEET_LAYOUT.DB).toHaveLength(13);
     expect(SHEET_LAYOUT.HW).toHaveLength(19);
     expect(SHEET_LAYOUT.OS.slice(0, 3).map((c) => c.header)).toEqual(['Fullname', 'Hostname', 'IP_Address']);
     expect(SHEET_LAYOUT.OS.at(-1)!.header).toBe('Backup Summary Status per DDMMYY');
-    expect(SHEET_LAYOUT.OS.slice(9, 12).map((c) => c.header)).toEqual(['EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian']);
+    expect(SHEET_LAYOUT.OS.slice(8, 13).map((c) => c.header)).toEqual(['OS', 'OS Version', 'EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian']);
     expect(SHEET_LAYOUT.DB.map((c) => c.header)).toEqual([
       'IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOES of DB',
       'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger',

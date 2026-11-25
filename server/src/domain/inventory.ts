@@ -37,7 +37,10 @@ export const INVENTORY_COLUMNS: InventoryColumn[] = [
   { key: 'criticality', header: 'Criticality', type: 'text', maxLength: 50, aliases: ['Critical', 'Kritikalitas'] },
   { key: 'groupName', header: 'Group', type: 'text', maxLength: 100, aliases: ['Support Group'] },
   { key: 'pic', header: 'PIC', type: 'text', maxLength: 150 },
-  { key: 'operatingSystem', header: 'OperatingSystem', type: 'text', maxLength: 150, aliases: ['Operating System', 'OS', 'OS_Normalized'] },
+  // OS and its version in two columns (decided 2026-11-25); the sheet's OperatingSystem is still
+  // accepted on import and split automatically (INVENTORY_OS_COMBINED).
+  { key: 'osName', header: 'OS', type: 'text', maxLength: 100, aliases: ['OS Name', 'OS_Name', 'OSName'] },
+  { key: 'osVersion', header: 'OS Version', type: 'text', maxLength: 100, aliases: ['OS_Version', 'OSVersion'] },
   { key: 'eosOsDate', header: 'EOS_EOES_OS', type: 'date', aliases: ['EOS EOES OS', 'EOS_OS', 'EOS OS'] },
   { key: 'core', header: 'Core', type: 'int', aliases: ['Cores', 'CPU', 'vCPU'] },
   { key: 'ramGb', header: 'RAM (GB)', type: 'number', aliases: ['RAM', 'RAM GB', 'RAM(GB)'] },
@@ -52,7 +55,14 @@ export const INVENTORY_COLUMNS: InventoryColumn[] = [
   { key: 'databaseVersion', header: 'Version', type: 'text', maxLength: 100, aliases: ['Database Version', 'DB Version'] },
 ];
 
-export const INVENTORY_COLUMN = new Map(INVENTORY_COLUMNS.map((c) => [c.key, c]));
+/**
+ * The inventory sheet's combined OperatingSystem column ("Red Hat Enterprise Linux 7.9"): read on
+ * import only and split into OS + OS Version; ignored when the file also has OS / OS Version.
+ * Stored as OS + space + version for search.
+ */
+export const INVENTORY_OS_COMBINED: InventoryColumn = { key: 'operatingSystem', header: 'OperatingSystem', type: 'text', maxLength: 150, aliases: ['Operating System', 'OS_Normalized'] };
+
+export const INVENTORY_COLUMN = new Map([...INVENTORY_COLUMNS, INVENTORY_OS_COMBINED].map((c) => [c.key, c]));
 
 /** The short host name shown next to Fullname; derived, never stored or imported. */
 export const SHORT_HOSTNAME = { key: 'shortHostname', header: 'Hostname' } as const;
@@ -150,8 +160,12 @@ export function isPlaceholderEmpty(value: string | null | undefined): boolean {
  */
 export function mapInventoryHeaders(headers: { columnIndex: number; header: string }[]): { columnIndex: number; header: string; key: string | null; duplicate?: boolean }[] {
   const index = new Map<string, string>();
-  for (const c of INVENTORY_COLUMNS) for (const n of [c.header, ...(c.aliases ?? [])]) if (!index.has(normKey(n))) index.set(normKey(n), c.key);
+  for (const c of [...INVENTORY_COLUMNS, INVENTORY_OS_COMBINED]) for (const n of [c.header, ...(c.aliases ?? [])]) if (!index.has(normKey(n))) index.set(normKey(n), c.key);
   const candidates = headers.map(({ columnIndex, header }) => ({ columnIndex, header, key: header.trim() ? (index.get(normKey(header)) ?? null) : null }));
+  // A file with OS / OS Version uses them; its combined OperatingSystem is then ignored like a repeated column.
+  if (candidates.some((c) => c.key === 'osName' || c.key === 'osVersion')) {
+    for (const c of candidates) if (c.key === INVENTORY_OS_COMBINED.key) Object.assign(c, { key: null, duplicate: true });
+  }
   const winner = new Map<string, number>();
   for (const c of candidates) {
     if (!c.key) continue;

@@ -34,12 +34,13 @@ const SEARCH_PLACEHOLDER: Record<Category, string> = {
   HW: 'Search name, IP or serial number',
 };
 
-/** Tabs as in Follow-up Management (without Escalated), on each record's follow-up. */
-const TAB_KEYS = ['all', 'overdue', 'attention', 'dueSoon', 'completed'] as const;
+/** Tabs on each record's follow-up (no Escalated tab, decided 2026-11-25). */
+const TAB_KEYS = ['all', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'] as const;
 const TABS = [
   { key: 'all', label: 'All records' },
   { key: 'overdue', label: 'Overdue', alert: true },
   { key: 'attention', label: 'Requires attention' },
+  { key: 'onTrack', label: 'On track' },
   { key: 'dueSoon', label: 'Due in 30 days' },
   { key: 'completed', label: 'Completed' },
 ];
@@ -47,7 +48,8 @@ const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
   all: 'Every record of this sheet.',
   overdue: 'Target date passed and the follow-up is not completed. Overdue is derived from the date — statuses are never changed automatically.',
   attention: 'Open follow-ups without a clear action plan: no decision, no target date, or an unmapped status.',
-  dueSoon: 'Open follow-ups whose target date falls in the next 30 days.',
+  onTrack: 'In progress, pending, on hold or not started, and the target date has not passed. The same records as "On track" on the dashboard.',
+  dueSoon: 'Open follow-ups whose target date falls in the next 30 days (a reminder; they are also counted in On track).',
   completed: 'Follow-ups recorded as completed.',
 };
 

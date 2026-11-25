@@ -710,7 +710,12 @@ model InventoryItem {
   /// Sheet column "Group".
   groupName           String?     @map("group_name") @db.VarChar(100)
   pic                 String?     @db.VarChar(150)
+  /// OS + space + version (the sheet's OperatingSystem); kept for search. The app shows osName / osVersion.
   operatingSystem     String?     @map("operating_system") @db.VarChar(150)
+  /// Operating system without its version (decided 2026-11-25), e.g. "Red Hat Enterprise Linux".
+  osName              String?     @map("os_name") @db.VarChar(100)
+  /// Version of the operating system, e.g. "7.9".
+  osVersion           String?     @map("os_version") @db.VarChar(100)
   /// Sheet column "EOS_EOES_OS".
   eosOsDate           DateTime?   @map("eos_os_date") @db.Date
   eosOsDateRaw        String?     @map("eos_os_date_raw") @db.VarChar(100)
@@ -742,6 +747,7 @@ model InventoryItem {
   sourceValues InventorySourceValue[]
 
   @@index([identityKey])
+  @@index([osName])
   @@index([ipAddressNormalized])
   @@index([hostname])
   @@index([serverFunction])

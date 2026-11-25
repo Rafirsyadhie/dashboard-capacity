@@ -49,7 +49,9 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     col('Critical', 'criticality', 'text', 'criticality'),
     col('Support Group', 'supportGroup', 'text', 'supportGroup'),
     col('PIC', 'pic', 'text', 'pic'),
-    col('OS_Normalized', 'osNormalized', 'text', 'osNormalized'),
+    // OS_Normalized split into OS + OS Version (decided 2026-11-25).
+    col('OS', 'osName', 'text', 'osName'),
+    col('OS Version', 'osVersion', 'text', 'osVersion'),
     col('EOS_EOES_OS', 'eosDate', 'date', 'eosDate'),
     col('Q EOES', 'qEoes', 'text', 'eosDate'),
     col('Q Penyelesaian', 'qPenyelesaian', 'text', 'targetDate'),

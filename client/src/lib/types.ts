@@ -33,6 +33,9 @@ export interface RecordRow {
   eosNearStatus: string | null;
   daysToEos: number | null;
   osNormalized: string | null;
+  /** OS and its version, shown as separate columns (decided 2026-11-25). */
+  osName: string | null;
+  osVersion: string | null;
   eosAction: string | null;
   dbName: string | null;
   dbTechnology: string | null;

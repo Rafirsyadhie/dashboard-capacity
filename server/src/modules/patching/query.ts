@@ -32,7 +32,7 @@ export type SlaStatus = (typeof SLA_STATUSES)[number];
 
 /**
  * Tabs of the Patching page. SLA passed and Due in 30 days count only findings that are not
- * Completed, like "Due in 30 days" in Follow-up Management.
+ * Completed, like "Due in 30 days" on the EOS pages.
  */
 export const PATCHING_TABS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed'] as const;
 export type PatchingTab = (typeof PATCHING_TABS)[number];

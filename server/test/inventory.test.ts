@@ -8,8 +8,11 @@ const TEAM_HEADERS = [
   'EOS_EOES_OS', 'Core', 'RAM (GB)', 'Total Disk', 'Model', 'Vendor Hardware', 'OSVendor', 'IsVirtual', 'Lokasi_Server_', 'Lokasi_VM_',
   'Database Type', 'Version',
 ];
-/** As the app shows, exports and templates them: Fullname, the derived Hostname, then the rest. */
-const SHEET_HEADERS = ['Fullname', 'Hostname', 'IP_Address', ...TEAM_HEADERS.slice(2)];
+/**
+ * As the app shows, exports and templates them: Fullname, the derived Hostname, then the rest,
+ * with OperatingSystem split into OS and OS Version (decided 2026-11-25).
+ */
+const SHEET_HEADERS = ['Fullname', 'Hostname', 'IP_Address', ...TEAM_HEADERS.slice(2).flatMap((h) => (h === 'OperatingSystem' ? ['OS', 'OS Version'] : [h]))];
 
 describe('inventory sheet layout', () => {
   it('shows Fullname and the derived Hostname first, then the other sheet columns', () => {
@@ -102,6 +105,25 @@ describe('inventory values', () => {
   it('lists only the fields that changed', () => {
     const changes = diffInventory({ hostname: 'a', core: 4, eosOsDate: new Date('2027-01-01T00:00:00Z') }, { hostname: 'a', core: 8, eosOsDate: new Date('2027-01-01T00:00:00Z') });
     expect(changes).toEqual([{ field: 'core', oldValue: '4', newValue: '8' }]);
+  });
+  it("splits the sheet's OperatingSystem into OS and OS Version", () => {
+    expect(withDerived({ operatingSystem: 'Red Hat Enterprise Linux 7.9' })).toMatchObject({ osName: 'Red Hat Enterprise Linux', osVersion: '7.9', operatingSystem: 'Red Hat Enterprise Linux 7.9' });
+    expect(withDerived({ operatingSystem: 'Windows Server 2012 R2' })).toMatchObject({ osName: 'Windows Server', osVersion: '2012 R2' });
+    expect(withDerived({ operatingSystem: 'RHEL 8.10' })).toMatchObject({ osName: 'Red Hat Enterprise Linux', osVersion: '8.10' });
+    expect(withDerived({ operatingSystem: null })).toMatchObject({ osName: null, osVersion: null, operatingSystem: null });
+  });
+  it('rebuilds the combined OS from OS and OS Version (a manual correction)', () => {
+    const base = { osName: 'Windows', osVersion: '10 Enterprise', operatingSystem: 'Windows 10 Enterprise' };
+    expect(withDerived({ osName: 'Windows 10', osVersion: 'Enterprise' }, base)).toMatchObject({ operatingSystem: 'Windows 10 Enterprise' });
+    expect(withDerived({ osVersion: '11' }, base)).toMatchObject({ operatingSystem: 'Windows 11' });
+    expect(diffInventory(base, withDerived({ osName: 'Windows 10', osVersion: 'Enterprise' }, base)).map((c) => c.field)).toEqual(['osName', 'osVersion']);
+  });
+  it('accepts both file layouts: OperatingSystem alone, or OS + OS Version (which then win)', () => {
+    const old = mapInventoryHeaders([{ columnIndex: 1, header: 'Hostname' }, { columnIndex: 2, header: 'OperatingSystem' }]);
+    expect(old.map((m) => m.key)).toEqual(['hostname', 'operatingSystem']);
+    const both = mapInventoryHeaders([{ columnIndex: 1, header: 'OperatingSystem' }, { columnIndex: 2, header: 'OS' }, { columnIndex: 3, header: 'OS Version' }]);
+    expect(both.map((m) => m.key)).toEqual([null, 'osName', 'osVersion']);
+    expect(both[0].duplicate).toBe(true);
   });
   it('decides view membership like the list query', () => {
     expect(isPhysical('Physic')).toBe(true);

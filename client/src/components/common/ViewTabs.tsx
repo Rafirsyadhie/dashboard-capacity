@@ -9,7 +9,7 @@ export interface ViewTab {
 }
 
 /**
- * The tab row of Follow-up Management: a label with its count, the selected tab underlined.
+ * Tab row of the EOS and Patching pages: a label with its count, the selected tab underlined.
  * Counts come from the page (they respect the filters but not the tab itself).
  */
 export function ViewTabs({ tabs, active, counts, onChange, label }: { tabs: readonly ViewTab[]; active: string; counts: Record<string, number> | undefined; onChange: (key: string) => void; label: string }) {

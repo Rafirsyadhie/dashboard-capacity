@@ -31,6 +31,8 @@ export interface FieldDef {
   aliasesByCategory?: Partial<Record<EosCategory, string[]>>;
   /** Long question headers are matched by their opening words. */
   prefixAliases?: string[];
+  /** Read from import files only; not shown or edited in the app (the app shows the split fields). */
+  importOnly?: boolean;
   description?: string;
 }
 
@@ -88,8 +90,18 @@ export const FIELDS: FieldDef[] = [
     aliases: ['EOES/Near?', 'EOES/Near', 'EOES/Nearly?', 'EOES/Nearly', 'EOS/Near', 'EOS/Near?', 'EOS/Nearly?'] },
 
   // --- OS-only columns ---------------------------------------------------------
-  { key: 'osNormalized', label: 'Operating system', source: 'OS_Normalized', categories: ['OS'], store: 'os', column: 'osNormalized', type: 'text', maxLength: 150, group: 'os',
-    aliases: ['OS_Normalized', 'OS Normalized', 'Operating System'] },
+  // OS and its version are separate columns in the app (decided 2026-11-25). The workbook's
+  // OS_Normalized ("Red Hat Enterprise Linux 7.9") is still accepted on import and split
+  // automatically (writer.ts prepareOsInput); it is kept as OS + version for search and matching.
+  { key: 'osName', label: 'OS', source: 'OS', categories: ['OS'], store: 'os', column: 'osName', type: 'text', maxLength: 100, group: 'os',
+    aliases: ['OS', 'OS Name', 'OS_Name', 'OSName'],
+    description: 'Operating system without its version, e.g. "Red Hat Enterprise Linux". Split automatically when a file has only OS_Normalized.' },
+  { key: 'osVersion', label: 'OS Version', source: 'OS Version', categories: ['OS'], store: 'os', column: 'osVersion', type: 'text', maxLength: 100, group: 'os',
+    aliases: ['OS Version', 'OS_Version', 'OSVersion'],
+    description: 'Version of the operating system, e.g. "7.9" or "2012 R2".' },
+  { key: 'osNormalized', label: 'OS_Normalized (OS + version)', source: 'OS_Normalized', categories: ['OS'], store: 'os', column: 'osNormalized', type: 'text', maxLength: 150, group: 'os',
+    aliases: ['OS_Normalized', 'OS Normalized', 'Operating System'], importOnly: true,
+    description: 'The workbook\'s combined column, e.g. "Red Hat Enterprise Linux 7.9": split into OS and OS Version on import. Ignored when the file also has OS and OS Version.' },
   // Q EOES and Q Penyelesaian are workbook formulas (decided 2026-11-25): the quarter of
   // EOS_EOES_OS and of Timeline. The app computes them (sheet-layout.ts) and does not import them.
   { key: 'eosAction', label: 'EOS_Action', source: 'EOS_Action', categories: ['OS'], store: 'os', column: 'eosAction', type: 'text', maxLength: 100, group: 'os',

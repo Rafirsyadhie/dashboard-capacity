@@ -67,7 +67,7 @@ afterAll(async () => {
 
 describe('authentication', () => {
   it('rejects anonymous access to every protected endpoint', async () => {
-    for (const p of ['/records', '/inventory', '/patching', '/dashboard', '/actions', '/imports', '/reports/types', '/users', '/audit', '/settings/recommendation']) {
+    for (const p of ['/records', '/inventory', '/patching', '/dashboard', '/imports', '/reports/types', '/users', '/audit', '/settings/recommendation']) {
       expect((await call('GET', p)).status, p).toBe(401);
     }
   });
@@ -103,7 +103,7 @@ describe('role-based authorisation (enforced by the API)', () => {
     ['PATCH', '/users/1', { isActive: false }],
   ];
   it('lets a viewer read', async () => {
-    for (const p of ['/records?category=OS', `/records/${recordId}`, '/dashboard', '/actions', '/settings/recommendation']) {
+    for (const p of ['/records?category=OS', `/records/${recordId}`, '/dashboard', '/settings/recommendation']) {
       expect((await call('GET', p, { as: 'viewer.ops' })).status, p).toBe(200);
     }
   });
@@ -162,7 +162,7 @@ describe('data integrity', () => {
     const detail = await call('GET', `/records/${withTimeline.id}`, { as: 'viewer.ops' });
     expect(detail.json.os).toMatchObject({ qEoes: withTimeline.sheet.qEoes, qPenyelesaian: withTimeline.sheet.qPenyelesaian });
     const layout = await call('GET', '/records/layout?category=OS', { as: 'viewer.ops' });
-    expect((layout.json.columns as { header: string }[]).slice(9, 12).map((c) => c.header)).toEqual(['EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian']);
+    expect((layout.json.columns as { header: string }[]).slice(10, 13).map((c) => c.header)).toEqual(['EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian']);
   });
 
   it('every record has exactly one primary follow-up and a recommendation', async () => {
@@ -204,6 +204,11 @@ describe('deleting an EOS record', () => {
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
     try {
+      // OS_Normalized is split into OS and OS Version.
+      const detail = await call('GET', `/records/${id}`, { as: 'viewer.ops' });
+      expect(detail.json.os).toMatchObject({ osName: 'Windows Server', osVersion: '2016', osNormalized: 'Windows Server 2016' });
+      expect((await call('PATCH', `/records/${id}`, { as: 'cm.rina', body: { values: { osVersion: '2019' } } })).status).toBe(200);
+      expect((await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json.os).toMatchObject({ osName: 'Windows Server', osVersion: '2019', osNormalized: 'Windows Server 2019' });
       expect((await call('POST', `/records/${id}/notes`, { as: 'cm.rina', body: { body: 'test note' } })).status).toBe(201);
       expect((await call('DELETE', `/records/${id}`, { as: 'viewer.ops' })).status).toBe(403);
       expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina', csrf: false })).status).toBe(403);
@@ -345,7 +350,7 @@ describe('inventory', () => {
       expect(patched.status).toBe(200);
       expect((patched.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['core', 'criticality']);
       const detail = await call('GET', `/inventory/${id}`, { as: 'viewer.ops' });
-      expect(detail.json).toMatchObject({ hostname: HOST, core: 16, ramGb: 16, eosOsDate: '2029-05-31', ipAddressNormalized: '10.250.1.1' });
+      expect(detail.json).toMatchObject({ hostname: HOST, core: 16, ramGb: 16, eosOsDate: '2029-05-31', ipAddressNormalized: '10.250.1.1', osName: 'Red Hat Enterprise Linux', osVersion: '8.10', operatingSystem: 'Red Hat Enterprise Linux 8.10' });
       // Not in the OS sheet: EOS OS falls back to the inventory date.
       expect(detail.json).toMatchObject({ eosOs: { recordId: null, source: 'inventory', date: '2029-05-31' }, eosOsDiffers: false });
       expect((detail.json.history as { action: string }[]).map((h) => h.action)).toEqual(['INVENTORY_UPDATE', 'INVENTORY_CREATE']);
@@ -360,8 +365,9 @@ describe('inventory', () => {
   it('imports a sheet: preview first, then commit', async () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Inventori');
-    // The team's own sheet layout: IP_Address, then Hostname holding the full name.
-    ws.addRow(['IP_Address', 'Hostname', ...INVENTORY_COLUMNS.slice(2).map((c) => c.header)]);
+    // The team's own sheet layout: IP_Address, then Hostname holding the full name, and one
+    // OperatingSystem column (split into OS + OS Version on import).
+    ws.addRow(['IP_Address', 'Hostname', ...INVENTORY_COLUMNS.slice(2).flatMap((c) => (c.key === 'osName' ? ['OperatingSystem'] : c.key === 'osVersion' ? [] : [c.header]))]);
     ws.addRow(['10.250.2.1', `${HOST}-a`, 'Application', 'Production', 'Aplikasi1', 'Database', 'Critical', 'ASP', 'PIC1', 'Red Hat Enterprise Linux 8.10', new Date(Date.UTC(2027, 0, 1)), 10, 20, '3.000', 'RHEL', 'Vendor RHEL1', 'Linux', 'Virtual', 'DC North', 'VPC-OLVM', 'DB1', 'V1']);
     ws.addRow(['10.250.2.2', `${HOST}-b`, 'Application', 'Non Production', 'Aplikasi2', 'Web', 'Moderate', 'ASP', 'PIC2', 'Windows Server 2019', 'TBD', 4, 8, 100, null, null, 'Windows', 'Physic', 'DC South', 'Physic', '(kosong karena bukan DB)', '(kosong karena bukan DB)']);
     ws.addRow([null, null, 'Application']);
@@ -384,7 +390,7 @@ describe('inventory', () => {
       expect(commit.status).toBe(200);
       expect(commit.json).toMatchObject({ created: 2, updated: 0, failed: 1, duplicate: 1 });
       const a = await prisma.inventoryItem.findFirstOrThrow({ where: { hostname: `${HOST}-a` } });
-      expect(a).toMatchObject({ totalDisk: 3000, databaseType: 'DB1', origin: 'IMPORT', sourceRowNumber: 2 });
+      expect(a).toMatchObject({ totalDisk: 3000, databaseType: 'DB1', origin: 'IMPORT', sourceRowNumber: 2, osName: 'Red Hat Enterprise Linux', osVersion: '8.10', operatingSystem: 'Red Hat Enterprise Linux 8.10' });
       expect(a.eosOsDate?.toISOString().slice(0, 10)).toBe('2027-01-01');
       const b = await prisma.inventoryItem.findFirstOrThrow({ where: { hostname: `${HOST}-b` }, include: { sourceValues: true } });
       expect(b).toMatchObject({ databaseType: null, eosOsDate: null, eosOsDateRaw: 'TBD' });
@@ -633,13 +639,17 @@ describe('tabs of the EOS and Patching pages', () => {
       expect(summary.status).toBe(200);
       const all = await call('GET', `/records?category=${category}&pageSize=1`, { as: 'viewer.ops' });
       expect(summary.json.total).toBe(all.json.total);
-      for (const tab of ['overdue', 'attention', 'dueSoon', 'completed']) {
+      // The four states of the dashboard's Mitigation progress cover every record once.
+      const n = summary.json as Record<string, number>;
+      expect(n.completed + n.onTrack + n.attention + n.overdue).toBe(n.total);
+      for (const tab of ['overdue', 'attention', 'onTrack', 'dueSoon', 'completed']) {
         const list = await call('GET', `/records?category=${category}&tab=${tab}&pageSize=200`, { as: 'viewer.ops' });
         expect(list.json.total).toBe(summary.json[tab]);
         const items = list.json.items as { displayStatus: string }[];
         if (tab === 'overdue') for (const r of items) expect(r.displayStatus).toBe('OVERDUE');
         if (tab === 'attention') for (const r of items) expect(r.displayStatus).toBe('REQUIRES_ATTENTION');
         if (tab === 'completed') for (const r of items) expect(r.displayStatus).toBe('COMPLETED');
+        if (tab === 'onTrack') for (const r of items) expect(['IN_PROGRESS', 'PENDING', 'ON_HOLD', 'NOT_STARTED']).toContain(r.displayStatus);
       }
     }
     // An unknown tab is ignored rather than rejected.

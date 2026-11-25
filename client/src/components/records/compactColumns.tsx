@@ -12,7 +12,7 @@ import type { RecordRow } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 /*
- * The Compact table of the EOS pages: the Follow-up Management look (summary columns,
+ * The Compact table of the EOS pages (summary columns,
  * two-line cells, badges, relative dates, an Update button), with Priority (and the EOS date)
  * first, the IP address and what the record is (OS / Database / Hardware). No Tindak Lanjut
  * and no Escalation column.
@@ -31,7 +31,7 @@ function subject(r: RecordRow): { primary: string; secondary: string } {
 
 /** What the record is: the OS, the database or the hardware. */
 function kind(r: RecordRow): string | null {
-  if (r.category === 'OS') return r.osNormalized;
+  if (r.category === 'OS') return r.osName;
   if (r.category === 'DB') return r.dbName || join(r.dbTechnology, r.dbVersion) || null;
   return join(r.hardwareVendor, r.hardwareModel) || null;
 }
@@ -56,11 +56,40 @@ function TwoLines({ primary, secondary, width, mono }: { primary: ReactNode; sec
   );
 }
 
-export function compactRecordColumns(category: Category, opts: { from: string; canUpdate: boolean; onUpdate: (r: RecordRow) => void }): Column<RecordRow>[] {
-  const head = 'align-bottom pb-2';
+/** EOS OS: OS and its version in two columns (decided 2026-11-25). */
+function osColumns(head: string): Column<RecordRow>[] {
   return [
     {
-      // Priority with the EOS date underneath, like "EOS · priority" in Follow-up Management.
+      key: 'osName',
+      header: 'OS',
+      sortKey: 'osName',
+      headClassName: head,
+      skeleton: 'w-32',
+      cell: (r) =>
+        r.osName ? (
+          <div className="min-w-[90px] max-w-[125px] leading-snug" title={r.osName}>
+            {r.osName}
+          </div>
+        ) : (
+          dash
+        ),
+    },
+    {
+      key: 'osVersion',
+      header: 'Version',
+      sortKey: 'osVersion',
+      headClassName: head,
+      skeleton: 'w-12',
+      cell: (r) => (r.osVersion ? <span className="whitespace-nowrap">{r.osVersion}</span> : dash),
+    },
+  ];
+}
+
+export function compactRecordColumns(category: Category, opts: { from: string; canUpdate: boolean; onUpdate: (r: RecordRow) => void }): Column<RecordRow>[] {
+  const head = 'align-bottom pb-2';
+  const columns: Column<RecordRow>[] = [
+    {
+      // Priority with the EOS date underneath.
       key: 'priority',
       header: 'Priority',
       sortKey: 'priority',
@@ -86,7 +115,7 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
       cell: (r) => {
         const s = subject(r);
         return (
-          <div className="min-w-0 max-w-[140px]">
+          <div className="min-w-0 max-w-[120px]">
             <Link
               to={`/records/${r.id}`}
               state={{ from: opts.from }}
@@ -112,6 +141,7 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
         return ip ? <span className="whitespace-nowrap font-mono text-[13px] leading-5">{ip}</span> : dash;
       },
     },
+    ...(category === 'OS' ? osColumns(head) : []),
     {
       key: 'kind',
       header: KIND_HEADER[category].label,
@@ -130,7 +160,7 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
       },
     },
     {
-      // As "Target date" in Follow-up Management.
+      // Target date (Timeline) with how far away it is.
       key: 'target',
       header: <Term term="Timeline">Target date</Term>,
       sortKey: 'targetDate',
@@ -152,7 +182,7 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
       cell: (r) => (
         <div>
           <StatusBadge status={r.displayStatus} />
-          {r.sourceStatus && <div className="mt-0.5 max-w-[130px] truncate text-[11px] text-muted-foreground" title={r.sourceStatus}>Workbook: “{r.sourceStatus}”</div>}
+          {r.sourceStatus && <div className="mt-0.5 max-w-[115px] truncate text-[11px] text-muted-foreground" title={r.sourceStatus}>Workbook: “{r.sourceStatus}”</div>}
         </div>
       ),
     },
@@ -177,7 +207,7 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
       sortKey: 'pic',
       headClassName: head,
       skeleton: 'w-24',
-      cell: (r) => (r.pic || r.supportGroup ? <TwoLines primary={r.pic ?? '—'} secondary={r.supportGroup} width="max-w-[130px]" /> : dash),
+      cell: (r) => (r.pic || r.supportGroup ? <TwoLines primary={r.pic ?? '—'} secondary={r.supportGroup} width="max-w-[115px]" /> : dash),
     },
     {
       key: 'update',
@@ -199,4 +229,5 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
         ) : null,
     },
   ];
+  return category === 'OS' ? columns.filter((c) => c.key !== 'kind') : columns;
 }

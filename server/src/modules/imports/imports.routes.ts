@@ -316,7 +316,12 @@ importsRouter.get('/template', view, async (req, res) => {
     ['Dates', 'Use real Excel dates, or text such as 12 Jan 2027, 23-Nov-26 or 2027-01-12.'],
     ['Snapshot columns', 'Rename "per DDMMYY" to the snapshot date, e.g. "Backup Summary Status per 170626" = 17 June 2026.'],
     ['IP addresses', 'Format IP columns as Text so Excel does not convert them into numbers.'],
-    ...(category === 'OS' ? [['Hostname', 'Filled by the app from Fullname (the part before the first dot); it is ignored on import.'] as [string, string]] : []),
+    ...(category === 'OS'
+      ? ([
+          ['Hostname', 'Filled by the app from Fullname (the part before the first dot); it is ignored on import.'],
+          ['OS / OS Version', 'The operating system and its version in two columns, e.g. "Red Hat Enterprise Linux" and "7.9". A file with the workbook\'s single OS_Normalized column ("Red Hat Enterprise Linux 7.9") is also accepted: it is split automatically.'],
+        ] as [string, string][])
+      : []),
   ]);
   res.setHeader('Content-Disposition', `attachment; filename="EOS-${category}-import-template.xlsx"`);
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

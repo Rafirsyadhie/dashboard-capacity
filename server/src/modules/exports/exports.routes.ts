@@ -29,7 +29,7 @@ export function recordColumns(categories: string[]): TabularColumn<ListRow>[] {
     { header: 'IP_Address', value: (r) => r.ipAddress, width: 18 },
     { header: 'IP_Address (Normalized)', value: (r) => r.ipAddressNormalized, width: 18 },
   ];
-  if (!only || only === 'OS') cols.push({ header: 'OS_Normalized', value: (r) => r.osNormalized, width: 30 });
+  if (!only || only === 'OS') cols.push({ header: 'OS', value: (r) => r.osName, width: 26 }, { header: 'OS Version', value: (r) => r.osVersion, width: 12 });
   if (!only || only === 'DB') cols.push({ header: 'DB Name', value: (r) => r.dbName, width: 26 }, { header: 'DB technology (derived)', value: (r) => r.dbTechnology, width: 20 });
   if (!only || only !== 'DB') cols.push({ header: 'Hardware Vendor', value: (r) => r.hardwareVendor, width: 18 }, { header: 'Model', value: (r) => r.hardwareModel, width: 22 }, { header: 'SerialNumber', value: (r) => r.serialNumber, width: 22 });
   cols.push(

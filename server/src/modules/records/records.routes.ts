@@ -126,7 +126,7 @@ recordsRouter.get('/filter-options', view, async (req, res) => {
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 
 function fieldMeta(category: EosCategory) {
-  return fieldsForCategory(category).map((f) => ({
+  return fieldsForCategory(category).filter((f) => !f.importOnly).map((f) => ({
     key: f.key, label: f.label, sourceHeader: sourceHeaderFor(f, category), group: f.group, type: f.type, store: f.store,
     description: f.description ?? null, maxLength: f.maxLength ?? null,
   }));

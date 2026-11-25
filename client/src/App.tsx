@@ -18,7 +18,6 @@ const DashboardPage = page(() => import('@/pages/DashboardPage'), 'DashboardPage
 const MonitoringPage = lazy(async () => ({ default: (await import('@/pages/MonitoringPage')).MonitoringPage }));
 const RecordDetailPage = page(() => import('@/pages/RecordDetailPage'), 'RecordDetailPage');
 const RecommendationsPage = page(() => import('@/pages/RecommendationsPage'), 'RecommendationsPage');
-const FollowUpPage = page(() => import('@/pages/FollowUpPage'), 'FollowUpPage');
 const ImportPage = page(() => import('@/pages/ImportPage'), 'ImportPage');
 const UsersPage = page(() => import('@/pages/UsersPage'), 'UsersPage');
 const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
@@ -104,7 +103,8 @@ const router = createBrowserRouter([
           { path: 'inventory/hardware', element: <Guard permission="records.view"><InventoryPage key="hardware" view="hardware" /></Guard> },
           { path: 'inventory/:id', element: <Guard permission="records.view"><InventoryDetailPage /></Guard> },
           { path: 'recommendations', element: <Guard permission="records.view"><RecommendationsPage /></Guard> },
-          { path: 'follow-up', element: <Guard permission="records.view"><FollowUpPage /></Guard> },
+          // Follow-up Management was removed (2026-11-25); old links open the dashboard.
+          { path: 'follow-up', element: <Navigate to="/" replace /> },
           { path: 'reports', element: <Navigate to="/monitoring/os" replace /> },
           { path: 'import/*', element: <Guard permission="import.view"><ImportPage /></Guard> },
           { path: 'users', element: <Guard permission="users.manage"><UsersPage /></Guard> },
