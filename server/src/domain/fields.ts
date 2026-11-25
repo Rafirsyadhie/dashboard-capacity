@@ -73,11 +73,11 @@ export const FIELDS: FieldDef[] = [
     aliases: ['Jenis Jaringan', 'Network Type'] },
 
   // --- EOS information -------------------------------------------------------
-  { key: 'eosDate', label: 'EOS date', source: 'EOS date', sourceByCategory: { OS: 'EOS_EOES_OS', DB: 'EOES of DB', HW: 'EOSEOES_WIB' }, categories: ALL, store: 'record', column: 'eosDate', type: 'date', group: 'eos',
+  { key: 'eosDate', label: 'EOS date', source: 'EOS date', sourceByCategory: { OS: 'EOS_EOES_OS', DB: 'EOES of DB', HW: 'EOS_EOES_HW' }, categories: ALL, store: 'record', column: 'eosDate', type: 'date', group: 'eos',
     aliasesByCategory: {
       OS: ['EOS_EOES_OS', 'EOS EOES OS', 'EOS_EOES', 'EOS EOES'],
       DB: ['EOS of DB', 'EOES of DB', 'EOS DB', 'EOS_DB'],
-      HW: ['EOS Date', 'EOS_Date', 'EOSEOES_WIB', 'EOSEOES'],
+      HW: ['EOS_EOES_HW', 'EOS EOES HW', 'EOS Date', 'EOS_Date', 'EOSEOES_WIB', 'EOSEOES'],
     },
     description: 'Date used for EOS countdowns, year/quarter grouping and recommendations.' },
   { key: 'tahunEos', label: 'Tahun EOS', source: 'Tahun EOS', categories: ALL, store: 'record', column: 'tahunEos', type: 'text', maxLength: 50, group: 'classification',

@@ -87,7 +87,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
 | Lokasi Server | `serverLocation` | eos_records | `server_location` | text |  |
 | Jenis Jaringan | `networkType` | eos_records | `network_type` | text |  |
-| EOSEOES_WIB | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
+| EOS_EOES_HW | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |

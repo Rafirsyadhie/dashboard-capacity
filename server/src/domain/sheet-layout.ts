@@ -98,8 +98,8 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     col('SerialNumber', 'serialNumber', 'text', 'serialNumber'),
     col('Hardware Vendor', 'hardwareVendor', 'text', 'hardwareVendor'),
     col('Model', 'hardwareModel', 'text', 'hardwareModel'),
-    // Partly hidden behind the filter button in the screenshot; confirm the exact text.
-    col('EOSEOES_WIB', 'eosDate', 'date', 'eosDate'),
+    // Column N; header confirmed 2026-11-25 (EOSEOES_WIB, the earlier guess, is still recognised).
+    col('EOS_EOES_HW', 'eosDate', 'date', 'eosDate'),
     col('Tahun EOS', 'tahunEos', 'text', 'tahunEos'),
     col(KATEGORI, 'kategoriNotaTahun', 'text', 'kategoriNotaTahun'),
     col(NEAR, 'eosNearStatus', 'text', 'eosNearStatus'),

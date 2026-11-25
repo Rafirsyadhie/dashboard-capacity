@@ -46,6 +46,8 @@ describe('suggestMapping', () => {
   it('uses category-specific EOS date headers', () => {
     expect(suggestMapping('DB', h(['IP_Address', 'DB Name', 'EOS of DB']), [])[2].targetField).toBe('eosDate');
     expect(suggestMapping('HW', h(['SerialNumber', 'EOS Date']), [])[1].targetField).toBe('eosDate');
+    expect(suggestMapping('HW', h(['SerialNumber', 'EOS_EOES_HW']), [])[1].targetField).toBe('eosDate');
+    expect(suggestMapping('HW', h(['SerialNumber', 'EOSEOES_WIB']), [])[1].targetField).toBe('eosDate');
     // OS-only columns are not offered for other categories
     expect(suggestMapping('DB', h(['OS_Normalized']), [])[0].targetField).toBeNull();
   });
