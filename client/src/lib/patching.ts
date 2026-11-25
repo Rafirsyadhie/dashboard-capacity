@@ -22,6 +22,7 @@ export interface PatchingRow {
   tindakLanjut: string | null;
   timeline: string | null;
   timelineRaw: string | null;
+  /** Days between Timeline and today, computed by the server (the sheet formula ABS(Timeline-TODAY())). */
   countDays: number | null;
   status: string | null;
   dac: string | null;
@@ -65,7 +66,8 @@ export interface PatchingDetail extends PatchingRow {
   history: { id: number; action: string; summary: string; username: string | null; createdAt: string; changes: { field: string; oldValue: string | null; newValue: string | null }[] }[];
 }
 
-export type PatchingField = { key: keyof PatchingRow; header: string; type: FieldType; maxLength?: number };
+/** `computed`: worked out by the app (Count Days), shown in its sheet position but never edited. */
+export type PatchingField = { key: keyof PatchingRow; header: string; type: FieldType; maxLength?: number; computed?: boolean };
 
 /** The 18 columns of the patching sheet (A–R), with the sheet's headers and order (Dept shown as Department). */
 export const PATCHING_FIELDS: PatchingField[] = [
@@ -82,7 +84,7 @@ export const PATCHING_FIELDS: PatchingField[] = [
   { key: 'priorityCisa', header: 'priority_cisa', type: 'text', maxLength: 100 },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100 },
   { key: 'timeline', header: 'Timeline', type: 'date' },
-  { key: 'countDays', header: 'Count Days', type: 'int' },
+  { key: 'countDays', header: 'Count Days', type: 'int', computed: true },
   { key: 'status', header: 'Status', type: 'text', maxLength: 100 },
   { key: 'dac', header: 'DAC', type: 'text', maxLength: 100 },
   { key: 'remark', header: 'Remark', type: 'longtext', maxLength: 10_000 },
@@ -147,6 +149,15 @@ export function formatFirstSeen(iso: string | null | undefined): string {
   const [y, m, d] = date.split('-').map(Number);
   if (!y || !m || !d) return iso;
   return `${MONTHS[m - 1]} ${d}, ${y} @ ${time.slice(0, 8)}`;
+}
+
+/** Count Days for a Timeline date ("2026-10-22"): |Timeline − today| in days, null without a date. */
+export function countDaysFrom(timeline: string | null | undefined, now = new Date()): number | null {
+  const m = timeline ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(timeline) : null;
+  if (!m) return null;
+  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.abs(Math.round((t - today) / 86_400_000));
 }
 
 /** Value for a datetime-local input. */

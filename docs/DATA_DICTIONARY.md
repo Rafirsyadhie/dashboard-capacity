@@ -149,7 +149,7 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | priority_cisa | `priorityCisa` | `priority_cisa` | text (≤ 100) | Priority CISA, priorityCisa, Priority |
 | Tindak Lanjut | `tindakLanjut` | `tindak_lanjut` | text (≤ 100) | TindakLanjut, Follow Up, Follow-up |
 | Timeline | `timeline` | `timeline` | date | Target Date |
-| Count Days | `countDays` | `count_days` | int | CountDays, count_days |
+| Count Days | `countDays` | — (computed, not stored) | int | CountDays, count_days |
 | Status | `status` | `status` | text (≤ 100) |  |
 | DAC | `dac` | `dac` | text (≤ 100) |  |
 | Remark | `remark` | `remark` | longtext (≤ 10000) | Remarks |
@@ -173,4 +173,5 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |
 | `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |
 | `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |
+| Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
 | SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |

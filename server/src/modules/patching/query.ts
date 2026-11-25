@@ -1,11 +1,12 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { PATCHING_COLUMNS } from '../../domain/patching';
+import { PATCHING_STORED_COLUMNS } from '../../domain/patching';
 import { addDaysUtc, toIsoDate } from '../../lib/dates';
 
 /**
  * Patching list queries. Filters are bound parameters (Prisma.sql), never concatenated.
- * The SLA due date is First Seen (calendar date) + sla_cisa days, computed on the day.
+ * Computed on the day: Count Days = |Timeline − today| (the sheet formula) and the SLA due
+ * date = First Seen (calendar date) + sla_cisa days.
  */
 
 const list = z
@@ -46,6 +47,11 @@ export type PatchingFilters = z.infer<typeof filterSchema>;
 export const FROM_SQL = Prisma.sql`FROM patching_items p`;
 
 export const SLA_DUE_SQL = Prisma.sql`(CASE WHEN p.first_seen IS NULL OR p.sla_cisa IS NULL THEN NULL ELSE DATE_ADD(DATE(p.first_seen), INTERVAL p.sla_cisa DAY) END)`;
+
+/** The sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (§5 Q13, decided 2026-11-25). */
+export function countDaysSql(today: Date): Prisma.Sql {
+  return Prisma.sql`(CASE WHEN p.timeline IS NULL THEN NULL ELSE ABS(DATEDIFF(p.timeline, ${today})) END)`;
+}
 
 export function slaStatusSql(today: Date): Prisma.Sql {
   return Prisma.sql`(CASE
@@ -90,16 +96,18 @@ export function buildWhere(f: PatchingFilters, today: Date, opts: { skip?: 'agin
 // ---------------------------------------------------------------------------
 
 const COLUMN_SQL: Record<string, string> = Object.fromEntries(
-  PATCHING_COLUMNS.map((c) => [c.key, `p.${c.key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`]),
+  PATCHING_STORED_COLUMNS.map((c) => [c.key, `p.${c.key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`]),
 );
 COLUMN_SQL.ipAddress = 'INET_ATON(p.ip_address_normalized)';
 // Long text columns sort by their first characters.
 for (const k of ['solution', 'remark', 'note']) COLUMN_SQL[k] = `LEFT(p.${k}, 100)`;
 
-export const SORTS: Record<string, Prisma.Sql> = {
-  ...Object.fromEntries(Object.entries(COLUMN_SQL).map(([k, v]) => [k, Prisma.raw(v)])),
-  slaDue: SLA_DUE_SQL,
-  updatedAt: Prisma.sql`p.updated_at`,
+/** Sort expressions; some depend on the day. */
+export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
+  ...Object.fromEntries(Object.entries(COLUMN_SQL).map(([k, v]) => [k, () => Prisma.raw(v)])),
+  countDays: countDaysSql,
+  slaDue: () => SLA_DUE_SQL,
+  updatedAt: () => Prisma.sql`p.updated_at`,
 };
 
 export const DEFAULT_SORT = 'slaDue';
@@ -111,9 +119,9 @@ export const listQuerySchema = z.object({
   dir: z.enum(['asc', 'desc']).optional(),
 });
 
-export function orderBySql(sort: string | undefined, dir: 'asc' | 'desc' | undefined): Prisma.Sql {
+export function orderBySql(sort: string | undefined, dir: 'asc' | 'desc' | undefined, today: Date): Prisma.Sql {
   const key = sort ?? DEFAULT_SORT;
-  const expr = SORTS[key];
+  const expr = SORTS[key](today);
   const d = (dir ?? (key === 'updatedAt' ? 'desc' : 'asc')) === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
   // NULLs always last, then a stable tie-breaker.
   return Prisma.sql`ORDER BY (${expr}) IS NULL, ${expr} ${d}, INET_ATON(p.ip_address_normalized), p.id ASC`;
@@ -124,7 +132,7 @@ export function orderBySql(sort: string | undefined, dir: 'asc' | 'desc' | undef
 // ---------------------------------------------------------------------------
 
 export function selectSql(today: Date) {
-  return Prisma.sql`SELECT p.*, ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla_status`;
+  return Prisma.sql`SELECT p.*, ${countDaysSql(today)} AS count_days, ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla_status`;
 }
 
 type Row = Record<string, unknown>;

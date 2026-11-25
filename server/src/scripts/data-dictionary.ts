@@ -64,7 +64,8 @@ lines.push('');
 lines.push('| Sheet header | Field | Column | Type | Also accepted |');
 lines.push('|---|---|---|---|---|');
 for (const c of PATCHING_COLUMNS) {
-  lines.push(`| ${c.header} | \`${c.key}\` | \`${snake(c.key)}\` | ${c.type}${c.maxLength ? ` (≤ ${c.maxLength})` : ''} | ${(c.aliases ?? []).join(', ')} |`);
+  const column = c.computed ? '— (computed, not stored)' : `\`${snake(c.key)}\``;
+  lines.push(`| ${c.header} | \`${c.key}\` | ${column} | ${c.type}${c.maxLength ? ` (≤ ${c.maxLength})` : ''} | ${(c.aliases ?? []).join(', ')} |`);
 }
 lines.push('');
 lines.push('## Derived columns (computed, never typed in by users)');
@@ -85,6 +86,7 @@ lines.push('| `inventory_items.eos_os_date_raw` | EOS_EOES_OS cell text | Keeps 
 lines.push('| `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |');
 lines.push('| `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |');
 lines.push('| `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |');
+lines.push('| Count Days (not stored) | \\|Timeline − today\\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |');
 lines.push('| SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |');
 lines.push('');
 

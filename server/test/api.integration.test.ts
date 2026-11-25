@@ -13,6 +13,7 @@ import '../src/routes';
 import { createApp } from '../src/app';
 import { INVENTORY_COLUMNS, INVENTORY_SHEET } from '../src/domain/inventory';
 import { PATCHING_COLUMNS } from '../src/domain/patching';
+import { todayUtc } from '../src/lib/dates';
 import { prisma } from '../src/lib/prisma';
 
 let server: Server;
@@ -474,7 +475,14 @@ describe('patching', () => {
       expect(patched.status).toBe(200);
       expect((patched.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['status', 'timeline', 'timelineRaw']);
       const detail = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
-      expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaCisa: 180, slaDue: '2027-04-27', timeline: '2026-10-22', remark: 'Baris 1\nBaris 2', ipAddressNormalized: '10.251.1.1' });
+      // Count Days is the sheet formula ABS(Timeline - TODAY()), computed on the day.
+      const countDays = Math.abs(Math.round((Date.UTC(2026, 9, 22) - todayUtc().getTime()) / 86_400_000));
+      expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaCisa: 180, slaDue: '2027-04-27', timeline: '2026-10-22', countDays, remark: 'Baris 1\nBaris 2', ipAddressNormalized: '10.251.1.1' });
+      const computed = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { countDays: '3' } } });
+      expect(computed.status).toBe(400);
+      expect((computed.json.details as { path: string }[]).map((e) => e.path)).toEqual(['countDays']);
+      const sorted = await call('GET', `/patching?sort=countDays&dir=desc&q=${encodeURIComponent(PLUGIN)}`, { as: 'viewer.ops' });
+      expect((sorted.json.items as { id: number; countDays: number | null }[]).find((r) => r.id === id)?.countDays).toBe(countDays);
       expect((detail.json.history as { action: string }[]).map((h) => h.action)).toEqual(['PATCHING_UPDATE', 'PATCHING_CREATE']);
 
       // Update follow-up: only the follow-up columns, audited separately.
@@ -533,7 +541,10 @@ describe('patching', () => {
       const commit = await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: preview.json.token } });
       expect(commit.json).toMatchObject({ created: 2, updated: 0, failed: 1, duplicate: 1 });
       const a = await prisma.patchingItem.findFirstOrThrow({ where: { pluginName: `${PLUGIN} a` }, include: { sourceValues: true } });
-      expect(a).toMatchObject({ slaCisa: 180, countDays: 29, tindakLanjut: 'Patch', note: 'Jadwal diubah', origin: 'IMPORT', sourceRowNumber: 2 });
+      expect(a).toMatchObject({ slaCisa: 180, tindakLanjut: 'Patch', note: 'Jadwal diubah', origin: 'IMPORT', sourceRowNumber: 2 });
+      // Count Days is computed, not imported: the cell is kept only as an original value.
+      expect(a).not.toHaveProperty('countDays');
+      expect(a.sourceValues.find((s) => s.sourceColumn === 'Count Days')?.rawValue).toBe('29');
       expect(a.firstSeen?.toISOString()).toBe('2026-10-29T05:20:17.000Z');
       expect(a.timeline?.toISOString().slice(0, 10)).toBe('2026-10-22');
       expect(a.sourceValues.find((s) => s.sourceColumn === 'First Seen')?.rawValue).toBe('Oct 29, 2026 @ 05:20:17.000');

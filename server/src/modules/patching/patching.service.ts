@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PatchingItem, Prisma } from '@prisma/client';
 import { parseNumberCell } from '../../domain/inventory';
-import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, patchingKey, RAW_OF, type PatchingColumn } from '../../domain/patching';
+import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_STORED_COLUMNS, patchingKey, RAW_OF, type PatchingColumn } from '../../domain/patching';
 import { stringifyValue, type FieldChange } from '../../lib/audit';
 import { isExcelError, parseDateCell } from '../../lib/dates';
 import { normalizeIpv4 } from '../../lib/ip';
@@ -9,7 +9,7 @@ import { prisma } from '../../lib/prisma';
 import { clean, cleanMultiline } from '../../lib/text';
 import { columnLetter, guessHeaderRow, headersOf, type ParsedFile, type SheetGrid } from '../imports/parser';
 
-/** Values of one patching row as stored (keys of PATCHING_COLUMNS plus derived fields). */
+/** Values of one patching row as stored (keys of PATCHING_STORED_COLUMNS plus derived fields). */
 export type PatchingValues = Partial<Record<string, string | number | Date | null>>;
 
 export type Problem = 'excel-error' | 'too-long' | 'invalid-ip' | 'invalid-date' | 'invalid-number' | 'not-integer';
@@ -78,7 +78,7 @@ export function withDerived(values: PatchingValues, base?: Partial<PatchingItem>
   return out;
 }
 
-export const FIELD_KEYS = PATCHING_COLUMNS.map((c) => c.key);
+export const FIELD_KEYS = PATCHING_STORED_COLUMNS.map((c) => c.key);
 const RAW_KEYS = Object.values(RAW_OF);
 const COMPARE_KEYS = [...FIELD_KEYS, ...RAW_KEYS];
 
@@ -201,6 +201,8 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
       if (cell?.text) sourceValues.push({ columnIndex: m.columnIndex, sourceColumn: (m.header || columnLetter(m.columnIndex)).slice(0, 255), rawValue: cell.text });
       if (!m.key) continue;
       const col = PATCHING_COLUMN.get(m.key)!;
+      // Computed by the app (Count Days): the cell is only kept as an original value.
+      if (col.computed) continue;
       const p = cell ? parsePatchingValue(col, cell.error ? cell.text : cell.value, cell.text) : { value: null };
       if (p.message) messages.push({ level: 'warning', text: p.message });
       values[m.key] = p.value;

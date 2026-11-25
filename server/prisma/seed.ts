@@ -695,7 +695,6 @@ async function seedPatching() {
         tindakLanjut,
         timeline: planned,
         timelineRaw: null,
-        countDays: planned ? Math.round((today.getTime() - planned.getTime()) / 86_400_000) : null,
         status: planned ? (done ? 'Done' : 'Not Done') : null,
         dac: planned && r() < 0.5 ? 'Done' : null,
         remark:

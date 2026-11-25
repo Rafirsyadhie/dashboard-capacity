@@ -743,3 +743,8 @@ ALTER TABLE `patching_items` ADD CONSTRAINT `patching_items_updated_by_fkey` FOR
 
 -- AddForeignKey
 ALTER TABLE `patching_source_values` ADD CONSTRAINT `patching_source_values_patching_item_id_fkey` FOREIGN KEY (`patching_item_id`) REFERENCES `patching_items`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Migration: 20261125090000_patching_count_days_computed
+-- Count Days is the sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())): computed
+-- by the app on the day, no longer stored (decided 2026-11-25). Imported cells stay in patching_source_values.
+ALTER TABLE `patching_items` DROP COLUMN `count_days`;

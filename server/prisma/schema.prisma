@@ -801,7 +801,6 @@ model PatchingItem {
   tindakLanjut        String?     @map("tindak_lanjut") @db.VarChar(100)
   timeline            DateTime?   @db.Date
   timelineRaw         String?     @map("timeline_raw") @db.VarChar(100)
-  countDays           Int?        @map("count_days")
   status              String?     @db.VarChar(100)
   dac                 String?     @db.VarChar(100)
   remark              String?     @db.Text

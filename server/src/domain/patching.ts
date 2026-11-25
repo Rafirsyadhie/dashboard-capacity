@@ -8,9 +8,11 @@ import { normKey } from '../lib/text';
  * not imported (decided 2026-11-24): their cells are only kept as original values.
  * A finding is a vulnerability (pluginName) found on a host (ip).
  *
- * The app adds one column, computed on the day and never stored:
- *   SLA due   First Seen + sla_cisa days (shown at the far right, marked "app").
- * agingStatus, Count Days and the other sheet values are kept as written.
+ * Computed on the day and never stored:
+ *   Count Days  the sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (decided
+ *               2026-11-25, §5 Q13); stays in its sheet position (column N).
+ *   SLA due     First Seen + sla_cisa days (shown at the far right, marked "app").
+ * agingStatus and the other sheet values are kept as written.
  */
 
 export type PatchingFieldType = 'text' | 'longtext' | 'ip' | 'date' | 'datetime' | 'int';
@@ -21,6 +23,8 @@ export interface PatchingColumn {
   type: PatchingFieldType;
   maxLength?: number;
   aliases?: string[];
+  /** Computed by the app: recognised on import (cell kept as an original value), never stored or edited. */
+  computed?: boolean;
 }
 
 const LONG = 10_000;
@@ -39,7 +43,7 @@ export const PATCHING_COLUMNS: PatchingColumn[] = [
   { key: 'priorityCisa', header: 'priority_cisa', type: 'text', maxLength: 100, aliases: ['Priority CISA', 'priorityCisa', 'Priority'] },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100, aliases: ['TindakLanjut', 'Follow Up', 'Follow-up'] },
   { key: 'timeline', header: 'Timeline', type: 'date', aliases: ['Target Date'] },
-  { key: 'countDays', header: 'Count Days', type: 'int', aliases: ['CountDays', 'count_days'] },
+  { key: 'countDays', header: 'Count Days', type: 'int', aliases: ['CountDays', 'count_days'], computed: true },
   { key: 'status', header: 'Status', type: 'text', maxLength: 100 },
   { key: 'dac', header: 'DAC', type: 'text', maxLength: 100 },
   { key: 'remark', header: 'Remark', type: 'longtext', maxLength: LONG, aliases: ['Remarks'] },
@@ -47,10 +51,12 @@ export const PATCHING_COLUMNS: PatchingColumn[] = [
 ];
 
 export const PATCHING_COLUMN = new Map(PATCHING_COLUMNS.map((c) => [c.key, c]));
+/** The columns stored in patching_items (everything except the computed ones). */
+export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.computed);
 
 /**
- * Columns the "Update follow-up" dialog may change. Scanner columns, Department and
- * Count Days (possibly a sheet formula, §5 Q13) are left to the full Edit form.
+ * Columns the "Update follow-up" dialog may change. Scanner columns and Department
+ * are left to the full Edit form; Count Days is computed.
  */
 export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note'] as const;
 

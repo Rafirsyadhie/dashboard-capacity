@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_LAYOUT, patchingKey } from '../src/domain/patching';
+import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_LAYOUT, PATCHING_STORED_COLUMNS, patchingKey } from '../src/domain/patching';
 import { parseDateCell } from '../src/lib/dates';
 import { diffPatching, parsePatchingValue, withDerived } from '../src/modules/patching/patching.service';
 
@@ -14,6 +14,10 @@ describe('patching sheet layout', () => {
     expect(PATCHING_COLUMNS.map((c) => c.header)).toEqual(SHEET_HEADERS);
     expect(PATCHING_LAYOUT.map((c) => c.header)).toEqual([...SHEET_HEADERS, 'SLA due']);
     expect(PATCHING_LAYOUT.filter((c) => c.app).map((c) => c.id)).toEqual(['slaDue']);
+  });
+  it('computes Count Days (the sheet formula) instead of storing it', () => {
+    expect(PATCHING_COLUMNS.filter((c) => c.computed).map((c) => c.key)).toEqual(['countDays']);
+    expect(PATCHING_STORED_COLUMNS.map((c) => c.key)).not.toContain('countDays');
   });
   it('reads the sheet headers and a template round-trips', () => {
     const mapped = mapPatchingHeaders(SHEET_HEADERS.map((header, i) => ({ columnIndex: i + 1, header })));
@@ -53,9 +57,9 @@ describe('patching values', () => {
   });
   it('reads numbers and flags bad ones', () => {
     expect(parsePatchingValue(PATCHING_COLUMN.get('slaCisa')!, '180')).toEqual({ value: 180 });
-    expect(parsePatchingValue(PATCHING_COLUMN.get('countDays')!, 29)).toEqual({ value: 29 });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('slaCisa')!, 180)).toEqual({ value: 180 });
     expect(parsePatchingValue(PATCHING_COLUMN.get('slaCisa')!, 'banyak')).toMatchObject({ value: null, problem: 'invalid-number' });
-    expect(parsePatchingValue(PATCHING_COLUMN.get('countDays')!, '2.5')).toMatchObject({ value: 3, problem: 'not-integer' });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('slaCisa')!, '2.5')).toMatchObject({ value: 3, problem: 'not-integer' });
   });
   it('keeps line breaks in long text and flags Excel errors and invalid IPs', () => {
     expect(parsePatchingValue(PATCHING_COLUMN.get('remark')!, 'Baris 1\r\n  Baris 2 ').value).toBe('Baris 1\nBaris 2');
