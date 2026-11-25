@@ -1,6 +1,9 @@
 import type { FilterDef } from './filters';
+import { PRIORITY_LABEL, STATUS_LABEL, type Priority } from './format';
 
 export type SlaStatus = 'PASSED' | 'WITHIN_30' | 'LATER' | 'NO_DATE';
+/** Action status of a finding (server PATCHING_ACTION_STATUSES): the mapped Status, or Overdue. */
+export type PatchingActionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'OVERDUE' | 'COMPLETED' | 'UNMAPPED';
 type FieldType = 'text' | 'longtext' | 'ip' | 'date' | 'datetime' | 'int';
 
 export interface PatchingRow {
@@ -33,6 +36,10 @@ export interface PatchingRow {
   /** First Seen + sla_cisa days, computed by the server. */
   slaDue: string | null;
   slaStatus: SlaStatus;
+  /** Computed by the server from SLA due, priority_cisa, Tindak Lanjut, Timeline, Status and vuln_status. */
+  priority: Priority;
+  priorityScore: number;
+  actionStatus: PatchingActionStatus;
 }
 
 export interface PatchingSummary {
@@ -54,13 +61,13 @@ export interface PatchingList {
 export interface PatchingColumnDef {
   id: string;
   header: string;
-  type: FieldType | 'sla';
+  type: FieldType | 'sla' | 'priority' | 'actionStatus';
   sortKey: string;
   app?: boolean;
 }
 
 export interface PatchingDetail extends PatchingRow {
-  sameHost: { id: number; pluginName: string | null; tindakLanjut: string | null; agingStatus: string | null; vulnStatus: string | null; firstSeen: string | null; slaDue: string | null; slaStatus: SlaStatus }[];
+  sameHost: { id: number; pluginName: string | null; tindakLanjut: string | null; agingStatus: string | null; vulnStatus: string | null; firstSeen: string | null; slaDue: string | null; slaStatus: SlaStatus; priority: Priority; actionStatus: PatchingActionStatus }[];
   sourceValues: { columnIndex: number; sourceColumn: string; rawValue: string | null }[];
   provenance: { origin: string; sourceRowNumber: number | null; createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null };
   history: { id: number; action: string; summary: string; username: string | null; createdAt: string; changes: { field: string; oldValue: string | null; newValue: string | null }[] }[];
@@ -115,6 +122,16 @@ export const SLA_STATUS_DOT: Record<SlaStatus, string> = {
   NO_DATE: 'bg-transparent border border-muted-foreground/50',
 };
 
+const ACTION_STATUSES: PatchingActionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'];
+export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.map((s) => [s, STATUS_LABEL[s]])) as Record<PatchingActionStatus, string>;
+
+/** How the two app columns are worked out (header tooltips and the detail page). */
+export const APP_COLUMN_HINT: Record<string, string> = {
+  slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column',
+  priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; Completed or vuln_status CLOSED is always Low',
+  actionStatus: 'Computed by the app from Status: Done = Completed, Not Done = In progress, blank = Not started; a passed Timeline shows Overdue',
+};
+
 const opts = (rec: Record<string, string>) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));
 
 export const PATCHING_FILTERS: FilterDef[] = [
@@ -125,6 +142,8 @@ export const PATCHING_FILTERS: FilterDef[] = [
   { key: 'vulnStatus', label: 'vuln_status', group: 'Finding', allowEmpty: true },
   { key: 'priorityCisa', label: 'priority_cisa', group: 'Finding', allowEmpty: true },
   { key: 'ip', label: 'ip', group: 'Finding' },
+  { key: 'priority', label: 'Priority (app)', group: 'Follow-up', staticOptions: opts(PRIORITY_LABEL) },
+  { key: 'actionStatus', label: 'Action status (app)', group: 'Follow-up', staticOptions: opts(PATCHING_ACTION_STATUS_LABEL) },
   { key: 'tindakLanjut', label: 'Tindak Lanjut', group: 'Follow-up', allowEmpty: true },
   { key: 'status', label: 'Status', group: 'Follow-up', allowEmpty: true },
   { key: 'dac', label: 'DAC', group: 'Follow-up', allowEmpty: true },
@@ -135,6 +154,8 @@ export const PATCHING_FILTERS: FilterDef[] = [
 export const PATCHING_FILTER_KEYS = PATCHING_FILTERS.map((f) => f.key);
 export const PATCHING_PRIMARY = ['agingStatus', 'vulnStatus', 'priorityCisa', 'tindakLanjut', 'appName'];
 export const DEFAULT_SORT = 'slaDue';
+/** Sorts that start descending, as on the server. */
+export const defaultDir = (sort: string | null) => (sort === 'updatedAt' || sort === 'priority' ? 'desc' : 'asc');
 
 export function findingLabel(r: Pick<PatchingRow, 'pluginName' | 'ipAddress' | 'id'>): string {
   return r.pluginName ?? r.ipAddress ?? `Finding #${r.id}`;

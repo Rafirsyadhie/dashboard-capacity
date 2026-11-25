@@ -12,6 +12,8 @@ import { normKey } from '../lib/text';
  *   Count Days  the sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (decided
  *               2026-11-25, §5 Q13); stays in its sheet position (column N).
  *   SLA due     First Seen + sla_cisa days (shown at the far right, marked "app").
+ *   Priority and Action status (far right, marked "app"), see PATCHING_STATUS_MAP and
+ *               PATCHING_PRIORITY_POINTS below.
  * agingStatus and the other sheet values are kept as written.
  */
 
@@ -63,13 +65,51 @@ export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'd
 /** Columns that keep the original cell text next to the parsed date. */
 export const RAW_OF: Record<string, string> = { firstSeen: 'firstSeenRaw', timeline: 'timelineRaw' };
 
-/** The column the app adds (far right of the table and exports). */
-export const PATCHING_APP_COLUMNS = { slaDue: 'SLA due' } as const;
+/** The columns the app adds (far right of the table and exports). */
+export const PATCHING_APP_COLUMNS = { slaDue: 'SLA due', priority: 'Priority', actionStatus: 'Action status' } as const;
+
+/*
+ * Action status and Priority of a finding (added 2026-11-25, BUSINESS_RULES §7). Both are
+ * computed on the day from the finding's own columns and never stored; Patching is not linked
+ * to the EOS records, so nothing is taken from them.
+ */
+
+/** Status (column O) -> action status; compared case-insensitively and trimmed. Blank = Not started; anything else = Unmapped. */
+export const PATCHING_STATUS_MAP: Record<'COMPLETED' | 'IN_PROGRESS', string[]> = {
+  COMPLETED: ['done', 'completed'],
+  // "Not Done" = not finished yet (the project owner, 2026-11-25).
+  IN_PROGRESS: ['not done'],
+};
+/** Action statuses shown for a finding: the mapped Status, or Overdue when the Timeline has passed and it is not Completed. */
+export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'] as const;
+export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
+
+/** Priority score points (capped 0–100). Placeholders for the team to adjust, like the EOS ones. */
+export const PATCHING_PRIORITY_POINTS = {
+  sla: { PASSED: 35, WITHIN_30: 20, NO_DATE: 10, LATER: 0 },
+  /** priority_cisa, by the level written in it ("Priority 1 (High)" -> high). */
+  cisa: { critical: 30, high: 30, medium: 15, low: 5, other: 10 },
+  noTindakLanjut: 15,
+  timelinePassed: 15,
+  unmappedStatus: 5,
+} as const;
+/** Same cut-offs as the EOS defaults; a Completed or vuln_status CLOSED finding is always Low (score 0). */
+export const PATCHING_PRIORITY_CUTOFFS = { critical: 70, high: 45, medium: 25 } as const;
+export const PATCHING_PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
+export type PatchingPriority = (typeof PATCHING_PRIORITIES)[number];
+export const PATCHING_PRIORITY_LABEL: Record<PatchingPriority, string> = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
+export const PATCHING_ACTION_STATUS_LABEL: Record<PatchingActionStatus, string> = {
+  NOT_STARTED: 'Not started',
+  IN_PROGRESS: 'In progress',
+  OVERDUE: 'Overdue',
+  COMPLETED: 'Completed',
+  UNMAPPED: 'Unmapped status',
+};
 
 export interface PatchingViewColumn {
   id: string;
   header: string;
-  type: PatchingFieldType | 'sla';
+  type: PatchingFieldType | 'sla' | 'priority' | 'actionStatus';
   sortKey: string;
   app?: boolean;
 }
@@ -77,6 +117,8 @@ export interface PatchingViewColumn {
 export const PATCHING_LAYOUT: PatchingViewColumn[] = [
   ...PATCHING_COLUMNS.map((c) => ({ id: c.key, header: c.header, type: c.type, sortKey: c.key })),
   { id: 'slaDue', header: PATCHING_APP_COLUMNS.slaDue, type: 'sla', sortKey: 'slaDue', app: true },
+  { id: 'priority', header: PATCHING_APP_COLUMNS.priority, type: 'priority', sortKey: 'priority', app: true },
+  { id: 'actionStatus', header: PATCHING_APP_COLUMNS.actionStatus, type: 'actionStatus', sortKey: 'actionStatus', app: true },
 ];
 
 /**

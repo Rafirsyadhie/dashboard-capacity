@@ -481,7 +481,7 @@ describe('patching', () => {
       else expect(r.slaDue).toBe(new Date(Date.parse(`${r.firstSeen.slice(0, 10)}T00:00:00Z`) + r.slaCisa * 86_400_000).toISOString().slice(0, 10));
     }
     const layout = await call('GET', '/patching/layout', { as: 'viewer.ops' });
-    expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due']);
+    expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due', 'Priority', 'Action status']);
   });
 
   it('filters by agingStatus and SLA status', async () => {
@@ -503,6 +503,9 @@ describe('patching', () => {
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
     try {
+      // Blank Status = Not started.
+      const fresh = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { actionStatus: string; priorityScore: number };
+      expect(fresh.actionStatus).toBe('NOT_STARTED');
       expect((await call('POST', '/patching', { as: 'cm.rina', body: { values: { ipAddress: '10.251.1.1', pluginName: PLUGIN } } })).status).toBe(409);
       const patched = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { timeline: '22-Oct-26', status: 'Not Done' } } });
       expect(patched.status).toBe(200);
@@ -511,6 +514,15 @@ describe('patching', () => {
       // Count Days is the sheet formula ABS(Timeline - TODAY()), computed on the day.
       const countDays = Math.abs(Math.round((Date.UTC(2026, 9, 22) - todayUtc().getTime()) / 86_400_000));
       expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaCisa: 180, slaDue: '2027-04-27', timeline: '2026-10-22', countDays, remark: 'Baris 1\nBaris 2', ipAddressNormalized: '10.251.1.1' });
+      // "Not Done" with a passed Timeline: Overdue, and the passed Timeline adds 15 points.
+      expect(detail.json).toMatchObject({ actionStatus: 'OVERDUE', priorityScore: fresh.priorityScore + 15 });
+      const overdueList = await call('GET', `/patching?actionStatus=OVERDUE&priority=${detail.json.priority}&q=${encodeURIComponent(PLUGIN)}`, { as: 'viewer.ops' });
+      expect((overdueList.json.items as { id: number }[]).map((r) => r.id)).toEqual([id]);
+      expect((await call('GET', `/patching?actionStatus=COMPLETED&q=${encodeURIComponent(PLUGIN)}`, { as: 'viewer.ops' })).json.total).toBe(0);
+      const unmapped = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { status: 'Menunggu CISO' } } });
+      expect(unmapped.status).toBe(200);
+      expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json).toMatchObject({ actionStatus: 'OVERDUE', priorityScore: fresh.priorityScore + 20 });
+      expect((await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { status: 'Not Done' } } })).status).toBe(200);
       const computed = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { countDays: '3' } } });
       expect(computed.status).toBe(400);
       expect((computed.json.details as { path: string }[]).map((e) => e.path)).toEqual(['countDays']);
@@ -530,9 +542,9 @@ describe('patching', () => {
       // A change note alone is recorded too, as on the EOS follow-up.
       expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: {}, changeNote: 'Sudah dicek ulang' } })).status).toBe(200);
       const afterFu = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
-      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22' });
+      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', priority: 'LOW', priorityScore: 0 });
       const history = afterFu.json.history as { action: string; changes: { field: string; newValue: string | null }[] }[];
-      expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
+      expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
       expect(history[0].changes).toEqual([{ field: 'changeNote', oldValue: null, newValue: 'Sudah dicek ulang' }]);
       expect(history[1].changes.find((c) => c.field === 'changeNote')?.newValue).toBe('Patch dipasang saat maintenance window');
 
@@ -594,12 +606,12 @@ describe('patching', () => {
     }
   });
 
-  it('exports with the sheet columns and the SLA due column, and offers a template', async () => {
+  it('exports with the sheet columns and the app columns, and offers a template', async () => {
     const res = await fetch(`${base}/api/patching/export?format=csv`, { headers: { Cookie: cookies['cm.rina'] } });
     expect(res.status).toBe(200);
     const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
     expect(header.startsWith('ip,appname,pluginName,solution,First Seen')).toBe(true);
-    expect(header.endsWith('SLA due (app)')).toBe(true);
+    expect(header.endsWith('SLA due (app),Priority (app),Action status (app)')).toBe(true);
     const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies['viewer.ops'] } });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await tpl.arrayBuffer());

@@ -10,10 +10,10 @@ const SHEET_HEADERS = [
 ];
 
 describe('patching sheet layout', () => {
-  it('has the 18 sheet columns in order, then the SLA due column of the app', () => {
+  it('has the 18 sheet columns in order, then the app columns SLA due, Priority and Action status', () => {
     expect(PATCHING_COLUMNS.map((c) => c.header)).toEqual(SHEET_HEADERS);
-    expect(PATCHING_LAYOUT.map((c) => c.header)).toEqual([...SHEET_HEADERS, 'SLA due']);
-    expect(PATCHING_LAYOUT.filter((c) => c.app).map((c) => c.id)).toEqual(['slaDue']);
+    expect(PATCHING_LAYOUT.map((c) => c.header)).toEqual([...SHEET_HEADERS, 'SLA due', 'Priority', 'Action status']);
+    expect(PATCHING_LAYOUT.filter((c) => c.app).map((c) => c.id)).toEqual(['slaDue', 'priority', 'actionStatus']);
   });
   it('computes Count Days (the sheet formula) instead of storing it', () => {
     expect(PATCHING_COLUMNS.filter((c) => c.computed).map((c) => c.key)).toEqual(['countDays']);

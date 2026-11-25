@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
@@ -23,7 +24,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDateShort, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
 import { columnLetter, daysUntil } from '@/lib/inventory';
-import { findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, SLA_STATUS_LABEL, type PatchingDetail } from '@/lib/patching';
+import { APP_COLUMN_HINT, findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, SLA_STATUS_LABEL, type PatchingDetail } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
 const ORIGIN_LABEL: Record<string, string> = { IMPORT: 'Imported', MANUAL: 'Entered in the app', SEED: 'Demo data' };
@@ -65,9 +66,9 @@ function HistoryList({ entries }: { entries: PatchingDetail['history'] }) {
   );
 }
 
-function Tile({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
+function Tile({ label, children, sub, hint }: { label: string; children: ReactNode; sub?: ReactNode; hint?: string }) {
   return (
-    <div className="min-w-0 px-4 py-3">
+    <div className="min-w-0 px-4 py-3" title={hint}>
       <div className="mb-1 text-xs text-muted-foreground">{label}</div>
       <div className="truncate text-[15px] font-semibold">{children ?? <span className="font-normal text-muted-foreground">—</span>}</div>
       {sub && <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div>}
@@ -178,7 +179,7 @@ export function PatchingDetailPage() {
         </div>
       </div>
 
-      <div className="mb-5 grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x [&>*]:border-border">
+      <div className="mb-5 grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x [&>*]:border-border">
         <Tile label="agingStatus" sub={d.slaCisa !== null ? `sla_cisa ${d.slaCisa} days` : undefined}>
           {d.agingStatus && <span className={cn(d.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{d.agingStatus}</span>}
         </Tile>
@@ -188,8 +189,11 @@ export function PatchingDetailPage() {
         <Tile label="Tindak Lanjut" sub={[d.timeline ? `Timeline ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
           {d.tindakLanjut}
         </Tile>
-        <Tile label="Status · DAC" sub={d.department ? `Department ${d.department}` : undefined}>
-          {d.status || d.dac ? [d.status ?? '—', d.dac ?? '—'].join(' · ') : null}
+        <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCisa ? ` · ${d.priorityCisa}` : ''}`}>
+          <PriorityBadge priority={d.priority} />
+        </Tile>
+        <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'}`}>
+          <StatusBadge status={d.actionStatus} />
         </Tile>
       </div>
 
@@ -212,7 +216,9 @@ export function PatchingDetailPage() {
                 <li key={f.id}>
                   <Link to={`/monitoring/patching/${f.id}`} state={{ from }} className="block px-4 py-2.5 text-sm hover:bg-accent/50">
                     <div className="line-clamp-2 font-medium">{f.pluginName ?? `Finding #${f.id}`}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <PriorityBadge priority={f.priority} />
+                      <StatusBadge status={f.actionStatus} />
                       {f.tindakLanjut && <span>{f.tindakLanjut}</span>}
                       {f.agingStatus && <span className={cn(f.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{f.agingStatus}</span>}
                       {f.vulnStatus && <span>{f.vulnStatus}</span>}

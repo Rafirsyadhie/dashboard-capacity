@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
+import { PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, PageHeader } from '@/components/common/states';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
@@ -15,8 +16,10 @@ import { useAuth } from '@/lib/auth';
 import { useUrlFilters } from '@/lib/filters';
 import { formatDateShort, formatNumber } from '@/lib/format';
 import {
+  APP_COLUMN_HINT,
   countOf,
   DEFAULT_SORT,
+  defaultDir,
   findingLabel,
   formatFirstSeen,
   PATCHING_FILTER_KEYS,
@@ -33,9 +36,9 @@ import { cn } from '@/lib/utils';
 
 const isOverdue = (v: string | null) => !!v && v.trim().toLowerCase() === 'overdue';
 
-function AppHeader({ label }: { label: string }) {
+function AppHeader({ label, hint }: { label: string; hint?: string }) {
   return (
-    <span title="Computed by the app: First Seen + sla_cisa days; not a patching sheet column">
+    <span title={hint}>
       {label} <span className="font-normal text-muted-foreground/70">· app</span>
     </span>
   );
@@ -51,6 +54,8 @@ function Truncated({ value, width = 'max-w-[240px]', mono }: { value: string; wi
 
 function cellFor(c: PatchingColumnDef, r: PatchingRow) {
   if (c.type === 'sla') return <SlaDate date={r.slaDue} status={r.slaStatus} />;
+  if (c.type === 'priority') return <span title={`Score ${r.priorityScore}`}><PriorityBadge priority={r.priority} /></span>;
+  if (c.type === 'actionStatus') return <StatusBadge status={r.actionStatus} />;
   if (c.id === 'firstSeen') {
     if (r.firstSeen) return <span className="num whitespace-nowrap">{formatFirstSeen(r.firstSeen)}</span>;
     return r.firstSeenRaw ? <span className="italic text-muted-foreground" title="Not a valid date">{r.firstSeenRaw}</span> : null;
@@ -75,7 +80,7 @@ function tableColumns(layout: PatchingColumnDef[], from: string): Column<Patchin
     const edge = c.app && layout[i - 1] && !layout[i - 1].app;
     return {
       key: c.id,
-      header: c.app ? <AppHeader label={c.header} /> : c.header,
+      header: c.app ? <AppHeader label={c.header} hint={APP_COLUMN_HINT[c.id]} /> : c.header,
       sortKey: c.sortKey,
       sticky: first,
       headClassName: cn('align-bottom pb-2', numeric && 'text-right', edge && 'border-l'),
@@ -162,7 +167,9 @@ function MobileCard({ row }: { row: PatchingRow }) {
     <div className="space-y-1">
       <div className="line-clamp-2 font-medium">{findingLabel(row)}</div>
       <div className="truncate text-xs text-muted-foreground">{[row.ipAddress, row.appName, row.tindakLanjut].filter(Boolean).join(' · ') || '—'}</div>
-      <div className="flex flex-wrap items-center gap-x-3 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <PriorityBadge priority={row.priority} />
+        <StatusBadge status={row.actionStatus} />
         {row.agingStatus && <span className={cn(isOverdue(row.agingStatus) && 'font-medium text-sev-critical')}>{row.agingStatus}</span>}
         <span>
           SLA due <SlaDate date={row.slaDue} status={row.slaStatus} />
@@ -215,7 +222,7 @@ export function PatchingPage() {
       <PageHeader
         eyebrow="Monitoring · Vulnerability assessment"
         title="Patching"
-        description="Vulnerability findings per host from the patching sheet (columns A–R) and their follow-up. SLA due is computed by the app: First Seen + sla_cisa days."
+        description="Vulnerability findings per host from the patching sheet (columns A–R) and their follow-up. The app adds SLA due (First Seen + sla_cisa days), Priority and Action status."
         actions={
           <>
             {can('import.run') && (
@@ -262,7 +269,7 @@ export function PatchingPage() {
             void layout.refetch();
           }}
           sort={filters.sort ?? DEFAULT_SORT}
-          dir={filters.dir ?? (filters.sort === 'updatedAt' ? 'desc' : 'asc')}
+          dir={filters.dir ?? defaultDir(filters.sort)}
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/monitoring/patching/${r.id}`, { state: { from } })}
           mobileCard={(r) => <MobileCard row={r} />}

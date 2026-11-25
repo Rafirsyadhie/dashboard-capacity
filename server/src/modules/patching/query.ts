@@ -1,12 +1,22 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { PATCHING_STORED_COLUMNS } from '../../domain/patching';
+import {
+  PATCHING_ACTION_STATUSES,
+  PATCHING_PRIORITIES,
+  PATCHING_PRIORITY_CUTOFFS,
+  PATCHING_PRIORITY_POINTS,
+  PATCHING_STATUS_MAP,
+  PATCHING_STORED_COLUMNS,
+  type PatchingActionStatus,
+  type PatchingPriority,
+} from '../../domain/patching';
 import { addDaysUtc, toIsoDate } from '../../lib/dates';
 
 /**
  * Patching list queries. Filters are bound parameters (Prisma.sql), never concatenated.
  * Computed on the day: Count Days = |Timeline − today| (the sheet formula) and the SLA due
- * date = First Seen (calendar date) + sla_cisa days.
+ * date = First Seen (calendar date) + sla_cisa days, and the finding's action status and priority
+ * (BUSINESS_RULES §7).
  */
 
 const list = z
@@ -40,6 +50,8 @@ export const filterSchema = z.object({
   ip: list,
   slaStatus: list.transform((v) => v.filter((x): x is SlaStatus => (SLA_STATUSES as readonly string[]).includes(x))),
   firstSeenYear: list.transform((v) => v.map(Number).filter((n) => Number.isInteger(n))),
+  priority: list.transform((v) => v.filter((x): x is PatchingPriority => (PATCHING_PRIORITIES as readonly string[]).includes(x))),
+  actionStatus: list.transform((v) => v.filter((x): x is PatchingActionStatus => (PATCHING_ACTION_STATUSES as readonly string[]).includes(x))),
   ...(Object.fromEntries(Object.keys(VALUE_FILTERS).map((k) => [k, list])) as Record<ValueFilterKey, typeof list>),
 });
 export type PatchingFilters = z.infer<typeof filterSchema>;
@@ -59,6 +71,45 @@ export function slaStatusSql(today: Date): Prisma.Sql {
     WHEN ${SLA_DUE_SQL} < ${today} THEN 'PASSED'
     WHEN ${SLA_DUE_SQL} <= ${addDaysUtc(today, 30)} THEN 'WITHIN_30'
     ELSE 'LATER' END)`;
+}
+
+const blank = (column: Prisma.Sql) => Prisma.sql`(${column} IS NULL OR TRIM(${column}) = '')`;
+
+/** Status (column O) mapped as written: blank = NOT_STARTED, known values per PATCHING_STATUS_MAP, otherwise UNMAPPED. */
+export const BASE_STATUS_SQL = Prisma.sql`(CASE
+    WHEN ${blank(Prisma.sql`p.status`)} THEN 'NOT_STARTED'
+    WHEN LOWER(TRIM(p.status)) IN (${Prisma.join(PATCHING_STATUS_MAP.COMPLETED)}) THEN 'COMPLETED'
+    WHEN LOWER(TRIM(p.status)) IN (${Prisma.join(PATCHING_STATUS_MAP.IN_PROGRESS)}) THEN 'IN_PROGRESS'
+    ELSE 'UNMAPPED' END)`;
+
+const timelinePassed = (today: Date) => Prisma.sql`(p.timeline IS NOT NULL AND p.timeline < ${today})`;
+
+/** Action status shown: Completed stays Completed; otherwise a passed Timeline shows Overdue (as on the EOS records); otherwise the mapped Status. */
+export function actionStatusSql(today: Date): Prisma.Sql {
+  return Prisma.sql`(CASE WHEN ${BASE_STATUS_SQL} = 'COMPLETED' THEN 'COMPLETED' WHEN ${timelinePassed(today)} THEN 'OVERDUE' ELSE ${BASE_STATUS_SQL} END)`;
+}
+
+/** Priority score 0–100; 0 for a Completed or vuln_status CLOSED finding. */
+export function priorityScoreSql(today: Date): Prisma.Sql {
+  const pts = PATCHING_PRIORITY_POINTS;
+  const sla = slaStatusSql(today);
+  const cisa = Prisma.sql`LOWER(COALESCE(p.priority_cisa, ''))`;
+  return Prisma.sql`(CASE
+    WHEN ${BASE_STATUS_SQL} = 'COMPLETED' OR LOWER(TRIM(COALESCE(p.vuln_status, ''))) = 'closed' THEN 0
+    ELSE LEAST(100,
+      (CASE ${sla} WHEN 'PASSED' THEN ${pts.sla.PASSED} WHEN 'WITHIN_30' THEN ${pts.sla.WITHIN_30} WHEN 'NO_DATE' THEN ${pts.sla.NO_DATE} ELSE ${pts.sla.LATER} END)
+      + (CASE WHEN ${cisa} LIKE '%critical%' THEN ${pts.cisa.critical} WHEN ${cisa} LIKE '%high%' THEN ${pts.cisa.high}
+              WHEN ${cisa} LIKE '%medium%' THEN ${pts.cisa.medium} WHEN ${cisa} LIKE '%low%' THEN ${pts.cisa.low} ELSE ${pts.cisa.other} END)
+      + (CASE WHEN ${blank(Prisma.sql`p.tindak_lanjut`)} THEN ${pts.noTindakLanjut} ELSE 0 END)
+      + (CASE WHEN ${timelinePassed(today)} THEN ${pts.timelinePassed} ELSE 0 END)
+      + (CASE WHEN ${BASE_STATUS_SQL} = 'UNMAPPED' THEN ${pts.unmappedStatus} ELSE 0 END))
+    END)`;
+}
+
+export function prioritySql(today: Date): Prisma.Sql {
+  const score = priorityScoreSql(today);
+  const c = PATCHING_PRIORITY_CUTOFFS;
+  return Prisma.sql`(CASE WHEN ${score} >= ${c.critical} THEN 'CRITICAL' WHEN ${score} >= ${c.high} THEN 'HIGH' WHEN ${score} >= ${c.medium} THEN 'MEDIUM' ELSE 'LOW' END)`;
 }
 
 const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -87,6 +138,8 @@ export function buildWhere(f: PatchingFilters, today: Date, opts: { skip?: 'agin
   }
   if (f.firstSeenYear.length) c.push(inList(Prisma.sql`YEAR(p.first_seen)`, f.firstSeenYear));
   if (opts.skip !== 'slaStatus' && f.slaStatus.length) c.push(Prisma.sql`${slaStatusSql(today)} IN (${Prisma.join(f.slaStatus)})`);
+  if (f.priority.length) c.push(Prisma.sql`${prioritySql(today)} IN (${Prisma.join(f.priority)})`);
+  if (f.actionStatus.length) c.push(Prisma.sql`${actionStatusSql(today)} IN (${Prisma.join(f.actionStatus)})`);
   const conditions = c.filter((x): x is Prisma.Sql => x !== null);
   return conditions.length ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
 }
@@ -107,10 +160,15 @@ export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
   ...Object.fromEntries(Object.entries(COLUMN_SQL).map(([k, v]) => [k, () => Prisma.raw(v)])),
   countDays: countDaysSql,
   slaDue: () => SLA_DUE_SQL,
+  priority: priorityScoreSql,
+  // Most urgent first when ascending.
+  actionStatus: (today) => Prisma.sql`FIELD(${actionStatusSql(today)}, 'OVERDUE', 'UNMAPPED', 'NOT_STARTED', 'IN_PROGRESS', 'COMPLETED')`,
   updatedAt: () => Prisma.sql`p.updated_at`,
 };
 
 export const DEFAULT_SORT = 'slaDue';
+/** Sorts that start descending (newest / most urgent first). */
+export const DESC_FIRST = new Set(['updatedAt', 'priority']);
 
 export const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -122,7 +180,7 @@ export const listQuerySchema = z.object({
 export function orderBySql(sort: string | undefined, dir: 'asc' | 'desc' | undefined, today: Date): Prisma.Sql {
   const key = sort ?? DEFAULT_SORT;
   const expr = SORTS[key](today);
-  const d = (dir ?? (key === 'updatedAt' ? 'desc' : 'asc')) === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+  const d = (dir ?? (DESC_FIRST.has(key) ? 'desc' : 'asc')) === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
   // NULLs always last, then a stable tie-breaker.
   return Prisma.sql`ORDER BY (${expr}) IS NULL, ${expr} ${d}, INET_ATON(p.ip_address_normalized), p.id ASC`;
 }
@@ -132,7 +190,8 @@ export function orderBySql(sort: string | undefined, dir: 'asc' | 'desc' | undef
 // ---------------------------------------------------------------------------
 
 export function selectSql(today: Date) {
-  return Prisma.sql`SELECT p.*, ${countDaysSql(today)} AS count_days, ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla_status`;
+  return Prisma.sql`SELECT p.*, ${countDaysSql(today)} AS count_days, ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla_status,
+    ${priorityScoreSql(today)} AS priority_score, ${prioritySql(today)} AS priority, ${actionStatusSql(today)} AS action_status`;
 }
 
 type Row = Record<string, unknown>;
@@ -170,6 +229,9 @@ export function mapRow(r: Row) {
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,
     slaDue: date(r.sla_due),
     slaStatus: str(r.sla_status) as SlaStatus,
+    priority: str(r.priority) as PatchingPriority,
+    priorityScore: num(r.priority_score) ?? 0,
+    actionStatus: str(r.action_status) as PatchingActionStatus,
   };
 }
 
