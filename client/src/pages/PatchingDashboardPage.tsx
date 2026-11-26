@@ -74,23 +74,24 @@ const OPEN_RESOLVED: Series[] = [
 const splitRows = (rows: Split[]): SeriesRow[] => rows.map((r) => ({ key: r.key, label: r.label, values: { open: r.open, resolved: r.resolved } }));
 
 /**
- * A key figure. The tile itself is information only (as on the EOS dashboard); a link below it opens
- * the same findings on the Patching page, like the OS / DB / HW counts on the EOS tiles (2026-11-26).
+ * A key figure. Patching has no OS / DB / HW split, so the whole tile opens the same findings on the
+ * Patching page (2026-11-26), like a Mitigation progress card on the EOS dashboard with one category.
  */
 function Tile({ label, value, sub, tone, to }: { label: string; value: number; sub: string; tone?: 'critical' | 'warning' | 'good'; to: string }) {
   return (
-    <div className="flex flex-col rounded-lg border bg-card px-4 py-3">
+    <Link
+      to={to}
+      title={`${sub}. Select to open them on the Patching page.`}
+      className="group flex flex-col rounded-lg border bg-card px-4 py-3 outline-none transition-colors hover:border-primary/30 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {tone && <span className={cn('size-1.5 rounded-full', tone === 'critical' ? 'bg-sev-critical' : tone === 'warning' ? 'bg-sev-medium' : 'bg-st-completed')} aria-hidden />}
         {label}
+        <ArrowRight className="ml-auto size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />
       </div>
-      <div className="num mt-1 text-[28px] font-semibold leading-none tracking-[-0.01em]">{value.toLocaleString('en-US')}</div>
+      <div className="num mt-1 text-[28px] font-semibold leading-none tracking-[-0.01em] text-foreground">{value.toLocaleString('en-US')}</div>
       <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
-      <Link to={to} title={`Open on the Patching page: ${label}`} className="mt-2 inline-flex w-fit items-center gap-1 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
-        Show findings
-        <ArrowRight className="size-3" aria-hidden />
-      </Link>
-    </div>
+    </Link>
   );
 }
 
