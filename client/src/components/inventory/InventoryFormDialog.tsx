@@ -23,15 +23,24 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Editing an existing row; omitted when adding. */
   row?: InventoryRow;
+  /**
+   * When adding: values filled in when the form opens, so the new server shows in the view it was
+   * added from (DB: Function = Database, Hardware: IsVirtual = Physic; decided 2026-11-26).
+   */
+  defaults?: Partial<Record<keyof InventoryRow, string>>;
+  /** Name of the view the form was opened from, for the note under a pre-filled field. */
+  fromView?: string;
   onSaved?: (id: number) => void;
 }
 
 const asText = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
-export function InventoryFormDialog({ open, onOpenChange, row, onSaved }: Props) {
+export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromView, onSaved }: Props) {
   const qc = useQueryClient();
   const initial = Object.fromEntries(INVENTORY_FIELDS.map((f) => [f.key, asText(row?.[f.key])]));
-  const [values, setValues] = useState<Record<string, string>>(initial);
+  // Pre-filled values are not in `initial`, so they count as typed and are saved.
+  const prefilled = row ? {} : (defaults ?? {});
+  const [values, setValues] = useState<Record<string, string>>(() => ({ ...initial, ...prefilled }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const options = useQuery({
     queryKey: ['inventory-filter-options', 'all'],
@@ -56,7 +65,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, onSaved }: Props)
     onSuccess: async ({ id, noop }) => {
       if (!noop) {
         await qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('inventory') });
-        toast.success(row ? 'Server updated' : 'Server added');
+        toast.success(row ? 'Server updated' : 'Added to the inventory');
       }
       onOpenChange(false);
       onSaved?.(id);
@@ -85,7 +94,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, onSaved }: Props)
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
-          <DialogTitle>{row ? 'Edit server' : 'Add server'}</DialogTitle>
+          <DialogTitle>{row ? 'Edit server' : 'Add to inventory'}</DialogTitle>
           <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname (column B) is filled from Fullname. A server needs a Fullname or an IP_Address.</DialogDescription>
         </DialogHeader>
         <form id="inventory-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
@@ -125,6 +134,9 @@ export function InventoryFormDialog({ open, onOpenChange, row, onSaved }: Props)
                   {f.key === 'eosOsDate' && row?.eosOsDateRaw && !row.eosOsDate && (
                     <p className="text-xs text-muted-foreground">The sheet had "{row.eosOsDateRaw}", which is not a date.</p>
                   )}
+                  {f.key in prefilled && values[f.key] === prefilled[f.key as keyof InventoryRow] && (
+                    <p className="text-xs text-muted-foreground">Filled in so the server shows in {fromView ? `the ${fromView} view` : 'this view'}; change it if needed.</p>
+                  )}
                   {errors[f.key] && <p className="text-xs text-sev-critical">{errors[f.key]}</p>}
                 </div>
               );
@@ -137,7 +149,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, onSaved }: Props)
           </Button>
           <Button type="submit" form="inventory-form" disabled={save.isPending}>
             {save.isPending && <Loader2 className="animate-spin" />}
-            {row ? 'Save changes' : 'Add server'}
+            {row ? 'Save changes' : 'Add to inventory'}
           </Button>
         </DialogFooter>
       </DialogContent>

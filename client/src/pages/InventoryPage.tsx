@@ -40,6 +40,8 @@ import type { FilterOptions } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const VIEWS: InventoryView[] = ['server', 'db', 'hardware'];
+/** "Add to inventory" pre-fills what puts the new server in the view it was added from (2026-11-26). */
+const ADD_DEFAULTS: Record<InventoryView, Partial<Record<keyof InventoryRow, string>>> = { server: {}, db: { serverFunction: 'Database' }, hardware: { isVirtual: 'Physic' } };
 
 function AppHeader({ label }: { label: string }) {
   return (
@@ -234,7 +236,7 @@ export function InventoryPage({ view }: { view: InventoryView }) {
             {can('records.edit') && (
               <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus />
-                Add server
+                Add to inventory
               </Button>
             )}
           </>
@@ -297,7 +299,7 @@ export function InventoryPage({ view }: { view: InventoryView }) {
           <Pagination page={filters.page} pageSize={filters.pageSize} total={list.data.total} onPage={filters.setPage} onPageSize={filters.setPageSize} noun="servers" />
         )}
       </div>
-      {creating && <InventoryFormDialog open onOpenChange={setCreating} onSaved={(id) => navigate(`/inventory/${id}`, { state: { from } })} />}
+      {creating && <InventoryFormDialog open onOpenChange={setCreating} defaults={ADD_DEFAULTS[view]} fromView={VIEW_NAV[view]} onSaved={(id) => navigate(`/inventory/${id}`, { state: { from } })} />}
       {importing && <InventoryImportDialog open onOpenChange={setImporting} />}
     </>
   );
