@@ -13,6 +13,7 @@ import { prisma } from '../../lib/prisma';
 import { columnsFor, describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular';
 import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
+import { dashboardReport } from './dashboard-report';
 import { horizontalBarsSvg, stackedColumnsSvg } from './svg';
 
 export const reportsRouter = Router();
@@ -46,7 +47,7 @@ reportsRouter.get('/history', requirePermission(PERMISSIONS.REPORTS_EXPORT), asy
     prisma.reportHistory.findMany({ where, orderBy: { generatedAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { generatedBy: { select: { fullName: true } } } }),
     prisma.reportHistory.count({ where }),
   ]);
-  res.json({ total, page, pageSize, items: items.map((i) => ({ ...i, generatedBy: i.generatedBy.fullName, title: REPORTS.find((r) => r.key === i.reportType)?.title ?? i.reportType })) });
+  res.json({ total, page, pageSize, items: items.map((i) => ({ ...i, generatedBy: i.generatedBy.fullName, title: REPORTS.find((r) => r.key === i.reportType)?.title ?? (i.reportType === 'dashboard' ? 'EOS Dashboard Report' : i.reportType) })) });
 });
 
 async function recordRows(filters: RecordFilters, today: Date): Promise<ListRow[]> {
@@ -189,6 +190,9 @@ function breakdownTable(caption: string, m: Map<string, number>, order?: string[
 // ---------------------------------------------------------------------------
 // Route
 // ---------------------------------------------------------------------------
+/** The EOS dashboard as a one-page PDF (2026-11-26); registered before /:key. */
+reportsRouter.get('/dashboard', requirePermission(PERMISSIONS.REPORTS_EXPORT), dashboardReport);
+
 const formatSchema = z.object({ format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx') });
 
 reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT), async (req, res) => {

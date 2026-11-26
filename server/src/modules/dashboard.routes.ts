@@ -18,10 +18,10 @@ import { buildWhere, displayStatusSql, filterSchema, FROM_SQL, type RecordFilter
 export const dashboardRouter = Router();
 
 type Cat = 'OS' | 'DB' | 'HW';
-interface Breakdown { OS: number; DB: number; HW: number; total: number }
-const zero = (): Breakdown => ({ OS: 0, DB: 0, HW: 0, total: 0 });
+export interface Breakdown { OS: number; DB: number; HW: number; total: number }
+export const zero = (): Breakdown => ({ OS: 0, DB: 0, HW: 0, total: 0 });
 
-function baseCte(f: RecordFilters, today: Date) {
+export function baseCte(f: RecordFilters, today: Date) {
   return Prisma.sql`WITH base AS (
     SELECT r.id, r.category, r.eos_date, r.eos_year, r.eos_quarter, r.criticality, r.support_group, r.server_location,
       r.application_id, pa.mitigation_type, pa.status AS action_status, pa.target_date,
@@ -30,7 +30,7 @@ function baseCte(f: RecordFilters, today: Date) {
   )`;
 }
 
-async function grouped(cte: Prisma.Sql, keyExpr: Prisma.Sql, where: Prisma.Sql = Prisma.empty) {
+export async function grouped(cte: Prisma.Sql, keyExpr: Prisma.Sql, where: Prisma.Sql = Prisma.empty) {
   const rows = await prisma.$queryRaw<{ k: unknown; category: Cat; n: bigint }[]>`${cte}
     SELECT ${keyExpr} AS k, category, COUNT(*) AS n FROM base ${where} GROUP BY k, category`;
   const map = new Map<string, Breakdown>();
@@ -49,16 +49,48 @@ function toRows(map: Map<string, Breakdown>, order?: string[], labels?: Record<s
   return keys.map((key) => ({ key, label: key === '__EMPTY__' ? 'Not recorded' : (labels?.[key] ?? key), ...map.get(key)! }));
 }
 
-function topN(map: Map<string, Breakdown>, n: number, labels?: Map<string, string>) {
+export function topN(map: Map<string, Breakdown>, n: number, labels?: Map<string, string>, withOther = true) {
   const sorted = [...map.entries()].sort((a, b) => b[1].total - a[1].total);
   const top = sorted.slice(0, n).map(([key, b]) => ({ key, label: key === '__EMPTY__' ? 'Not recorded' : (labels?.get(key) ?? key), ...b }));
   const rest = sorted.slice(n);
-  if (rest.length) {
+  if (rest.length && withOther) {
     const other = zero();
     for (const [, b] of rest) (['OS', 'DB', 'HW', 'total'] as const).forEach((k) => (other[k] += b[k]));
     top.push({ key: '__OTHER__', label: `Other (${rest.length})`, ...other });
   }
   return top;
+}
+
+const KPI_KEYS = ['total', 'eosReached', 'eosReachedOpen', 'approaching', 'noDate', 'immediate', 'critical', 'completed', 'ongoing', 'notStarted', 'overdue', 'attention'] as const;
+export type Kpis = Record<(typeof KPI_KEYS)[number], Breakdown>;
+
+/** Key figures per category, over the filtered base set (also used by the dashboard PDF report). */
+export async function loadKpis(cte: Prisma.Sql, today: Date, approachEnd: Date): Promise<Kpis> {
+  const kpiRows = await prisma.$queryRaw<Record<string, unknown>[]>`${cte}
+          SELECT category,
+            COUNT(*) AS total,
+            SUM(eos_date < ${today}) AS eosReached,
+            SUM(eos_date < ${today} AND ds <> 'COMPLETED') AS eosReachedOpen,
+            SUM(eos_date >= ${today} AND eos_date <= ${approachEnd}) AS approaching,
+            SUM(eos_date IS NULL) AS noDate,
+            SUM(priority IN ('CRITICAL', 'HIGH') AND ds <> 'COMPLETED') AS immediate,
+            SUM(priority = 'CRITICAL' AND ds <> 'COMPLETED') AS critical,
+            SUM(ds = 'COMPLETED') AS completed,
+            SUM(ds IN ('IN_PROGRESS', 'PENDING', 'ON_HOLD')) AS ongoing,
+            SUM(ds = 'NOT_STARTED') AS notStarted,
+            SUM(ds = 'OVERDUE') AS overdue,
+            SUM(ds = 'REQUIRES_ATTENTION') AS attention
+          FROM base GROUP BY category`;
+  const kpis = Object.fromEntries(KPI_KEYS.map((k) => [k, zero()])) as Kpis;
+  for (const row of kpiRows) {
+    const cat = row.category as Cat;
+    for (const k of KPI_KEYS) {
+      const v = Number(row[k] ?? 0);
+      kpis[k][cat] += v;
+      kpis[k].total += v;
+    }
+  }
+  return kpis;
 }
 
 dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (req, res) => {
@@ -73,23 +105,9 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
     const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
     const monthKeys = Array.from({ length: REPORT_HORIZON_MONTHS.EOS }, (_, i) => toIsoDate(addMonthsUtc(monthStart, i))!.slice(0, 7));
 
-    const [kpiRows, byMonth, byYear, openByYear, byQuarter, byCriticality, byApplication, bySupportGroup, byMitigation, byStatus, byPriority, byPhase, byLocation] =
+    const [kpis, byMonth, byYear, openByYear, byQuarter, byCriticality, byApplication, bySupportGroup, byMitigation, byStatus, byPriority, byPhase, byLocation] =
       await Promise.all([
-        prisma.$queryRaw<Record<string, unknown>[]>`${cte}
-          SELECT category,
-            COUNT(*) AS total,
-            SUM(eos_date < ${today}) AS eosReached,
-            SUM(eos_date < ${today} AND ds <> 'COMPLETED') AS eosReachedOpen,
-            SUM(eos_date >= ${today} AND eos_date <= ${approachEnd}) AS approaching,
-            SUM(eos_date IS NULL) AS noDate,
-            SUM(priority IN ('CRITICAL', 'HIGH') AND ds <> 'COMPLETED') AS immediate,
-            SUM(priority = 'CRITICAL' AND ds <> 'COMPLETED') AS critical,
-            SUM(ds = 'COMPLETED') AS completed,
-            SUM(ds IN ('IN_PROGRESS', 'PENDING', 'ON_HOLD')) AS ongoing,
-            SUM(ds = 'NOT_STARTED') AS notStarted,
-            SUM(ds = 'OVERDUE') AS overdue,
-            SUM(ds = 'REQUIRES_ATTENTION') AS attention
-          FROM base GROUP BY category`,
+        loadKpis(cte, today, approachEnd),
         grouped(
           cte,
           Prisma.sql`DATE_FORMAT(eos_date, '%Y-%m')`,
@@ -111,17 +129,6 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
         grouped(cte, Prisma.sql`phase`),
         grouped(cte, Prisma.sql`server_location`),
       ]);
-
-    const kpiKeys = ['total', 'eosReached', 'eosReachedOpen', 'approaching', 'noDate', 'immediate', 'critical', 'completed', 'ongoing', 'notStarted', 'overdue', 'attention'] as const;
-    const kpis = Object.fromEntries(kpiKeys.map((k) => [k, zero()])) as Record<(typeof kpiKeys)[number], Breakdown>;
-    for (const row of kpiRows) {
-      const cat = row.category as Cat;
-      for (const k of kpiKeys) {
-        const v = Number(row[k] ?? 0);
-        kpis[k][cat] += v;
-        kpis[k].total += v;
-      }
-    }
 
     const present = [...byYear.keys()].filter((k) => k !== '__EMPTY__').map(Number);
     // Continuous axis: years without records appear as zero instead of disappearing.
