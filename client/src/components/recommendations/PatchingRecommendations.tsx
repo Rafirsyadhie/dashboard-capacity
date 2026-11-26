@@ -132,59 +132,88 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
         </Button>
       </div>
       {open && (
-        <div className="grid gap-6 border-t bg-muted/30 px-4 py-4 md:grid-cols-2 md:pl-[128px]">
-          <div className="space-y-4">
-            <div>
-              <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">Next steps</h4>
-              <ol className="list-decimal space-y-1 pl-4 text-sm marker:text-muted-foreground">
-                {row.nextSteps.map((s) => (
-                  <li key={s}>{s}</li>
+        <div className="grid gap-x-8 gap-y-6 border-t bg-muted/30 px-4 py-5 md:grid-cols-2 md:pl-[128px]">
+          <div className="min-w-0 space-y-5">
+            <section>
+              <h4 className="mb-2 text-xs font-semibold text-muted-foreground">Next steps</h4>
+              <ol className="space-y-2 text-sm">
+                {row.nextSteps.map((s, i) => (
+                  <li key={s} className="flex gap-2.5">
+                    <span aria-hidden className="num mt-px flex size-5 shrink-0 items-center justify-center rounded-full border bg-card text-[11px] font-medium text-muted-foreground">
+                      {i + 1}
+                    </span>
+                    <span className="leading-5">{s}</span>
+                  </li>
                 ))}
               </ol>
-            </div>
+            </section>
             {row.reasons.length > 0 && (
-              <div>
-                <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">Why this priority</h4>
-                <p className="mb-1 truncate text-xs text-muted-foreground" title={row.topFindingName ?? undefined}>
-                  From its highest finding:{' '}
-                  <Link to={`/monitoring/patching/${row.topFindingId}`} state={{ from }} className="underline underline-offset-2">
-                    {row.topFindingName ?? `Finding #${row.topFindingId}`}
-                  </Link>
-                </p>
-                <ul className="space-y-1 text-sm">
-                  {row.reasons.map((r) => (
-                    <li key={r.label} className="flex justify-between gap-4">
-                      <span>{r.label}</span>
-                      <span className="num shrink-0 text-xs text-muted-foreground">+{r.points}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <section>
+                <h4 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h4>
+                <div className="rounded-md border bg-card text-sm">
+                  <p className="truncate border-b px-3 py-2 text-xs text-muted-foreground" title={row.topFindingName ?? undefined}>
+                    From its highest finding:{' '}
+                    <Link to={`/monitoring/patching/${row.topFindingId}`} state={{ from }} className="text-foreground underline-offset-2 hover:underline">
+                      {row.topFindingName ?? `Finding #${row.topFindingId}`}
+                    </Link>
+                  </p>
+                  <table className="w-full">
+                    <tbody>
+                      {row.reasons.map((r) => (
+                        <tr key={r.label}>
+                          <td className="px-3 py-1.5">{r.label}</td>
+                          <td className="num w-14 px-3 py-1.5 text-right text-muted-foreground">+{r.points}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t">
+                        <td className="px-3 py-2 font-medium">
+                          Score <span className="font-normal text-muted-foreground">→</span> <PriorityBadge priority={row.priority} className="ml-1 align-middle" />
+                        </td>
+                        <td className="num px-3 py-2 text-right font-semibold">{row.score}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </section>
             )}
           </div>
-          <div className="min-w-0">
-            <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">Findings on this host ({row.findings.length})</h4>
+          <section className="min-w-0">
+            <h4 className="mb-2 text-xs font-semibold text-muted-foreground">Findings on this host ({row.findings.length})</h4>
             <ul className="divide-y rounded-md border bg-card text-sm">
               {row.findings.map((f) => (
-                <li key={f.id} className="flex items-start gap-3 px-3 py-2">
-                  <PriorityBadge priority={f.priority} className="mt-0.5 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <Link to={`/monitoring/patching/${f.id}`} state={{ from }} className="line-clamp-2 hover:underline" title={f.pluginName ?? undefined}>
+                <li key={f.id} className="grid grid-cols-[76px_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[76px_minmax(0,1fr)_auto]">
+                  <div>
+                    <PriorityBadge priority={f.priority} />
+                    <div className="num mt-1 text-[11px] text-muted-foreground">Score {f.priorityScore}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <Link to={`/monitoring/patching/${f.id}`} state={{ from }} className="line-clamp-2 font-medium leading-5 hover:underline" title={f.pluginName ?? undefined}>
                       {f.pluginName ?? `Finding #${f.id}`}
                     </Link>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                      <span>
-                        SLA due {f.slaStatus === 'RESOLVED' ? <span>{formatDate(f.slaDue)}</span> : <SlaDate date={f.slaDue} status={f.slaStatus} />}
-                      </span>
-                      <span>· {f.tindakLanjut ?? 'No Tindak Lanjut'}</span>
-                      {f.timeline && <span className="num">· Timeline {formatDate(f.timeline)}</span>}
-                    </div>
+                    <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
+                      <div className="flex items-center gap-1 whitespace-nowrap">
+                        <dt className="text-muted-foreground">SLA due</dt>
+                        <dd>{f.slaStatus === 'RESOLVED' ? <span className="num text-muted-foreground">{formatDate(f.slaDue)}</span> : <SlaDate date={f.slaDue} status={f.slaStatus} />}</dd>
+                      </div>
+                      <div className="flex items-center gap-1 whitespace-nowrap">
+                        <dt className="text-muted-foreground">Tindak Lanjut</dt>
+                        <dd className={f.tindakLanjut ? undefined : 'text-sev-high'}>{f.tindakLanjut ?? 'not set'}</dd>
+                      </div>
+                      {f.timeline && (
+                        <div className="flex items-center gap-1 whitespace-nowrap">
+                          <dt className="text-muted-foreground">Timeline</dt>
+                          <dd className="num">{formatDate(f.timeline)}</dd>
+                        </div>
+                      )}
+                    </dl>
                   </div>
-                  <StatusBadge status={f.actionStatus} className="shrink-0" />
+                  <StatusBadge status={f.actionStatus} className="col-start-2 justify-self-start sm:col-start-auto sm:mt-0.5" />
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         </div>
       )}
     </li>
