@@ -207,12 +207,12 @@ export function PatchingDashboardPage() {
                 </ul>
               </div>
             </div>
-            <Tile label="SLA passed" value={k.slaPassed} sub="SLA due passed, not both Done and CLOSED" tone="critical" />
-            <Tile label="SLA due within 30 days" value={k.dueSoon} sub="Not yet resolved" tone="warning" />
-            <Tile label="Need immediate attention" value={k.immediate} sub={`Critical or High priority, still open · ${k.critical} Critical`} tone="critical" />
+            <Tile label="SLA passed" value={k.slaPassed} sub="SLA due date has passed, not resolved" tone="critical" />
+            <Tile label="SLA due within 30 days" value={k.dueSoon} sub="SLA falls due in the next 30 days" tone="warning" />
+            <Tile label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not resolved" tone="critical" />
             <Tile label="Overdue follow-ups" value={k.overdue} sub="Timeline passed, Status not Done" tone="critical" />
-            <Tile label="Not started" value={k.notStarted} sub="Status blank, Timeline not passed" />
-            <Tile label="Resolved" value={k.resolved} sub={`Done and CLOSED · ${pct(k.resolved)}% of findings`} tone="good" />
+            <Tile label="Not started" value={k.notStarted} sub="No Status yet, Timeline not passed" />
+            <Tile label="Resolved" value={k.resolved} sub="Status Done and vuln_status CLOSED" tone="good" />
           </section>
 
           {k.doneNotClosed > 0 && (
