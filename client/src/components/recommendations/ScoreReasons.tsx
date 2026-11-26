@@ -14,13 +14,15 @@ export function ScoreReasons({ intro, reasons, score, priority }: { intro?: Reac
       <ul className="space-y-1.5">
         {reasons.map((r, i) => (
           <li key={`${i}-${r.label}`} className="flex gap-3">
-            <span className="num w-8 shrink-0 text-right text-muted-foreground">{r.points === null ? '' : `${r.points > 0 ? '+' : ''}${r.points}`}</span>
+            <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-muted-foreground/45" />
+            <span className="num -ml-1 w-8 shrink-0 text-right text-muted-foreground">{r.points === null ? '' : `${r.points > 0 ? '+' : ''}${r.points}`}</span>
             <span className="leading-5">{r.label}</span>
           </li>
         ))}
       </ul>
       <p className="mt-2.5 flex items-center gap-3">
-        <span className="num w-8 shrink-0 text-right font-semibold">{score ?? '—'}</span>
+        <span aria-hidden className="size-1.5 shrink-0" />
+        <span className="num -ml-1 w-8 shrink-0 text-right font-semibold">{score ?? '—'}</span>
         <span className="flex items-center gap-2 font-medium">
           Score
           <PriorityBadge priority={priority} />
