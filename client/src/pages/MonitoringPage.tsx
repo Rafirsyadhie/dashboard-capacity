@@ -223,7 +223,7 @@ export function MonitoringPage({ category }: { category: Category }) {
           <>
             {category === 'HW' && (
               <Button size="sm" variant="outline" asChild>
-                <Link to="/monitoring/hw-models">
+                <Link to="/monitoring/hw/models">
                   <Library />
                   Model EOS reference
                 </Link>

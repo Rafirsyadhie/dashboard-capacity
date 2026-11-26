@@ -172,7 +172,7 @@ Decided 2026-11-26 (the project owner learned how the Capacity Management team r
 
 ## 9. Hardware model reference (EOS per model)
 
-Decided 2026-11-26 (the project owner: "untuk eos hardware, penentuan eos nya itu melihat dari modelnya"). Page **Monitoring → Hardware model EOS** (`/monitoring/hw-models`), table `hardware_model_eos`, code in `server/src/domain/hardware-models.ts` and `server/src/modules/hardware-models.routes.ts`.
+Decided 2026-11-26 (the project owner: "untuk eos hardware, penentuan eos nya itu melihat dari modelnya"). Page **Hardware model EOS** (`/monitoring/hw/models`), opened from the **Model EOS reference** button on the EOS Hardware page (no sidebar item), table `hardware_model_eos`, code in `server/src/domain/hardware-models.ts` and `server/src/modules/hardware-models.routes.ts`.
 
 | Topic | Rule |
 |---|---|

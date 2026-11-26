@@ -356,7 +356,7 @@ export function RecordDetailPage() {
           <div className="num text-[17px] font-semibold">{formatDate(r.eosDate as string | null)}</div>
           <div className={cn('num text-xs', rec.daysToEos !== null && rec.daysToEos < 0 ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(rec.daysToEos)}</div>
           {d.hwModelRef && (
-            <Link to="/monitoring/hw-models" className="mt-0.5 block truncate text-xs text-primary hover:underline" title={`EOS date set by the hardware model reference (${d.hwModelRef.model})`}>
+            <Link to="/monitoring/hw/models" className="mt-0.5 block truncate text-xs text-primary hover:underline" title={`EOS date set by the hardware model reference (${d.hwModelRef.model})`}>
               From model reference
             </Link>
           )}
@@ -527,7 +527,7 @@ export function RecordDetailPage() {
                       {
                         label: 'Set by',
                         value: (
-                          <Link to="/monitoring/hw-models" className="text-primary hover:underline">
+                          <Link to="/monitoring/hw/models" className="text-primary hover:underline">
                             Hardware model reference · {d.hwModelRef.model}
                           </Link>
                         ),

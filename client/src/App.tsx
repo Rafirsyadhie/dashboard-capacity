@@ -96,7 +96,9 @@ const router = createBrowserRouter([
           { path: 'monitoring/os', element: <Guard permission="records.view"><MonitoringPage key="OS" category="OS" /></Guard> },
           { path: 'monitoring/db', element: <Guard permission="records.view"><MonitoringPage key="DB" category="DB" /></Guard> },
           { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },
-          { path: 'monitoring/hw-models', element: <Guard permission="records.view"><HardwareModelsPage /></Guard> },
+          // Opened from the "Model EOS reference" button on EOS Hardware (no sidebar item; Rafi 2026-11-26).
+          { path: 'monitoring/hw/models', element: <Guard permission="records.view"><HardwareModelsPage /></Guard> },
+          { path: 'monitoring/hw-models', element: <Navigate to="/monitoring/hw/models" replace /> },
           { path: 'monitoring/patching', element: <Guard permission="records.view"><PatchingPage /></Guard> },
           { path: 'monitoring/patching/:id', element: <Guard permission="records.view"><PatchingDetailPage /></Guard> },
           { path: 'records/:id', element: <Guard permission="records.view"><RecordDetailPage /></Guard> },
