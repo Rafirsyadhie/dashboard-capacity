@@ -77,7 +77,7 @@ const splitRows = (rows: Split[]): SeriesRow[] => rows.map((r) => ({ key: r.key,
 
 /**
  * A key figure. Patching has no OS / DB / HW split, so the whole tile opens the same findings on the
- * Patching page (2026-11-26), like a Mitigation progress card on the EOS dashboard with one category.
+ * Patching page (2026-11-26), like a Follow-up progress card on the EOS dashboard with one category.
  */
 function Tile({ label, value, sub, tone, to }: { label: string; value: number; sub: string; tone?: 'critical' | 'warning' | 'good'; to: string }) {
   return (

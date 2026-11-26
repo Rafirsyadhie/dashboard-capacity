@@ -15,7 +15,7 @@ export interface TimelinePoint {
  * Dates on one line, spaced by time, with a legend in date order. Used by the "Action timeline"
  * of an EOS record and of a Patching finding (added 2026-11-26).
  */
-export function DateTimeline({ points, singleColumn = false }: { points: TimelinePoint[]; /** Legend in one column (a narrow panel). */ singleColumn?: boolean }) {
+export function DateTimeline({ points }: { points: TimelinePoint[] }) {
   if (points.length < 2) return null;
   const times = points.map((p) => new Date(p.date).getTime());
   const min = Math.min(...times);
@@ -31,7 +31,7 @@ export function DateTimeline({ points, singleColumn = false }: { points: Timelin
           </div>
         ))}
       </div>
-      <ol className={cn('grid gap-x-6 gap-y-1 text-xs', !singleColumn && 'sm:grid-cols-2')}>
+      <ol className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
         {sorted.map((p, i) => (
           <li key={i} className="flex items-center gap-2">
             <span className={cn('size-2 shrink-0 rounded-full', p.tone, p.square && 'rounded-[2px]')} />

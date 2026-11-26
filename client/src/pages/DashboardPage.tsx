@@ -91,7 +91,7 @@ function progressOf(k: DashboardData['kpis'], c: Cat | 'total'): Record<string, 
 }
 
 /**
- * Mitigation progress as four number cards (one per state). Each category count opens the tab of
+ * Follow-up progress as four number cards (one per state). Each category count opens the tab of
  * the same name on that category's EOS page; with one category selected the whole card does.
  */
 function StateCards({ kpis, categories, onOpen }: { kpis: DashboardData['kpis']; categories: Cat[]; onOpen: (c: Cat, tab: string) => void }) {
@@ -291,8 +291,8 @@ export function DashboardPage() {
             <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" onOpen={(c) => open(c, { eosFrom: d.asOf, eosTo: d.approachingUntil })} />
             <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub="Critical or High priority, not completed" b={d.kpis.immediate} categories={categories} tone="critical" onOpen={(c) => open(c, { priority: ['CRITICAL', 'HIGH'], actionStatus: OPEN_STATUSES })} />
             <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target date passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
-            <Tile label="Mitigation ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} onOpen={(c) => open(c, { actionStatus: ['IN_PROGRESS', 'PENDING', 'ON_HOLD'] })} />
-            <Tile label="Mitigation completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" onOpen={(c) => open(c, { tab: 'completed' })} />
+            <Tile label="Follow-up ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} onOpen={(c) => open(c, { actionStatus: ['IN_PROGRESS', 'PENDING', 'ON_HOLD'] })} />
+            <Tile label="Follow-up completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" onOpen={(c) => open(c, { tab: 'completed' })} />
           </section>
 
           {/* Distribution over time + progress */}
@@ -307,7 +307,7 @@ export function DashboardPage() {
               <StackedColumns rows={yearRows} categories={categories} highlightKey={thisYear} onSelect={(row, c) => open(c, { eosYear: row.key })} height={260} />
             </ChartPanel>
             <ChartPanel
-              title="Mitigation progress"
+              title="Follow-up progress"
               subtitle="Follow-up status of every record"
               table={{
                 columns: ['State', ...categories, ...(categories.length > 1 ? ['Total'] : [])],
