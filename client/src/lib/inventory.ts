@@ -123,9 +123,9 @@ export const VIEW_PATH: Record<InventoryView, string> = { server: '/inventory/os
 export const VIEW_TITLE: Record<InventoryView, string> = { server: 'Operating System', db: 'Database', hardware: 'Hardware' };
 export const VIEW_NAV: Record<InventoryView, string> = { server: 'Operating System', db: 'DB', hardware: 'Hardware' };
 export const VIEW_DESCRIPTION: Record<InventoryView, string> = {
-  server: 'Every server with its operating system and the OS End of Support date: EOS_EOES_OS from the OS sheet, or the inventory one when the server is not in the OS sheet.',
-  db: 'Servers that run a database (Function = Database, or a Database Type is filled), with the EOS date of the database.',
-  hardware: 'Physical servers (IsVirtual = Physic) with the EOS date of the hardware.',
+  server: 'Operating system (every server), with the EOS date of the operating system.',
+  db: 'Database (Function = Database, or a Database Type is filled), with the EOS date of the database.',
+  hardware: 'Hardware (IsVirtual = Physic), with the EOS date of the hardware.',
 };
 /** Which EOS date the view is about, and how to say it. */
 export const VIEW_EOS: Record<InventoryView, { column: EosColumn; label: string }> = {
