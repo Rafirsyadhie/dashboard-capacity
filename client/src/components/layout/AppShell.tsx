@@ -60,7 +60,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     ],
   },
   {
-    heading: 'Mitigation',
+    heading: 'Insights',
     items: [
       { to: '/recommendations', label: 'Recommendations', icon: Lightbulb, permission: 'records.view' },
     ],
