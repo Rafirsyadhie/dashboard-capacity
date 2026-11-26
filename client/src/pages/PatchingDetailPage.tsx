@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -74,6 +75,49 @@ function Tile({ label, children, sub, hint }: { label: string; children: ReactNo
       <div className="mb-1 text-xs text-muted-foreground">{label}</div>
       <div className="truncate text-[15px] font-semibold">{children ?? <span className="font-normal text-muted-foreground">—</span>}</div>
       {sub && <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div>}
+    </div>
+  );
+}
+
+/** The follow-up of a finding, laid out like the EOS follow-up card (re-added 2026-11-26 inside the Action timeline). */
+function FollowUpCard({ d, canEdit, onEdit }: { d: PatchingDetail; canEdit: boolean; onEdit: () => void }) {
+  const changes = d.history.length;
+  return (
+    <div className="rounded-md border p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">Patching follow-up</span>
+            <span className="rounded-sm bg-muted px-1.5 py-px text-[11px] text-muted-foreground">{d.provenance.origin === 'MANUAL' ? 'Entered in the app' : 'From sheet'}</span>
+            <StatusBadge status={d.actionStatus} />
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            <span className={d.tindakLanjut ? 'text-foreground' : 'text-sev-high'}>{d.tindakLanjut ?? 'No Tindak Lanjut'}</span> · Target {d.timeline ? formatDate(d.timeline) : 'not set'}
+            {d.status && <> · Status “{d.status}”</>}
+            {d.dac && <> · DAC {d.dac}</>}
+          </div>
+        </div>
+        {canEdit && (
+          <Button variant="outline" size="xs" onClick={onEdit}>
+            <Pencil />
+            Update follow-up
+          </Button>
+        )}
+      </div>
+      <div className="mt-2.5 flex items-center gap-3">
+        <Progress value={d.progressPercent} className="h-1.5 flex-1" aria-label="Progress" />
+        <span className="num w-9 text-right text-xs text-muted-foreground">{d.progressPercent}%</span>
+      </div>
+      {d.remark && <p className="mt-2 whitespace-pre-line text-sm">{d.remark}</p>}
+      {d.note && (
+        <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">
+          <span className="text-xs">Note:</span> {d.note}
+        </p>
+      )}
+      <div className="mt-2 text-[11px] text-muted-foreground">
+        Updated {formatDateTime(d.provenance.updatedAt)}
+        {d.provenance.updatedBy ? ` by ${d.provenance.updatedBy}` : ''} · {changes} history {changes === 1 ? 'entry' : 'entries'}
+      </div>
     </div>
   );
 }
@@ -210,7 +254,7 @@ export function PatchingDetailPage() {
         </Tile>
       </div>
 
-      {/* Recommendation and timeline, as on an EOS record (2026-11-26); no follow-up card (removed 2026-11-25).
+      {/* Recommendation and timeline with the follow-up card, as on an EOS record (2026-11-26).
           Both full width: what to do on the left, why on the right, then the timeline. */}
       <Panel title="Recommended mitigation" description="Rules on this finding's own columns — every point in the score is listed.">
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
@@ -272,11 +316,14 @@ export function PatchingDetailPage() {
 
       <div className="my-4">
         <Panel title="Action timeline">
-          {timelinePoints.length > 1 ? (
-            <DateTimeline points={timelinePoints} />
-          ) : (
-            <p className="text-sm text-muted-foreground">First Seen, Timeline and SLA due are empty, so there is nothing to place on the timeline.</p>
-          )}
+          <div className="mb-5">
+            {timelinePoints.length > 1 ? (
+              <DateTimeline points={timelinePoints} />
+            ) : (
+              <p className="text-sm text-muted-foreground">First Seen, Timeline and SLA due are empty, so there is nothing to place on the timeline.</p>
+            )}
+          </div>
+          <FollowUpCard d={d} canEdit={can('actions.edit')} onEdit={() => setUpdatingFollowUp(true)} />
         </Panel>
       </div>
 
