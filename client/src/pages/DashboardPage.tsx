@@ -415,9 +415,8 @@ export function DashboardPage() {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-3">
-            <ChartPanel className="xl:col-span-2" title="Top applications" subtitle="Ten applications with the most records" legend={<CategoryLegend categories={categories} />} table={catTable(d.byApplication, 'Application', categories)}>
+            <ChartPanel className="xl:col-span-2" title="Top applications" subtitle="Eight applications with the most records" legend={<CategoryLegend categories={categories} />} table={catTable(d.byApplication, 'Application', categories)}>
               <StackedBarsH rows={d.byApplication.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={190} onSelect={keyed('application')} />
-              <OtherNote rows={d.byApplication} noun="applications" />
             </ChartPanel>
             <ChartPanel title="Action status" subtitle="Follow-up status of each record" legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
               <StackedBarsH rows={d.byActionStatus} categories={categories} labelWidth={124} onSelect={keyed('actionStatus')} />

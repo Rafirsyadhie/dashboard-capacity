@@ -152,7 +152,7 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
       noDate: byYear.get('__EMPTY__') ?? zero(),
       byQuarter: quarterRows,
       byCriticality: toRows(byCriticality, ['Critical', 'Moderate', 'Non Critical']),
-      byApplication: topN(byApplication, 10, new Map((await prisma.application.findMany({ select: { id: true, name: true } })).map((a) => [String(a.id), a.name]))),
+      byApplication: topN(byApplication, 8, new Map((await prisma.application.findMany({ select: { id: true, name: true } })).map((a) => [String(a.id), a.name]))),
       bySupportGroup: topN(bySupportGroup, 8),
       byMitigation: toRows(byMitigation, ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'], { UPGRADE: 'Upgrade', MANAGE: 'Extend / Manage', TERMINATE: 'Terminate', UNDECIDED: 'Undecided' }),
       byActionStatus: toRows(byStatus, ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'REQUIRES_ATTENTION', 'OVERDUE', 'COMPLETED'], {
