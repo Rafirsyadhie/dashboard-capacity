@@ -3,7 +3,8 @@ import { FIELD_BY_KEY, isWorkbookNoteHeader, SNAPSHOT_TARGET, type FieldDef } fr
 import { getValueMaps, isStatusMapped, mapMitigation, type ValueMaps } from '../../domain/mappings';
 import { createRecord, diffRecord, FULL_RECORD_INCLUDE, prepareOsInput, updateRecord, WriterCache, type FieldDiff, type FullRecord, type RecordInput } from '../../domain/records/writer';
 import { computeRecordKey } from '../../domain/records/writer';
-import { parseDateCell, parseSnapshotHeader } from '../../lib/dates';
+import { applyHwModelRef, loadHwModelRefs, type HwModelRefs } from '../../domain/hardware-models';
+import { parseDateCell, parseSnapshotHeader, toIsoDate } from '../../lib/dates';
 import { normalizeIpv4 } from '../../lib/ip';
 import { prisma } from '../../lib/prisma';
 import { clean, cleanMultiline } from '../../lib/text';
@@ -264,6 +265,7 @@ export async function buildPreview(args: {
     const found = await prisma.eosRecord.findMany({ where: { category, recordKey: { in: keys.slice(i, i + 1000) } }, select: { id: true, recordKey: true } });
     for (const f of found) existing.set(f.recordKey, [...(existing.get(f.recordKey) ?? []), f.id]);
   }
+  const hwRefs = category === 'HW' ? await loadHwModelRefs(prisma) : null;
   const singleIds = [...existing.values()].filter((ids) => ids.length === 1).map((ids) => ids[0]);
   const full = new Map<number, FullRecord>();
   for (let i = 0; i < singleIds.length; i += 500) {
@@ -274,7 +276,10 @@ export async function buildPreview(args: {
     if (row.status !== 'NEW' || !row.input) continue;
     const key = computeRecordKey(row.input)!;
     const ids = existing.get(key);
-    if (!ids) continue;
+    if (!ids) {
+      if (hwRefs) applyModelReference(row, null, hwRefs);
+      continue;
+    }
     row.matchedRecordIds = ids;
     if (ids.length > 1) {
       row.status = 'CONFLICT';
@@ -288,6 +293,7 @@ export async function buildPreview(args: {
       row.input = { ...row.input, values };
     }
     row.input = prepareOsInput(row.input, full.get(ids[0]));
+    if (hwRefs) applyModelReference(row, full.get(ids[0])!, hwRefs);
     const diffs = diffRecord(full.get(ids[0])!, row.input);
     row.diffs = diffs;
     row.status = diffs.length ? 'UPDATE' : 'UNCHANGED';
@@ -305,6 +311,25 @@ export async function buildPreview(args: {
     emptyRowsIgnored,
     createdAt: Date.now(),
   };
+}
+
+/**
+ * EOS Hardware: a model listed in the hardware model reference determines the EOS date
+ * (decided 2026-11-26). The row says so when the file's date is empty or different.
+ */
+function applyModelReference(row: PreviewRow, existing: FullRecord | null, refs: HwModelRefs) {
+  const fileHadDate = row.input!.values.eosDate instanceof Date;
+  const { input, ref, replaced } = applyHwModelRef(row.input!, existing, refs);
+  if (!ref) return;
+  row.input = input;
+  const date = toIsoDate(ref.eosDate);
+  if (replaced) {
+    row.messages.push({ level: 'INFO', code: 'EOS_FROM_MODEL', column: 'EOS date', message: `EOS date ${toIsoDate(replaced)} in the file is replaced by ${date} from the hardware model reference (${ref.model}).` });
+  } else if (!fileHadDate) {
+    row.messages = row.messages.filter((m) => m.code !== 'MISSING_EOS_DATE');
+    if (existing && toIsoDate(existing.eosDate) === date) return;
+    row.messages.push({ level: 'INFO', code: 'EOS_FROM_MODEL', column: 'EOS date', message: `EOS date ${date} taken from the hardware model reference (${ref.model}).` });
+  }
 }
 
 export function summarize(p: Preview) {

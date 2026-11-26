@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ClipboardCheck, FileBarChart, FileUp, History, Plus } from 'lucide-react';
+import { ClipboardCheck, FileBarChart, FileUp, History, Library, Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CategoryTag, PriorityBadge, StatusBadge } from '@/components/common/badges';
@@ -32,7 +32,7 @@ const DESCRIPTIONS: Record<Category, string> = {
 const SEARCH_PLACEHOLDER: Record<Category, string> = {
   OS: 'Search fullname, hostname or IP address',
   DB: 'Search database name or IP address',
-  HW: 'Search name, IP or serial number',
+  HW: 'Search name, IP, serial number or model',
 };
 
 /** Tabs on each record's follow-up (no Escalated tab, decided 2026-11-25). */
@@ -221,6 +221,14 @@ export function MonitoringPage({ category }: { category: Category }) {
         description={DESCRIPTIONS[category]}
         actions={
           <>
+            {category === 'HW' && (
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/monitoring/hw-models">
+                  <Library />
+                  Model EOS reference
+                </Link>
+              </Button>
+            )}
             {can('import.view') && (
               <Button size="sm" variant="outline" asChild>
                 <Link to={`/import${toQuery({ category })}`}>

@@ -756,3 +756,82 @@ describe('tabs of the EOS and Patching pages', () => {
     expect((filtered.json as { kpis: Record<string, number> }).kpis.total).toBe(d.kpis.resolved);
   });
 });
+
+describe('hardware model reference (EOS per hardware model)', () => {
+  const MODEL = 'Test Model ZX-9000';
+  it('sets the EOS date of every EOS Hardware record with that model; only Capacity Management edits', async () => {
+    let refId = 0;
+    const created = await call('POST', '/records', { as: 'cm.rina', body: { category: 'HW', values: { assetName: 'hw-model-ref-test', serialNumber: 'HWREFTEST1', hardwareModel: MODEL, eosDate: '2030-01-15' } } });
+    expect(created.status).toBe(201);
+    const id = created.json.id as number;
+    try {
+      expect((await call('GET', '/hardware-models', { as: 'viewer.ops' })).status).toBe(200);
+      expect((await call('POST', '/hardware-models', { as: 'viewer.ops', body: { model: MODEL, eosDate: '2029-06-30' } })).status).toBe(403);
+
+      const list = await call('GET', '/hardware-models', { as: 'cm.rina' });
+      expect((list.json.unmatched as { model: string; sheetDates: string[] }[]).find((u) => u.model === MODEL)?.sheetDates).toEqual(['2030-01-15']);
+
+      // Different case and spacing still match.
+      const add = await call('POST', '/hardware-models', { as: 'cm.rina', body: { vendor: 'Test', model: '  test model  zx-9000 ', eosDate: '2029-06-30' } });
+      expect(add.status).toBe(201);
+      expect(add.json.recordsUpdated).toBe(1);
+      refId = add.json.id as number;
+      expect((await call('POST', '/hardware-models', { as: 'cm.rina', body: { model: MODEL.toUpperCase(), eosDate: '2029-01-01' } })).status).toBe(409);
+
+      let detail = await call('GET', `/records/${id}`, { as: 'viewer.ops' });
+      expect((detail.json.record as Record<string, unknown>).eosDate).toBe('2029-06-30');
+      expect((detail.json.record as Record<string, unknown>).eosYear).toBe(2029);
+      expect((detail.json.hwModelRef as { id: number }).id).toBe(refId);
+      const stored = await prisma.eosRecommendation.findUniqueOrThrow({ where: { eosRecordId: id } });
+      expect(stored.daysToEos).toBe(Math.round((Date.UTC(2029, 5, 30) - todayUtc().getTime()) / 86_400_000));
+
+      // A date typed on the record does not override the reference.
+      await call('PATCH', `/records/${id}`, { as: 'cm.rina', body: { values: { eosDate: '2031-01-01' } } });
+      detail = await call('GET', `/records/${id}`, { as: 'cm.rina' });
+      expect((detail.json.record as Record<string, unknown>).eosDate).toBe('2029-06-30');
+
+      // Changing the reference moves the record; removing it leaves the record's date as it is.
+      const upd = await call('PATCH', `/hardware-models/${refId}`, { as: 'cm.rina', body: { vendor: 'Test', model: MODEL, eosDate: '2028-12-31' } });
+      expect(upd.json.recordsUpdated).toBe(1);
+      expect((await call('DELETE', `/hardware-models/${refId}`, { as: 'cm.rina' })).status).toBe(204);
+      refId = 0;
+      detail = await call('GET', `/records/${id}`, { as: 'cm.rina' });
+      expect((detail.json.record as Record<string, unknown>).eosDate).toBe('2028-12-31');
+      expect(detail.json.hwModelRef).toBeNull();
+
+      const audit = await prisma.auditLog.findMany({ where: { entityType: 'hardware_model_eos' }, orderBy: { id: 'desc' }, take: 3 });
+      expect(audit.map((a) => a.action)).toEqual(['HW_MODEL_DELETE', 'HW_MODEL_UPDATE', 'HW_MODEL_CREATE']);
+    } finally {
+      if (refId) await prisma.hardwareModelEos.delete({ where: { id: refId } });
+      await call('DELETE', `/records/${id}`, { as: 'cm.rina' });
+    }
+  });
+
+  it('adds every model whose records agree on one EOS date in one step', async () => {
+    const before = await call('GET', '/hardware-models', { as: 'cm.rina' });
+    const ready = (before.json.unmatched as { model: string; sheetDates: string[]; recordsWithoutDate: number }[]).filter((u) => u.sheetDates.length === 1 && u.recordsWithoutDate === 0);
+    const res = await call('POST', '/hardware-models/from-records', { as: 'cm.rina' });
+    try {
+      if (ready.length === 0) {
+        expect(res.status).toBe(400);
+        return;
+      }
+      expect(res.status).toBe(201);
+      expect(res.json.created).toBe(ready.length);
+      const after = await call('GET', '/hardware-models', { as: 'cm.rina' });
+      const items = after.json.items as { model: string; eosDate: string; recordCount: number }[];
+      for (const u of ready) expect(items.find((i) => i.model === u.model)?.eosDate).toBe(u.sheetDates[0]);
+    } finally {
+      await prisma.hardwareModelEos.deleteMany({ where: { model: { in: ready.map((u) => u.model) }, origin: 'MANUAL' } });
+    }
+  });
+
+  it('exports the reference and the models without one', async () => {
+    const res = await fetch(`${base}/api/hardware-models/export`, { headers: { Cookie: cookies['viewer.ops'] } });
+    expect(res.status).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await res.arrayBuffer());
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Hardware models', 'Models without reference', 'Report info']);
+    expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, 'Vendor', 'Model', 'EOS date', 'EOS Hardware records', 'Notes']);
+  });
+});

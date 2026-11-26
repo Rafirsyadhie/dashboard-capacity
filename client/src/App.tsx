@@ -27,6 +27,7 @@ const InventoryPage = lazy(async () => ({ default: (await import('@/pages/Invent
 const InventoryDetailPage = page(() => import('@/pages/InventoryDetailPage'), 'InventoryDetailPage');
 const PatchingPage = page(() => import('@/pages/PatchingPage'), 'PatchingPage');
 const PatchingDetailPage = page(() => import('@/pages/PatchingDetailPage'), 'PatchingDetailPage');
+const HardwareModelsPage = page(() => import('@/pages/HardwareModelsPage'), 'HardwareModelsPage');
 
 function PageFallback() {
   return (
@@ -95,6 +96,7 @@ const router = createBrowserRouter([
           { path: 'monitoring/os', element: <Guard permission="records.view"><MonitoringPage key="OS" category="OS" /></Guard> },
           { path: 'monitoring/db', element: <Guard permission="records.view"><MonitoringPage key="DB" category="DB" /></Guard> },
           { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },
+          { path: 'monitoring/hw-models', element: <Guard permission="records.view"><HardwareModelsPage /></Guard> },
           { path: 'monitoring/patching', element: <Guard permission="records.view"><PatchingPage /></Guard> },
           { path: 'monitoring/patching/:id', element: <Guard permission="records.view"><PatchingDetailPage /></Guard> },
           { path: 'records/:id', element: <Guard permission="records.view"><RecordDetailPage /></Guard> },

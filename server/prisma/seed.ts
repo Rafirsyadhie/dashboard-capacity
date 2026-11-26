@@ -19,6 +19,7 @@ import { getValueMaps, invalidateValueMaps } from '../src/domain/mappings';
 import { recomputeRecommendations } from '../src/domain/recommendation/service';
 import { joinOs, parseOs } from '../src/domain/normalize';
 import { createRecord, WriterCache, type RecordInput } from '../src/domain/records/writer';
+import { hwModelKey } from '../src/domain/hardware-models';
 
 /** OS + OS Version, and the combined value kept for search (inventory rows). */
 function osFields(os: string | null) {
@@ -736,6 +737,25 @@ async function seedPatching() {
   console.log(`Created ${rows.length} dummy patching findings.`);
 }
 
+/**
+ * Hardware model reference (EOS per model, 2026-11-26), from the same catalogue as the HW records.
+ * Two models are left out so the "models without reference" list has something to show.
+ */
+const HW_MODELS_NOT_IN_REFERENCE = ['ProLiant DL380 Gen10', 'PowerEdge R750'];
+async function seedHardwareModels() {
+  if (FRESH) await prisma.hardwareModelEos.deleteMany({ where: { origin: 'SEED' } });
+  const rows = HW_REPORT.filter(([, model]) => !HW_MODELS_NOT_IN_REFERENCE.includes(model)).map(([vendor, model, eosIso]) => ({
+    vendor,
+    model,
+    modelKey: hwModelKey(model)!,
+    eosDate: d(eosIso),
+    notes: 'Demo entry (public lifecycle date, approximate)',
+    origin: 'SEED' as const,
+  }));
+  const { count } = await prisma.hardwareModelEos.createMany({ data: rows, skipDuplicates: true });
+  console.log(`Hardware model reference: ${count} demo model(s) added.`);
+}
+
 async function main() {
   await seedAccessControl();
   await seedConfiguration();
@@ -743,6 +763,7 @@ async function main() {
     console.log('Configuration seeded (roles, permissions, teams, default settings). No demo users or records were created.');
     return;
   }
+  await seedHardwareModels();
   await seedRecords();
   await seedInventory();
   await seedPatching();

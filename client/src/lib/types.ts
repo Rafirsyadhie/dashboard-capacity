@@ -169,6 +169,8 @@ export interface RecordDetail {
   db: { dbName: string | null; dbTechnology: string | null; dbVersion: string | null } | null;
   actions: ActionItem[];
   displayStatus: DisplayStatus | null;
+  /** EOS Hardware: the model reference entry that sets the EOS date, if the model has one. */
+  hwModelRef: { id: number; vendor: string | null; model: string; eosDate: string | null } | null;
   recommendation: RecommendationView;
   risk: RiskView;
   snapshots: { id: number; snapshotDate: string; sourceColumn: string; statusValue: string | null }[];

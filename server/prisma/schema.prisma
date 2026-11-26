@@ -195,6 +195,8 @@ model User {
   updatedInventory InventoryItem[]    @relation("InventoryUpdatedBy")
   createdPatching  PatchingItem[]     @relation("PatchingCreatedBy")
   updatedPatching  PatchingItem[]     @relation("PatchingUpdatedBy")
+  createdHwModels  HardwareModelEos[] @relation("HwModelCreatedBy")
+  updatedHwModels  HardwareModelEos[] @relation("HwModelUpdatedBy")
 
   @@index([roleId])
   @@index([teamId])
@@ -687,6 +689,35 @@ model AuditLogChange {
 
   @@index([auditLogId])
   @@map("audit_log_changes")
+}
+
+// ---------------------------------------------------------------------------
+// Hardware model reference
+// ---------------------------------------------------------------------------
+
+/// EOS date per hardware model (decided 2026-11-26): the EOS of a hardware unit follows its
+/// model. An EOS Hardware record whose Model matches an entry (case- and space-insensitive,
+/// model_key) takes this date; records whose model has no entry keep the date from the sheet.
+model HardwareModelEos {
+  id          Int         @id @default(autoincrement())
+  vendor      String?     @db.VarChar(100)
+  model       String      @db.VarChar(150)
+  /// Normalised model (lib/text normKey) used for matching; unique.
+  modelKey    String      @unique @map("model_key") @db.VarChar(150)
+  eosDate     DateTime    @map("eos_date") @db.Date
+  notes       String?     @db.VarChar(500)
+  origin      ValueOrigin @default(MANUAL)
+  createdById Int?        @map("created_by")
+  updatedById Int?        @map("updated_by")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  createdBy User? @relation("HwModelCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User? @relation("HwModelUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([eosDate])
+  @@index([vendor])
+  @@map("hardware_model_eos")
 }
 
 // ---------------------------------------------------------------------------

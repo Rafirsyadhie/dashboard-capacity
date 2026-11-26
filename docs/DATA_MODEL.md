@@ -38,6 +38,7 @@ erDiagram
     inventory_items ||--o{ inventory_source_values : "original cells"
     inventory_items }o..o{ infrastructure_assets : "same IP (lookup, no FK)"
     patching_items ||--o{ patching_source_values : "original cells"
+    hardware_model_eos |o..o{ eos_records : "same model (HW, lookup, no FK)"
 
     import_batches ||--o{ import_column_mappings : "mapping used"
     import_batches ||--o{ import_logs : "validation messages"
@@ -122,6 +123,15 @@ erDiagram
         varchar identity_key "ip + pluginName"
         enum origin "IMPORT | MANUAL | SEED"
     }
+    hardware_model_eos {
+        int id PK
+        varchar vendor
+        varchar model
+        varchar model_key UK "normalised model"
+        date eos_date
+        varchar notes
+        enum origin "IMPORT | MANUAL | SEED"
+    }
     eos_status_snapshots {
         int id PK
         int eos_record_id FK
@@ -147,6 +157,7 @@ Configuration tables (no foreign keys to records): `recommendation_thresholds`, 
 | **Every original cell in `eos_record_source_values`** (header text + raw value) | Unknown, hidden or unmapped columns are never silently discarded. |
 | **Recommendations materialised in `eos_recommendations`** with `rules_version` and `computed_at` | Priority can be filtered and aggregated in SQL; each result is traceable to the rule configuration that produced it. |
 | **Inventory is its own table, linked by IP at query time** (`inventory_items`, one row per server and database type; every original cell in `inventory_source_values`) | The inventory sheet and the EOS sheets are maintained separately and do not share keys. EOS DB / EOS Hardware dates are looked up when listing (normalised IP, plus host name when both have one), so re-importing either side never breaks a link. |
+| **EOS per hardware model in `hardware_model_eos`** (added 2026-11-26), matched on the normalised model, no foreign key | The EOS of a hardware unit is set by its model. Saving an entry writes its date onto every EOS Hardware record with that model (`eos_date`, year, quarter), so every list, chart, filter, export and recommendation keeps reading one column. Records whose model has no entry keep the sheet date. See [BUSINESS_RULES.md §9](BUSINESS_RULES.md#9-hardware-model-reference-eos-per-model). |
 | **Server-side sessions** (`user_sessions`, token hash only) and **`audit_logs` + `audit_log_changes`** | Revocable sessions; audit entries keep old/new values per field in relational form, not JSON. |
 
 ## Indexes

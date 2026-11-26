@@ -169,3 +169,19 @@ Decided 2026-11-26 (the project owner learned how the Capacity Management team r
 | **Patching dashboard heatmap** | One column per month for the **6 months** of the patching report, starting with the current month, one row per **Priority · app**. A cell counts the **open** findings (not Resolved) whose **SLA due** (First Seen + sla_cisa) falls in that month and opens them on the Patching page (filters SLA due month, Priority and the open SLA statuses). The "SLA due" column chart covers the same 6 months. New filter **SLA due month** (`slaDueMonth`, YYYY-MM) on the Patching page. |
 | **Demo data** | `npm run db:seed` keeps every dummy EOS date between today and the end of the 24th month, and every dummy SLA due date between today and the end of the 6th month (sla_cisa 180 days, so First Seen is within the last 6 months). The "Already past EOS" and "SLA passed" figures are therefore 0 in the demo; real imported data can still have them. |
 | **Not changed** | "Approaching EOS" still uses the Settings value (default 12 months), and the "Next 12 months" timeline stays at 12 months. |
+
+## 9. Hardware model reference (EOS per model)
+
+Decided 2026-11-26 (the project owner: "untuk eos hardware, penentuan eos nya itu melihat dari modelnya"). Page **Monitoring → Hardware model EOS** (`/monitoring/hw-models`), table `hardware_model_eos`, code in `server/src/domain/hardware-models.ts` and `server/src/modules/hardware-models.routes.ts`.
+
+| Topic | Rule |
+|---|---|
+| **What it is** | One EOS date per hardware model (vendor, model, EOS date, notes). |
+| **Matching** | An EOS Hardware record matches an entry when its **Model** is the same, ignoring upper/lower case and extra spaces. The vendor is for information only and is not part of the match. One entry per model. |
+| **Which date wins** | When the model has an entry, the entry's EOS date **is** the record's EOS date: it replaces the sheet's EOS_EOES_HW on import and the date typed in the record form (the field is locked in the form, with a note). Records whose model has no entry keep the date from the sheet or the form, as before. |
+| **Changing an entry** | Adding or editing an entry moves every EOS Hardware record with that model to the new date straight away (EOS year, quarter, priority and recommendation are recomputed). Removing an entry leaves the records' current dates as they are; they can be edited per record again. Every change is in the audit log (`HW_MODEL_CREATE / UPDATE / DELETE`). |
+| **Import** | On an EOS Hardware import, a row whose model has an entry takes the entry's date. The preview says so (INFO `EOS_FROM_MODEL`) when the file's date is empty or different; an empty date is then no longer reported as missing. |
+| **Models without reference** | The page lists the models used by EOS Hardware records that have no entry yet, with their record count and the EOS dates found on those records. **Add** opens the form pre-filled (with the date when the records agree on one); **Add N with one EOS date** adds every model whose records all carry the same date in one step. Models whose records disagree need a decision. |
+| **Who** | Everyone with `records.view` sees the page; `records.edit` (Capacity Management, administrators) adds, edits and removes entries; the Excel export needs `reports.export`. |
+| **Not changed** | The inventory keeps taking its EOS Hardware date from the EOS Hardware record of the same IP (§6), so it follows the model reference through those records. OS and DB are not affected. |
+| **Demo data** | `npm run db:seed` adds the demo hardware models (origin SEED) except two, so "Models without reference" has something to show. `npm run local:clear-data` removes the demo entries and keeps the entries the team added. |

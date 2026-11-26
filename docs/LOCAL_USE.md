@@ -22,9 +22,11 @@ The database currently holds fictional demo data. Run once:
 npm run local:clear-data
 ```
 
-It shows what will be removed, asks you to type `DELETE`, **backs the database up first**, then removes every EOS record, every inventory row and every patching finding together with the import and report history. Users, roles, recommendation settings, value and column mappings and the audit log are kept; the audit log records the clearing.
+It shows what will be removed, asks you to type `DELETE`, **backs the database up first**, then removes every EOS record, every inventory row and every patching finding together with the import and report history, and the demo entries of the hardware model reference. Users, roles, recommendation settings, value and column mappings and the audit log are kept; the audit log records the clearing.
 
 Then import each sheet from its own page: **EOS Operating System → Import**, **EOS DB → Import**, **EOS Hardware → Import**, the inventory sheet from **Inventory → Import**, and the patching sheet from **Monitoring → Patching → Import**. Past imports are under **Import history** on each EOS page. The dashboard shows "No EOS records yet" until the first import.
+
+After the EOS Hardware import, open **Monitoring → Hardware model EOS**: it lists the models found on the hardware records. Add an EOS date per model (or **Add N with one EOS date** for the models whose rows already agree); every hardware record of that model then takes that date. See [BUSINESS_RULES.md §9](BUSINESS_RULES.md#9-hardware-model-reference-eos-per-model).
 
 > Run it again later only if you deliberately want to start over: it removes real imported data too (a backup is still made first). `npm run db:seed -- --fresh` refuses to run once imported or hand-entered records exist, so demo data cannot overwrite real data by accident.
 

@@ -1,7 +1,8 @@
 /**
  * Removes every EOS record, inventory row and patching finding together with import and report history, so real data can be
- * loaded on a laptop that ran with demo data. Kept: users, roles, teams, recommendation
- * settings, value and column mappings, and the audit log (which records this action).
+ * loaded on a laptop that ran with demo data. Demo entries of the hardware model reference go too;
+ * entries the team added are kept. Kept: users, roles, teams, recommendation settings, value and
+ * column mappings, the team's hardware model entries, and the audit log (which records this action).
  *
  *   npm run db:clear-data -w server            dry run: shows what would be removed
  *   npm run db:clear-data -w server -- --yes   removes it
@@ -15,7 +16,7 @@ import { prisma } from '../lib/prisma';
 
 async function main() {
   const apply = process.argv.includes('--yes');
-  const [byCategory, byOrigin, assets, applications, actions, notes, batches, reports, inventoryByOrigin, patchingByOrigin] = await Promise.all([
+  const [byCategory, byOrigin, assets, applications, actions, notes, batches, reports, inventoryByOrigin, patchingByOrigin, hwModelsDemo] = await Promise.all([
     prisma.eosRecord.groupBy({ by: ['category'], _count: true }),
     prisma.eosRecord.groupBy({ by: ['origin'], _count: true }),
     prisma.infrastructureAsset.count(),
@@ -26,6 +27,7 @@ async function main() {
     prisma.reportHistory.count(),
     prisma.inventoryItem.groupBy({ by: ['origin'], _count: true }),
     prisma.patchingItem.groupBy({ by: ['origin'], _count: true }),
+    prisma.hardwareModelEos.count({ where: { origin: 'SEED' } }),
   ]);
   const records = byCategory.reduce((n, c) => n + c._count, 0);
   const count = (origin: string) => byOrigin.find((o) => o.origin === origin)?._count ?? 0;
@@ -44,9 +46,10 @@ async function main() {
   console.log(`  Inventory rows      ${inventory}  (demo ${inventoryDemo}, imported/manual ${inventory - inventoryDemo})`);
   console.log(`  Patching findings   ${patching}  (demo ${patchingDemo}, imported/manual ${patching - patchingDemo})`);
   console.log(`  Import history      ${batches}   Report history ${reports}`);
-  console.log('Kept: users, roles, teams, recommendation settings, value/column mappings, audit log.');
+  console.log(`  Demo HW models      ${hwModelsDemo}  (hardware model reference entries from the demo seed)`);
+  console.log('Kept: users, roles, teams, recommendation settings, value/column mappings, hardware models the team added, audit log.');
 
-  if (records + assets + applications + batches + reports + inventory + patching === 0) {
+  if (records + assets + applications + batches + reports + inventory + patching + hwModelsDemo === 0) {
     console.log('Nothing to remove.');
     return;
   }
@@ -64,7 +67,7 @@ async function main() {
     return;
   }
 
-  const summary = `Cleared EOS data: ${records} records (${count('SEED')} demo, ${notDemo} imported/manual), ${assets} assets, ${applications} applications, ${inventory} inventory rows, ${patching} patching findings, ${batches} imports, ${reports} report history entries`;
+  const summary = `Cleared EOS data: ${records} records (${count('SEED')} demo, ${notDemo} imported/manual), ${assets} assets, ${applications} applications, ${inventory} inventory rows, ${patching} patching findings, ${batches} imports, ${reports} report history entries, ${hwModelsDemo} demo hardware models`;
   // Deleting records cascades to details, actions, action history, snapshots, source
   // values, recommendations and notes; deleting batches cascades to their logs and results.
   await prisma.$transaction([
@@ -75,6 +78,7 @@ async function main() {
     prisma.application.deleteMany(),
     prisma.importBatch.deleteMany(),
     prisma.reportHistory.deleteMany(),
+    prisma.hardwareModelEos.deleteMany({ where: { origin: 'SEED' } }),
     prisma.auditLog.create({ data: { username: 'system', action: 'DATA_CLEARED', entityType: 'database', summary: summary.slice(0, 500) } }),
   ]);
   // Uploaded files that belonged to unfinished imports are no longer referenced.

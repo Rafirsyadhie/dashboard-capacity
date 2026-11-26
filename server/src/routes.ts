@@ -3,6 +3,7 @@ import { actionsRouter } from './modules/actions.routes';
 import { auditRouter } from './modules/audit.routes';
 import { dashboardRouter } from './modules/dashboard.routes';
 import { exportsRouter } from './modules/exports/exports.routes';
+import { hardwareModelsRouter } from './modules/hardware-models.routes';
 import { importsRouter } from './modules/imports/imports.routes';
 import { inventoryRouter } from './modules/inventory/inventory.routes';
 import { patchingDashboardRouter } from './modules/patching/patching-dashboard.routes';
@@ -18,6 +19,7 @@ import { usersRouter } from './modules/users.routes';
  */
 apiRouters.push(
   { path: '/records', router: recordsRouter },
+  { path: '/hardware-models', router: hardwareModelsRouter },
   { path: '/inventory', router: inventoryRouter },
   { path: '/patching', router: patchingRouter },
   { path: '/actions', router: actionsRouter },

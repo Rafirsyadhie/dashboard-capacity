@@ -7,6 +7,7 @@ import { assetIdentityKey, recordKey } from '../keys';
 import { mapActionStatus, mapMitigation, type ValueMaps } from '../mappings';
 import { clean, normKey } from '../../lib/text';
 import { joinOs, parseDb, parseOs } from '../normalize';
+import { applyHwModelRef, loadHwModelRefs, type HwModelRefs } from '../hardware-models';
 
 /**
  * A record expressed as flat field values keyed by the field catalog (domain/fields.ts).
@@ -149,6 +150,16 @@ export function computeRecordKey(input: RecordInput, current?: Record<string, st
 
 export class WriterCache {
   applications = new Map<string, number>();
+  /** Hardware model reference, loaded once per cache (one import or one form save). */
+  hwModels: HwModelRefs | null = null;
+}
+
+/** OS split + hardware model reference: everything the writer derives before diffing or writing. */
+async function prepareInput(tx: Tx, rawInput: RecordInput, existing: FullRecord | null, cache: WriterCache): Promise<RecordInput> {
+  const input = prepareOsInput(rawInput, existing);
+  if (input.category !== 'HW') return input;
+  cache.hwModels ??= await loadHwModelRefs(tx);
+  return applyHwModelRef(input, existing, cache.hwModels).input;
 }
 
 async function resolveApplicationId(tx: Tx, name: string | null, cache: WriterCache): Promise<number | null> {
@@ -229,7 +240,7 @@ export interface WriteContext {
 
 /** Create a record with its details, primary action, snapshots and source values. */
 export async function createRecord(tx: Tx, rawInput: RecordInput, ctx: WriteContext): Promise<number> {
-  const input = prepareOsInput(rawInput);
+  const input = await prepareInput(tx, rawInput, null, ctx.cache);
   const key = computeRecordKey(input);
   if (!key) throw new Error('A record needs at least one identifier (name, IP address or serial number)');
   const assetId = await resolveAssetId(tx, input);
@@ -298,7 +309,7 @@ const ACTION_FIELD_KEYS = FIELDS.filter((f) => f.store === 'action').map((f) => 
  * a status set manually in the app is kept while the workbook value is unchanged.
  */
 export async function updateRecord(tx: Tx, existing: FullRecord, rawInput: RecordInput, ctx: WriteContext): Promise<FieldDiff[]> {
-  const input = prepareOsInput(rawInput, existing);
+  const input = await prepareInput(tx, rawInput, existing, ctx.cache);
   const diffs = diffRecord(existing, input);
   const changed = new Set(diffs.map((d) => d.field));
   const batchId = input.provenance.importBatchId ?? null;

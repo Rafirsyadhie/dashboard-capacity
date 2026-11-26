@@ -18,6 +18,7 @@ import { normalizeIpv4 } from '../../lib/ip';
 import { prisma } from '../../lib/prisma';
 import { clean, cleanMultiline } from '../../lib/text';
 import { resolveLayout } from '../../domain/sheet-layout';
+import { hwModelKey } from '../../domain/hardware-models';
 import { attachSnapshots, buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, snapshotHeaders } from './query';
 
 export const recordsRouter = Router();
@@ -211,6 +212,9 @@ recordsRouter.get('/:id', view, async (req, res) => {
   });
 
   const displayRows = await prisma.$queryRaw<{ s: string }[]>`SELECT ${displayStatusSql(today)} AS s ${FROM_SQL} WHERE r.id = ${id}`;
+  // EOS Hardware: the model reference entry that determines the EOS date (decided 2026-11-26).
+  const modelKey = record.category === 'HW' ? hwModelKey(record.hardwareModel) : null;
+  const hwModelRef = modelKey ? await prisma.hardwareModelEos.findUnique({ where: { modelKey }, select: { id: true, vendor: true, model: true, eosDate: true } }) : null;
 
   res.json({
     id: record.id,
@@ -253,6 +257,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
       updatedByName: a.updatedBy?.fullName ?? null,
     })),
     displayStatus: displayRows[0]?.s ?? null,
+    hwModelRef: hwModelRef ? { ...hwModelRef, eosDate: toIsoDate(hwModelRef.eosDate) } : null,
     recommendation: {
       ...live,
       suggestedStartDate: toIsoDate(live.suggestedStartDate),

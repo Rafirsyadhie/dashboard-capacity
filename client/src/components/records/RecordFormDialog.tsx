@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
-import { CATEGORY_PAGE, type Category } from '@/lib/format';
+import { CATEGORY_PAGE, formatDate, type Category } from '@/lib/format';
+import { hwModelKey, type HwModelRefView } from '@/lib/hardwareModels';
 import type { FieldMeta } from '@/lib/types';
 
 const EDITABLE_STORES = ['asset', 'application', 'record', 'os', 'db'];
@@ -40,6 +41,16 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
   });
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ''])));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // EOS Hardware: a model in the hardware model reference sets the EOS date (decided 2026-11-26).
+  const hwModels = useQuery({
+    queryKey: ['hardware-models'],
+    queryFn: () => api.get<{ items: (HwModelRefView & { modelKey: string })[] }>('/hardware-models'),
+    enabled: category === 'HW' && open,
+  });
+  const modelRef = useMemo(() => {
+    const key = category === 'HW' ? hwModelKey(values.hardwareModel) : null;
+    return key ? (hwModels.data?.items.find((i) => i.modelKey === key) ?? null) : null;
+  }, [category, values.hardwareModel, hwModels.data]);
 
   const editable = useMemo(() => (fields.data ?? []).filter((f) => EDITABLE_STORES.includes(f.store)), [fields.data]);
   const groups = GROUP_ORDER.map((g) => ({ g, items: editable.filter((f) => f.group === g) })).filter((x) => x.items.length);
@@ -48,6 +59,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     mutationFn: async () => {
       const changed: Record<string, string | null> = {};
       for (const f of editable) {
+        if (f.key === 'eosDate' && modelRef) continue;
         const now = (values[f.key] ?? '').trim();
         const before = (initial[f.key] ?? '').trim();
         if (now !== before) changed[f.key] = now === '' ? null : now;
@@ -87,6 +99,16 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     const v = values[f.key] ?? '';
     const common = { id: `f-${f.key}`, 'aria-invalid': !!errors[f.key] || undefined };
     if (f.type === 'longtext') return <Textarea {...common} value={v} onChange={(e) => set(f.key, e.target.value)} rows={3} />;
+    if (f.key === 'eosDate' && modelRef) {
+      return (
+        <>
+          <Input {...common} type="date" value={(modelRef.eosDate ?? '').slice(0, 10)} disabled />
+          <p className="text-xs text-muted-foreground">
+            Set by the hardware model reference ({modelRef.model}, {formatDate(modelRef.eosDate)}). Change it on the Hardware model EOS page.
+          </p>
+        </>
+      );
+    }
     if (f.type === 'date') return <Input {...common} type="date" value={v.slice(0, 10)} onChange={(e) => set(f.key, e.target.value)} />;
     if (f.type === 'datetime') return <Input {...common} type="datetime-local" value={v.replace(' ', 'T').slice(0, 16)} onChange={(e) => set(f.key, e.target.value.replace('T', ' '))} />;
     return <Input {...common} value={v} maxLength={f.maxLength ?? undefined} onChange={(e) => set(f.key, e.target.value)} className={f.type === 'ip' || f.key === 'ipAddress' || f.key === 'serialNumber' ? 'font-mono' : undefined} />;
