@@ -234,7 +234,7 @@ export function PatchingDashboardPage() {
             <ChartPanel title="Action status" subtitle="Completed = Done and CLOSED; Done alone = Awaiting verification. Select a bar to open those findings." table={seriesTable(valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s]), 'Action status', COUNT)}>
               <SeriesBarsH rows={valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s])} series={COUNT} labelWidth={124} onSelect={(r) => open({ actionStatus: r.key })} />
             </ChartPanel>
-            <ChartPanel title="Open findings by priority" subtitle="Priority (app) of findings not yet resolved." table={seriesTable(valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p]), 'Priority', COUNT)}>
+            <ChartPanel title="Priority" subtitle="Priority (app) of open findings (not yet resolved)." table={seriesTable(valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p]), 'Priority', COUNT)}>
               <SeriesBarsH rows={valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p])} series={COUNT} labelWidth={70} onSelect={(r) => open({ priority: r.key, slaStatus: OPEN_SLA })} />
             </ChartPanel>
           </div>
@@ -271,13 +271,13 @@ export function PatchingDashboardPage() {
                 highlightKey={thisMonth}
               />
             </ChartPanel>
-            <SplitPanel title="By Tindak Lanjut" subtitle="Follow-up decided for each finding." first="Tindak Lanjut" rows={d.byTindakLanjut} labelWidth={96} onSelect={(r) => open({ tindakLanjut: r.key })} />
+            <SplitPanel title="Tindak Lanjut" subtitle="Follow-up decided for each finding." first="Tindak Lanjut" rows={d.byTindakLanjut} labelWidth={96} onSelect={(r) => open({ tindakLanjut: r.key })} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-            <SplitPanel title="By Department" subtitle="Department responsible for each finding." first="Department" rows={d.byDepartment} labelWidth={96} onSelect={(r) => open({ department: r.key })} noun="departments" />
-            <SplitPanel title="By vuln_status" subtitle="Scanner status as written in the sheet." first="vuln_status" rows={d.byVulnStatus} labelWidth={96} onSelect={(r) => open({ vulnStatus: r.key })} />
-            <SplitPanel title="By priority_cisa" subtitle="CISA priority as written in the sheet." first="priority_cisa" rows={d.byPriorityCisa} labelWidth={120} onSelect={(r) => open({ priorityCisa: r.key })} />
+            <SplitPanel title="Department" subtitle="Department responsible for each finding." first="Department" rows={d.byDepartment} labelWidth={96} onSelect={(r) => open({ department: r.key })} noun="departments" />
+            <SplitPanel title="vuln_status" subtitle="Scanner status as written in the sheet." first="vuln_status" rows={d.byVulnStatus} labelWidth={96} onSelect={(r) => open({ vulnStatus: r.key })} />
+            <SplitPanel title="priority_cisa" subtitle="CISA priority as written in the sheet." first="priority_cisa" rows={d.byPriorityCisa} labelWidth={120} onSelect={(r) => open({ priorityCisa: r.key })} />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">

@@ -7,7 +7,7 @@ import {
   HardDrive,
   KeyRound,
   LayoutDashboard,
-  ShieldAlert,
+  LayoutPanelTop,
   Lightbulb,
   LogOut,
   Menu,
@@ -40,7 +40,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     heading: 'Overview',
     items: [
       { to: '/', label: 'EOS dashboard', icon: LayoutDashboard, permission: 'dashboard.view', end: true },
-      { to: '/dashboard/patching', label: 'Patching dashboard', icon: ShieldAlert, permission: 'dashboard.view' },
+      { to: '/dashboard/patching', label: 'Patching dashboard', icon: LayoutPanelTop, permission: 'dashboard.view' },
     ],
   },
   {

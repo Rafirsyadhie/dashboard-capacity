@@ -113,7 +113,7 @@ export function EosSummaryCharts({
         </ul>
       </Card>
 
-      <Card title="Records by EOS year" className="hidden md:block">
+      <Card title="Records per EOS year" className="hidden md:block">
         {years.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">No EOS dates</p>
         ) : (
