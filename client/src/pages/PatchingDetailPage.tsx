@@ -4,10 +4,12 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { DateTimeline, type TimelinePoint } from '@/components/common/DateTimeline';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
+import { ScoreReasons } from '@/components/recommendations/ScoreReasons';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatDateShort, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
+import { formatDate, formatDateShort, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
 import { columnLetter, daysUntil } from '@/lib/inventory';
 import { APP_COLUMN_HINT, findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, SLA_STATUS_LABEL, type PatchingDetail } from '@/lib/patching';
 import { cn } from '@/lib/utils';
@@ -134,6 +136,17 @@ export function PatchingDetailPage() {
     value: value(f.key),
   }));
   const ipDiffers = d.ipAddress && d.ipAddressNormalized && d.ipAddress !== d.ipAddressNormalized;
+  const rec = d.recommendation;
+  const timelineAfterSla = !!(d.timeline && d.slaDue && d.timeline > d.slaDue && d.actionStatus !== 'COMPLETED' && d.actionStatus !== 'AWAITING_VERIFICATION');
+  // Open findings on this host, this one included, for the link to the host's recommendation.
+  const hostIp = d.ipAddressNormalized;
+  const hostOpen = d.sameHost.filter((f) => f.slaStatus !== 'RESOLVED').length + (d.slaStatus !== 'RESOLVED' ? 1 : 0);
+  const timelinePoints: TimelinePoint[] = [
+    ...(d.firstSeen ? [{ date: d.firstSeen.slice(0, 10), label: 'First Seen', tone: 'bg-muted-foreground' }] : []),
+    ...(d.timeline ? [{ date: d.timeline, label: 'Target (Timeline)', tone: 'bg-st-progress' }] : []),
+    ...(d.slaDue ? [{ date: d.slaDue, label: 'SLA due', tone: 'bg-sev-critical' }] : []),
+    { date: new Date().toISOString().slice(0, 10), label: 'Today', tone: 'bg-primary', square: true },
+  ];
 
   return (
     <>
@@ -195,6 +208,73 @@ export function PatchingDetailPage() {
         <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'} · Progress ${d.progressPercent}%`}>
           <StatusBadge status={d.actionStatus} />
         </Tile>
+      </div>
+
+      {/* Recommendation and timeline, as on an EOS record (2026-11-26); no follow-up card (removed 2026-11-25). */}
+      <div className="mb-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Panel title="Recommended mitigation" description="Rules on this finding's own columns — every point in the score is listed below.">
+          <p className="text-[15px] leading-relaxed">{rec.nextSteps[0]}</p>
+          {rec.nextSteps.length > 1 && (
+            <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
+              {rec.nextSteps.slice(1).map((s) => (
+                <li key={s} className="flex gap-3">
+                  <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-muted-foreground/45" />
+                  <span className="leading-5">{s}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <dl className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-muted-foreground">Decision (Tindak Lanjut)</dt>
+              <dd className={cn('mt-0.5 font-medium', !d.tindakLanjut && 'text-sev-high')}>{d.tindakLanjut ?? 'Not decided'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Timeline</dt>
+              <dd className="num mt-0.5 font-medium">{d.timeline ? formatDate(d.timeline) : 'Not set'}</dd>
+              {d.actionStatus === 'OVERDUE' && <dd className="text-xs text-st-overdue">Passed</dd>}
+              {timelineAfterSla && <dd className="text-xs text-sev-high">After the SLA due</dd>}
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">SLA due (deadline)</dt>
+              <dd className="mt-0.5 font-medium">{d.slaDue ? <SlaDate date={d.slaDue} status={d.slaStatus} /> : '—'}</dd>
+              {d.slaDue && d.slaStatus !== 'RESOLVED' && <dd className="text-xs text-muted-foreground">{formatRelativeDays(daysUntil(d.slaDue))}</dd>}
+            </div>
+          </dl>
+          {d.solution && (
+            <div className="mt-4 border-t pt-4">
+              <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">Scanner's solution</h3>
+              <p className="whitespace-pre-line text-sm leading-relaxed">{d.solution}</p>
+            </div>
+          )}
+          <div className="mt-4 border-t pt-4">
+            <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h3>
+            {rec.reasons.length > 0 ? (
+              <ScoreReasons reasons={rec.reasons} score={d.priorityScore} priority={d.priority} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Resolved findings (Status Done and vuln_status CLOSED) score 0.</p>
+            )}
+            <p className="mt-3 text-[11px] text-muted-foreground">
+              Points are fixed for Patching (Recommendations → Patching → How priorities are calculated).
+              {hostIp && (
+                <>
+                  {' '}
+                  <Link to={`/recommendations/patching?${new URLSearchParams({ ip: hostIp }).toString()}`} className="text-primary underline-offset-2 hover:underline">
+                    See this host's recommendation
+                  </Link>{' '}
+                  ({hostOpen} open {hostOpen === 1 ? 'finding' : 'findings'} on {hostIp}).
+                </>
+              )}
+            </p>
+          </div>
+        </Panel>
+        <Panel title="Action timeline">
+          {timelinePoints.length > 1 ? (
+            <DateTimeline points={timelinePoints} singleColumn />
+          ) : (
+            <p className="text-sm text-muted-foreground">First Seen, Timeline and SLA due are empty, so there is nothing to place on the timeline.</p>
+          )}
+        </Panel>
       </div>
 
       <Panel title="Patching sheet" description="All columns in the sheet's order (A–R).">

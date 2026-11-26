@@ -4,9 +4,11 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { CategoryTag, MitigationLabel, PhaseLabel, PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { DateTimeline, type TimelinePoint } from '@/components/common/DateTimeline';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { Term } from '@/components/common/Term';
 import { ActionDialog } from '@/components/records/ActionDialog';
+import { ScoreReasons } from '@/components/recommendations/ScoreReasons';
 import { RecordFormDialog } from '@/components/records/RecordFormDialog';
 import {
   AlertDialog,
@@ -61,36 +63,15 @@ function Timeline({ detail }: { detail: RecordDetail }) {
   const today = new Date().toISOString().slice(0, 10);
   const rec = detail.recommendation;
   const eos = detail.record.eosDate as string | null;
-  const points: { date: string; label: string; tone: string }[] = [];
+  const points: TimelinePoint[] = [];
   if (rec.suggestedStartDate) points.push({ date: rec.suggestedStartDate, label: 'Suggested start', tone: 'bg-muted-foreground' });
   for (const a of detail.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Target (Timeline)' : (a.title ?? 'Action target'), tone: 'bg-st-progress' });
   if (eos) points.push({ date: eos, label: 'EOS date', tone: 'bg-sev-critical' });
-  points.push({ date: today, label: 'Today', tone: 'bg-primary' });
+  points.push({ date: today, label: 'Today', tone: 'bg-primary', square: true });
   if (points.length < 2) return null;
-  const times = points.map((p) => new Date(p.date).getTime());
-  const min = Math.min(...times);
-  const max = Math.max(...times);
-  const span = Math.max(1, max - min);
-  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
   return (
     <div className="mb-5">
-      <div className="relative mx-2 h-10">
-        <div className="absolute inset-x-0 top-4 h-px bg-border" />
-        {points.map((p, i) => (
-          <div key={i} className="absolute top-[11px] -translate-x-1/2" style={{ left: `${((new Date(p.date).getTime() - min) / span) * 100}%` }} title={`${p.label}: ${formatDate(p.date)}`}>
-            <div className={cn('size-2.5 rounded-full ring-2 ring-card', p.tone, p.label === 'Today' && 'size-3 rounded-sm')} />
-          </div>
-        ))}
-      </div>
-      <ol className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
-        {sorted.map((p, i) => (
-          <li key={i} className="flex items-center gap-2">
-            <span className={cn('size-2 shrink-0 rounded-full', p.tone, p.label === 'Today' && 'rounded-[2px]')} />
-            <span className="text-muted-foreground">{p.label}</span>
-            <span className="num ml-auto font-medium">{formatDate(p.date)}</span>
-          </li>
-        ))}
-      </ol>
+      <DateTimeline points={points} />
     </div>
   );
 }
@@ -410,17 +391,15 @@ export function RecordDetailPage() {
             </dl>
             <div className="mt-4 border-t pt-4">
               <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h3>
-              <ul className="space-y-1.5 text-sm">
-                {rec.reasons.map((reason, i) => {
+              {/* Same list as on the Recommendations page (2026-11-26). */}
+              <ScoreReasons
+                reasons={rec.reasons.map((reason) => {
                   const m = reason.match(/^(.*) \(([+-]\d+)\)$/);
-                  return (
-                    <li key={i} className="flex items-baseline justify-between gap-4">
-                      <span>{m ? m[1] : reason}</span>
-                      {m && <span className={cn('num shrink-0 text-xs font-medium', m[2].startsWith('-') ? 'text-sev-low' : 'text-muted-foreground')}>{m[2]}</span>}
-                    </li>
-                  );
+                  return m ? { label: m[1], points: Number(m[2]) } : { label: reason, points: null };
                 })}
-              </ul>
+                score={rec.score}
+                priority={rec.priority}
+              />
               <p className="mt-3 text-[11px] text-muted-foreground">Rules version {rec.rulesVersion}. Thresholds are configurable in Settings and are not company policy.</p>
             </div>
           </Panel>

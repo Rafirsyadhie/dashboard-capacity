@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PatchingRow } from '../src/modules/patching/query';
-import { findingReasons, priorityOf, recommendHosts } from '../src/modules/patching/recommendations';
+import { findingReasons, priorityOf, recommendFinding, recommendHosts } from '../src/modules/patching/recommendations';
 
 const TODAY = '2026-11-26';
 let nextId = 1;
@@ -100,5 +100,24 @@ describe('patching recommendations', () => {
     const hosts = recommendHosts([finding({ ipAddress: null, ipAddressNormalized: null }), finding({ ipAddress: ' ', ipAddressNormalized: null })], TODAY);
     expect(hosts).toHaveLength(1);
     expect(hosts[0].host).toBeNull();
+  });
+
+  it('recommends next steps for one finding, most urgent first', () => {
+    const late = recommendFinding(finding({ slaStatus: 'PASSED', slaDue: '2026-10-01', tindakLanjut: null, actionStatus: 'OVERDUE', timeline: '2026-11-01' }), TODAY);
+    expect(late.nextSteps[0]).toBe('Patch this finding now: its SLA due passed on 1 Oct 2026.');
+    expect(late.nextSteps).toContain('The Timeline (1 Nov 2026) has passed: update it or escalate.');
+    expect(late.nextSteps).toContain('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
+    expect(late.reasons.map((r) => r.points)).toEqual([35, 30, 15, 15]);
+
+    const done = recommendFinding(finding({ status: 'Done', actionStatus: 'AWAITING_VERIFICATION', slaStatus: 'PASSED', slaDue: '2026-10-01' }), TODAY);
+    expect(done.nextSteps[0]).toMatch(/ask for a rescan/);
+    expect(done.nextSteps.join(' | ')).not.toMatch(/Patch this finding now/);
+
+    expect(recommendFinding(finding({ slaStatus: 'WITHIN_30', slaDue: '2026-12-06' }), TODAY).nextSteps[0]).toBe('Patch before the SLA due on 6 Dec 2026 (10 days left).');
+    expect(recommendFinding(finding({}), TODAY).nextSteps).toEqual(['On track: patch before the SLA due on 28 Jan 2027.']);
+    expect(recommendFinding(finding({ status: 'Done', vulnStatus: 'CLOSED', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED' }), TODAY)).toEqual({
+      nextSteps: ['Resolved: Status is Done and vuln_status is CLOSED. Nothing more to do.'],
+      reasons: [],
+    });
   });
 });

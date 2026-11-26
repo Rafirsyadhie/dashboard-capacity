@@ -31,7 +31,7 @@ import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type Tabula
 import { parseCsv, parseXlsx, type ParsedFile } from '../imports/parser';
 import { buildPreview, commitPreview, diffPatching, dropPreview, getPreview, labelOf, parsePatchingValue, summarizePreview, toData, withDerived, type PatchingPreview, type PatchingValues } from './patching.service';
 import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, RESOLVED_SQL, selectSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
-import { recommendHosts } from './recommendations';
+import { recommendFinding, recommendHosts } from './recommendations';
 
 export const patchingRouter = Router();
 
@@ -355,6 +355,7 @@ patchingRouter.get('/:id', view, async (req, res) => {
 
   res.json({
     ...row,
+    recommendation: recommendFinding(row, toIsoDate(today) ?? ''),
     sameHost: sameHost.map(mapRow).map((r) => ({ id: r.id, pluginName: r.pluginName, tindakLanjut: r.tindakLanjut, agingStatus: r.agingStatus, vulnStatus: r.vulnStatus, firstSeen: r.firstSeen, slaDue: r.slaDue, slaStatus: r.slaStatus, priority: r.priority, actionStatus: r.actionStatus })),
     sourceValues: item.sourceValues.map((s) => ({ columnIndex: s.columnIndex, sourceColumn: s.sourceColumn, rawValue: s.rawValue })),
     provenance: {

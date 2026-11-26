@@ -74,6 +74,8 @@ export interface PatchingColumnDef {
 }
 
 export interface PatchingDetail extends PatchingRow {
+  /** Next steps for this finding (the first is the headline) and the points behind its score (2026-11-26). */
+  recommendation: { nextSteps: string[]; reasons: { label: string; points: number }[] };
   sameHost: { id: number; pluginName: string | null; tindakLanjut: string | null; agingStatus: string | null; vulnStatus: string | null; firstSeen: string | null; slaDue: string | null; slaStatus: SlaStatus; priority: Priority; actionStatus: PatchingActionStatus }[];
   sourceValues: { columnIndex: number; sourceColumn: string; rawValue: string | null }[];
   provenance: { origin: string; sourceRowNumber: number | null; createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null };

@@ -135,6 +135,35 @@ function nextSteps(open: PatchingRow[], c: HostCounts, today: string): string[] 
   return steps;
 }
 
+export interface FindingRecommendation {
+  /** Written next steps for this finding, most urgent first; the first is the headline. */
+  nextSteps: string[];
+  reasons: Reason[];
+}
+
+/**
+ * The recommendation shown on a finding's detail page (2026-11-26): the host rules above applied
+ * to one finding, plus the points behind its score.
+ */
+export function recommendFinding(r: PatchingRow, today: string): FindingRecommendation {
+  const reasons = findingReasons(r, today);
+  if (r.slaStatus === 'RESOLVED') return { nextSteps: ['Resolved: Status is Done and vuln_status is CLOSED. Nothing more to do.'], reasons };
+  const steps: string[] = [];
+  const status = baseStatus(r.status);
+  if (r.actionStatus === 'AWAITING_VERIFICATION') steps.push('Status is Done but vuln_status is not CLOSED: ask for a rescan to confirm the fix.');
+  if (r.slaStatus === 'PASSED' && status !== 'COMPLETED') steps.push(`Patch this finding now: its SLA due passed on ${show(r.slaDue)}.`);
+  if (r.actionStatus === 'OVERDUE') steps.push(`The Timeline (${show(r.timeline)}) has passed: update it or escalate.`);
+  if (isBlank(r.tindakLanjut)) steps.push('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
+  if (r.timeline && r.slaDue && r.timeline > r.slaDue && status !== 'COMPLETED') steps.push(`The Timeline (${show(r.timeline)}) is after the SLA due (${show(r.slaDue)}): bring it forward.`);
+  if (r.slaStatus === 'WITHIN_30' && status !== 'COMPLETED') steps.push(`Patch before the SLA due on ${show(r.slaDue)} (${daysBetween(r.slaDue!, today)} days left).`);
+  if (status === 'UNMAPPED') steps.push(`Status "${r.status}" is not recognised: correct the Status.`);
+  if (r.slaStatus === 'NO_DATE') steps.push('First Seen or sla_cisa is empty: the SLA due cannot be computed.');
+  const firstSeen = r.firstSeen?.slice(0, 10) ?? null;
+  if (firstSeen && daysBetween(today, firstSeen) > 365) steps.push(`First seen on ${show(firstSeen)} (${daysBetween(today, firstSeen)} days ago).`);
+  if (steps.length === 0) steps.push(r.slaDue ? `On track: patch before the SLA due on ${show(r.slaDue)}.` : 'On track.');
+  return { nextSteps: steps, reasons };
+}
+
 export function hostKey(r: Pick<PatchingRow, 'ipAddress' | 'ipAddressNormalized'>): string | null {
   const ip = (r.ipAddressNormalized ?? r.ipAddress ?? '').trim();
   return ip || null;
