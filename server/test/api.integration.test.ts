@@ -685,6 +685,26 @@ describe('tabs of the EOS and Patching pages', () => {
     }
   });
 
+  it('EOS dashboard tile counts per category match the EOS page they open', async () => {
+    const d = (await call('GET', '/dashboard', { as: 'viewer.ops' })).json as { asOf: string; approachingUntil: string; kpis: Record<string, Record<string, number>> };
+    const dayBefore = new Date(Date.parse(`${d.asOf}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const open = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'OVERDUE', 'REQUIRES_ATTENTION'].map((s) => `actionStatus=${s}`).join('&');
+    const links: [string, string][] = [
+      ['eosReached', `eosTo=${dayBefore}`],
+      ['approaching', `eosFrom=${d.asOf}&eosTo=${d.approachingUntil}`],
+      ['immediate', `priority=CRITICAL&priority=HIGH&${open}`],
+      ['overdue', 'tab=overdue'],
+      ['ongoing', 'actionStatus=IN_PROGRESS&actionStatus=PENDING&actionStatus=ON_HOLD'],
+      ['completed', 'tab=completed'],
+    ];
+    for (const cat of ['OS', 'DB', 'HW']) {
+      for (const [kpi, query] of links) {
+        const list = await call('GET', `/records?category=${cat}&${query}&pageSize=1`, { as: 'viewer.ops' });
+        expect([kpi, cat, list.json.total]).toEqual([kpi, cat, d.kpis[kpi][cat]]);
+      }
+    }
+  });
+
   it('Patching dashboard figures match the Patching page tabs', async () => {
     const page = await call('GET', '/patching?pageSize=1', { as: 'viewer.ops' });
     const tabs = (page.json.summary as { tabs: Record<string, number> }).tabs;

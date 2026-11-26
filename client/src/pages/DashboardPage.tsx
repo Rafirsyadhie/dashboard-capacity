@@ -35,24 +35,36 @@ interface DashboardData {
 interface TimelineItem { id: number; category: Category; name: string | null; subject: string | null; date: string | null; days: number; priority: Priority | null; mitigationType: string | null }
 interface TimelineData { byMonth: (Breakdown & { month: string; open: number })[]; events: TimelineItem[]; deadlines: TimelineItem[] }
 
+/** Display statuses that are not Completed (the "still open" of Need immediate attention). */
+const OPEN_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'OVERDUE', 'REQUIRES_ATTENTION'];
+/** "2026-11-26" -> "2026-11-25": Already past EOS = EOS date before today. */
+const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DASHBOARD_FILTERS = ['application', 'criticality', 'supportGroup', 'pic', 'serverLocation', 'environment', 'eosYear', 'priority', 'mitigationType', 'escalationTrigger', 'kategoriNotaTahun', 'phase'];
 
-function Breakdowns({ b, categories }: { b: Breakdown; categories: Cat[] }) {
+/** OS / DB / HW counts of a tile; each count opens those records on that category's EOS page (2026-11-26). */
+function Breakdowns({ b, categories, label, onOpen }: { b: Breakdown; categories: Cat[]; label: string; onOpen: (c: Cat) => void }) {
   return (
     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
       {categories.map((c) => (
-        <span key={c} className="flex items-center gap-1">
-          <span className="size-2 rounded-[2px]" style={{ background: CAT_COLOR[c] }} />
+        <button
+          key={c}
+          type="button"
+          onClick={() => onOpen(c)}
+          title={`Open EOS ${c}: ${label}`}
+          className="flex items-center gap-1 rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <span className="size-2 rounded-[2px]" style={{ background: CAT_COLOR[c] }} aria-hidden />
           {c} <span className="num font-medium text-foreground">{b[c].toLocaleString('en-US')}</span>
-        </span>
+        </button>
       ))}
     </div>
   );
 }
 
-/** A KPI tile: information only, not clickable (decided 2026-11-25). */
-function Tile({ label, value, sub, b, categories, tone }: { label: string; value: number; sub: string; b: Breakdown; categories: Cat[]; tone?: 'critical' | 'warning' | 'good' }) {
+/** A KPI tile: the tile itself is information only (decided 2026-11-25); its OS / DB / HW counts open the records. */
+function Tile({ label, value, sub, b, categories, tone, onOpen }: { label: string; value: number; sub: string; b: Breakdown; categories: Cat[]; tone?: 'critical' | 'warning' | 'good'; onOpen: (c: Cat) => void }) {
   return (
     <div className="flex flex-col rounded-lg border bg-card px-4 py-3">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -61,7 +73,7 @@ function Tile({ label, value, sub, b, categories, tone }: { label: string; value
       </div>
       <div className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.01em]">{value.toLocaleString('en-US')}</div>
       <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
-      {categories.length > 1 && <Breakdowns b={b} categories={categories} />}
+      {categories.length > 1 && <Breakdowns b={b} categories={categories} label={label} onOpen={onOpen} />}
     </div>
   );
 }
@@ -269,12 +281,12 @@ export function DashboardPage() {
                 {d.noDate.total > 0 && <p className="mt-3 text-xs text-muted-foreground">{d.noDate.total} without an EOS date</p>}
               </div>
             </div>
-            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub="EOS date has already passed" b={d.kpis.eosReached} categories={categories} tone="critical" />
-            <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" />
-            <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub="Critical or High priority, not completed" b={d.kpis.immediate} categories={categories} tone="critical" />
-            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target date passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" />
-            <Tile label="Mitigation ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} />
-            <Tile label="Mitigation completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" />
+            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub="EOS date has already passed" b={d.kpis.eosReached} categories={categories} tone="critical" onOpen={(c) => open(c, { eosTo: dayBefore(d.asOf) })} />
+            <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" onOpen={(c) => open(c, { eosFrom: d.asOf, eosTo: d.approachingUntil })} />
+            <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub="Critical or High priority, not completed" b={d.kpis.immediate} categories={categories} tone="critical" onOpen={(c) => open(c, { priority: ['CRITICAL', 'HIGH'], actionStatus: OPEN_STATUSES })} />
+            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target date passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
+            <Tile label="Mitigation ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} onOpen={(c) => open(c, { actionStatus: ['IN_PROGRESS', 'PENDING', 'ON_HOLD'] })} />
+            <Tile label="Mitigation completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" onOpen={(c) => open(c, { tab: 'completed' })} />
           </section>
 
           {/* Distribution over time + progress */}
@@ -303,9 +315,6 @@ export function DashboardPage() {
             >
               <div className="px-1 pt-1">
                 <StateCards kpis={d.kpis} categories={categories} onOpen={(c, tab) => open(c, { tab })} />
-                <p className="mt-3 text-xs text-muted-foreground">
-                  {categories.length > 1 ? 'Select a category count to open those records on its EOS page.' : 'Select a card to open those records on the EOS page.'} Hover a state for its meaning.
-                </p>
               </div>
             </ChartPanel>
           </div>
