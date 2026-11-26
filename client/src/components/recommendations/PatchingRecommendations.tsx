@@ -275,7 +275,6 @@ export function PatchingRecommendations() {
             >
               <span>
                 <PriorityBadge priority={p} />
-                <span className="mt-1 block text-xs text-muted-foreground">{includeCompleted ? 'hosts' : 'hosts with open findings'}</span>
               </span>
               <span className="text-2xl font-semibold">{list.data ? n.toLocaleString('en-US') : '—'}</span>
             </button>

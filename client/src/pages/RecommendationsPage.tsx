@@ -306,7 +306,6 @@ function EosRecommendations() {
             >
               <span>
                 <PriorityBadge priority={p} />
-                <span className="mt-1 block text-xs text-muted-foreground">open records</span>
               </span>
               <span className="text-2xl font-semibold">{counts.data ? n.toLocaleString('en-US') : '—'}</span>
             </button>
