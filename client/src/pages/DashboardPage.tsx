@@ -405,8 +405,8 @@ export function DashboardPage() {
             <ChartPanel title="Mitigation action" subtitle="Tindak Lanjut recorded for each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byMitigation, 'Mitigation', categories)}>
               <StackedBarsH rows={d.byMitigation} categories={categories} labelWidth={108} onSelect={keyed('mitigationType')} />
             </ChartPanel>
-            <ChartPanel title="Action status" subtitle="Includes the derived Overdue and Requires attention." legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
-              <StackedBarsH rows={d.byActionStatus} categories={categories} labelWidth={124} onSelect={keyed('actionStatus')} />
+            <ChartPanel title="Criticality" subtitle="Business criticality of each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
+              <StackedBarsH rows={d.byCriticality} categories={categories} labelWidth={96} onSelect={keyed('criticality')} />
             </ChartPanel>
             <ChartPanel title="Support group" subtitle="Team responsible for each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.bySupportGroup, 'Support group', categories)}>
               <StackedBarsH rows={d.bySupportGroup.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={90} onSelect={keyed('supportGroup')} />
@@ -419,8 +419,8 @@ export function DashboardPage() {
               <StackedBarsH rows={d.byApplication.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={190} onSelect={keyed('application')} />
               <OtherNote rows={d.byApplication} noun="applications" />
             </ChartPanel>
-            <ChartPanel title="Criticality" subtitle="Business criticality of each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
-              <StackedBarsH rows={d.byCriticality} categories={categories} labelWidth={96} onSelect={keyed('criticality')} />
+            <ChartPanel title="Action status" subtitle="Includes the derived Overdue and Requires attention." legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
+              <StackedBarsH rows={d.byActionStatus} categories={categories} labelWidth={124} onSelect={keyed('actionStatus')} />
             </ChartPanel>
           </div>
         </div>
