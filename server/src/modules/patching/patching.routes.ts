@@ -7,17 +7,31 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { env } from '../../config/env';
-import { PATCHING_ACTION_STATUS_LABEL, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_FOLLOW_UP_KEYS, PATCHING_LAYOUT, PATCHING_PRIORITY_LABEL, PATCHING_PROGRESS, patchingFieldLabel, RAW_OF } from '../../domain/patching';
+import {
+  PATCHING_ACTION_STATUS_LABEL,
+  PATCHING_COLUMN,
+  PATCHING_COLUMNS,
+  PATCHING_FOLLOW_UP_KEYS,
+  PATCHING_LAYOUT,
+  PATCHING_PRIORITY_CUTOFFS,
+  PATCHING_PRIORITY_LABEL,
+  PATCHING_PRIORITY_POINTS,
+  PATCHING_PROGRESS,
+  patchingFieldLabel,
+  RAW_OF,
+  type PatchingPriority,
+} from '../../domain/patching';
 import { auditContext, writeAudit } from '../../lib/audit';
 import { cached, invalidateCache } from '../../lib/cache';
-import { todayUtc } from '../../lib/dates';
+import { todayUtc, toIsoDate } from '../../lib/dates';
 import { badRequest, conflict, notFound, parse } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type TabularColumn } from '../exports/tabular';
 import { parseCsv, parseXlsx, type ParsedFile } from '../imports/parser';
 import { buildPreview, commitPreview, diffPatching, dropPreview, getPreview, labelOf, parsePatchingValue, summarizePreview, toData, withDerived, type PatchingPreview, type PatchingValues } from './patching.service';
-import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, selectSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
+import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, RESOLVED_SQL, selectSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
+import { recommendHosts } from './recommendations';
 
 export const patchingRouter = Router();
 
@@ -268,6 +282,46 @@ patchingRouter.post('/import/commit', importPerm, async (req, res) => {
   });
   invalidateCache(CACHE_KEY);
   res.json({ ...counts, unchanged: s.UNCHANGED, skipped: s.SKIPPED, failed: s.FAILED, duplicate: s.DUPLICATE });
+});
+
+// ---------------------------------------------------------------------------
+// Recommendations (one per host, §7)
+// ---------------------------------------------------------------------------
+const recommendationQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(25),
+  includeCompleted: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
+});
+/** A safety cap: every matching finding is grouped in memory. */
+const MAX_RECOMMENDATION_FINDINGS = 50_000;
+
+patchingRouter.get('/recommendations', view, async (req, res) => {
+  const filters = parse(filterSchema, req.query);
+  const { page, pageSize, includeCompleted } = parse(recommendationQuery, req.query);
+  const today = todayUtc();
+  // Priority filters the hosts (by their highest finding), not the findings; tabs do not apply here.
+  const hostPriorities = filters.priority;
+  const where = buildWhere({ ...filters, priority: [], tab: undefined }, today);
+  const openOnly = includeCompleted ? Prisma.empty : where === Prisma.empty ? Prisma.sql`WHERE NOT ${RESOLVED_SQL}` : Prisma.sql`AND NOT ${RESOLVED_SQL}`;
+  const rows = await prisma.$queryRaw<Record<string, unknown>[]>`${selectSql(today)} ${FROM_SQL} ${where} ${openOnly} LIMIT ${MAX_RECOMMENDATION_FINDINGS}`;
+  const hosts = recommendHosts(rows.map(mapRow), toIsoDate(today) ?? '');
+  const byPriority = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 } as Record<PatchingPriority, number>;
+  for (const h of hosts) byPriority[h.priority] += 1;
+  const shown = hostPriorities.length ? hosts.filter((h) => hostPriorities.includes(h.priority)) : hosts;
+  res.json({
+    items: shown.slice((page - 1) * pageSize, page * pageSize),
+    total: shown.length,
+    page,
+    pageSize,
+    findings: shown.reduce((n, h) => n + h.counts.total, 0),
+    byPriority,
+    truncated: rows.length >= MAX_RECOMMENDATION_FINDINGS,
+  });
+});
+
+/** The rules behind the Patching priority, for "How priorities are calculated". */
+patchingRouter.get('/recommendations/rules', view, (_req, res) => {
+  res.json({ points: PATCHING_PRIORITY_POINTS, cutoffs: PATCHING_PRIORITY_CUTOFFS });
 });
 
 // ---------------------------------------------------------------------------

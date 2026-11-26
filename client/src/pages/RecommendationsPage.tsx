@@ -7,6 +7,8 @@ import { Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
+import { PatchingRecommendations } from '@/components/recommendations/PatchingRecommendations';
+import { RecommendationTabs } from '@/components/recommendations/RecommendationTabs';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -214,7 +216,12 @@ function RecommendationRow({ row, rules, from }: { row: RecordRow; rules: RulesD
   );
 }
 
-export function RecommendationsPage() {
+/** Recommendations: EOS records (default) or Patching hosts (tab added 2026-11-26). */
+export function RecommendationsPage({ tab = 'eos' }: { tab?: 'eos' | 'patching' }) {
+  return tab === 'patching' ? <PatchingRecommendations /> : <EosRecommendations />;
+}
+
+function EosRecommendations() {
   const { can } = useAuth();
   const location = useLocation();
   const [sp, setSp] = useSearchParams();
@@ -266,6 +273,7 @@ export function RecommendationsPage() {
           </Button>
         }
       />
+      <RecommendationTabs />
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label="Filter by priority">
         {(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as Priority[]).map((p) => {

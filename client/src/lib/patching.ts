@@ -210,3 +210,58 @@ export function countOf(list: { value: string; count: number }[] | undefined, va
   const hit = list?.find((x) => x.value.trim().toLowerCase() === value.toLowerCase());
   return hit ?? { value, count: 0 };
 }
+
+/** One recommendation per host (GET /patching/recommendations, BUSINESS_RULES §7). */
+export interface PatchingHostRecommendation {
+  /** Normalised ip (else as written); null for findings without an ip. */
+  host: string | null;
+  appNames: string[];
+  pics: string[];
+  departments: string[];
+  priority: Priority;
+  score: number;
+  topFindingId: number;
+  topFindingName: string | null;
+  reasons: { label: string; points: number }[];
+  /** Earliest SLA due of the open findings. */
+  slaDue: string | null;
+  slaStatus: SlaStatus | null;
+  oldestFirstSeen: string | null;
+  allResolved: boolean;
+  counts: {
+    total: number;
+    open: number;
+    resolved: number;
+    slaPassed: number;
+    dueSoon: number;
+    noSlaDate: number;
+    noTindakLanjut: number;
+    overdue: number;
+    timelineAfterSla: number;
+    awaitingVerification: number;
+    unmapped: number;
+  };
+  nextSteps: string[];
+  findings: { id: number; pluginName: string | null; priority: Priority; priorityScore: number; slaDue: string | null; slaStatus: SlaStatus; actionStatus: PatchingActionStatus; tindakLanjut: string | null; timeline: string | null }[];
+}
+
+export interface PatchingRecommendations {
+  items: PatchingHostRecommendation[];
+  total: number;
+  page: number;
+  pageSize: number;
+  findings: number;
+  byPriority: Record<Priority, number>;
+  truncated: boolean;
+}
+
+export interface PatchingPriorityRules {
+  points: {
+    sla: Record<'PASSED' | 'WITHIN_30' | 'NO_DATE' | 'LATER', number>;
+    cisa: Record<'critical' | 'high' | 'medium' | 'low' | 'other', number>;
+    noTindakLanjut: number;
+    timelinePassed: number;
+    unmappedStatus: number;
+  };
+  cutoffs: { critical: number; high: number; medium: number };
+}

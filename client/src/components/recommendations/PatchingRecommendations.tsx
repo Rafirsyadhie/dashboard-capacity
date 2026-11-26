@@ -1,0 +1,318 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ChevronDown, Info, Lightbulb } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router';
+import { PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { Pagination } from '@/components/common/DataTable';
+import { FilterBar } from '@/components/common/FilterBar';
+import { EmptyState, ErrorState, PageHeader } from '@/components/common/states';
+import { SlaDate } from '@/components/patching/SlaDate';
+import { RecommendationTabs } from '@/components/recommendations/RecommendationTabs';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { api, toQuery } from '@/lib/api';
+import { useUrlFilters } from '@/lib/filters';
+import { formatDate, type Priority } from '@/lib/format';
+import {
+  PATCHING_FILTER_KEYS,
+  PATCHING_FILTERS,
+  PATCHING_PRIMARY,
+  type PatchingHostRecommendation,
+  type PatchingPriorityRules,
+  type PatchingRecommendations as Data,
+} from '@/lib/patching';
+import type { FilterOptions } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+/*
+ * Recommendations → Patching (decided 2026-11-26): one recommendation per host (ip), with the
+ * priority of its highest finding, the earliest SLA due of its open findings, written next steps
+ * and the findings themselves. "Include completed" also shows hosts whose findings are all
+ * resolved (Status Done and vuln_status CLOSED), like the EOS tab.
+ */
+
+const GRID = 'md:grid-cols-[96px_minmax(0,1.1fr)_minmax(0,1.7fr)_140px_32px]';
+
+function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChange: (o: boolean) => void; rules: PatchingPriorityRules | undefined }) {
+  if (!rules) return null;
+  const p = rules.points;
+  const rows: [string, string][] = [
+    ['SLA due passed', `+${p.sla.PASSED}`],
+    ['SLA due within 30 days', `+${p.sla.WITHIN_30}`],
+    ['No SLA date (First Seen or sla_cisa empty)', `+${p.sla.NO_DATE}`],
+    ['priority_cisa Critical or High / Medium / Low / other or blank', `+${p.cisa.high} / +${p.cisa.medium} / +${p.cisa.low} / +${p.cisa.other}`],
+    ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
+    ['Timeline passed', `+${p.timelinePassed}`],
+    ['Status value not recognised', `+${p.unmappedStatus}`],
+  ];
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>How Patching priorities are calculated</DialogTitle>
+          <DialogDescription>
+            Each finding gets a score from its own columns; a host takes the priority of its highest finding. The same findings on the same day always give the same result.
+          </DialogDescription>
+        </DialogHeader>
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Score points per finding</h3>
+          <table className="w-full text-sm">
+            <tbody>
+              {rows.map(([k, v]) => (
+                <tr key={k} className="border-b last:border-0">
+                  <td className="py-1.5">{k}</td>
+                  <td className="num py-1.5 text-right font-medium">{v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-xs text-muted-foreground">
+            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A resolved finding (Status Done and vuln_status CLOSED) scores 0. SLA due = First Seen + sla_cisa days.
+          </p>
+        </section>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function summaryOf(c: PatchingHostRecommendation['counts']): string {
+  const parts = [c.open === c.total ? `${c.open} open` : `${c.open} open of ${c.total}`];
+  if (c.slaPassed) parts.push(`${c.slaPassed} past SLA`);
+  if (c.overdue) parts.push(`${c.overdue} overdue`);
+  if (c.noTindakLanjut) parts.push(`${c.noTindakLanjut} without Tindak Lanjut`);
+  return parts.join(' · ');
+}
+
+function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string }) {
+  const [open, setOpen] = useState(false);
+  const owner = [row.appNames.join(', '), row.pics.join(', ') || row.departments.join(', ')].filter(Boolean).join(' · ');
+  const hostLink = row.host ? `/monitoring/patching?${new URLSearchParams({ ip: row.host }).toString()}` : null;
+  const topReason = row.reasons[0]?.label;
+  return (
+    <li className="border-b last:border-0">
+      <div className={cn('grid gap-x-4 gap-y-2 px-4 py-3 md:items-start', GRID)}>
+        <div className="flex items-center gap-2 md:block">
+          <PriorityBadge priority={row.priority} />
+          <div className="num text-[11px] text-muted-foreground md:mt-1">Score {row.score}</div>
+        </div>
+        <div className="min-w-0">
+          {hostLink ? (
+            <Link to={hostLink} state={{ from }} className="block truncate font-mono text-[13px] font-medium leading-5 hover:underline" title="Open this host's findings on the Patching page">
+              {row.host}
+            </Link>
+          ) : (
+            <span className="font-medium text-muted-foreground">No ip</span>
+          )}
+          <div className="mt-0.5 truncate text-xs text-muted-foreground" title={owner}>
+            {owner || '—'}
+          </div>
+          <div className="mt-1.5 text-xs">
+            {row.allResolved ? <StatusBadge status="COMPLETED" /> : <span className={cn(row.counts.slaPassed ? 'text-sev-critical' : 'text-muted-foreground')}>{summaryOf(row.counts)}</span>}
+          </div>
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{row.nextSteps[0]}</p>
+          {row.nextSteps[1] && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{row.nextSteps[1]}</p>}
+          {topReason && !row.allResolved && <p className="mt-1 truncate text-xs text-muted-foreground">Main reason: {topReason}</p>}
+        </div>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs md:grid-cols-1">
+          <div>
+            <dt className="text-muted-foreground">Earliest SLA due</dt>
+            <dd className="font-medium">{row.slaStatus && row.slaStatus !== 'RESOLVED' ? <SlaDate date={row.slaDue} status={row.slaStatus} /> : '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Findings</dt>
+            <dd className="num font-medium">{row.counts.total.toLocaleString('en-US')}</dd>
+          </div>
+        </dl>
+        <Button variant="ghost" size="icon-sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Hide details' : 'Show next steps and findings'} className="justify-self-end">
+          <ChevronDown className={cn('transition-transform', open && 'rotate-180')} />
+        </Button>
+      </div>
+      {open && (
+        <div className="grid gap-6 border-t bg-muted/30 px-4 py-4 md:grid-cols-2 md:pl-[128px]">
+          <div className="space-y-4">
+            <div>
+              <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">Next steps</h4>
+              <ol className="list-decimal space-y-1 pl-4 text-sm marker:text-muted-foreground">
+                {row.nextSteps.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ol>
+            </div>
+            {row.reasons.length > 0 && (
+              <div>
+                <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">Why this priority</h4>
+                <p className="mb-1 truncate text-xs text-muted-foreground" title={row.topFindingName ?? undefined}>
+                  From its highest finding:{' '}
+                  <Link to={`/monitoring/patching/${row.topFindingId}`} state={{ from }} className="underline underline-offset-2">
+                    {row.topFindingName ?? `Finding #${row.topFindingId}`}
+                  </Link>
+                </p>
+                <ul className="space-y-1 text-sm">
+                  {row.reasons.map((r) => (
+                    <li key={r.label} className="flex justify-between gap-4">
+                      <span>{r.label}</span>
+                      <span className="num shrink-0 text-xs text-muted-foreground">+{r.points}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <div className="min-w-0">
+            <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">Findings on this host ({row.findings.length})</h4>
+            <ul className="divide-y rounded-md border bg-card text-sm">
+              {row.findings.map((f) => (
+                <li key={f.id} className="flex items-start gap-3 px-3 py-2">
+                  <PriorityBadge priority={f.priority} className="mt-0.5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <Link to={`/monitoring/patching/${f.id}`} state={{ from }} className="line-clamp-2 hover:underline" title={f.pluginName ?? undefined}>
+                      {f.pluginName ?? `Finding #${f.id}`}
+                    </Link>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span>
+                        SLA due {f.slaStatus === 'RESOLVED' ? <span>{formatDate(f.slaDue)}</span> : <SlaDate date={f.slaDue} status={f.slaStatus} />}
+                      </span>
+                      <span>· {f.tindakLanjut ?? 'No Tindak Lanjut'}</span>
+                      {f.timeline && <span className="num">· Timeline {formatDate(f.timeline)}</span>}
+                    </div>
+                  </div>
+                  <StatusBadge status={f.actionStatus} className="shrink-0" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function PatchingRecommendations() {
+  const location = useLocation();
+  const [sp, setSp] = useSearchParams();
+  const filters = useUrlFilters('recommendations-patching', {}, PATCHING_FILTER_KEYS);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const includeCompleted = sp.get('includeCompleted') === 'true';
+  const params = { ...filters.apiParams, includeCompleted: includeCompleted ? 'true' : undefined, page: filters.page, pageSize: filters.pageSize };
+  const list = useQuery({ queryKey: ['patching-recommendations', params], queryFn: () => api.get<Data>(`/patching/recommendations${toQuery(params)}`), placeholderData: keepPreviousData });
+  const options = useQuery({ queryKey: ['patching-filter-options'], queryFn: () => api.get<FilterOptions>('/patching/filter-options'), staleTime: 60_000 });
+  const rules = useQuery({ queryKey: ['patching-rules'], queryFn: () => api.get<PatchingPriorityRules>('/patching/recommendations/rules'), staleTime: Infinity });
+  const from = `${location.pathname}${location.search}`;
+  const priorityFilter = filters.multi.priority ?? [];
+  const setIncludeCompleted = (on: boolean) =>
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        if (on) n.set('includeCompleted', 'true');
+        else n.delete('includeCompleted');
+        n.delete('page');
+        return n;
+      },
+      { replace: true },
+    );
+
+  return (
+    <>
+      <PageHeader
+        title="Recommendations"
+        description="What to patch first on each host, by when, and why: one recommendation per ip, from the findings' own columns."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => setRulesOpen(true)}>
+            <Info />
+            How priorities are calculated
+          </Button>
+        }
+      />
+      <RecommendationTabs />
+
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label="Filter by priority">
+        {(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as Priority[]).map((p) => {
+          const n = list.data?.byPriority[p] ?? 0;
+          const active = priorityFilter.includes(p);
+          return (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={active}
+              onClick={() => filters.setMulti('priority', active ? priorityFilter.filter((x) => x !== p) : [...priorityFilter, p])}
+              className={cn(
+                'flex items-center justify-between rounded-lg border bg-card px-4 py-3 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50',
+                active && 'border-primary/50 bg-accent',
+              )}
+            >
+              <span>
+                <PriorityBadge priority={p} />
+                <span className="mt-1 block text-xs text-muted-foreground">{includeCompleted ? 'hosts' : 'hosts with open findings'}</span>
+              </span>
+              <span className="text-2xl font-semibold">{list.data ? n.toLocaleString('en-US') : '—'}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-lg border bg-card">
+        <div className="border-b p-3">
+          <FilterBar
+            category={null}
+            defs={PATCHING_FILTERS}
+            primaryKeys={PATCHING_PRIMARY}
+            dateRange={false}
+            noun={{ one: 'host', many: 'hosts' }}
+            filters={filters}
+            options={options.data}
+            optionsLoading={options.isLoading}
+            searchPlaceholder="Search ip, appname, pluginName, pic, remark…"
+            total={list.data?.total}
+            actions={
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Switch checked={includeCompleted} onCheckedChange={setIncludeCompleted} aria-label="Include completed" />
+                Include completed
+              </label>
+            }
+          />
+        </div>
+        <div className={cn('hidden gap-x-4 border-b bg-muted/60 px-4 py-2 text-xs font-medium text-muted-foreground md:grid', GRID)}>
+          <span>Priority</span>
+          <span>Host · application · PIC</span>
+          <span>Recommended next action</span>
+          <span>Timing</span>
+          <span />
+        </div>
+        {list.error && !list.data && <ErrorState error={list.error} onRetry={() => list.refetch()} />}
+        {list.isLoading && (
+          <ul>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <li key={i} className="grid gap-4 border-b px-4 py-4 md:grid-cols-[96px_1.1fr_1.7fr_140px]">
+                <Skeleton className="h-5 w-16" />
+                <Skeleton className="h-10" />
+                <Skeleton className="h-10" />
+                <Skeleton className="h-10" />
+              </li>
+            ))}
+          </ul>
+        )}
+        {list.data && list.data.items.length === 0 && (
+          <EmptyState
+            icon={Lightbulb}
+            title="No hosts match"
+            description={includeCompleted ? 'Adjust the filters to see more hosts.' : 'No host with open findings matches these filters. Turn on “Include completed” or clear filters.'}
+          />
+        )}
+        {list.data && list.data.items.length > 0 && (
+          <ul className={cn('transition-opacity', list.isFetching && 'opacity-70')}>
+            {list.data.items.map((r) => (
+              <HostRow key={r.host ?? '—'} row={r} from={from} />
+            ))}
+          </ul>
+        )}
+        {list.data?.truncated && <p className="border-t px-4 py-2 text-xs text-sev-high">Only the first 50,000 matching findings were grouped. Narrow the filters to see every host.</p>}
+        {list.data && list.data.total > 0 && <Pagination page={filters.page} pageSize={filters.pageSize} total={list.data.total} onPage={filters.setPage} onPageSize={filters.setPageSize} noun="hosts" />}
+      </div>
+      <RulesDialog open={rulesOpen} onOpenChange={setRulesOpen} rules={rules.data} />
+    </>
+  );
+}
