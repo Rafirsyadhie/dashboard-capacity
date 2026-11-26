@@ -113,7 +113,8 @@ const daysBetween = (later: string, earlier: string) => Math.round((Date.parse(l
 function nextSteps(open: PatchingRow[], c: HostCounts, today: string): string[] {
   if (c.open === 0) return ['All findings on this host are resolved (Status Done and vuln_status CLOSED).'];
   const steps: string[] = [];
-  const passed = open.filter((r) => r.slaStatus === 'PASSED');
+  // A finding already Done (awaiting a rescan) is not patched again; it has its own step below.
+  const passed = open.filter((r) => r.slaStatus === 'PASSED' && baseStatus(r.status) !== 'COMPLETED');
   if (passed.length) steps.push(`Patch the ${findingsOf(passed.length)} past SLA first (SLA due since ${show(minDate(passed.map((r) => r.slaDue)))}).`);
   if (c.overdue) steps.push(`Timeline passed on ${findingsOf(c.overdue)}: update the Timeline or escalate.`);
   if (c.noTindakLanjut) steps.push(`Decide the Tindak Lanjut (Patch, Terminate or Assessment) for ${findingsOf(c.noTindakLanjut)}.`);

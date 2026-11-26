@@ -28,6 +28,7 @@ function osFields(os: string | null) {
 }
 import { inventoryKey } from '../src/domain/inventory';
 import { patchingKey } from '../src/domain/patching';
+import { seedSlaPassedFindings } from './seed-patching-sla-passed';
 import { addDaysUtc, addMonthsUtc, todayUtc, toIsoDate, utcDate } from '../src/lib/dates';
 import { normalizeIpv4 } from '../src/lib/ip';
 
@@ -671,6 +672,12 @@ async function seedPatching() {
   }
   if ((await prisma.patchingItem.count()) > 0) {
     console.log('Patching findings already exist — skipping dummy patching (use --fresh to reseed).');
+    // The three SLA-passed demo findings (2026-11-26) are added to a demo database only.
+    const real = await prisma.patchingItem.count({ where: { origin: { in: ['IMPORT', 'MANUAL'] } } });
+    if (real === 0) {
+      const added = await seedSlaPassedFindings(prisma, today);
+      if (added) console.log(`Added ${added} SLA-passed demo patching finding(s).`);
+    }
     return;
   }
   const r = mulberry32(20261124);
@@ -734,7 +741,9 @@ async function seedPatching() {
     }
   }
   await prisma.patchingItem.createMany({ data: rows });
-  console.log(`Created ${rows.length} dummy patching findings.`);
+  // Plus three findings whose SLA due has passed, so "SLA passed" is not empty (2026-11-26).
+  const added = await seedSlaPassedFindings(prisma, today);
+  console.log(`Created ${rows.length + added} dummy patching findings (${added} past their SLA due).`);
 }
 
 /**

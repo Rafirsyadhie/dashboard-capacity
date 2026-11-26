@@ -120,4 +120,16 @@ describe('patching recommendations', () => {
       reasons: [],
     });
   });
+
+  it('does not ask to patch a finding that is already Done and awaiting a rescan', () => {
+    const [h] = recommendHosts(
+      [
+        finding({ slaStatus: 'PASSED', slaDue: '2026-10-27', actionStatus: 'OVERDUE', timeline: '2026-11-06' }),
+        finding({ slaStatus: 'PASSED', slaDue: '2026-10-02', status: 'Done', actionStatus: 'AWAITING_VERIFICATION' }),
+      ],
+      TODAY,
+    );
+    expect(h.nextSteps[0]).toBe('Patch the 1 finding past SLA first (SLA due since 27 Oct 2026).');
+    expect(h.nextSteps.join(' | ')).toMatch(/ask for a rescan/);
+  });
 });
