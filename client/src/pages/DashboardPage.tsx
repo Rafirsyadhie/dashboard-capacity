@@ -269,12 +269,12 @@ export function DashboardPage() {
                 {d.noDate.total > 0 && <p className="mt-3 text-xs text-muted-foreground">{d.noDate.total} without an EOS date</p>}
               </div>
             </div>
-            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub={`${d.kpis.eosReachedOpen.total.toLocaleString('en-US')} not yet mitigated`} b={d.kpis.eosReached} categories={categories} tone="critical" />
+            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub="EOS date has already passed" b={d.kpis.eosReached} categories={categories} tone="critical" />
             <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" />
-            <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub={`Critical or High priority, still open · ${d.kpis.critical.total} Critical`} b={d.kpis.immediate} categories={categories} tone="critical" />
+            <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub="Critical or High priority, not completed" b={d.kpis.immediate} categories={categories} tone="critical" />
             <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target date passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" />
-            <Tile label="Mitigation ongoing" value={d.kpis.ongoing.total} sub={`In progress, pending or on hold · ${d.kpis.notStarted.total} not started`} b={d.kpis.ongoing} categories={categories} />
-            <Tile label="Mitigation completed" value={d.kpis.completed.total} sub={`${Math.round((d.kpis.completed.total / Math.max(1, d.kpis.total.total)) * 100)}% of monitored records`} b={d.kpis.completed} categories={categories} tone="good" />
+            <Tile label="Mitigation ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} />
+            <Tile label="Mitigation completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" />
           </section>
 
           {/* Distribution over time + progress */}
