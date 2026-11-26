@@ -139,9 +139,10 @@ function writePdf(res: Response, opts: { title: string; meta: [string, string][]
         layout: 'noBorders',
         margin: [0, 0, 0, 10],
       },
-      // Dashboard-style summary for this category (2026-11-26), then every record on the next pages.
+      // Dashboard-style summary for this category (2026-11-26), then every record, straight after it
+      // (no forced page break, so the page with the top 5 lists is not left half empty).
       ...opts.summary,
-      { text: opts.detailTitle, fontSize: 10, bold: true, color: NAVY, margin: [0, 4, 0, 4], pageBreak: 'before' },
+      { text: opts.detailTitle, fontSize: 10, bold: true, color: NAVY, margin: [0, 10, 0, 4] },
       ...(opts.truncated ? [{ text: `Showing the first ${PDF_ROW_LIMIT.toLocaleString('en-US')} of ${opts.truncated.toLocaleString('en-US')} records. Use the Excel or CSV format for the complete list.`, fontSize: 7, italics: true, color: '#a16207', margin: [0, 0, 0, 4] } as Content] : []),
       opts.table,
     ],
