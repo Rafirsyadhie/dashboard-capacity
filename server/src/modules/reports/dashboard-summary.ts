@@ -1,25 +1,18 @@
 import { Prisma } from '@prisma/client';
-import type { Request, Response } from 'express';
-import PdfPrinter from 'pdfmake';
-import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
-import { currentUser } from '../../auth/middleware';
+import type { Content, TableCell } from 'pdfmake/interfaces';
 import { loadRecommendationConfig } from '../../domain/recommendation/service';
-import { auditContext, writeAudit } from '../../lib/audit';
-import { addMonthsUtc, formatDisplayDate, todayUtc } from '../../lib/dates';
-import { parse } from '../../lib/http';
+import { addMonthsUtc } from '../../lib/dates';
 import { prisma } from '../../lib/prisma';
 import { baseCte, grouped, loadKpis, topN, type Breakdown } from '../dashboard.routes';
-import { describeFilters } from '../exports/exports.routes';
-import { fileStamp } from '../exports/tabular';
-import { filterSchema } from '../records/query';
+import type { RecordFilters } from '../records/query';
 import { CAT_COLORS, monthHeatmapSvg, stackedBarsHSvg } from './svg';
 
 /**
- * EOS dashboard report (PDF, added 2026-11-26 at the project owner's request): the dashboard's
- * important parts on one landscape page, for OS, DB and Hardware together, with the dashboard's
- * filters. Key figures; two month heatmaps, this year and next year (Jan–Dec, same colour scale);
- * the top 5 applications and support groups. Every number comes from the same queries as the
- * dashboard (dashboard.routes.ts).
+ * Dashboard-style summary for the EOS PDF reports (2026-11-26, at the project owner's request):
+ * the report of each EOS page (OS, DB, Hardware) opens with the dashboard's important parts for
+ * its category: the key figures, two month heatmaps (this year and next year, Jan–Dec, one colour
+ * scale) and the top 5 applications and support groups. Every number comes from the dashboard's
+ * own queries (dashboard.routes.ts), with the report's filters.
  */
 
 type Cat = 'OS' | 'DB' | 'HW';
@@ -27,7 +20,6 @@ const ALL: Cat[] = ['OS', 'DB', 'HW'];
 const NAVY = '#12325b';
 const INK = '#5a6a7f';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const printer = new PdfPrinter({ Helvetica: { normal: 'Helvetica', bold: 'Helvetica-Bold', italics: 'Helvetica-Oblique', bolditalics: 'Helvetica-BoldOblique' } });
 
 const sectionTitle = (text: string, sub?: string): Content => ({
   stack: [{ text, fontSize: 9.5, bold: true, color: NAVY }, ...(sub ? [{ text: sub, fontSize: 7, color: INK, margin: [0, 1, 0, 0] } as Content] : [])],
@@ -48,10 +40,8 @@ function legend(cats: Cat[]): Content {
   };
 }
 
-export async function dashboardReport(req: Request, res: Response) {
-  const user = currentUser(req);
-  const filters = parse(filterSchema, req.query);
-  const today = todayUtc();
+/** Pdfmake content for the summary, plus the number of records it covers. */
+export async function dashboardSummary(filters: RecordFilters, today: Date): Promise<{ content: Content[]; total: number }> {
   const cats: Cat[] = filters.category.length ? ALL.filter((c) => filters.category.includes(c)) : ALL;
   const config = await loadRecommendationConfig();
   const approachEnd = addMonthsUtc(today, config.approachingWindowMonths);
@@ -118,56 +108,11 @@ export async function dashboardReport(req: Request, res: Response) {
   // --- Top 5 lists ----------------------------------------------------------------------
   const top = (titleText: string, rows: { label: string; OS: number; DB: number; HW: number }[]): Content => ({
     stack: [
-      sectionTitle(titleText, 'Records per category; top 5 by number of records.'),
+      sectionTitle(titleText, cats.length > 1 ? 'Records per category; top 5 by number of records.' : 'Top 5 by number of records.'),
       ...(cats.length > 1 ? [legend(cats)] : []),
       rows.length ? { svg: stackedBarsHSvg(rows.map((r) => ({ label: r.label, values: { OS: r.OS, DB: r.DB, HW: r.HW } })), cats), width: 380 } : { text: 'No records.', fontSize: 7.5, color: INK },
     ],
   });
 
-  const filterText = describeFilters(filters);
-  const titleText = 'EOS Dashboard Report';
-  const doc: TDocumentDefinitions = {
-    pageSize: 'A4',
-    pageOrientation: 'landscape',
-    pageMargins: [28, 40, 28, 30],
-    defaultStyle: { font: 'Helvetica', fontSize: 8, color: '#13213a' },
-    info: { title: titleText, author: 'EOS Monitoring System', subject: 'End of Support dashboard' },
-    header: (page) => (page === 1 ? { text: '' } : { margin: [28, 16, 28, 0], columns: [{ text: titleText, fontSize: 8, bold: true, color: NAVY }, { text: 'EOS Monitoring System', fontSize: 8, color: INK, alignment: 'right' }] }),
-    footer: (current, total) => ({
-      margin: [28, 8, 28, 0],
-      columns: [
-        { text: 'Internal — generated from the EOS Monitoring System with the same figures as the EOS dashboard on the generation date.', fontSize: 6.5, color: INK },
-        { text: `Page ${current} of ${total}`, fontSize: 6.5, color: INK, alignment: 'right' },
-      ],
-    }),
-    content: [
-      { canvas: [{ type: 'rect', x: 0, y: 0, w: 786, h: 4, color: NAVY }], margin: [0, -14, 0, 9] },
-      {
-        columns: [
-          { stack: [{ text: titleText, fontSize: 16, bold: true, color: NAVY }, { text: `Operating system, database and hardware · Figures as of ${formatDisplayDate(today)}`, fontSize: 8.5, color: INK, margin: [0, 2, 0, 0] }] },
-          {
-            width: 300,
-            stack: [
-              { text: `Generated ${formatDisplayDate(today)} ${new Date().toISOString().slice(11, 16)} UTC by ${user.fullName}`, fontSize: 7, color: INK, alignment: 'right' },
-              { text: `Filters: ${filterText}`, fontSize: 7, color: INK, alignment: 'right', margin: [0, 2, 0, 0] },
-            ],
-          },
-        ],
-        margin: [0, 0, 0, 10],
-      },
-      tileRow,
-      heatmap(year),
-      heatmap(year + 1),
-      { columns: [top('Top 5 applications', topApps), top('Top 5 support groups', topGroups)], columnGap: 26 },
-    ],
-  };
-
-  const pdf = printer.createPdfKitDocument(doc);
-  res.setHeader('Content-Disposition', `attachment; filename="EOS-Dashboard-Report-${fileStamp()}.pdf"`);
-  res.type('application/pdf');
-  pdf.pipe(res);
-  pdf.end();
-
-  await prisma.reportHistory.create({ data: { reportType: 'dashboard', format: 'PDF', filters: filterText, rowCount: kpis.total.total, generatedById: user.id } });
-  await writeAudit(prisma, auditContext(req), { action: 'REPORT_GENERATE', entityType: 'report', entityId: 'dashboard', summary: `${titleText} (PDF, ${kpis.total.total} records) — ${filterText}`.slice(0, 500) });
+  return { content: [tileRow, heatmap(year), heatmap(year + 1), { columns: [top('Top 5 applications', topApps), top('Top 5 support groups', topGroups)], columnGap: 26 }], total: kpis.total.total };
 }

@@ -1,16 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowRight, FileDown, Loader2, SearchX } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRight, SearchX } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { toast } from 'sonner';
 import { CategoryTag, PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
 import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, monthColumns, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
 import { Skeleton } from '@/components/ui/skeleton';
-import { api, download, errorMessage, toQuery } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { api, toQuery } from '@/lib/api';
 import { useUrlFilters } from '@/lib/filters';
 import { CATEGORY_PATH, formatDate, formatRelativeDays, type Category, type Priority } from '@/lib/format';
 import type { FilterOptions } from '@/lib/types';
@@ -170,20 +167,6 @@ export function DashboardPage() {
   const category = (['OS', 'DB', 'HW'] as const).find((c) => c === sp.get('category')) ?? null;
   const categories: Cat[] = category ? [category] : CATEGORIES;
   const params = { ...filters.apiParams, category: category ?? undefined };
-  const { can } = useAuth();
-  const [pdfBusy, setPdfBusy] = useState(false);
-  /** The dashboard's important parts as a one-page PDF, with the current filters (2026-11-26). */
-  async function downloadPdf() {
-    setPdfBusy(true);
-    try {
-      await download(`/reports/dashboard${toQuery({ ...params, format: 'pdf' })}`, 'EOS-Dashboard-Report.pdf');
-      toast.success('Report downloaded');
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setPdfBusy(false);
-    }
-  }
 
   const dash = useQuery({ queryKey: ['dashboard', params], queryFn: () => api.get<DashboardData>(`/dashboard${toQuery(params)}`), placeholderData: keepPreviousData });
   const timeline = useQuery({ queryKey: ['dashboard-timeline', params], queryFn: () => api.get<TimelineData>(`/dashboard/timeline${toQuery(params)}`), placeholderData: keepPreviousData });
@@ -216,14 +199,6 @@ export function DashboardPage() {
       <PageHeader
         title="EOS overview"
         description={d ? `End of Support exposure across operating systems, databases and hardware. Figures as of ${formatDate(d.asOf)}.` : 'End of Support exposure across operating systems, databases and hardware.'}
-        actions={
-          can('reports.export') && !noData ? (
-            <Button variant="outline" size="sm" onClick={downloadPdf} disabled={pdfBusy || !d}>
-              {pdfBusy ? <Loader2 className="animate-spin" /> : <FileDown />}
-              Download PDF
-            </Button>
-          ) : undefined
-        }
       />
 
       {!(noData && unfiltered) && (

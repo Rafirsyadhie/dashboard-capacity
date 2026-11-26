@@ -13,8 +13,7 @@ import { prisma } from '../../lib/prisma';
 import { columnsFor, describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular';
 import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
-import { dashboardReport } from './dashboard-report';
-import { horizontalBarsSvg, stackedColumnsSvg } from './svg';
+import { dashboardSummary } from './dashboard-summary';
 
 export const reportsRouter = Router();
 
@@ -47,7 +46,7 @@ reportsRouter.get('/history', requirePermission(PERMISSIONS.REPORTS_EXPORT), asy
     prisma.reportHistory.findMany({ where, orderBy: { generatedAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { generatedBy: { select: { fullName: true } } } }),
     prisma.reportHistory.count({ where }),
   ]);
-  res.json({ total, page, pageSize, items: items.map((i) => ({ ...i, generatedBy: i.generatedBy.fullName, title: REPORTS.find((r) => r.key === i.reportType)?.title ?? (i.reportType === 'dashboard' ? 'EOS Dashboard Report' : i.reportType) })) });
+  res.json({ total, page, pageSize, items: items.map((i) => ({ ...i, generatedBy: i.generatedBy.fullName, title: REPORTS.find((r) => r.key === i.reportType)?.title ?? i.reportType })) });
 });
 
 async function recordRows(filters: RecordFilters, today: Date): Promise<ListRow[]> {
@@ -81,29 +80,14 @@ function recordStats(rows: ListRow[]) {
       ['Overdue follow-ups', count((r) => r.displayStatus === 'OVERDUE')],
       ['Completed', count((r) => r.displayStatus === 'COMPLETED')],
     ] as [string, number][],
-    byCategory: by((r) => r.category),
     byStatus: by((r) => r.displayStatus),
     byPriority: by((r) => r.priority),
     byPhase: by((r) => r.phase),
     byMitigation: by((r) => r.mitigationType),
-    byYear: (() => {
-      const m = new Map<number, Record<string, number>>();
-      for (const r of rows) {
-        if (!r.eosYear) continue;
-        const v = m.get(r.eosYear) ?? {};
-        v[r.category] = (v[r.category] ?? 0) + 1;
-        m.set(r.eosYear, v);
-      }
-      const ys = [...m.keys()];
-      const out: [number, Record<string, number>][] = [];
-      if (ys.length) for (let y = Math.min(...ys); y <= Math.max(...ys); y++) out.push([y, m.get(y) ?? {}]);
-      return out;
-    })(),
   };
 }
 
 const STATUS_TEXT: Record<string, string> = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed', OVERDUE: 'Overdue', REQUIRES_ATTENTION: 'Requires attention' };
-const PRIORITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 const CATEGORY_TEXT: Record<string, string> = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };
 const title = (k: string) => STATUS_TEXT[k] ?? CATEGORY_TEXT[k] ?? (k.charAt(0) + k.slice(1).toLowerCase()).replace(/_/g, ' ');
 
@@ -128,7 +112,7 @@ function pdfTable(headers: string[], body: (string | number | null)[][], widths:
   };
 }
 
-function writePdf(res: Response, opts: { title: string; meta: [string, string][]; tiles: [string, number][]; charts: Content[]; breakdowns: Content[]; detailTitle: string; table: Content; truncated: number | null; fileName: string }) {
+function writePdf(res: Response, opts: { title: string; meta: [string, string][]; summary: Content[]; detailTitle: string; table: Content; truncated: number | null; fileName: string }) {
   const doc: TDocumentDefinitions = {
     pageSize: 'A4',
     pageOrientation: 'landscape',
@@ -155,17 +139,9 @@ function writePdf(res: Response, opts: { title: string; meta: [string, string][]
         layout: 'noBorders',
         margin: [0, 0, 0, 10],
       },
-      {
-        table: {
-          widths: opts.tiles.map(() => '*'),
-          body: [opts.tiles.map(([k, v]) => ({ stack: [{ text: k, fontSize: 7, color: '#5a6a7f' }, { text: v.toLocaleString('en-US'), fontSize: 15, bold: true, margin: [0, 2, 0, 0] }], margin: [6, 5, 6, 5] }) as TableCell)],
-        },
-        layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#dbe1e9', vLineColor: () => '#dbe1e9' },
-        margin: [0, 0, 0, 12],
-      },
-      ...(opts.charts.length ? [{ columns: opts.charts, columnGap: 18, margin: [0, 0, 0, 10] } as Content] : []),
-      ...(opts.breakdowns.length ? [{ columns: opts.breakdowns, columnGap: 18, margin: [0, 0, 0, 12] } as Content] : []),
-      { text: opts.detailTitle, fontSize: 10, bold: true, color: NAVY, margin: [0, 4, 0, 4], pageBreak: opts.charts.length ? 'before' : undefined },
+      // Dashboard-style summary for this category (2026-11-26), then every record on the next pages.
+      ...opts.summary,
+      { text: opts.detailTitle, fontSize: 10, bold: true, color: NAVY, margin: [0, 4, 0, 4], pageBreak: 'before' },
       ...(opts.truncated ? [{ text: `Showing the first ${PDF_ROW_LIMIT.toLocaleString('en-US')} of ${opts.truncated.toLocaleString('en-US')} records. Use the Excel or CSV format for the complete list.`, fontSize: 7, italics: true, color: '#a16207', margin: [0, 0, 0, 4] } as Content] : []),
       opts.table,
     ],
@@ -177,22 +153,9 @@ function writePdf(res: Response, opts: { title: string; meta: [string, string][]
   pdf.end();
 }
 
-function breakdownTable(caption: string, m: Map<string, number>, order?: string[]): Content {
-  const keys = order ? [...order.filter((k) => m.has(k)), ...[...m.keys()].filter((k) => !order.includes(k))] : [...m.keys()];
-  return {
-    stack: [
-      { text: caption, bold: true, fontSize: 8, margin: [0, 0, 0, 3] },
-      pdfTable(['', 'Records'], keys.map((k) => [title(k), m.get(k) ?? 0]), ['*', 50]),
-    ],
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Route
 // ---------------------------------------------------------------------------
-/** The EOS dashboard as a one-page PDF (2026-11-26); registered before /:key. */
-reportsRouter.get('/dashboard', requirePermission(PERMISSIONS.REPORTS_EXPORT), dashboardReport);
-
 const formatSchema = z.object({ format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx') });
 
 reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT), async (req, res) => {
@@ -231,8 +194,6 @@ reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT), async 
     } else if (format === 'xlsx') {
       await sendWorkbook(res, `${base}.xlsx`, def.title, meta, stats.tiles, breakdowns, (wb) => addTableSheet(wb, { name: 'Records', columns: cols, rows }));
     } else {
-      const years = stats.byYear.slice(-12);
-      const cats = (['OS', 'DB', 'HW'] as const).filter((c) => stats.byCategory.has(c));
       const fmtD = (iso: string | null) => (iso ? formatDisplayDate(new Date(`${iso}T00:00:00Z`)) : null);
       const subject = (r: ListRow) => (r.category === 'OS' ? r.osNormalized : r.category === 'DB' ? r.dbName : [r.hardwareVendor, r.hardwareModel].filter(Boolean).join(' '));
       const table = pdfTable(
@@ -253,15 +214,11 @@ reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT), async 
               ]),
               [110, 22, 90, 85, 42, 50, 44, 40, 62, 52, 50, '*'],
       );
+      const summary = await dashboardSummary(filters, today);
       writePdf(res, {
         title: def.title,
         meta,
-        tiles: stats.tiles,
-        charts: [
-          { stack: [{ text: 'EOS dates by year', bold: true, fontSize: 8, margin: [0, 0, 0, 2] }, { svg: stackedColumnsSvg(years.map(([y, v]) => ({ label: String(y), values: v })), cats), width: 380 }] },
-          { stack: [{ text: 'Open records by priority', bold: true, fontSize: 8, margin: [0, 0, 0, 4] }, { svg: horizontalBarsSvg(PRIORITY_ORDER.map((p) => ({ label: title(p), value: rows.filter((r) => r.priority === p && r.displayStatus !== 'COMPLETED').length }))), width: 360 }, { text: 'Action status', bold: true, fontSize: 8, margin: [0, 8, 0, 4] }, { svg: horizontalBarsSvg([...stats.byStatus.entries()].map(([k, v]) => ({ label: title(k), value: v })), '#5a6a7f'), width: 360 }] },
-        ],
-        breakdowns: [breakdownTable('By phase', stats.byPhase, ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE']), breakdownTable('By mitigation', stats.byMitigation, ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'])],
+        summary: summary.content,
         detailTitle: 'Records',
         table,
         truncated: rows.length > PDF_ROW_LIMIT ? rows.length : null,
