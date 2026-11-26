@@ -381,7 +381,7 @@ export function DashboardPage() {
             <ChartPanel
               className="xl:col-span-2"
               title="EOS dates per quarter"
-              subtitle={'Last year to ' + (Number(thisYear) + 2) + '. Past quarters are included so slipped items stay visible.'}
+              subtitle={'Records whose End of Support falls in each quarter, from last year to ' + (Number(thisYear) + 2) + '. Select a bar to open those records.'}
               legend={<CategoryLegend categories={categories} />}
               table={catTable(d.byQuarter, 'Quarter', categories)}
             >
@@ -419,7 +419,7 @@ export function DashboardPage() {
               <StackedBarsH rows={d.byApplication.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={190} onSelect={keyed('application')} />
               <OtherNote rows={d.byApplication} noun="applications" />
             </ChartPanel>
-            <ChartPanel title="Action status" subtitle="Includes the derived Overdue and Requires attention." legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
+            <ChartPanel title="Action status" subtitle="Follow-up status of each record; Overdue and Requires attention come from the dates." legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
               <StackedBarsH rows={d.byActionStatus} categories={categories} labelWidth={124} onSelect={keyed('actionStatus')} />
             </ChartPanel>
           </div>
