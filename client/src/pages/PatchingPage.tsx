@@ -137,7 +137,7 @@ const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
   slaPassed: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not both Done and CLOSED.',
   dueSoon: 'SLA due falls in the next 30 days and the finding is not both Done and CLOSED.',
   notStarted: 'Status is blank and the Timeline has not passed.',
-  completed: 'Status is Done. For the SLA a finding is Resolved only once vuln_status is CLOSED too.',
+  completed: 'vuln_status is CLOSED and Status is Done.',
 };
 
 const dash = <span className="text-muted-foreground">—</span>;

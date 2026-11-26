@@ -96,8 +96,12 @@ export const PATCHING_STATUS_MAP: Record<'COMPLETED' | 'IN_PROGRESS', string[]> 
 export function isDoneStatus(status: unknown): boolean {
   return typeof status === 'string' && PATCHING_STATUS_MAP.COMPLETED.includes(status.trim().toLowerCase());
 }
-/** Action statuses shown for a finding: the mapped Status, or Overdue when the Timeline has passed and it is not Completed. */
-export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'] as const;
+/**
+ * Action statuses shown for a finding (§7, 2026-11-26): Completed = Status Done and vuln_status CLOSED;
+ * Awaiting verification = Status Done, vuln_status not CLOSED; otherwise Overdue when the Timeline
+ * has passed, else the mapped Status.
+ */
+export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'AWAITING_VERIFICATION', 'COMPLETED', 'UNMAPPED'] as const;
 export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
 
 /** Priority score points (capped 0–100). Placeholders for the team to adjust, like the EOS ones. */
@@ -118,6 +122,7 @@ export const PATCHING_ACTION_STATUS_LABEL: Record<PatchingActionStatus, string> 
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
   OVERDUE: 'Overdue',
+  AWAITING_VERIFICATION: 'Awaiting verification',
   COMPLETED: 'Completed',
   UNMAPPED: 'Unmapped status',
 };

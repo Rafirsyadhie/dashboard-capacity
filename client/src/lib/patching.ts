@@ -3,8 +3,8 @@ import { PRIORITY_LABEL, STATUS_LABEL, type Priority } from './format';
 
 /** SLA status (server SLA_STATUSES): RESOLVED = Status Done and vuln_status CLOSED; otherwise from SLA due. */
 export type SlaStatus = 'PASSED' | 'WITHIN_30' | 'LATER' | 'NO_DATE' | 'RESOLVED';
-/** Action status of a finding (server PATCHING_ACTION_STATUSES): the mapped Status, or Overdue. */
-export type PatchingActionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'OVERDUE' | 'COMPLETED' | 'UNMAPPED';
+/** Action status of a finding (server PATCHING_ACTION_STATUSES): Completed = Done and CLOSED, Awaiting verification = Done only, Overdue, or the mapped Status. */
+export type PatchingActionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'OVERDUE' | 'AWAITING_VERIFICATION' | 'COMPLETED' | 'UNMAPPED';
 type FieldType = 'text' | 'longtext' | 'ip' | 'date' | 'datetime' | 'int';
 
 export interface PatchingRow {
@@ -123,7 +123,7 @@ export const SLA_STATUS_HINT: Record<SlaStatus, string> = {
   WITHIN_30: 'SLA due falls in the next 30 days and the finding is not resolved.',
   LATER: 'SLA due is more than 30 days away and the finding is not resolved.',
   NO_DATE: 'First Seen or sla_cisa is empty and the finding is not resolved.',
-  RESOLVED: 'Status is Done and vuln_status is CLOSED (both).',
+  RESOLVED: 'vuln_status is CLOSED and Status is Done.',
 };
 export const SLA_STATUS_TEXT: Record<SlaStatus, string> = {
   PASSED: 'text-sev-critical',
@@ -140,7 +140,7 @@ export const SLA_STATUS_DOT: Record<SlaStatus, string> = {
   RESOLVED: 'bg-st-completed',
 };
 
-const ACTION_STATUSES: PatchingActionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'];
+const ACTION_STATUSES: PatchingActionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'AWAITING_VERIFICATION', 'COMPLETED', 'UNMAPPED'];
 export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.map((s) => [s, STATUS_LABEL[s]])) as Record<PatchingActionStatus, string>;
 
 /** How the two app columns are worked out (header tooltips and the detail page). */
@@ -148,7 +148,7 @@ export const APP_COLUMN_HINT: Record<string, string> = {
   slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column. Shown in grey once the finding is Resolved (Status Done and vuln_status CLOSED)',
   priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; a Resolved finding (Status Done and vuln_status CLOSED) is always Low',
   progressPercent: 'Progress (%) of the follow-up, filled in Update follow-up; Status Done sets it to 100%',
-  actionStatus: 'Computed by the app from Status: Done = Completed, Not Done = In progress, blank = Not started; a passed Timeline shows Overdue',
+  actionStatus: 'Computed by the app from Status and vuln_status: Done and CLOSED = Completed, Done but not CLOSED = Awaiting verification, Not Done = In progress, blank = Not started; otherwise a passed Timeline shows Overdue',
 };
 
 const opts = (rec: Record<string, string>) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));

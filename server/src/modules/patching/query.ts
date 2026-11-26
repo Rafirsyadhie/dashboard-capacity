@@ -101,9 +101,14 @@ export function slaStatusSql(today: Date): Prisma.Sql {
 
 const timelinePassed = (today: Date) => Prisma.sql`(p.timeline IS NOT NULL AND p.timeline < ${today})`;
 
-/** Action status shown: Completed stays Completed; otherwise a passed Timeline shows Overdue (as on the EOS records); otherwise the mapped Status. */
+/**
+ * Action status shown (§7, 2026-11-26): Status Done and vuln_status CLOSED = Completed (the same
+ * findings as Resolved); Status Done alone = Awaiting verification, never Overdue; otherwise a passed
+ * Timeline shows Overdue (as on the EOS records); otherwise the mapped Status.
+ */
 export function actionStatusSql(today: Date): Prisma.Sql {
-  return Prisma.sql`(CASE WHEN ${BASE_STATUS_SQL} = 'COMPLETED' THEN 'COMPLETED' WHEN ${timelinePassed(today)} THEN 'OVERDUE' ELSE ${BASE_STATUS_SQL} END)`;
+  return Prisma.sql`(CASE WHEN ${RESOLVED_SQL} THEN 'COMPLETED' WHEN ${BASE_STATUS_SQL} = 'COMPLETED' THEN 'AWAITING_VERIFICATION'
+    WHEN ${timelinePassed(today)} THEN 'OVERDUE' ELSE ${BASE_STATUS_SQL} END)`;
 }
 
 /** Priority score 0–100; 0 for a Resolved finding (Status Done and vuln_status CLOSED, 2026-11-26). */
@@ -200,7 +205,7 @@ export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
   slaDue: () => SLA_DUE_SQL,
   priority: priorityScoreSql,
   // Most urgent first when ascending.
-  actionStatus: (today) => Prisma.sql`FIELD(${actionStatusSql(today)}, 'OVERDUE', 'UNMAPPED', 'NOT_STARTED', 'IN_PROGRESS', 'COMPLETED')`,
+  actionStatus: (today) => Prisma.sql`FIELD(${actionStatusSql(today)}, 'OVERDUE', 'UNMAPPED', 'NOT_STARTED', 'IN_PROGRESS', 'AWAITING_VERIFICATION', 'COMPLETED')`,
   updatedAt: () => Prisma.sql`p.updated_at`,
 };
 

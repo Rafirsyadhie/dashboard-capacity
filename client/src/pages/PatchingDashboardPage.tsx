@@ -51,6 +51,7 @@ const ACTION_ROWS: { key: PatchingActionStatus; color: string }[] = [
   { key: 'OVERDUE', color: '#b42318' },
   { key: 'NOT_STARTED', color: '#55657a' },
   { key: 'IN_PROGRESS', color: '#1d5fa8' },
+  { key: 'AWAITING_VERIFICATION', color: '#96680a' },
   { key: 'UNMAPPED', color: '#7b5a93' },
   { key: 'COMPLETED', color: '#1d7a4b' },
 ];
@@ -215,8 +216,8 @@ export function PatchingDashboardPage() {
           </section>
 
           {k.doneNotClosed > 0 && (
-            <Notice count={k.doneNotClosed} onShow={() => open({ actionStatus: 'COMPLETED', slaStatus: OPEN_SLA })}>
-              Status Done but vuln_status not CLOSED. They still count against the SLA: the fix may not have worked, or the host needs a rescan.
+            <Notice count={k.doneNotClosed} onShow={() => open({ actionStatus: 'AWAITING_VERIFICATION' })}>
+              Status Done but vuln_status not CLOSED (Awaiting verification). They still count against the SLA: the fix may not have worked, or the host needs a rescan.
             </Notice>
           )}
           {k.closedNotDone > 0 && (
@@ -230,7 +231,7 @@ export function PatchingDashboardPage() {
             <ChartPanel title="SLA status" subtitle="Every finding has one SLA status. Select a bar to open those findings." table={seriesTable(valueRows(SLA_ROWS, d.sla, (s) => SLA_STATUS_LABEL[s]), 'SLA status', COUNT)}>
               <SeriesBarsH rows={valueRows(SLA_ROWS, d.sla, (s) => SLA_STATUS_LABEL[s]).map((r) => ({ ...r, tooltipLabel: `${r.label}: ${SLA_STATUS_HINT[r.key as SlaStatus]}` }))} series={COUNT} labelWidth={124} onSelect={(r) => open({ slaStatus: r.key })} />
             </ChartPanel>
-            <ChartPanel title="Action status" subtitle="From Status; a passed Timeline shows Overdue. Select a bar to open those findings." table={seriesTable(valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s]), 'Action status', COUNT)}>
+            <ChartPanel title="Action status" subtitle="Completed = Done and CLOSED; Done alone = Awaiting verification. Select a bar to open those findings." table={seriesTable(valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s]), 'Action status', COUNT)}>
               <SeriesBarsH rows={valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s])} series={COUNT} labelWidth={124} onSelect={(r) => open({ actionStatus: r.key })} />
             </ChartPanel>
             <ChartPanel title="Open findings by priority" subtitle="Priority (app) of findings not yet resolved." table={seriesTable(valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p]), 'Priority', COUNT)}>

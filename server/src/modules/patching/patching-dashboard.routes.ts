@@ -72,7 +72,7 @@ patchingDashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), 
           SUM(action = 'NOT_STARTED') AS notStarted,
           SUM(base_status = 'COMPLETED') AS done,
           SUM(closed = 1 AND base_status <> 'COMPLETED') AS closedNotDone,
-          SUM(closed = 0 AND base_status = 'COMPLETED') AS doneNotClosed
+          SUM(action = 'AWAITING_VERIFICATION') AS doneNotClosed
         FROM base`,
       countBy(Prisma.sql`sla`),
       countBy(Prisma.sql`action`),
