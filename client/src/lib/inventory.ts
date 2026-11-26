@@ -1,6 +1,7 @@
 import type { FilterDef } from './filters';
 
-export type InventoryView = 'all' | 'server' | 'db' | 'hardware';
+/** The inventory pages. The server API also has an 'all' view; the app no longer shows it (removed 2026-11-26). */
+export type InventoryView = 'server' | 'db' | 'hardware';
 export type EosStatus = 'REACHED' | 'WITHIN_6' | 'WITHIN_12' | 'WITHIN_24' | 'LATER' | 'NO_DATE';
 export type EosColumn = 'eosOsDate' | 'eosOs' | 'eosDb' | 'eosHw' | 'eosNearest';
 
@@ -118,18 +119,16 @@ export const INVENTORY_SHEET: (InventoryField & { derived?: boolean })[] = [
 /** Sheet column letter of the i-th inventory column (0 → A). */
 export const columnLetter = (i: number) => String.fromCharCode(65 + i);
 
-export const VIEW_PATH: Record<InventoryView, string> = { all: '/inventory', server: '/inventory/os', db: '/inventory/db', hardware: '/inventory/hardware' };
-export const VIEW_TITLE: Record<InventoryView, string> = { all: 'All inventory', server: 'Operating System', db: 'Database', hardware: 'Hardware' };
-export const VIEW_NAV: Record<InventoryView, string> = { all: 'All', server: 'Operating System', db: 'DB', hardware: 'Hardware' };
+export const VIEW_PATH: Record<InventoryView, string> = { server: '/inventory/os', db: '/inventory/db', hardware: '/inventory/hardware' };
+export const VIEW_TITLE: Record<InventoryView, string> = { server: 'Operating System', db: 'Database', hardware: 'Hardware' };
+export const VIEW_NAV: Record<InventoryView, string> = { server: 'Operating System', db: 'DB', hardware: 'Hardware' };
 export const VIEW_DESCRIPTION: Record<InventoryView, string> = {
-  all: 'Every server in the inventory sheet with all its columns, plus the EOS dates of its database and hardware.',
   server: 'Every server with its operating system and the OS End of Support date: EOS_EOES_OS from the OS sheet, or the inventory one when the server is not in the OS sheet.',
   db: 'Servers that run a database (Function = Database, or a Database Type is filled), with the EOS date of the database.',
   hardware: 'Physical servers (IsVirtual = Physic) with the EOS date of the hardware.',
 };
 /** Which EOS date the view is about, and how to say it. */
 export const VIEW_EOS: Record<InventoryView, { column: EosColumn; label: string }> = {
-  all: { column: 'eosNearest', label: 'nearest EOS (OS, DB or Hardware)' },
   server: { column: 'eosOs', label: 'OS EOS' },
   db: { column: 'eosDb', label: 'database EOS' },
   hardware: { column: 'eosHw', label: 'hardware EOS' },
@@ -187,13 +186,12 @@ export const INVENTORY_FILTERS: FilterDef[] = [
 export const INVENTORY_FILTER_KEYS = INVENTORY_FILTERS.map((f) => f.key);
 
 export const INVENTORY_PRIMARY: Record<InventoryView, string[]> = {
-  all: ['eosStatus', 'application', 'systemEnvironment', 'serverFunction', 'isVirtual'],
   server: ['eosStatus', 'application', 'systemEnvironment', 'osVendor', 'osName'],
   db: ['eosStatus', 'application', 'systemEnvironment', 'databaseType'],
   hardware: ['eosStatus', 'application', 'vendorHardware', 'hardwareModel', 'lokasiServer'],
 };
 
-export const DEFAULT_SORT: Record<InventoryView, string> = { all: 'eosNearest', server: 'eosOs', db: 'eosDb', hardware: 'eosHw' };
+export const DEFAULT_SORT: Record<InventoryView, string> = { server: 'eosOs', db: 'eosDb', hardware: 'eosHw' };
 
 export function eosValue(row: InventoryRow, column: EosColumn): string | null {
   if (column === 'eosOs') return row.eosOs?.date ?? null;

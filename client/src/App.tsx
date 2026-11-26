@@ -102,7 +102,7 @@ const router = createBrowserRouter([
           { path: 'monitoring/patching', element: <Guard permission="records.view"><PatchingPage /></Guard> },
           { path: 'monitoring/patching/:id', element: <Guard permission="records.view"><PatchingDetailPage /></Guard> },
           { path: 'records/:id', element: <Guard permission="records.view"><RecordDetailPage /></Guard> },
-          { path: 'inventory', element: <Guard permission="records.view"><InventoryPage key="all" view="all" /></Guard> },
+          { path: 'inventory', element: <Navigate to="/inventory/os" replace /> },
           { path: 'inventory/os', element: <Guard permission="records.view"><InventoryPage key="server" view="server" /></Guard> },
           { path: 'inventory/server', element: <Navigate to="/inventory/os" replace /> },
           { path: 'inventory/db', element: <Guard permission="records.view"><InventoryPage key="db" view="db" /></Guard> },

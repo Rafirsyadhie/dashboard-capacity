@@ -39,7 +39,7 @@ import {
 import type { FilterOptions } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-const VIEWS: InventoryView[] = ['all', 'server', 'db', 'hardware'];
+const VIEWS: InventoryView[] = ['server', 'db', 'hardware'];
 
 function AppHeader({ label }: { label: string }) {
   return (
@@ -196,20 +196,18 @@ export function InventoryPage({ view }: { view: InventoryView }) {
     filters.activeCount === 0 ? (
       <EmptyState
         icon={Server}
-        title={view === 'all' ? 'No inventory yet' : `No ${view === 'server' ? 'Operating System' : VIEW_TITLE[view].toLowerCase()} servers in the inventory`}
+        title={view === 'server' ? 'No inventory yet' : `No ${VIEW_TITLE[view].toLowerCase()} servers in the inventory`}
         description={
-          view === 'all'
+          view === 'server'
             ? can('import.run')
               ? 'Import the inventory sheet (IP_Address … Version). Every row is checked before anything is saved.'
               : 'The Capacity Management team has not imported the inventory yet.'
             : view === 'db'
               ? 'A server appears here when its Function is "Database" or its Database Type is filled.'
-              : view === 'hardware'
-                ? 'A server appears here when IsVirtual is "Physic".'
-                : undefined
+              : 'A server appears here when IsVirtual is "Physic".'
         }
         action={
-          view === 'all' && can('import.run') ? (
+          view === 'server' && can('import.run') ? (
             <Button onClick={() => setImporting(true)}>
               <FileUp />
               Import inventory

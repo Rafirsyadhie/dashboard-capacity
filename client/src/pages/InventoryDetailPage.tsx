@@ -53,7 +53,7 @@ export function InventoryDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showSource, setShowSource] = useState(false);
   const q = useQuery({ queryKey: ['inventory-item', itemId], queryFn: () => api.get<InventoryDetail>(`/inventory/${itemId}`), enabled: Number.isFinite(itemId) });
-  const from = (location.state as { from?: string } | null)?.from ?? '/inventory';
+  const from = (location.state as { from?: string } | null)?.from ?? '/inventory/os';
   const remove = useMutation({
     mutationFn: () => api.delete(`/inventory/${itemId}`),
     onSuccess: async () => {

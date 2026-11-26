@@ -1,5 +1,4 @@
 import {
-  Boxes,
   ChevronsUpDown,
   Cpu,
   Database,
@@ -55,7 +54,6 @@ const NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: 'Inventory',
     items: [
-      { to: '/inventory', label: 'All', icon: Boxes, permission: 'records.view', end: true },
       { to: '/inventory/os', label: 'Operating System', icon: ServerCog, permission: 'records.view' },
       { to: '/inventory/db', label: 'DB', icon: DatabaseZap, permission: 'records.view' },
       { to: '/inventory/hardware', label: 'Hardware', icon: HardDrive, permission: 'records.view' },
