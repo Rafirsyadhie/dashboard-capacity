@@ -555,11 +555,23 @@ describe('patching', () => {
       // A change note alone is recorded too, as on the EOS follow-up.
       expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: {}, changeNote: 'Sudah dicek ulang' } })).status).toBe(200);
       const afterFu = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
-      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', priority: 'LOW', priorityScore: 0, progressPercent: 100 });
+      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', progressPercent: 100 });
       const history = afterFu.json.history as { action: string; changes: { field: string; newValue: string | null }[] }[];
       expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
       expect(history[0].changes).toEqual([{ field: 'changeNote', oldValue: null, newValue: 'Sudah dicek ulang' }]);
       expect(history[1].changes.find((c) => c.field === 'changeNote')?.newValue).toBe('Patch dipasang saat maintenance window');
+      // Resolved (§7, 2026-11-26): Status Done AND vuln_status CLOSED; vuln_status is in Update follow-up.
+      // Done but not CLOSED: not resolved, still scored.
+      expect(afterFu.json.slaStatus).not.toBe('RESOLVED');
+      expect(afterFu.json.priorityScore).toBeGreaterThan(0);
+      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { vulnStatus: 'CLOSED' } } })).status).toBe(200);
+      expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json).toMatchObject({ vulnStatus: 'CLOSED', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED', priority: 'LOW', priorityScore: 0 });
+      // CLOSED but not Done: not resolved either.
+      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { status: 'Not Done' } } })).status).toBe(200);
+      const closedOnly = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { slaStatus: string; actionStatus: string; priorityScore: number };
+      expect(closedOnly.slaStatus).not.toBe('RESOLVED');
+      expect(closedOnly.actionStatus).toBe('OVERDUE');
+      expect(closedOnly.priorityScore).toBeGreaterThan(0);
 
       expect((await call('DELETE', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(403);
       expect((await call('DELETE', `/patching/${id}`, { as: 'cm.rina' })).status).toBe(204);
@@ -665,9 +677,29 @@ describe('tabs of the EOS and Patching pages', () => {
       expect(list.json.total).toBe(tabs[tab]);
       // The tab counts ignore the selected tab.
       expect((list.json.summary as { tabs: Record<string, number> }).tabs.all).toBe(tabs.all);
-      const items = list.json.items as { actionStatus: string; slaStatus: string }[];
-      if (tab === 'slaPassed') for (const r of items) expect([r.slaStatus, r.actionStatus === 'COMPLETED']).toEqual(['PASSED', false]);
+      const items = list.json.items as { actionStatus: string; slaStatus: string; vulnStatus: string | null }[];
+      if (tab === 'slaPassed') for (const r of items) expect([r.slaStatus, r.actionStatus === 'COMPLETED' && r.vulnStatus?.trim().toUpperCase() === 'CLOSED']).toEqual(['PASSED', false]);
       if (tab === 'completed') for (const r of items) expect(r.actionStatus).toBe('COMPLETED');
     }
+  });
+
+  it('Patching dashboard figures match the Patching page tabs', async () => {
+    const page = await call('GET', '/patching?pageSize=1', { as: 'viewer.ops' });
+    const tabs = (page.json.summary as { tabs: Record<string, number> }).tabs;
+    const res = await call('GET', '/dashboard/patching', { as: 'viewer.ops' });
+    expect(res.status).toBe(200);
+    const d = res.json as { kpis: Record<string, number>; sla: Record<string, number>; actionStatus: Record<string, number>; priority: Record<string, number> };
+    expect(d.kpis.total).toBe(page.json.total);
+    expect(d.kpis.slaPassed).toBe(tabs.slaPassed);
+    expect(d.kpis.dueSoon).toBe(tabs.dueSoon);
+    expect(d.kpis.overdue).toBe(tabs.overdue);
+    expect(d.kpis.notStarted).toBe(tabs.notStarted);
+    expect(Object.values(d.sla).reduce((a, b) => a + b, 0)).toBe(d.kpis.total);
+    expect(d.sla.RESOLVED).toBe(d.kpis.resolved);
+    expect(d.kpis.open + d.kpis.resolved).toBe(d.kpis.total);
+    expect(Object.values(d.priority).reduce((a, b) => a + b, 0)).toBe(d.kpis.open);
+    // Filters apply as on the Patching page.
+    const filtered = await call('GET', '/dashboard/patching?slaStatus=RESOLVED', { as: 'viewer.ops' });
+    expect((filtered.json as { kpis: Record<string, number> }).kpis.total).toBe(d.kpis.resolved);
   });
 });

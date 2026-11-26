@@ -1,7 +1,8 @@
 import type { FilterDef } from './filters';
 import { PRIORITY_LABEL, STATUS_LABEL, type Priority } from './format';
 
-export type SlaStatus = 'PASSED' | 'WITHIN_30' | 'LATER' | 'NO_DATE';
+/** SLA status (server SLA_STATUSES): RESOLVED = Status Done and vuln_status CLOSED; otherwise from SLA due. */
+export type SlaStatus = 'PASSED' | 'WITHIN_30' | 'LATER' | 'NO_DATE' | 'RESOLVED';
 /** Action status of a finding (server PATCHING_ACTION_STATUSES): the mapped Status, or Overdue. */
 export type PatchingActionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'OVERDUE' | 'COMPLETED' | 'UNMAPPED';
 type FieldType = 'text' | 'longtext' | 'ip' | 'date' | 'datetime' | 'int';
@@ -105,7 +106,7 @@ export const PATCHING_FIELDS: PatchingField[] = [
 ];
 
 /** Columns the "Update follow-up" dialog changes; same list as the server's PATCHING_FOLLOW_UP_KEYS. */
-export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const satisfies readonly (keyof PatchingRow)[];
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const satisfies readonly (keyof PatchingRow)[];
 
 export const PATCHING_HEADER = { ...Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])), progressPercent: 'Progress' } as Record<string, string>;
 
@@ -114,18 +115,29 @@ export const SLA_STATUS_LABEL: Record<SlaStatus, string> = {
   WITHIN_30: 'Due within 30 days',
   LATER: 'Due later',
   NO_DATE: 'No SLA date',
+  RESOLVED: 'Resolved',
+};
+/** What each SLA status means (tooltips). */
+export const SLA_STATUS_HINT: Record<SlaStatus, string> = {
+  PASSED: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not both Done and CLOSED.',
+  WITHIN_30: 'SLA due falls in the next 30 days and the finding is not resolved.',
+  LATER: 'SLA due is more than 30 days away and the finding is not resolved.',
+  NO_DATE: 'First Seen or sla_cisa is empty and the finding is not resolved.',
+  RESOLVED: 'Status is Done and vuln_status is CLOSED (both).',
 };
 export const SLA_STATUS_TEXT: Record<SlaStatus, string> = {
   PASSED: 'text-sev-critical',
   WITHIN_30: 'text-sev-high',
   LATER: 'text-foreground',
   NO_DATE: 'text-muted-foreground',
+  RESOLVED: 'text-muted-foreground',
 };
 export const SLA_STATUS_DOT: Record<SlaStatus, string> = {
   PASSED: 'bg-sev-critical',
   WITHIN_30: 'bg-sev-high',
   LATER: 'bg-sev-low',
   NO_DATE: 'bg-transparent border border-muted-foreground/50',
+  RESOLVED: 'bg-st-completed',
 };
 
 const ACTION_STATUSES: PatchingActionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'];
@@ -133,8 +145,8 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 
 /** How the two app columns are worked out (header tooltips and the detail page). */
 export const APP_COLUMN_HINT: Record<string, string> = {
-  slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column',
-  priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; Completed or vuln_status CLOSED is always Low',
+  slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column. Shown in grey once the finding is Resolved (Status Done and vuln_status CLOSED)',
+  priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; a Resolved finding (Status Done and vuln_status CLOSED) is always Low',
   progressPercent: 'Progress (%) of the follow-up, filled in Update follow-up; Status Done sets it to 100%',
   actionStatus: 'Computed by the app from Status: Done = Completed, Not Done = In progress, blank = Not started; a passed Timeline shows Overdue',
 };

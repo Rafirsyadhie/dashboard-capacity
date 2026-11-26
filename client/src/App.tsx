@@ -15,6 +15,7 @@ import { LoginPage } from '@/pages/LoginPage';
 const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType<never>>>, name: K) =>
   lazy(async () => ({ default: (await load())[name] as React.ComponentType }));
 const DashboardPage = page(() => import('@/pages/DashboardPage'), 'DashboardPage');
+const PatchingDashboardPage = page(() => import('@/pages/PatchingDashboardPage'), 'PatchingDashboardPage');
 const MonitoringPage = lazy(async () => ({ default: (await import('@/pages/MonitoringPage')).MonitoringPage }));
 const RecordDetailPage = page(() => import('@/pages/RecordDetailPage'), 'RecordDetailPage');
 const RecommendationsPage = page(() => import('@/pages/RecommendationsPage'), 'RecommendationsPage');
@@ -90,6 +91,7 @@ const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { index: true, element: <Guard permission="dashboard.view"><DashboardPage /></Guard> },
+          { path: 'dashboard/patching', element: <Guard permission="dashboard.view"><PatchingDashboardPage /></Guard> },
           { path: 'monitoring/os', element: <Guard permission="records.view"><MonitoringPage key="OS" category="OS" /></Guard> },
           { path: 'monitoring/db', element: <Guard permission="records.view"><MonitoringPage key="DB" category="DB" /></Guard> },
           { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },

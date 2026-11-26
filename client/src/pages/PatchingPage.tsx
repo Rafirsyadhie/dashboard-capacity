@@ -134,10 +134,10 @@ const TABS = [
 const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
   all: 'Every finding of the patching sheet.',
   overdue: 'Timeline passed and Status is not Done. Overdue is derived from the date — Status is never changed automatically.',
-  slaPassed: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not completed.',
-  dueSoon: 'SLA due falls in the next 30 days and the finding is not completed.',
+  slaPassed: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not both Done and CLOSED.',
+  dueSoon: 'SLA due falls in the next 30 days and the finding is not both Done and CLOSED.',
   notStarted: 'Status is blank and the Timeline has not passed.',
-  completed: 'Status is Done.',
+  completed: 'Status is Done. For the SLA a finding is Resolved only once vuln_status is CLOSED too.',
 };
 
 const dash = <span className="text-muted-foreground">—</span>;
@@ -204,7 +204,7 @@ function compactColumns(from: string, canUpdate: boolean, onUpdate: (r: Patching
         r.slaDue ? (
           <div className="whitespace-nowrap">
             <SlaDate date={r.slaDue} status={r.slaStatus} />
-            <div className={cn('num text-xs', r.slaStatus === 'PASSED' ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(daysUntil(r.slaDue))}</div>
+            <div className={cn('num text-xs', r.slaStatus === 'PASSED' ? 'text-sev-critical' : 'text-muted-foreground')}>{r.slaStatus === 'RESOLVED' ? 'Resolved' : formatRelativeDays(daysUntil(r.slaDue))}</div>
           </div>
         ) : (
           dash

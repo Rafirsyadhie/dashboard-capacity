@@ -1,6 +1,6 @@
 import { Card, PRIORITIES, PRIORITY_BAR } from '@/components/records/EosSummaryCharts';
 import { PRIORITY_LABEL } from '@/lib/format';
-import { SLA_STATUS_LABEL, type PatchingSummary, type SlaStatus } from '@/lib/patching';
+import { SLA_STATUS_HINT, type PatchingSummary, type SlaStatus } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
 /**
@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
  */
 const TAB_ITEMS: { tab: string; label: string; dot: string; hint: string }[] = [
   { tab: 'overdue', label: 'Overdue', dot: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
-  { tab: 'slaPassed', label: 'SLA passed', dot: 'bg-sev-high', hint: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not completed.' },
+  { tab: 'slaPassed', label: 'SLA passed', dot: 'bg-sev-high', hint: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not both Done and CLOSED.' },
   { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the Timeline has not passed.' },
   { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'Status is Done.' },
 ];
@@ -18,6 +18,7 @@ const SLA_ORDER: { key: SlaStatus; bar: string; label: string }[] = [
   { key: 'WITHIN_30', bar: 'bg-sev-high', label: 'Within 30 days' },
   { key: 'LATER', bar: 'bg-sev-low', label: 'Later' },
   { key: 'NO_DATE', bar: 'bg-muted-foreground/40', label: 'No SLA date' },
+  { key: 'RESOLVED', bar: 'bg-st-completed', label: 'Resolved' },
 ];
 
 function Row({ label, value, max, total, bar, active, title, onClick }: { label: string; value: number; max: number; total?: number; bar: string; active: boolean; title?: string; onClick: () => void }) {
@@ -98,7 +99,7 @@ export function PatchingSummaryCharts({
       <Card title="SLA due" className="hidden md:block">
         <ul className="space-y-1.5">
           {SLA_ORDER.map((sl) => (
-            <Row key={sl.key} label={sl.label} value={charts?.sla[sl.key] ?? 0} max={max(charts?.sla)} total={total} bar={sl.bar} active={is('slaStatus', sl.key)} title={`${SLA_STATUS_LABEL[sl.key]} (First Seen + sla_cisa days)`} onClick={() => onToggle('slaStatus', sl.key)} />
+            <Row key={sl.key} label={sl.label} value={charts?.sla[sl.key] ?? 0} max={max(charts?.sla)} total={total} bar={sl.bar} active={is('slaStatus', sl.key)} title={SLA_STATUS_HINT[sl.key]} onClick={() => onToggle('slaStatus', sl.key)} />
           ))}
         </ul>
       </Card>

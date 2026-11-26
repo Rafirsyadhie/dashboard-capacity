@@ -26,13 +26,16 @@ const list = z
 const text = z.string().trim().max(200).optional();
 
 export const EMPTY_TOKEN = '__EMPTY__';
-/** SLA status of a finding, from its SLA due date. */
-export const SLA_STATUSES = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE'] as const;
+/**
+ * SLA status of a finding (BUSINESS_RULES §7, decided 2026-11-26): RESOLVED when Status is Done and
+ * vuln_status is CLOSED (both); otherwise from its SLA due date. One status per finding.
+ */
+export const SLA_STATUSES = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE', 'RESOLVED'] as const;
 export type SlaStatus = (typeof SLA_STATUSES)[number];
 
 /**
- * Tabs of the Patching page. SLA passed and Due in 30 days count only findings that are not
- * Completed, like "Due in 30 days" on the EOS pages.
+ * Tabs of the Patching page. SLA passed and Due in 30 days follow the SLA status, so they leave
+ * out Resolved findings (Status Done and vuln_status CLOSED). Completed stays Status Done.
  */
 export const PATCHING_TABS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed'] as const;
 export type PatchingTab = (typeof PATCHING_TABS)[number];
@@ -73,14 +76,6 @@ export function countDaysSql(today: Date): Prisma.Sql {
   return Prisma.sql`(CASE WHEN p.timeline IS NULL THEN NULL ELSE ABS(DATEDIFF(p.timeline, ${today})) END)`;
 }
 
-export function slaStatusSql(today: Date): Prisma.Sql {
-  return Prisma.sql`(CASE
-    WHEN ${SLA_DUE_SQL} IS NULL THEN 'NO_DATE'
-    WHEN ${SLA_DUE_SQL} < ${today} THEN 'PASSED'
-    WHEN ${SLA_DUE_SQL} <= ${addDaysUtc(today, 30)} THEN 'WITHIN_30'
-    ELSE 'LATER' END)`;
-}
-
 const blank = (column: Prisma.Sql) => Prisma.sql`(${column} IS NULL OR TRIM(${column}) = '')`;
 
 /** Status (column O) mapped as written: blank = NOT_STARTED, known values per PATCHING_STATUS_MAP, otherwise UNMAPPED. */
@@ -90,6 +85,20 @@ export const BASE_STATUS_SQL = Prisma.sql`(CASE
     WHEN LOWER(TRIM(p.status)) IN (${Prisma.join(PATCHING_STATUS_MAP.IN_PROGRESS)}) THEN 'IN_PROGRESS'
     ELSE 'UNMAPPED' END)`;
 
+/** vuln_status CLOSED, compared without case or surrounding spaces. */
+export const VULN_CLOSED_SQL = Prisma.sql`(LOWER(TRIM(COALESCE(p.vuln_status, ''))) = 'closed')`;
+/** Resolved: Status Done/Completed and vuln_status CLOSED (both: done by the team, confirmed by the scanner). */
+export const RESOLVED_SQL = Prisma.sql`(${BASE_STATUS_SQL} = 'COMPLETED' AND ${VULN_CLOSED_SQL})`;
+
+export function slaStatusSql(today: Date): Prisma.Sql {
+  return Prisma.sql`(CASE
+    WHEN ${RESOLVED_SQL} THEN 'RESOLVED'
+    WHEN ${SLA_DUE_SQL} IS NULL THEN 'NO_DATE'
+    WHEN ${SLA_DUE_SQL} < ${today} THEN 'PASSED'
+    WHEN ${SLA_DUE_SQL} <= ${addDaysUtc(today, 30)} THEN 'WITHIN_30'
+    ELSE 'LATER' END)`;
+}
+
 const timelinePassed = (today: Date) => Prisma.sql`(p.timeline IS NOT NULL AND p.timeline < ${today})`;
 
 /** Action status shown: Completed stays Completed; otherwise a passed Timeline shows Overdue (as on the EOS records); otherwise the mapped Status. */
@@ -97,13 +106,13 @@ export function actionStatusSql(today: Date): Prisma.Sql {
   return Prisma.sql`(CASE WHEN ${BASE_STATUS_SQL} = 'COMPLETED' THEN 'COMPLETED' WHEN ${timelinePassed(today)} THEN 'OVERDUE' ELSE ${BASE_STATUS_SQL} END)`;
 }
 
-/** Priority score 0–100; 0 for a Completed or vuln_status CLOSED finding. */
+/** Priority score 0–100; 0 for a Resolved finding (Status Done and vuln_status CLOSED, 2026-11-26). */
 export function priorityScoreSql(today: Date): Prisma.Sql {
   const pts = PATCHING_PRIORITY_POINTS;
   const sla = slaStatusSql(today);
   const cisa = Prisma.sql`LOWER(COALESCE(p.priority_cisa, ''))`;
   return Prisma.sql`(CASE
-    WHEN ${BASE_STATUS_SQL} = 'COMPLETED' OR LOWER(TRIM(COALESCE(p.vuln_status, ''))) = 'closed' THEN 0
+    WHEN ${RESOLVED_SQL} THEN 0
     ELSE LEAST(100,
       (CASE ${sla} WHEN 'PASSED' THEN ${pts.sla.PASSED} WHEN 'WITHIN_30' THEN ${pts.sla.WITHIN_30} WHEN 'NO_DATE' THEN ${pts.sla.NO_DATE} ELSE ${pts.sla.LATER} END)
       + (CASE WHEN ${cisa} LIKE '%critical%' THEN ${pts.cisa.critical} WHEN ${cisa} LIKE '%high%' THEN ${pts.cisa.high}
@@ -127,9 +136,9 @@ export function tabConditionSql(tab: PatchingTab, today: Date): Prisma.Sql | nul
     case 'overdue':
       return Prisma.sql`${action} = 'OVERDUE'`;
     case 'slaPassed':
-      return Prisma.sql`(${slaStatusSql(today)} = 'PASSED' AND ${action} <> 'COMPLETED')`;
+      return Prisma.sql`${slaStatusSql(today)} = 'PASSED'`;
     case 'dueSoon':
-      return Prisma.sql`(${slaStatusSql(today)} = 'WITHIN_30' AND ${action} <> 'COMPLETED')`;
+      return Prisma.sql`${slaStatusSql(today)} = 'WITHIN_30'`;
     case 'notStarted':
       return Prisma.sql`${action} = 'NOT_STARTED'`;
     case 'completed':

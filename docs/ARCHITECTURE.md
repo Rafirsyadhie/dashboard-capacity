@@ -46,6 +46,7 @@ All endpoints are under `/api`, require a session (except `auth/login` and `heal
 | `GET /actions`, `GET /actions/summary`, `GET /actions/:id/history` | records.view | Follow-up lists, tab counts, history |
 | `POST /actions`, `PATCH /actions/:id` | actions.edit | Create / update follow-up |
 | `GET /dashboard`, `GET /dashboard/timeline` | dashboard.view | Aggregates (same filters as records) |
+| `GET /dashboard/patching` | dashboard.view | Patching dashboard aggregates (same filters as `GET /patching`, no tab) |
 | `GET /settings/recommendation`, `GET /settings/value-mappings`, `GET /settings/column-mappings` | records.view | Rules and mappings (read) |
 | `PUT /settings/recommendation`, `PUT/DELETE /settings/value-mappings`, `DELETE /settings/column-mappings/:id`, `GET/PUT /settings/access` | settings.manage | Change rules, mappings, viewer access |
 | `POST /imports` (multipart), `POST /imports/:id/analyze`, `POST /imports/:id/preview`, `GET /imports/:id/preview/rows`, `POST /imports/:id/commit`, `POST /imports/:id/cancel` | import.run | Import workflow |

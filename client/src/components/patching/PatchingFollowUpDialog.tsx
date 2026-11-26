@@ -15,6 +15,7 @@ import type { FilterOptions } from '@/lib/types';
 const SHEET_CHOICES: Record<string, string[]> = {
   tindakLanjut: ['Patch', 'Terminate', 'Assessment'],
   status: ['Done', 'Not Done'],
+  vulnStatus: ['OPEN', 'CLOSED'],
   dac: ['Done'],
 };
 
@@ -103,7 +104,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>Update follow-up</DialogTitle>
-          <DialogDescription>This is the follow-up from the patching sheet (Tindak Lanjut, Timeline, Status, DAC, Remark, Note) and its progress. Every change is recorded in the history.</DialogDescription>
+          <DialogDescription>This is the follow-up from the patching sheet (Tindak Lanjut, Timeline, Status, vuln_status, DAC, Remark, Note) and its progress. Every change is recorded in the history.</DialogDescription>
         </DialogHeader>
         <form id="patching-follow-up-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -135,6 +136,11 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
               />
               <p className="text-xs text-muted-foreground">Set to 100% automatically when Status becomes Done.</p>
               {err('progressPercent')}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pf-vulnStatus">vuln_status</Label>
+              {text('vulnStatus', 50, 'e.g. CLOSED')}
+              <p className="text-xs text-muted-foreground">Status Done and vuln_status CLOSED together count the finding as Resolved for the SLA.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="pf-dac">DAC</Label>

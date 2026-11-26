@@ -57,10 +57,11 @@ export const PATCHING_COLUMN = new Map(PATCHING_COLUMNS.map((c) => [c.key, c]));
 export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.computed);
 
 /**
- * Columns the "Update follow-up" dialog may change. Scanner columns and Department
+ * Columns the "Update follow-up" dialog may change. vuln_status is the one scanner column in it
+ * (added 2026-11-26, so a finding can be marked CLOSED); the other scanner columns and Department
  * are left to the full Edit form; Count Days is computed.
  */
-export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const;
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const;
 
 /**
  * Progress (%) of a finding (added 2026-11-25): not a sheet column. Filled in "Update follow-up";
@@ -108,7 +109,7 @@ export const PATCHING_PRIORITY_POINTS = {
   timelinePassed: 15,
   unmappedStatus: 5,
 } as const;
-/** Same cut-offs as the EOS defaults; a Completed or vuln_status CLOSED finding is always Low (score 0). */
+/** Same cut-offs as the EOS defaults; a Resolved finding (Status Done and vuln_status CLOSED) is always Low (score 0). */
 export const PATCHING_PRIORITY_CUTOFFS = { critical: 70, high: 45, medium: 25 } as const;
 export const PATCHING_PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export type PatchingPriority = (typeof PATCHING_PRIORITIES)[number];
