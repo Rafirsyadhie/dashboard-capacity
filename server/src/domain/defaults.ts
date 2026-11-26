@@ -21,6 +21,14 @@ export const DEFAULT_THRESHOLDS: Record<EosCategory, ThresholdValues> = {
   HW: { immediateMonths: 9, mediumTermMonths: 18, longTermMonths: 36, baseLeadMonths: 12, criticalExtraLeadMonths: 6, completionBufferDays: 60 },
 };
 
+/**
+ * Horizon of the reports the Capacity Management team receives (BUSINESS_RULES §8, Rafi 2026-11-26):
+ * OS / DB / Hardware that reach EOS within 24 months, patching findings within 6 months. The dashboard
+ * heatmaps show one column per month over these horizons, starting with the current month, and the
+ * demo seed keeps its dates inside them.
+ */
+export const REPORT_HORIZON_MONTHS = { EOS: 24, PATCHING: 6 } as const;
+
 export const SETTING_KEYS = {
   PRIORITY_CRITICAL_MIN: 'recommendation.priority.criticalMin',
   PRIORITY_HIGH_MIN: 'recommendation.priority.highMin',

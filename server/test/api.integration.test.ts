@@ -149,6 +149,17 @@ describe('data integrity', () => {
     const list = await call('GET', '/records?pageSize=1', { as: 'viewer.ops' });
     expect(list.json.total).toBe(total);
   });
+  it('heatmap: 24 months of the EOS report from this month, counts matching the records', async () => {
+    const d = (await call('GET', '/dashboard', { as: 'viewer.ops' })).json as { asOf: string; byMonth: { month: string; OS: number; DB: number; HW: number; total: number }[] };
+    expect(d.byMonth).toHaveLength(24);
+    expect(d.byMonth[0].month).toBe(d.asOf.slice(0, 7));
+    const from = new Date(`${d.byMonth[0].month}-01T00:00:00Z`);
+    const until = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 24, 1));
+    for (const category of ['OS', 'DB', 'HW'] as const) {
+      const n = await prisma.eosRecord.count({ where: { category, eosDate: { gte: from, lt: until } } });
+      expect(d.byMonth.reduce((sum, m) => sum + m[category], 0), category).toBe(n);
+    }
+  });
   it('computes Q EOES and Q Penyelesaian from EOS_EOES_OS and Timeline', async () => {
     const label = (iso: string | null) => (iso ? `${iso.slice(2, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}` : null);
     const list = await call('GET', '/records?category=OS&pageSize=200', { as: 'viewer.ops' });
@@ -499,6 +510,23 @@ describe('patching', () => {
     const opts = await call('GET', '/patching/filter-options', { as: 'viewer.ops' });
     expect(opts.status).toBe(200);
     expect(Array.isArray(opts.json.tindakLanjut)).toBe(true);
+  });
+
+  it('heatmap: 6 months of SLA due per priority; a cell opens the same findings', async () => {
+    const d = (await call('GET', '/dashboard/patching', { as: 'viewer.ops' })).json as { asOf: string; slaByMonth: { month: string; count: number }[]; slaByMonthPriority: Record<string, string | number>[] };
+    expect(d.slaByMonthPriority).toHaveLength(6);
+    expect(d.slaByMonth).toHaveLength(6);
+    expect(d.slaByMonthPriority[0].month).toBe(d.asOf.slice(0, 7));
+    for (const [i, row] of d.slaByMonthPriority.entries()) {
+      const cells = Object.entries(row).filter(([k]) => k !== 'month') as [string, number][];
+      expect(cells.reduce((sum, [, v]) => sum + v, 0)).toBe(d.slaByMonth[i].count);
+      for (const [priority, count] of cells) {
+        const q = `slaDueMonth=${row.month}&priority=${priority}&slaStatus=PASSED&slaStatus=WITHIN_30&slaStatus=LATER&slaStatus=NO_DATE&pageSize=200`;
+        const list = await call('GET', `/patching?${q}`, { as: 'viewer.ops' });
+        expect(list.json.total, `${row.month} ${priority}`).toBe(count);
+        for (const r of list.json.items as { slaDue: string }[]) expect(r.slaDue.slice(0, 7)).toBe(row.month);
+      }
+    }
   });
 
   it('only Capacity Management can add, edit and delete findings', async () => {

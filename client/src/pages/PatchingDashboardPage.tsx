@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, PageHeader } from '@/components/common/states';
-import { ChartPanel } from '@/components/dashboard/charts';
+import { ChartPanel, Heatmap, monthColumns } from '@/components/dashboard/charts';
 import { SeriesBarsH, SeriesColumns, SeriesLegend, seriesTable, type Series, type SeriesRow } from '@/components/dashboard/seriesCharts';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,6 +25,8 @@ interface PatchingDashboardData {
   actionStatus: Record<string, number>;
   priority: Record<string, number>;
   slaByMonth: { month: string; count: number }[];
+  /** Open findings per SLA due month (the 6 months of the team's patching report) and priority. */
+  slaByMonthPriority: ({ month: string } & Partial<Record<Priority, number>>)[];
   firstSeenByMonth: { month: string; open: number; resolved: number }[];
   pastSla: ListItem[];
   nextSla: ListItem[];
@@ -235,21 +237,44 @@ export function PatchingDashboardPage() {
           )}
 
           {/* Status breakdowns */}
-          <div className="grid gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-2">
             <ChartPanel title="SLA status" subtitle="Every finding has one SLA status. Select a bar to open those findings." table={seriesTable(valueRows(SLA_ROWS, d.sla, (s) => SLA_STATUS_LABEL[s]), 'SLA status', COUNT)}>
               <SeriesBarsH rows={valueRows(SLA_ROWS, d.sla, (s) => SLA_STATUS_LABEL[s]).map((r) => ({ ...r, tooltipLabel: `${r.label}: ${SLA_STATUS_HINT[r.key as SlaStatus]}` }))} series={COUNT} labelWidth={124} onSelect={(r) => open({ slaStatus: r.key })} />
             </ChartPanel>
             <ChartPanel title="Action status" subtitle="Completed = Done and CLOSED; Done alone = Awaiting verification. Select a bar to open those findings." table={seriesTable(valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s]), 'Action status', COUNT)}>
               <SeriesBarsH rows={valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s])} series={COUNT} labelWidth={124} onSelect={(r) => open({ actionStatus: r.key })} />
             </ChartPanel>
+          </div>
+
+          {/* SLA due per month and priority over the team's 6-month report */}
+          <div className="grid gap-4 xl:grid-cols-3">
+            <ChartPanel
+              className="xl:col-span-2"
+              title={`SLA due per month, next ${d.slaByMonthPriority.length} months`}
+              subtitle="Open findings whose SLA falls due in each month of the 6-month report, per priority. Darker cells hold more findings. Select a cell to open them."
+              table={{
+                columns: ['Month', ...PRIORITY_ROWS.map((p) => PRIORITY_LABEL[p.key]), 'Total'],
+                rows: d.slaByMonthPriority.map((m) => [monthLabel(m.month, true), ...PRIORITY_ROWS.map((p) => m[p.key] ?? 0), PRIORITY_ROWS.reduce((sum, p) => sum + (m[p.key] ?? 0), 0)]),
+              }}
+            >
+              <div className="pt-1">
+                <Heatmap
+                  rows={PRIORITY_ROWS.map((p) => ({ key: p.key, label: PRIORITY_LABEL[p.key], color: p.color }))}
+                  columns={monthColumns(d.slaByMonthPriority.map((m) => m.month), thisMonth)}
+                  value={(p, m) => d.slaByMonthPriority.find((x) => x.month === m)?.[p as Priority] ?? 0}
+                  describe={(r, col, v) => `${r.label} priority, SLA due in ${monthLabel(col.key, true)}: ${v.toLocaleString('en-US')} open finding${v === 1 ? '' : 's'}`}
+                  onSelect={(p, m) => open({ slaDueMonth: m, priority: p, slaStatus: OPEN_SLA })}
+                />
+              </div>
+            </ChartPanel>
             <ChartPanel title="Priority" subtitle="Priority (app) of open findings (not yet resolved)." table={seriesTable(valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p]), 'Priority', COUNT)}>
               <SeriesBarsH rows={valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p])} series={COUNT} labelWidth={70} onSelect={(r) => open({ priority: r.key, slaStatus: OPEN_SLA })} />
             </ChartPanel>
           </div>
 
-          {/* SLA due over the next 12 months, beside the findings past and nearest to it */}
+          {/* SLA due over the 6-month report, beside the findings past and nearest to it */}
           <ChartPanel
-            title="SLA due, next 12 months"
+            title={`SLA due, next ${d.slaByMonth.length} months`}
             subtitle="Open findings whose SLA falls due in each month, the findings longest past their SLA, and the next to fall due."
             table={{ columns: ['Month', 'Open findings'], rows: d.slaByMonth.map((m) => [monthLabel(m.month, true), m.count]) }}
           >

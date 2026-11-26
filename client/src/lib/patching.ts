@@ -158,6 +158,7 @@ export const PATCHING_FILTERS: FilterDef[] = [
   { key: 'slaStatus', label: 'SLA due (app)', group: 'SLA', staticOptions: opts(SLA_STATUS_LABEL) },
   { key: 'slaCisa', label: 'sla_cisa', group: 'SLA', allowEmpty: true },
   { key: 'firstSeenYear', label: 'First Seen year', group: 'SLA' },
+  { key: 'slaDueMonth', label: 'SLA due month', group: 'SLA' },
   { key: 'vulnStatus', label: 'vuln_status', group: 'Finding', allowEmpty: true },
   { key: 'priorityCisa', label: 'priority_cisa', group: 'Finding', allowEmpty: true },
   { key: 'ip', label: 'ip', group: 'Finding' },

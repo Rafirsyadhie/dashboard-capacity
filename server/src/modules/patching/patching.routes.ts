@@ -17,7 +17,7 @@ import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type TabularColumn } from '../exports/tabular';
 import { parseCsv, parseXlsx, type ParsedFile } from '../imports/parser';
 import { buildPreview, commitPreview, diffPatching, dropPreview, getPreview, labelOf, parsePatchingValue, summarizePreview, toData, withDerived, type PatchingPreview, type PatchingValues } from './patching.service';
-import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, selectSql, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
+import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, selectSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
 
 export const patchingRouter = Router();
 
@@ -84,6 +84,9 @@ patchingRouter.get('/', view, async (req, res) => {
 });
 
 type Opt = { value: string; label: string; count: number };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2027-01" -> "Jan 2027". */
+const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`;
 
 patchingRouter.get('/filter-options', view, async (_req, res) => {
   const data = await cached(CACHE_KEY, 60_000, async () => {
@@ -100,6 +103,8 @@ patchingRouter.get('/filter-options', view, async (_req, res) => {
     out.ip = ips.filter((r) => r.v).map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
     const years = await prisma.$queryRaw<{ y: number | null; n: bigint }[]>`SELECT YEAR(p.first_seen) AS y, COUNT(*) AS n FROM patching_items p GROUP BY y ORDER BY y`;
     out.firstSeenYear = years.filter((r) => r.y !== null).map((r) => ({ value: String(r.y), label: String(r.y), count: Number(r.n) }));
+    const slaMonths = await prisma.$queryRaw<{ m: string | null; n: bigint }[]>`SELECT DATE_FORMAT(${SLA_DUE_SQL}, '%Y-%m') AS m, COUNT(*) AS n FROM patching_items p GROUP BY m ORDER BY m`;
+    out.slaDueMonth = slaMonths.filter((r) => r.m).map((r) => ({ value: r.m!, label: monthLabel(r.m!), count: Number(r.n) }));
     return out;
   });
   res.json(data);

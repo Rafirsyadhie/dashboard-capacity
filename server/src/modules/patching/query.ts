@@ -60,6 +60,8 @@ export const filterSchema = z.object({
   ip: list,
   slaStatus: list.transform((v) => v.filter((x): x is SlaStatus => (SLA_STATUSES as readonly string[]).includes(x))),
   firstSeenYear: list.transform((v) => v.map(Number).filter((n) => Number.isInteger(n))),
+  /** Month of the SLA due date, "YYYY-MM" (a Patching dashboard heatmap cell, 2026-11-26). */
+  slaDueMonth: list.transform((v) => v.filter((x) => /^\d{4}-(0[1-9]|1[0-2])$/.test(x))),
   tab: z.enum(PATCHING_TABS).optional().catch(undefined),
   priority: list.transform((v) => v.filter((x): x is PatchingPriority => (PATCHING_PRIORITIES as readonly string[]).includes(x))),
   actionStatus: list.transform((v) => v.filter((x): x is PatchingActionStatus => (PATCHING_ACTION_STATUSES as readonly string[]).includes(x))),
@@ -178,6 +180,7 @@ export function buildWhere(f: PatchingFilters, today: Date, opts: { skip?: 'agin
     c.push(inList(Prisma.raw(column), f[key]));
   }
   if (f.firstSeenYear.length) c.push(inList(Prisma.sql`YEAR(p.first_seen)`, f.firstSeenYear));
+  if (f.slaDueMonth.length) c.push(Prisma.sql`DATE_FORMAT(${SLA_DUE_SQL}, '%Y-%m') IN (${Prisma.join(f.slaDueMonth)})`);
   if (opts.skip !== 'slaStatus' && f.slaStatus.length) c.push(Prisma.sql`${slaStatusSql(today)} IN (${Prisma.join(f.slaStatus)})`);
   if (f.priority.length) c.push(Prisma.sql`${prioritySql(today)} IN (${Prisma.join(f.priority)})`);
   if (f.actionStatus.length) c.push(Prisma.sql`${actionStatusSql(today)} IN (${Prisma.join(f.actionStatus)})`);

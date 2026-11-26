@@ -290,58 +290,106 @@ export function StackedColumns({
   );
 }
 
-/** Year × category heatmap. Cells are buttons: click or Enter opens the matching records. */
+export interface HeatRow {
+  key: string;
+  label: string;
+  /** Swatch beside the row label (category or priority colour). */
+  color?: string;
+}
+export interface HeatColumn {
+  key: string;
+  label: string;
+  /** Header above a run of columns, e.g. the year over its months. */
+  group?: string;
+  /** Emphasised header (the current month). */
+  current?: boolean;
+}
+
+/** "2027-01" -> month columns grouped by year, the current month emphasised. */
+export function monthColumns(months: string[], currentMonth?: string): HeatColumn[] {
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return months.map((m) => ({ key: m, label: names[Number(m.slice(5)) - 1], group: m.slice(0, 4), current: m === currentMonth }));
+}
+
+/**
+ * Rows × columns heatmap (per month since 2026-11-26). Cells are buttons: click or Enter opens the
+ * matching records; empty cells are disabled. `describe` words a cell for its tooltip and screen readers.
+ */
 export function Heatmap({
-  years,
-  categories,
+  rows,
+  columns,
   value,
   onSelect,
+  describe,
+  compact,
 }: {
-  years: number[];
-  categories: Cat[];
-  value: (year: number, c: Cat) => number;
-  onSelect: (year: number, c: Cat) => void;
+  rows: HeatRow[];
+  columns: HeatColumn[];
+  value: (row: string, column: string) => number;
+  onSelect: (row: string, column: string) => void;
+  describe: (row: HeatRow, column: HeatColumn, value: number) => string;
+  /** Narrow cells for many columns (24 months). */
+  compact?: boolean;
 }) {
-  const all = years.flatMap((y) => categories.map((c) => value(y, c))).filter((v) => v > 0);
+  const all = rows.flatMap((r) => columns.map((c) => value(r.key, c.key))).filter((v) => v > 0);
   const max = Math.max(1, ...all);
   const step = (v: number) => Math.min(HEAT_RAMP.length - 1, Math.floor((v / max) * HEAT_RAMP.length - 1e-9));
-  const thisYear = new Date().getFullYear();
+  const groups: { label: string; span: number }[] = [];
+  for (const c of columns) {
+    const last = groups[groups.length - 1];
+    if (c.group !== undefined && last?.label === c.group) last.span++;
+    else groups.push({ label: c.group ?? '', span: 1 });
+  }
+  /** First column of a group after the first: a wider gap marks the year boundary. */
+  const startsGroup = (i: number) => i > 0 && columns[i].group !== columns[i - 1].group;
   return (
     <div className="overflow-x-auto px-2 scrollbar-thin">
       <table className="w-full border-separate border-spacing-[2px] text-xs">
         <thead>
+          {groups.some((g) => g.label) && (
+            <tr>
+              <th />
+              {groups.map((g, i) => (
+                <th key={`${g.label}-${i}`} scope="colgroup" colSpan={g.span} className={cn('border-b pb-0.5 text-left font-medium text-muted-foreground', i > 0 && 'pl-1.5')}>
+                  {g.label}
+                </th>
+              ))}
+            </tr>
+          )}
           <tr>
             <th className="w-28" />
-            {years.map((y) => (
-              <th key={y} scope="col" className={cn('pb-1 text-center font-medium', y === thisYear ? 'text-foreground' : 'text-muted-foreground')}>
-                {y}
+            {columns.map((c, i) => (
+              <th key={c.key} scope="col" className={cn('pb-1 pt-0.5 text-center font-medium', startsGroup(i) && 'pl-1.5', c.current ? 'text-foreground' : 'text-muted-foreground')}>
+                {c.label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {categories.map((c) => (
-            <tr key={c}>
+          {rows.map((r) => (
+            <tr key={r.key}>
               <th scope="row" className="pr-2 text-left font-normal text-foreground">
                 <span className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span className="size-2 rounded-[2px]" style={{ background: CAT_COLOR[c] }} />
-                  {CAT_NAME[c]}
+                  {r.color && <span className="size-2 rounded-[2px]" style={{ background: r.color }} />}
+                  {r.label}
                 </span>
               </th>
-              {years.map((y) => {
-                const v = value(y, c);
+              {columns.map((c, i) => {
+                const v = value(r.key, c.key);
                 const bg = v > 0 ? HEAT_RAMP[step(v)] : undefined;
                 const dark = v > 0 && step(v) >= 2;
+                const text = describe(r, c, v);
                 return (
-                  <td key={y} className="p-0">
+                  <td key={c.key} className={cn('p-0', startsGroup(i) && 'pl-1.5')}>
                     <button
                       type="button"
                       disabled={v === 0}
-                      onClick={() => onSelect(y, c)}
-                      title={`${CAT_NAME[c]}, EOS in ${y}: ${fmt(v)} record${v === 1 ? '' : 's'}`}
-                      aria-label={`${CAT_NAME[c]}, EOS in ${y}: ${v} records`}
+                      onClick={() => onSelect(r.key, c.key)}
+                      title={text}
+                      aria-label={text}
                       className={cn(
-                        'num flex h-10 w-full min-w-11 items-center justify-center rounded-[4px] font-medium outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                        'num flex w-full items-center justify-center rounded-[4px] font-medium outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                        compact ? 'h-9 min-w-8' : 'h-10 min-w-11',
                         v === 0 ? 'cursor-default bg-muted/60 text-muted-foreground/60' : 'cursor-pointer hover:brightness-110',
                         dark ? 'text-white' : 'text-[#13213a]',
                       )}

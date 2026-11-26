@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { requirePermission } from '../auth/middleware';
 import { PERMISSIONS } from '../auth/permissions';
+import { REPORT_HORIZON_MONTHS } from '../domain/defaults';
 import { loadRecommendationConfig } from '../domain/recommendation/service';
 import { cached } from '../lib/cache';
 import { addDaysUtc, addMonthsUtc, todayUtc, toIsoDate } from '../lib/dates';
@@ -68,8 +69,11 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
     const config = await loadRecommendationConfig();
     const approachEnd = addMonthsUtc(today, config.approachingWindowMonths);
     const cte = baseCte(filters, today);
+    // Heatmap: one column per month of the team's 24-month EOS report, starting this month (§8).
+    const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+    const monthKeys = Array.from({ length: REPORT_HORIZON_MONTHS.EOS }, (_, i) => toIsoDate(addMonthsUtc(monthStart, i))!.slice(0, 7));
 
-    const [kpiRows, byYear, openByYear, byQuarter, byCriticality, byApplication, bySupportGroup, byMitigation, byStatus, byPriority, byPhase, byLocation] =
+    const [kpiRows, byMonth, byYear, openByYear, byQuarter, byCriticality, byApplication, bySupportGroup, byMitigation, byStatus, byPriority, byPhase, byLocation] =
       await Promise.all([
         prisma.$queryRaw<Record<string, unknown>[]>`${cte}
           SELECT category,
@@ -86,6 +90,11 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
             SUM(ds = 'OVERDUE') AS overdue,
             SUM(ds = 'REQUIRES_ATTENTION') AS attention
           FROM base GROUP BY category`,
+        grouped(
+          cte,
+          Prisma.sql`DATE_FORMAT(eos_date, '%Y-%m')`,
+          Prisma.sql`WHERE eos_date >= ${monthStart} AND eos_date < ${addMonthsUtc(monthStart, REPORT_HORIZON_MONTHS.EOS)}`,
+        ),
         grouped(cte, Prisma.sql`eos_year`),
         grouped(cte, Prisma.sql`eos_year`, Prisma.sql`WHERE ds <> 'COMPLETED'`),
         grouped(
@@ -139,6 +148,7 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
       approachingUntil: toIsoDate(approachEnd),
       kpis,
       byYear: yearRows,
+      byMonth: monthKeys.map((month) => ({ month, ...(byMonth.get(month) ?? zero()) })),
       noDate: byYear.get('__EMPTY__') ?? zero(),
       byQuarter: quarterRows,
       byCriticality: toRows(byCriticality, ['Critical', 'Moderate', 'Non Critical']),

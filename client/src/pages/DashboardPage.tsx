@@ -1,12 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowRight, SearchX } from 'lucide-react';
-import { useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CategoryTag, PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
-import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
+import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, monthColumns, StackedBarsH, StackedColumns, type Cat, type CatRow } from '@/components/dashboard/charts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, toQuery } from '@/lib/api';
 import { useUrlFilters } from '@/lib/filters';
@@ -22,6 +21,8 @@ interface DashboardData {
   approachingUntil: string;
   kpis: Record<'total' | 'eosReached' | 'eosReachedOpen' | 'approaching' | 'noDate' | 'immediate' | 'critical' | 'completed' | 'ongoing' | 'notStarted' | 'overdue' | 'attention', Breakdown>;
   byYear: (Breakdown & { year: number; openOS: number; openDB: number; openHW: number; openTotal: number })[];
+  /** The 24 months of the team's EOS report, starting this month (heatmap). */
+  byMonth: (Breakdown & { month: string })[];
   noDate: Breakdown;
   byQuarter: (CatRow & { year: number; quarter: number; isPast: boolean })[];
   byCriticality: CatRow[];
@@ -39,6 +40,12 @@ interface TimelineData { byMonth: (Breakdown & { month: string; open: number })[
 const OPEN_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'OVERDUE', 'REQUIRES_ATTENTION'];
 /** "2026-11-26" -> "2026-11-25": Already past EOS = EOS date before today. */
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/** "2027-01" -> first and last day of that month, for the eosFrom / eosTo filters. */
+function monthRange(ym: string) {
+  const [y, mo] = ym.split('-').map(Number);
+  return { eosFrom: `${ym}-01`, eosTo: `${ym}-${new Date(Date.UTC(y, mo, 0)).getUTCDate()}` };
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DASHBOARD_FILTERS = ['application', 'criticality', 'supportGroup', 'pic', 'serverLocation', 'environment', 'eosYear', 'priority', 'mitigationType', 'escalationTrigger', 'kategoriNotaTahun', 'phase'];
@@ -183,7 +190,6 @@ export function DashboardPage() {
   const d = dash.data;
   const noData = !!d && d.kpis.total.total === 0;
   const unfiltered = filters.activeCount === 0 && !category;
-  const years = useMemo(() => (d ? d.byYear.map((y) => y.year) : []), [d]);
   const yearRows: CatRow[] = d ? d.byYear.map((y) => ({ key: String(y.year), label: String(y.year), OS: y.OS, DB: y.DB, HW: y.HW, total: y.total })) : [];
   const thisYear = d ? d.asOf.slice(0, 4) : '';
   const keyed = (dim: string) => (row: CatRow, c: Cat) => row.key !== '__OTHER__' && open(c, { [dim]: row.key });
@@ -319,25 +325,26 @@ export function DashboardPage() {
             </ChartPanel>
           </div>
 
-          {/* Concentration + priority */}
-          <div className="grid gap-4 xl:grid-cols-3">
-            <ChartPanel
-              className="xl:col-span-2"
-              title="EOS concentration per year and category"
-              subtitle="Darker cells hold more records. Select a cell to open the matching records."
-              table={{
-                columns: ['Year', ...categories],
-                rows: d.byYear.map((y) => [String(y.year), ...categories.map((c) => y[c])]),
-              }}
-            >
-              <div className="pt-2">
-                <Heatmap years={years} categories={categories} value={(y, c) => d.byYear.find((r) => r.year === y)?.[c] ?? 0} onSelect={(y, c) => open(c, { eosYear: String(y) })} />
-              </div>
-            </ChartPanel>
-            <ChartPanel title="Priority" subtitle="Priority of open records (not yet completed)." legend={<CategoryLegend categories={categories} />} table={catTable(d.byPriority, 'Priority', categories)}>
-              <StackedBarsH rows={d.byPriority} categories={categories} labelWidth={70} onSelect={keyed('priority')} />
-            </ChartPanel>
-          </div>
+          {/* Concentration per month over the team's 24-month report */}
+          <ChartPanel
+            title={`EOS per month, next ${d.byMonth.length} months`}
+            subtitle="Records whose End of Support falls in each month of the 24-month report, per category. Darker cells hold more records. Select a cell to open them."
+            table={{
+              columns: ['Month', ...categories, ...(categories.length > 1 ? ['Total'] : [])],
+              rows: d.byMonth.map((m) => [monthLabel(m.month, true), ...categories.map((c) => m[c]), ...(categories.length > 1 ? [m.total] : [])]),
+            }}
+          >
+            <div className="pt-1">
+              <Heatmap
+                compact
+                rows={categories.map((c) => ({ key: c, label: CAT_NAME[c], color: CAT_COLOR[c] }))}
+                columns={monthColumns(d.byMonth.map((m) => m.month), d.asOf.slice(0, 7))}
+                value={(c, m) => d.byMonth.find((x) => x.month === m)?.[c as Cat] ?? 0}
+                describe={(r, col, v) => `${r.label}, EOS in ${monthLabel(col.key, true)}: ${v.toLocaleString('en-US')} record${v === 1 ? '' : 's'}`}
+                onSelect={(c, m) => open(c as Cat, monthRange(m))}
+              />
+            </div>
+          </ChartPanel>
 
           {/* Upcoming 12 months: chart beside the nearest items */}
           <ChartPanel
@@ -356,11 +363,7 @@ export function DashboardPage() {
                   rows={timeline.data.byMonth.map((m) => ({ key: m.month, label: monthLabel(m.month, false), tooltipLabel: monthLabel(m.month, true), OS: m.OS, DB: m.DB, HW: m.HW, total: m.total }))}
                   categories={categories}
                   height={220}
-                  onSelect={(row, c) => {
-                    const [y, mo] = row.key.split('-').map(Number);
-                    const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-                    open(c, { eosFrom: row.key + '-01', eosTo: row.key + '-' + last });
-                  }}
+                  onSelect={(row, c) => open(c, monthRange(row.key))}
                 />
                 <div className="px-2">
                   <UpcomingList title="Next EOS dates (open records)" items={timeline.data.events} empty="No open records reach EOS in the next 12 months." />
@@ -393,8 +396,8 @@ export function DashboardPage() {
                 }}
               />
             </ChartPanel>
-            <ChartPanel title="Criticality" subtitle="Business criticality of each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
-              <StackedBarsH rows={d.byCriticality} categories={categories} labelWidth={96} onSelect={keyed('criticality')} />
+            <ChartPanel title="Priority" subtitle="Priority of open records (not yet completed)." legend={<CategoryLegend categories={categories} />} table={catTable(d.byPriority, 'Priority', categories)}>
+              <StackedBarsH rows={d.byPriority} categories={categories} labelWidth={70} onSelect={keyed('priority')} />
             </ChartPanel>
           </div>
 
@@ -411,10 +414,15 @@ export function DashboardPage() {
             </ChartPanel>
           </div>
 
-          <ChartPanel title="Top applications" subtitle="The ten applications with the most EOS records." legend={<CategoryLegend categories={categories} />} table={catTable(d.byApplication, 'Application', categories)}>
-            <StackedBarsH rows={d.byApplication.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={190} onSelect={keyed('application')} />
-            <OtherNote rows={d.byApplication} noun="applications" />
-          </ChartPanel>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <ChartPanel className="xl:col-span-2" title="Top applications" subtitle="The ten applications with the most EOS records." legend={<CategoryLegend categories={categories} />} table={catTable(d.byApplication, 'Application', categories)}>
+              <StackedBarsH rows={d.byApplication.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={190} onSelect={keyed('application')} />
+              <OtherNote rows={d.byApplication} noun="applications" />
+            </ChartPanel>
+            <ChartPanel title="Criticality" subtitle="Business criticality of each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
+              <StackedBarsH rows={d.byCriticality} categories={categories} labelWidth={96} onSelect={keyed('criticality')} />
+            </ChartPanel>
+          </div>
         </div>
       )}
     </>

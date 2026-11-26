@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
+import { REPORT_HORIZON_MONTHS } from '../../domain/defaults';
 import { cached } from '../../lib/cache';
 import { addMonthsUtc, todayUtc, toIsoDate } from '../../lib/dates';
 import { parse } from '../../lib/http';
@@ -54,8 +55,9 @@ patchingDashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), 
       const other = rest.reduce((o, r) => ({ ...o, open: o.open + r.open, resolved: o.resolved + r.resolved, total: o.total + r.total }), { key: '__OTHER__', label: `Other (${rest.length})`, open: 0, resolved: 0, total: 0 });
       return [...all.slice(0, limit), other];
     };
-    const horizon = addMonthsUtc(today, 12);
+    // SLA due per month over the team's 6-month patching report, starting this month (§8, 2026-11-26).
     const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+    const horizon = addMonthsUtc(monthStart, REPORT_HORIZON_MONTHS.PATCHING);
     const firstSeenFrom = addMonthsUtc(monthStart, -11);
     const listCols = Prisma.sql`id, plugin_name, ip_address, app_name, sla_due, DATEDIFF(sla_due, ${today}) AS days, priority`;
 
@@ -78,8 +80,10 @@ patchingDashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), 
       countBy(Prisma.sql`action`),
       // Resolved findings always score 0 (Low), so priority is counted on open findings only.
       countBy(Prisma.sql`CASE WHEN sla = 'RESOLVED' THEN NULL ELSE priority END`),
-      prisma.$queryRaw<{ m: string; c: bigint }[]>`${cte}
-        SELECT DATE_FORMAT(sla_due, '%Y-%m') AS m, COUNT(*) AS c FROM base WHERE sla <> 'RESOLVED' AND sla_due >= ${today} AND sla_due < ${horizon} GROUP BY m`,
+      // Open findings per SLA due month and priority (the heatmap; the month totals feed the column chart).
+      prisma.$queryRaw<{ m: string; priority: string; c: bigint }[]>`${cte}
+        SELECT DATE_FORMAT(sla_due, '%Y-%m') AS m, priority, COUNT(*) AS c FROM base
+        WHERE sla <> 'RESOLVED' AND sla_due >= ${monthStart} AND sla_due < ${horizon} GROUP BY m, priority`,
       prisma.$queryRaw<{ m: string; open: bigint; resolved: bigint }[]>`${cte}
         SELECT DATE_FORMAT(first_seen, '%Y-%m') AS m, SUM(sla <> 'RESOLVED') AS open, SUM(sla = 'RESOLVED') AS resolved FROM base WHERE first_seen >= ${firstSeenFrom} GROUP BY m`,
       prisma.$queryRaw<Record<string, unknown>[]>`${cte} SELECT ${listCols} FROM base WHERE sla = 'PASSED' ORDER BY sla_due ASC, score DESC, id LIMIT 6`,
@@ -96,7 +100,9 @@ patchingDashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), 
     const kpis = Object.fromEntries(['total', 'hosts', 'resolved', 'slaPassed', 'dueSoon', 'overdue', 'immediate', 'critical', 'notStarted', 'done', 'closedNotDone', 'doneNotClosed'].map((x) => [x, n(k[x])])) as Record<string, number>;
     kpis.open = kpis.total - kpis.resolved;
 
-    const months = (from: Date) => Array.from({ length: 12 }, (_, i) => toIsoDate(addMonthsUtc(from, i))!.slice(0, 7));
+    const months = (from: Date, length = 12) => Array.from({ length }, (_, i) => toIsoDate(addMonthsUtc(from, i))!.slice(0, 7));
+    const slaMonthKeys = months(monthStart, REPORT_HORIZON_MONTHS.PATCHING);
+    const inMonth = (m: string) => slaMonths.filter((r) => r.m === m);
     const item = (r: Record<string, unknown>) => ({
       id: n(r.id),
       pluginName: (r.plugin_name as string | null) ?? null,
@@ -113,7 +119,8 @@ patchingDashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), 
       sla: Object.fromEntries(SLA_STATUSES.map((s) => [s, sla[s] ?? 0])),
       actionStatus: action,
       priority,
-      slaByMonth: months(monthStart).map((m) => ({ month: m, count: n(slaMonths.find((r) => r.m === m)?.c) })),
+      slaByMonth: slaMonthKeys.map((m) => ({ month: m, count: inMonth(m).reduce((sum, r) => sum + n(r.c), 0) })),
+      slaByMonthPriority: slaMonthKeys.map((m) => ({ month: m, ...Object.fromEntries(inMonth(m).map((r) => [r.priority, n(r.c)])) })),
       firstSeenByMonth: months(firstSeenFrom).map((m) => {
         const r = firstSeenMonths.find((x) => x.m === m);
         return { month: m, open: n(r?.open), resolved: n(r?.resolved) };

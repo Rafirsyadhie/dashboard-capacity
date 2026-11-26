@@ -13,7 +13,7 @@ import { PrismaClient, type EosCategory, type Prisma } from '@prisma/client';
 import '../src/config/env';
 import { hashPassword } from '../src/auth/password';
 import { PERMISSION_DESCRIPTIONS, ROLE_DEFINITIONS, type RoleCode } from '../src/auth/permissions';
-import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS, DEFAULT_VALUE_MAPPINGS } from '../src/domain/defaults';
+import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS, DEFAULT_VALUE_MAPPINGS, REPORT_HORIZON_MONTHS } from '../src/domain/defaults';
 import { FIELD_BY_KEY, sourceHeaderFor } from '../src/domain/fields';
 import { getValueMaps, invalidateValueMaps } from '../src/domain/mappings';
 import { recomputeRecommendations } from '../src/domain/recommendation/service';
@@ -27,7 +27,7 @@ function osFields(os: string | null) {
 }
 import { inventoryKey } from '../src/domain/inventory';
 import { patchingKey } from '../src/domain/patching';
-import { addDaysUtc, todayUtc, utcDate } from '../src/lib/dates';
+import { addDaysUtc, addMonthsUtc, todayUtc, toIsoDate, utcDate } from '../src/lib/dates';
 import { normalizeIpv4 } from '../src/lib/ip';
 
 const prisma = new PrismaClient();
@@ -109,67 +109,52 @@ const APPS: AppDef[] = [
   { name: 'Procurement Portal', code: 'prc', crit: 'Non Critical', group: 'APPS', pics: ['Rizky Maulana'] },
 ];
 
+/*
+ * Product lifecycle dates (public approximations). The team's report lists only OS / DB / Hardware
+ * that reach EOS within the next 24 months (REPORT_HORIZON_MONTHS.EOS, Rafi 2026-11-26), so the
+ * catalogues hold products whose EOS falls in that window; reportCatalog() keeps the ones inside it.
+ */
 const OS_CATALOG: [string, string, number][] = [
-  ['Windows Server 2008 R2', '2020-01-14', 3],
-  ['Windows Server 2012 R2', '2023-10-10', 9],
-  ['Windows Server 2016', '2027-01-12', 18],
-  ['Windows Server 2019', '2029-01-09', 14],
-  ['Windows Server 2022', '2031-10-14', 6],
-  ['Red Hat Enterprise Linux 6.10', '2020-11-30', 2],
-  ['Red Hat Enterprise Linux 7.9', '2024-06-30', 12],
-  ['Red Hat Enterprise Linux 8.10', '2029-05-31', 10],
-  ['Oracle Linux 7.9', '2024-12-31', 4],
-  ['SUSE Linux Enterprise Server 12 SP5', '2024-10-31', 3],
+  ['Windows Server 2016', '2027-01-12', 16],
   ['SUSE Linux Enterprise Server 15 SP4', '2026-12-31', 3],
-  ['AIX 7.1', '2023-04-30', 2],
-  ['AIX 7.2', '2026-04-30', 4],
-  ['Ubuntu 18.04 LTS', '2023-05-31', 2],
-  ['Ubuntu 20.04 LTS', '2025-05-31', 4],
-  ['CentOS 7.9', '2024-06-30', 4],
-  ['Backup Appliance OS 9.4.2', '2027-01-14', 8],
-  ['VMware ESXi 7.0', '2025-10-02', 6],
-  ['VMware ESXi 8.0', '2027-10-11', 5],
+  ['SUSE Linux Enterprise Server 12 SP5', '2027-10-31', 3],
+  ['SUSE Linux Enterprise Server 15 SP5', '2027-12-31', 3],
+  ['Red Hat Enterprise Linux 9.6', '2027-05-31', 6],
+  ['Red Hat Enterprise Linux 7.9', '2028-06-30', 10],
+  ['Oracle Linux 7.9', '2028-06-30', 4],
+  ['Ubuntu 22.04 LTS', '2027-04-30', 5],
+  ['CentOS Stream 9', '2027-05-31', 3],
+  ['AIX 7.3 TL2', '2027-11-30', 3],
+  ['Debian 12', '2028-06-10', 2],
+  ['Backup Appliance OS 9.4.2', '2027-01-14', 6],
+  ['VMware ESXi 8.0', '2027-10-11', 6],
 ];
 
 const DB_CATALOG: [string, string, number][] = [
-  ['Oracle 11g Release 2', '2020-12-31', 5],
-  ['Oracle 12c Release 2', '2022-03-31', 4],
-  ['Oracle 19c', '2029-12-31', 8],
-  ['Microsoft SQL 2012', '2022-07-12', 4],
-  ['Microsoft SQL 2014', '2024-07-09', 5],
-  ['Microsoft SQL 2016', '2026-07-14', 9],
-  ['Microsoft SQL 2017', '2027-10-12', 7],
-  ['Microsoft SQL 2019', '2030-01-08', 5],
-  ['PostgreSQL 11.22', '2023-11-09', 2],
-  ['PostgreSQL 12.20', '2024-11-21', 3],
-  ['PostgreSQL 13.16', '2025-11-13', 4],
-  ['PostgreSQL 14.15', '2026-11-12', 6],
-  ['PostgreSQL 15.10', '2027-11-11', 4],
-  ['MySQL 5.7.44', '2023-10-31', 3],
-  ['MySQL 8.0.40', '2026-04-30', 4],
-  ['MongoDB 4.4', '2024-02-29', 2],
-  ['IBM Db2 11.1', '2025-04-30', 2],
+  ['Microsoft SQL 2017', '2027-10-12', 8],
+  ['Oracle 21c', '2027-07-31', 3],
+  ['PostgreSQL 15.10', '2027-11-11', 5],
+  ['PostgreSQL 16.6', '2028-11-09', 3],
+  ['MongoDB 7.0', '2027-08-31', 2],
+  ['MariaDB 10.11', '2028-02-16', 3],
+  ['IBM Db2 11.5', '2027-04-30', 2],
 ];
 
 const HW_CATALOG: [string, string, string, number][] = [
-  ['Dell Inc.', 'PowerEdge R730', '2024-05-31', 5],
   ['Dell Inc.', 'PowerEdge R740xd', '2027-03-04', 9],
   ['Dell Inc.', 'PowerEdge R740', '2027-03-04', 6],
   ['Dell Inc.', 'PowerEdge R640', '2027-01-31', 6],
   ['Dell Inc.', 'PowerEdge MX740c', '2028-06-30', 5],
-  ['Dell Inc.', 'PowerEdge MX750c', '2030-05-31', 4],
-  ['HPE', 'ProLiant BL460c Gen9', '2025-02-28', 5],
-  ['HPE', 'ProLiant DL380 Gen9', '2025-06-30', 5],
-  ['HPE', 'ProLiant DL380 Gen10', '2028-12-31', 6],
-  ['HPE', 'Synergy 480 Gen10', '2029-01-31', 5],
-  ['HP', 'ProLiant DL360p Gen8', '2022-12-31', 3],
+  ['Dell Inc.', 'PowerEdge R750', '2028-10-31', 3],
+  ['HPE', 'ProLiant BL460c Gen10', '2027-06-30', 5],
+  ['HPE', 'ProLiant DL380 Gen10', '2028-01-31', 6],
+  ['HPE', 'Synergy 480 Gen10', '2028-07-31', 5],
+  ['HPE', 'ProLiant DL360 Gen10', '2026-12-31', 3],
   ['IBM', '9009-42A', '2027-03-13', 6],
-  ['IBM', '8286-42A', '2024-09-30', 3],
   ['Huawei', 'FusionServer Pro CH121 V5', '2028-09-30', 4],
   ['Huawei', 'FusionServer 2288H V5', '2027-08-31', 4],
-  ['Check Point', 'Smart-1 5150', '2026-09-30', 3],
-  ['Cisco', 'UCS B200 M4', '2024-02-29', 3],
-  ['Cisco', 'UCS B200 M5', '2029-05-31', 3],
+  ['Check Point', 'Smart-1 5150', '2027-09-30', 3],
+  ['Cisco', 'UCS B200 M5', '2028-05-31', 3],
 ];
 
 const REMARKS = {
@@ -201,6 +186,33 @@ const REMARKS = {
 };
 
 const today = todayUtc();
+const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+/** Last day of a report horizon: the end of the month N-1 months after this one (the heatmap's last column). */
+const horizonEnd = (months: number) => addDaysUtc(addMonthsUtc(monthStart, months), -1);
+const EOS_HORIZON_END = horizonEnd(REPORT_HORIZON_MONTHS.EOS);
+
+/**
+ * Catalogue entries whose EOS date falls between today and the end of the 24-month report horizon.
+ * When the fixed dates have aged out (the seed run years later), the products are spread over the
+ * window instead, so the demo always looks like the team's report.
+ */
+function reportCatalog<T extends readonly unknown[]>(items: readonly T[], dateIndex: number): T[] {
+  const inside = items.filter((t) => {
+    const eos = d(t[dateIndex] as string);
+    return eos >= today && eos <= EOS_HORIZON_END;
+  });
+  if (inside.length >= 3) return inside;
+  const span = Math.round((EOS_HORIZON_END.getTime() - today.getTime()) / 86_400_000);
+  return items.map((t, i) => {
+    const copy = [...t] as unknown as T & unknown[];
+    copy[dateIndex] = toIsoDate(addDaysUtc(today, Math.round(((i + 1) * span) / (items.length + 1))));
+    return copy as T;
+  });
+}
+const OS_REPORT = reportCatalog(OS_CATALOG, 1);
+const DB_REPORT = reportCatalog(DB_CATALOG, 1);
+const HW_REPORT = reportCatalog(HW_CATALOG, 2);
+
 const SNAPSHOT_HEADER = 'Backup Summary Status per 170626';
 const SNAPSHOT_DATE = d('2026-06-17');
 
@@ -315,7 +327,7 @@ const osHosts: { name: string; ip: { original: string; normalized: string }; app
 
 function buildOs(i: number): RecordInput {
   const app = pick(APPS);
-  const [os, eosIso] = weighted(OS_CATALOG.map((o) => [o, o[2]] as const));
+  const [os, eosIso] = weighted(OS_REPORT.map((o) => [o, o[2]] as const));
   const eos = d(eosIso);
   const appliance = os.startsWith('Backup Appliance');
   const hypervisor = os.startsWith('VMware ESXi');
@@ -365,7 +377,7 @@ function buildOs(i: number): RecordInput {
 }
 
 function buildDb(i: number): RecordInput {
-  const [dbName, eosIso] = weighted(DB_CATALOG.map((x) => [x, x[2]] as const));
+  const [dbName, eosIso] = weighted(DB_REPORT.map((x) => [x, x[2]] as const));
   const eos = d(eosIso);
   // About a third of databases run on a server that also has an OS record, so the
   // two records share one infrastructure asset.
@@ -392,7 +404,7 @@ function buildDb(i: number): RecordInput {
 }
 
 function buildHw(i: number, frameSerials: string[]): RecordInput {
-  const [vendor, model, eosIso] = weighted(HW_CATALOG.map((x) => [x, x[3]] as const));
+  const [vendor, model, eosIso] = weighted(HW_REPORT.map((x) => [x, x[3]] as const));
   const eos = d(eosIso);
   const app = pick(APPS);
   const ip = nextIp();
@@ -662,7 +674,7 @@ async function seedPatching() {
   }
   const r = mulberry32(20261124);
   const pk = <T>(items: readonly T[]): T => items[Math.floor(r() * items.length)];
-  const today = todayUtc();
+  const patchWindowDays = Math.round((horizonEnd(REPORT_HORIZON_MONTHS.PATCHING).getTime() - today.getTime()) / 86_400_000);
   const picked = Array.from({ length: Math.max(4, Math.round((12 * SCALE) / 46)) }, (_, i) => {
     const app = APPS[(i * 5) % APPS.length];
     const ip = `10.160.${10 + i}.${20 + ((i * 37) % 200)}`;
@@ -676,8 +688,11 @@ async function seedPatching() {
     const count = 1 + Math.floor(r() * 4);
     const plugins = [...catalog].sort(() => r() - 0.5).slice(0, count);
     for (const [pluginName, solution] of plugins) {
-      const firstSeen = new Date(addDaysUtc(today, -Math.floor(20 + r() * 560)).getTime() + Math.floor(r() * 86_400) * 1000);
+      // The team's patching report covers 6 months (REPORT_HORIZON_MONTHS.PATCHING, Rafi 2026-11-26):
+      // every SLA due date (First Seen + sla_cisa) falls between today and the end of that horizon.
       const sla = 180;
+      const slaDue = addDaysUtc(today, Math.floor(r() * (patchWindowDays + 1)));
+      const firstSeen = new Date(addDaysUtc(slaDue, -sla).getTime() + Math.floor(r() * 86_400) * 1000);
       const overdue = addDaysUtc(firstSeen, sla) < today;
       const tindakLanjut = pk(['Patch', 'Patch', 'Patch', 'Terminate', 'Assessment', null]);
       const planned = tindakLanjut === 'Patch' && r() < 0.6 ? addDaysUtc(today, Math.floor(-40 + r() * 60)) : null;
