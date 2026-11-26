@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { CategoryTag, PhaseLabel, PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { Pagination } from '@/components/common/DataTable';
-import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
 import { PatchingRecommendations } from '@/components/recommendations/PatchingRecommendations';
@@ -14,7 +13,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { api, toQuery } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { useUrlFilters } from '@/lib/filters';
 import { CATEGORY_LABEL, formatDate, formatRelativeDays, MITIGATION_LABEL, type Category, type Priority } from '@/lib/format';
 import type { FilterOptions, Paged, RecordRow } from '@/lib/types';
@@ -222,7 +220,6 @@ export function RecommendationsPage({ tab = 'eos' }: { tab?: 'eos' | 'patching' 
 }
 
 function EosRecommendations() {
-  const { can } = useAuth();
   const location = useLocation();
   const [sp, setSp] = useSearchParams();
   const filters = useUrlFilters('recommendations', { sort: 'priority' });
@@ -310,13 +307,11 @@ function EosRecommendations() {
             searchPlaceholder="Search name, IP, application"
             total={list.data?.total}
             actions={
-              <>
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Switch checked={includeCompleted} onCheckedChange={(v) => setParam('includeCompleted', v ? ['true'] : [])} aria-label="Include completed" />
-                  Include completed
-                </label>
-                {can('reports.export') && <ExportButton path="/exports/records" params={{ ...filters.apiParams, category: categories, ...(includeCompleted ? {} : { open: 'true' }) }} label="EOS-recommendations" />}
-              </>
+              // No export here (removed 2026-11-26): the EOS pages export the same records and columns.
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Switch checked={includeCompleted} onCheckedChange={(v) => setParam('includeCompleted', v ? ['true'] : [])} aria-label="Include completed" />
+                Include completed
+              </label>
             }
           />
           <div className="flex flex-wrap gap-1.5">
