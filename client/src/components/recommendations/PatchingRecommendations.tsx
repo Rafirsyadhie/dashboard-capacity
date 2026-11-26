@@ -161,8 +161,8 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
                     <tbody>
                       {row.reasons.map((r) => (
                         <tr key={r.label}>
-                          <td className="px-3 py-1.5">{r.label}</td>
-                          <td className="num w-14 px-3 py-1.5 text-right text-muted-foreground">+{r.points}</td>
+                          <td className="px-3 py-1.5 align-top">{r.label}</td>
+                          <td className="num w-14 px-3 py-1.5 text-right align-top text-muted-foreground">+{r.points}</td>
                         </tr>
                       ))}
                     </tbody>
