@@ -379,7 +379,7 @@ export function RecordDetailPage() {
           <StatusBadge status={d.displayStatus} />
           {primary?.sourceStatus && <div className="mt-0.5 truncate text-xs text-muted-foreground">Workbook: “{primary.sourceStatus}”</div>}
         </SummaryCell>
-        <SummaryCell label="Recommended action">
+        <SummaryCell label="Decision (Tindak Lanjut)">
           <div className="text-sm font-medium">{MITIGATION_LABEL[rec.recommendedAction]}</div>
           <div className="text-xs text-muted-foreground">{rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan'}</div>
         </SummaryCell>
@@ -395,7 +395,7 @@ export function RecordDetailPage() {
             <p className="text-[15px] leading-relaxed">{rec.nextStep}</p>
             <dl className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-xs text-muted-foreground">Recommended action</dt>
+                <dt className="text-xs text-muted-foreground">Decision (Tindak Lanjut)</dt>
                 <dd className="mt-0.5 font-medium">{MITIGATION_LABEL[rec.recommendedAction]}</dd>
               </div>
               <div>
