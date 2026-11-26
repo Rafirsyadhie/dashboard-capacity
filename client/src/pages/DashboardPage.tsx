@@ -300,7 +300,7 @@ export function DashboardPage() {
             <ChartPanel
               className="xl:col-span-2"
               title="EOS dates per year"
-              subtitle="Number of records whose End of Support falls in each year. Select a bar to open those records."
+              subtitle="Records whose EOS date falls in each year"
               legend={<CategoryLegend categories={categories} />}
               table={catTable(yearRows, 'Year', categories)}
             >
@@ -308,7 +308,7 @@ export function DashboardPage() {
             </ChartPanel>
             <ChartPanel
               title="Mitigation progress"
-              subtitle="Follow-up state of every monitored record."
+              subtitle="Follow-up status of every record"
               table={{
                 columns: ['State', ...categories, ...(categories.length > 1 ? ['Total'] : [])],
                 rows: [
@@ -328,7 +328,7 @@ export function DashboardPage() {
           {/* Concentration per month over the team's 24-month report */}
           <ChartPanel
             title={`EOS per month, next ${d.byMonth.length} months`}
-            subtitle="Records whose End of Support falls in each month of the 24-month report, per category. Darker cells hold more records. Select a cell to open them."
+            subtitle="EOS dates per month; darker cells hold more records"
             table={{
               columns: ['Month', ...categories, ...(categories.length > 1 ? ['Total'] : [])],
               rows: d.byMonth.map((m) => [monthLabel(m.month, true), ...categories.map((c) => m[c]), ...(categories.length > 1 ? [m.total] : [])]),
@@ -349,7 +349,7 @@ export function DashboardPage() {
           {/* Upcoming 12 months: chart beside the nearest items */}
           <ChartPanel
             title="Next 12 months"
-            subtitle="Upcoming EOS dates per month, the nearest open records, and follow-up target dates in the next 90 days."
+            subtitle="Upcoming EOS dates and follow-up target dates"
             legend={<CategoryLegend categories={categories} />}
             table={{
               columns: ['Month', ...categories, 'Still open'],
@@ -381,7 +381,7 @@ export function DashboardPage() {
             <ChartPanel
               className="xl:col-span-2"
               title="EOS dates per quarter"
-              subtitle={'Records whose End of Support falls in each quarter, from last year to ' + (Number(thisYear) + 2) + '. Select a bar to open those records.'}
+              subtitle={'Records whose EOS date falls in each quarter, last year to ' + (Number(thisYear) + 2)}
               legend={<CategoryLegend categories={categories} />}
               table={catTable(d.byQuarter, 'Quarter', categories)}
             >
@@ -396,30 +396,30 @@ export function DashboardPage() {
                 }}
               />
             </ChartPanel>
-            <ChartPanel title="Priority" subtitle="Priority of open records (not yet completed)." legend={<CategoryLegend categories={categories} />} table={catTable(d.byPriority, 'Priority', categories)}>
+            <ChartPanel title="Priority" subtitle="Priority of records not yet completed" legend={<CategoryLegend categories={categories} />} table={catTable(d.byPriority, 'Priority', categories)}>
               <StackedBarsH rows={d.byPriority} categories={categories} labelWidth={70} onSelect={keyed('priority')} />
             </ChartPanel>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-            <ChartPanel title="Mitigation action" subtitle="Tindak Lanjut recorded for each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byMitigation, 'Mitigation', categories)}>
+            <ChartPanel title="Mitigation action" subtitle="Tindak Lanjut chosen for each record" legend={<CategoryLegend categories={categories} />} table={catTable(d.byMitigation, 'Mitigation', categories)}>
               <StackedBarsH rows={d.byMitigation} categories={categories} labelWidth={108} onSelect={keyed('mitigationType')} />
             </ChartPanel>
-            <ChartPanel title="Criticality" subtitle="Business criticality of each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
+            <ChartPanel title="Criticality" subtitle="Business criticality of each record" legend={<CategoryLegend categories={categories} />} table={catTable(d.byCriticality, 'Criticality', categories)}>
               <StackedBarsH rows={d.byCriticality} categories={categories} labelWidth={96} onSelect={keyed('criticality')} />
             </ChartPanel>
-            <ChartPanel title="Support group" subtitle="Team responsible for each record." legend={<CategoryLegend categories={categories} />} table={catTable(d.bySupportGroup, 'Support group', categories)}>
+            <ChartPanel title="Support group" subtitle="Team responsible for each record" legend={<CategoryLegend categories={categories} />} table={catTable(d.bySupportGroup, 'Support group', categories)}>
               <StackedBarsH rows={d.bySupportGroup.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={90} onSelect={keyed('supportGroup')} />
               <OtherNote rows={d.bySupportGroup} noun="support groups" />
             </ChartPanel>
           </div>
 
           <div className="grid gap-4 xl:grid-cols-3">
-            <ChartPanel className="xl:col-span-2" title="Top applications" subtitle="The ten applications with the most EOS records." legend={<CategoryLegend categories={categories} />} table={catTable(d.byApplication, 'Application', categories)}>
+            <ChartPanel className="xl:col-span-2" title="Top applications" subtitle="Ten applications with the most records" legend={<CategoryLegend categories={categories} />} table={catTable(d.byApplication, 'Application', categories)}>
               <StackedBarsH rows={d.byApplication.filter((r) => r.key !== '__OTHER__')} categories={categories} labelWidth={190} onSelect={keyed('application')} />
               <OtherNote rows={d.byApplication} noun="applications" />
             </ChartPanel>
-            <ChartPanel title="Action status" subtitle="Follow-up status of each record; Overdue and Requires attention come from the dates." legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
+            <ChartPanel title="Action status" subtitle="Follow-up status of each record" legend={<CategoryLegend categories={categories} />} table={catTable(d.byActionStatus, 'Action status', categories)}>
               <StackedBarsH rows={d.byActionStatus} categories={categories} labelWidth={124} onSelect={keyed('actionStatus')} />
             </ChartPanel>
           </div>
