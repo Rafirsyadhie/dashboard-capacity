@@ -716,6 +716,9 @@ describe('tabs of the EOS and Patching pages', () => {
     expect(d.kpis.dueSoon).toBe(tabs.dueSoon);
     expect(d.kpis.overdue).toBe(tabs.overdue);
     expect(d.kpis.notStarted).toBe(tabs.notStarted);
+    // The tiles' "Show findings" links: Resolved opens tab Completed, immediate attention opens Priority Critical/High.
+    expect(d.kpis.resolved).toBe(tabs.completed);
+    expect((await call('GET', '/patching?priority=CRITICAL&priority=HIGH&pageSize=1', { as: 'viewer.ops' })).json.total).toBe(d.kpis.immediate);
     expect(Object.values(d.sla).reduce((a, b) => a + b, 0)).toBe(d.kpis.total);
     expect(d.sla.RESOLVED).toBe(d.kpis.resolved);
     expect(d.kpis.open + d.kpis.resolved).toBe(d.kpis.total);

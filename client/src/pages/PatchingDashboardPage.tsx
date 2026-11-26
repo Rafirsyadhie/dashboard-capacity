@@ -73,8 +73,11 @@ const OPEN_RESOLVED: Series[] = [
 
 const splitRows = (rows: Split[]): SeriesRow[] => rows.map((r) => ({ key: r.key, label: r.label, values: { open: r.open, resolved: r.resolved } }));
 
-/** A key figure: information only, not clickable (as on the EOS dashboard). */
-function Tile({ label, value, sub, tone }: { label: string; value: number; sub: string; tone?: 'critical' | 'warning' | 'good' }) {
+/**
+ * A key figure. The tile itself is information only (as on the EOS dashboard); a link below it opens
+ * the same findings on the Patching page, like the OS / DB / HW counts on the EOS tiles (2026-11-26).
+ */
+function Tile({ label, value, sub, tone, to }: { label: string; value: number; sub: string; tone?: 'critical' | 'warning' | 'good'; to: string }) {
   return (
     <div className="flex flex-col rounded-lg border bg-card px-4 py-3">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -83,6 +86,10 @@ function Tile({ label, value, sub, tone }: { label: string; value: number; sub: 
       </div>
       <div className="num mt-1 text-[28px] font-semibold leading-none tracking-[-0.01em]">{value.toLocaleString('en-US')}</div>
       <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
+      <Link to={to} title={`Open on the Patching page: ${label}`} className="mt-2 inline-flex w-fit items-center gap-1 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
+        Show findings
+        <ArrowRight className="size-3" aria-hidden />
+      </Link>
     </div>
   );
 }
@@ -207,12 +214,12 @@ export function PatchingDashboardPage() {
                 </ul>
               </div>
             </div>
-            <Tile label="SLA passed" value={k.slaPassed} sub="SLA due date has passed, not resolved" tone="critical" />
-            <Tile label="SLA due within 30 days" value={k.dueSoon} sub="SLA falls due in the next 30 days" tone="warning" />
-            <Tile label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not resolved" tone="critical" />
-            <Tile label="Overdue follow-ups" value={k.overdue} sub="Timeline passed, Status not Done" tone="critical" />
-            <Tile label="Not started" value={k.notStarted} sub="No Status yet, Timeline not passed" />
-            <Tile label="Resolved" value={k.resolved} sub="Status Done and vuln_status CLOSED" tone="good" />
+            <Tile to={pageLink({ tab: 'slaPassed' })} label="SLA passed" value={k.slaPassed} sub="SLA due date has passed, not resolved" tone="critical" />
+            <Tile to={pageLink({ tab: 'dueSoon' })} label="SLA due within 30 days" value={k.dueSoon} sub="SLA falls due in the next 30 days" tone="warning" />
+            <Tile to={pageLink({ priority: ['CRITICAL', 'HIGH'] })} label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not resolved" tone="critical" />
+            <Tile to={pageLink({ tab: 'overdue' })} label="Overdue follow-ups" value={k.overdue} sub="Timeline passed, Status not Done" tone="critical" />
+            <Tile to={pageLink({ tab: 'notStarted' })} label="Not started" value={k.notStarted} sub="No Status yet, Timeline not passed" />
+            <Tile to={pageLink({ tab: 'completed' })} label="Resolved" value={k.resolved} sub="Status Done and vuln_status CLOSED" tone="good" />
           </section>
 
           {k.doneNotClosed > 0 && (
