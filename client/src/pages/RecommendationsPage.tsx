@@ -8,6 +8,7 @@ import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
 import { PatchingRecommendations } from '@/components/recommendations/PatchingRecommendations';
 import { RecommendationTabs } from '@/components/recommendations/RecommendationTabs';
+import { ScoreReasons } from '@/components/recommendations/ScoreReasons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -181,40 +182,25 @@ function RecommendationRow({ row, rules, from }: { row: RecordRow; rules: RulesD
         <div className="grid gap-x-8 gap-y-6 border-t bg-muted/30 px-4 py-5 md:grid-cols-2 md:pl-[128px]">
           <section className="min-w-0">
             <h4 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h4>
-            <div className="rounded-md border bg-card text-sm">
-              <p className="border-b px-3 py-2 text-xs text-muted-foreground">
-                Phase: <PhaseLabel phase={row.phase} />
-              </p>
-              <table className="w-full">
-                <tbody>
-                  {row.reasons.map((r, i) => {
-                    const m = r.match(/^(.*) \(([+-]\d+)\)$/);
-                    return (
-                      <tr key={i}>
-                        <td className="px-3 py-1.5 align-top">{m ? m[1] : r}</td>
-                        <td className="num w-14 px-3 py-1.5 text-right align-top text-muted-foreground">{m?.[2] ?? ''}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t">
-                    <td className="px-3 py-2 font-medium">
-                      Score <span className="font-normal text-muted-foreground">→</span> <PriorityBadge priority={row.priority} className="ml-1 align-middle" />
-                    </td>
-                    <td className="num px-3 py-2 text-right font-semibold">{row.score ?? '—'}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+            <ScoreReasons
+              intro={
+                <>
+                  Phase: <PhaseLabel phase={row.phase} />
+                </>
+              }
+              reasons={row.reasons.map((r) => {
+                const m = r.match(/^(.*) \(([+-]\d+)\)$/);
+                return m ? { label: m[1], points: Number(m[2]) } : { label: r, points: null };
+              })}
+              score={row.score}
+              priority={row.priority}
+            />
           </section>
           <section className="min-w-0">
             <h4 className="mb-2 text-xs font-semibold text-muted-foreground">Risk if no action is taken (general, for this category)</h4>
-            <ul className="divide-y rounded-md border bg-card text-sm">
+            <ul className="list-disc space-y-1.5 pl-4 text-sm leading-5 marker:text-muted-foreground">
               {rules?.generalRisks[row.category].map((g) => (
-                <li key={g} className="px-3 py-2 leading-5">
-                  {g}
-                </li>
+                <li key={g}>{g}</li>
               ))}
             </ul>
             <p className="mt-2 text-xs text-muted-foreground">

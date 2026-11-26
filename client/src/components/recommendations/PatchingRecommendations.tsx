@@ -8,6 +8,7 @@ import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, PageHeader } from '@/components/common/states';
 import { SlaDate } from '@/components/patching/SlaDate';
 import { RecommendationTabs } from '@/components/recommendations/RecommendationTabs';
+import { ScoreReasons } from '@/components/recommendations/ScoreReasons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -150,32 +151,19 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
             {row.reasons.length > 0 && (
               <section>
                 <h4 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h4>
-                <div className="rounded-md border bg-card text-sm">
-                  <p className="truncate border-b px-3 py-2 text-xs text-muted-foreground" title={row.topFindingName ?? undefined}>
-                    From its highest finding:{' '}
-                    <Link to={`/monitoring/patching/${row.topFindingId}`} state={{ from }} className="text-foreground underline-offset-2 hover:underline">
-                      {row.topFindingName ?? `Finding #${row.topFindingId}`}
-                    </Link>
-                  </p>
-                  <table className="w-full">
-                    <tbody>
-                      {row.reasons.map((r) => (
-                        <tr key={r.label}>
-                          <td className="px-3 py-1.5 align-top">{r.label}</td>
-                          <td className="num w-14 px-3 py-1.5 text-right align-top text-muted-foreground">+{r.points}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t">
-                        <td className="px-3 py-2 font-medium">
-                          Score <span className="font-normal text-muted-foreground">→</span> <PriorityBadge priority={row.priority} className="ml-1 align-middle" />
-                        </td>
-                        <td className="num px-3 py-2 text-right font-semibold">{row.score}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                <ScoreReasons
+                  intro={
+                    <>
+                      From its highest finding:{' '}
+                      <Link to={`/monitoring/patching/${row.topFindingId}`} state={{ from }} className="text-foreground underline underline-offset-2">
+                        {row.topFindingName ?? `Finding #${row.topFindingId}`}
+                      </Link>
+                    </>
+                  }
+                  reasons={row.reasons}
+                  score={row.score}
+                  priority={row.priority}
+                />
               </section>
             )}
           </div>
