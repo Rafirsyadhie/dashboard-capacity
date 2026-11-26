@@ -145,6 +145,7 @@ export function HardwareModelsPage() {
   const [deleting, setDeleting] = useState<HwModelItem | null>(null);
   const [search, setSearch] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [confirmBulk, setConfirmBulk] = useState(false);
 
   const remove = useMutation({
     mutationFn: (m: HwModelItem) => api.delete(`/hardware-models/${m.id}`),
@@ -160,6 +161,7 @@ export function HardwareModelsPage() {
     onSuccess: async (r) => {
       await qc.invalidateQueries();
       toast.success(`${r.created} model${r.created === 1 ? '' : 's'} added${r.skipped ? ` · ${r.skipped} left to review` : ''}`);
+      setConfirmBulk(false);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -172,7 +174,8 @@ export function HardwareModelsPage() {
 
   const data = q.data;
   const covered = data?.items.reduce((n, i) => n + i.recordCount, 0) ?? 0;
-  const ready = data?.unmatched.filter((u) => u.sheetDates.length === 1 && u.recordsWithoutDate === 0).length ?? 0;
+  const readyModels = data?.unmatched.filter((u) => u.sheetDates.length === 1 && u.recordsWithoutDate === 0) ?? [];
+  const ready = readyModels.length;
 
   async function runExport() {
     setExporting(true);
@@ -340,8 +343,8 @@ export function HardwareModelsPage() {
             actions={
               canEdit &&
               ready > 0 && (
-                <Button size="sm" variant="outline" onClick={() => fromRecords.mutate()} disabled={fromRecords.isPending}>
-                  {fromRecords.isPending ? <Loader2 className="animate-spin" /> : <ListPlus />}
+                <Button size="sm" variant="outline" onClick={() => setConfirmBulk(true)}>
+                  <ListPlus />
                   Add {ready} with one EOS date
                 </Button>
               )
@@ -430,6 +433,36 @@ export function HardwareModelsPage() {
       </div>
 
       {draft && <ModelDialog draft={draft} onClose={() => setDraft(null)} />}
+      <AlertDialog open={confirmBulk} onOpenChange={(o) => !fromRecords.isPending && setConfirmBulk(o)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Add {ready} model{ready === 1 ? '' : 's'} to the reference?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Each model is added with the EOS date its EOS Hardware records already carry. From then on the reference sets the EOS date of these records; check that the dates are right.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="max-h-64 divide-y overflow-y-auto rounded-md border text-sm scrollbar-thin">
+            {readyModels.map((u) => (
+              <li key={u.model} className="flex items-baseline justify-between gap-3 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="font-medium">{u.model}</span>
+                  {u.vendor && <span className="text-xs text-muted-foreground"> · {u.vendor}</span>}
+                </span>
+                <span className="num shrink-0">{formatDate(u.sheetDates[0])}</span>
+              </li>
+            ))}
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={fromRecords.isPending}>Cancel</AlertDialogCancel>
+            <Button onClick={() => fromRecords.mutate()} disabled={fromRecords.isPending}>
+              {fromRecords.isPending && <Loader2 className="animate-spin" />}
+              Add {ready} model{ready === 1 ? '' : 's'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!deleting} onOpenChange={(o) => !remove.isPending && !o && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
