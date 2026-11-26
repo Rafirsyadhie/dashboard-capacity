@@ -10,18 +10,45 @@ import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
 import { CATEGORY_PAGE, formatDate, type Category } from '@/lib/format';
 import { hwModelKey, type HwModelRefView } from '@/lib/hardwareModels';
-import type { FieldMeta } from '@/lib/types';
+import type { FieldMeta, SheetColumnDef } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+/*
+ * The form follows the EOS sheet (GET /records/layout): the same columns, in the same order,
+ * labelled with the sheet's headers (decided 2026-11-26). One IP_Address input: the server keeps
+ * it as the original IP and derives the normalised one from it. Hostname, Q EOES and
+ * Q Penyelesaian are computed; the follow-up columns are changed from the follow-up panel.
+ */
+
+type Meta = FieldMeta & { maxLength: number | null };
 
 const EDITABLE_STORES = ['asset', 'application', 'record', 'os', 'db'];
-const GROUP_TITLES: Record<string, string> = {
-  identification: 'General information',
-  specification: 'Infrastructure specifications',
-  eos: 'EOS information',
-  classification: 'EOS classification',
-  os: 'Operating system columns',
-  db: 'Database columns',
+const IDENTIFIERS = ['assetName', 'ipAddress', 'serialNumber'];
+
+type Item =
+  | { kind: 'edit'; key: string; header: string; meta: Meta }
+  | { kind: 'computed'; key: string; header: string; hint: string }
+  | { kind: 'followUp'; key: string; header: string; type: string };
+
+const COMPUTED_HINT: Record<string, string> = {
+  hostname: 'Fullname up to its first dot.',
+  qEoes: 'Quarter of the EOS date.',
+  qPenyelesaian: 'Quarter of Timeline.',
 };
-const GROUP_ORDER = ['identification', 'specification', 'eos', 'classification', 'os', 'db'];
+
+/** Same as the server's shortHostname (lib/text.ts). */
+function shortHostname(name: string | undefined): string {
+  const t = name?.trim();
+  if (!t) return '';
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(t)) return t;
+  return t.split('.')[0] || t;
+}
+
+/** Workbook quarter label "27-Q1", as the server's quarterLabelOf. */
+function quarterLabel(date: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})/.exec(date ?? '');
+  return m ? `${m[1].slice(2)}-Q${Math.floor((Number(m[2]) - 1) / 3) + 1}` : '';
+}
 
 interface Props {
   category: Category;
@@ -29,15 +56,21 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   recordId?: number;
   initial?: Record<string, string | null>;
+  /** Original IP as written in the workbook, shown when it differs from the IP in the form. */
+  originalIp?: string | null;
   onSaved?: (id: number) => void;
 }
 
-export function RecordFormDialog({ category, open, onOpenChange, recordId, initial = {}, onSaved }: Props) {
+export function RecordFormDialog({ category, open, onOpenChange, recordId, initial = {}, originalIp, onSaved }: Props) {
   const qc = useQueryClient();
   const fields = useQuery({
     queryKey: ['fields', category],
-    queryFn: () => api.get<(FieldMeta & { maxLength: number | null })[]>(`/records/fields${toQuery({ category })}`),
+    queryFn: () => api.get<Meta[]>(`/records/fields${toQuery({ category })}`),
     staleTime: Infinity,
+  });
+  const layout = useQuery({
+    queryKey: ['sheet-layout', category],
+    queryFn: () => api.get<{ columns: SheetColumnDef[] }>(`/records/layout${toQuery({ category })}`),
   });
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ''])));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -52,17 +85,35 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     return key ? (hwModels.data?.items.find((i) => i.modelKey === key) ?? null) : null;
   }, [category, values.hardwareModel, hwModels.data]);
 
-  const editable = useMemo(() => (fields.data ?? []).filter((f) => EDITABLE_STORES.includes(f.store)), [fields.data]);
-  const groups = GROUP_ORDER.map((g) => ({ g, items: editable.filter((f) => f.group === g) })).filter((x) => x.items.length);
+  const items = useMemo<Item[]>(() => {
+    if (!fields.data || !layout.data) return [];
+    const meta = new Map(fields.data.map((f) => [f.key, f]));
+    const out: Item[] = [];
+    for (const c of layout.data.columns) {
+      if (c.id.startsWith('snapshot:')) continue;
+      if (COMPUTED_HINT[c.field]) {
+        out.push({ kind: 'computed', key: c.field, header: c.header, hint: COMPUTED_HINT[c.field] });
+        continue;
+      }
+      const key = c.field === 'ipDisplay' ? 'ipAddress' : c.field;
+      const m = meta.get(key);
+      if (!m) continue;
+      if (EDITABLE_STORES.includes(m.store)) out.push({ kind: 'edit', key, header: c.header, meta: m });
+      else if (recordId) out.push({ kind: 'followUp', key, header: c.header, type: m.type });
+    }
+    return out;
+  }, [fields.data, layout.data, recordId]);
+  const editable = items.filter((i): i is Extract<Item, { kind: 'edit' }> => i.kind === 'edit');
+  const loading = fields.isLoading || layout.isLoading;
 
   const save = useMutation({
     mutationFn: async () => {
       const changed: Record<string, string | null> = {};
-      for (const f of editable) {
-        if (f.key === 'eosDate' && modelRef) continue;
-        const now = (values[f.key] ?? '').trim();
-        const before = (initial[f.key] ?? '').trim();
-        if (now !== before) changed[f.key] = now === '' ? null : now;
+      for (const { key } of editable) {
+        if (key === 'eosDate' && modelRef) continue;
+        const now = (values[key] ?? '').trim();
+        const before = (initial[key] ?? '').trim();
+        if (now !== before) changed[key] = now === '' ? null : now;
       }
       if (recordId) {
         if (Object.keys(changed).length === 0) return { id: recordId, noop: true };
@@ -90,16 +141,28 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
   function submit(e: FormEvent) {
     e.preventDefault();
     setErrors({});
+    const ids = editable.filter((i) => IDENTIFIERS.includes(i.key));
+    if (ids.length && !ids.some((i) => values[i.key]?.trim())) {
+      setErrors({ [ids[0].key]: `Fill in at least ${ids.map((i) => i.header).join(' or ')}` });
+      return;
+    }
     save.mutate();
   }
 
   const set = (key: string, v: string) => setValues((s) => ({ ...s, [key]: v }));
 
-  function control(f: FieldMeta & { maxLength: number | null }) {
-    const v = values[f.key] ?? '';
-    const common = { id: `f-${f.key}`, 'aria-invalid': !!errors[f.key] || undefined };
-    if (f.type === 'longtext') return <Textarea {...common} value={v} onChange={(e) => set(f.key, e.target.value)} rows={3} />;
-    if (f.key === 'eosDate' && modelRef) {
+  function computedValue(key: string): string {
+    if (key === 'hostname') return shortHostname(values.assetName);
+    if (key === 'qEoes') return quarterLabel(values.eosDate);
+    if (key === 'qPenyelesaian') return quarterLabel(values.timeline);
+    return '';
+  }
+
+  function control({ key, meta: f }: Extract<Item, { kind: 'edit' }>) {
+    const v = values[key] ?? '';
+    const common = { id: `f-${key}`, 'aria-invalid': !!errors[key] || undefined };
+    if (f.type === 'longtext') return <Textarea {...common} value={v} onChange={(e) => set(key, e.target.value)} rows={3} />;
+    if (key === 'eosDate' && modelRef) {
       return (
         <>
           <Input {...common} type="date" value={(modelRef.eosDate ?? '').slice(0, 10)} disabled />
@@ -109,9 +172,23 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
         </>
       );
     }
-    if (f.type === 'date') return <Input {...common} type="date" value={v.slice(0, 10)} onChange={(e) => set(f.key, e.target.value)} />;
-    if (f.type === 'datetime') return <Input {...common} type="datetime-local" value={v.replace(' ', 'T').slice(0, 16)} onChange={(e) => set(f.key, e.target.value.replace('T', ' '))} />;
-    return <Input {...common} value={v} maxLength={f.maxLength ?? undefined} onChange={(e) => set(f.key, e.target.value)} className={f.type === 'ip' || f.key === 'ipAddress' || f.key === 'serialNumber' ? 'font-mono' : undefined} />;
+    if (f.type === 'date') return <Input {...common} type="date" value={v.slice(0, 10)} onChange={(e) => set(key, e.target.value)} />;
+    if (f.type === 'datetime') return <Input {...common} type="datetime-local" value={v.replace(' ', 'T').slice(0, 16)} onChange={(e) => set(key, e.target.value.replace('T', ' '))} />;
+    return (
+      <>
+        <Input {...common} value={v} maxLength={f.maxLength ?? undefined} onChange={(e) => set(key, e.target.value)} className={key === 'ipAddress' || key === 'serialNumber' ? 'font-mono' : undefined} />
+        {key === 'ipAddress' && originalIp && originalIp !== (initial.ipAddress ?? '') && (
+          <p className="text-xs text-muted-foreground">
+            The workbook had “<span className="font-mono">{originalIp}</span>”.
+          </p>
+        )}
+      </>
+    );
+  }
+
+  function followUpText(key: string, type: string): string {
+    const v = values[key] ?? '';
+    return type === 'date' ? (v ? formatDate(v) : '') : v;
   }
 
   return (
@@ -120,34 +197,48 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{recordId ? 'Edit record' : `New ${CATEGORY_PAGE[category]} record`}</DialogTitle>
           <DialogDescription>
-            Labels show the workbook column each field comes from. Follow-up fields (Tindak Lanjut, Timeline, status) are updated from the follow-up panel.
+            Fields follow the {CATEGORY_PAGE[category]} sheet: same headers, same order.{' '}
+            {recordId
+              ? 'Follow-up columns are changed from the follow-up panel.'
+              : 'Follow-up columns (Tindak Lanjut, Timeline, Remark, Summary Status…) are filled in from the follow-up panel after the record is created.'}
           </DialogDescription>
         </DialogHeader>
-        <form id="record-form" onSubmit={submit} className="flex-1 space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">
-          {fields.isLoading && <p className="text-sm text-muted-foreground">Loading fields…</p>}
-          {groups.map(({ g, items }) => (
-            <fieldset key={g}>
-              <legend className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{GROUP_TITLES[g]}</legend>
-              <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                {items.map((f) => (
-                  <div key={f.key} className={f.type === 'longtext' ? 'space-y-1 sm:col-span-2' : 'space-y-1'}>
-                    <Label htmlFor={`f-${f.key}`} className="flex items-baseline justify-between gap-2 text-[13px]">
-                      <span>{f.label}</span>
-                      {f.sourceHeader !== f.label && <span className="truncate text-[11px] font-normal text-muted-foreground" title={f.sourceHeader}>{f.sourceHeader}</span>}
-                    </Label>
-                    {control(f)}
-                    {errors[f.key] && <p className="text-xs text-sev-critical">{errors[f.key]}</p>}
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+        <form id="record-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
+          {loading && <p className="text-sm text-muted-foreground">Loading fields…</p>}
+          {(fields.error || layout.error) && <p className="text-sm text-sev-critical">{errorMessage(fields.error ?? layout.error)}</p>}
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+            {items.map((item) => {
+              const id = `f-${item.key}`;
+              const wide = (item.kind === 'edit' && item.meta.type === 'longtext') || (item.kind === 'followUp' && item.type === 'longtext');
+              return (
+                <div key={item.key} className={cn('space-y-1', wide && 'sm:col-span-2')}>
+                  <Label htmlFor={id} className="text-[13px]">
+                    {item.header}
+                  </Label>
+                  {item.kind === 'edit' && control(item)}
+                  {item.kind === 'computed' && (
+                    <>
+                      <Input id={id} value={computedValue(item.key)} readOnly disabled className={item.key === 'hostname' ? undefined : 'num'} />
+                      <p className="text-xs text-muted-foreground">Computed: {item.hint}</p>
+                    </>
+                  )}
+                  {item.kind === 'followUp' &&
+                    (item.type === 'longtext' ? (
+                      <Textarea id={id} value={followUpText(item.key, item.type)} readOnly disabled rows={2} />
+                    ) : (
+                      <Input id={id} value={followUpText(item.key, item.type)} readOnly disabled />
+                    ))}
+                  {errors[item.key] && <p className="text-xs text-sev-critical">{errors[item.key]}</p>}
+                </div>
+              );
+            })}
+          </div>
         </form>
         <DialogFooter className="border-t px-6 py-3">
           <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" form="record-form" disabled={save.isPending || fields.isLoading}>
+          <Button type="submit" form="record-form" disabled={save.isPending || loading}>
             {save.isPending && <Loader2 className="animate-spin" />}
             {recordId ? 'Save changes' : 'Create record'}
           </Button>

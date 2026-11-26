@@ -302,12 +302,19 @@ export function RecordDetailPage() {
 
   const initialForm: Record<string, string | null> = {
     assetName: d.asset.assetName,
-    ipAddress: d.asset.ipAddress,
-    ipAddressNormalized: d.asset.ipAddressNormalized,
+    // One IP_Address column, as in the sheet: the normalised IP, else the original.
+    ipAddress: d.asset.ipAddressNormalized ?? d.asset.ipAddress,
     application: d.application?.name ?? null,
     ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === null ? null : String(v)])),
     ...(d.os ? Object.fromEntries(Object.entries(d.os).map(([k, v]) => [k, v])) : {}),
     ...(d.db ? { dbName: d.db.dbName } : {}),
+    // Follow-up columns, shown read-only in the form.
+    tindakLanjut: primary?.tindakLanjutRaw ?? null,
+    timeline: primary?.targetDate ?? null,
+    remark: primary?.remark ?? null,
+    escalationTrigger: primary?.escalationTrigger ?? null,
+    waktuPelaporanTindakLanjut: primary?.waktuPelaporanTindakLanjut ?? null,
+    summaryStatus: primary?.sourceStatus ?? null,
   };
 
   return (
@@ -623,7 +630,7 @@ export function RecordDetailPage() {
         </aside>
       </div>
 
-      {editing && <RecordFormDialog category={d.category} recordId={d.id} initial={initialForm} open onOpenChange={setEditing} />}
+      {editing && <RecordFormDialog category={d.category} recordId={d.id} initial={initialForm} originalIp={d.asset.ipAddress} open onOpenChange={setEditing} />}
       {actionDialog && <ActionDialog recordId={d.id} action={actionDialog.action} open onOpenChange={(o) => !o && setActionDialog(null)} />}
       <AlertDialog open={confirmDelete} onOpenChange={(o) => !remove.isPending && setConfirmDelete(o)}>
         <AlertDialogContent>
