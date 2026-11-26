@@ -314,8 +314,8 @@ export function PatchingDashboardPage() {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <SplitPanel title="Top applications" subtitle="The ten applications with the most open findings." first="Application" rows={d.byApplication} labelWidth={150} onSelect={(r) => open({ appName: r.key })} noun="applications" />
-            <SplitPanel title="Top vulnerabilities" subtitle="The ten vulnerabilities (pluginName) with the most open findings." first="pluginName" rows={d.byPlugin} labelWidth={210} onSelect={(r) => r.key !== '__EMPTY__' && open({ q: r.key })} noun="vulnerabilities" />
+            <SplitPanel title="Top applications" subtitle="Eight applications with the most open findings." first="Application" rows={d.byApplication} labelWidth={150} onSelect={(r) => open({ appName: r.key })} />
+            <SplitPanel title="Top vulnerabilities" subtitle="Eight vulnerabilities (pluginName) with the most open findings." first="pluginName" rows={d.byPlugin} labelWidth={210} onSelect={(r) => r.key !== '__EMPTY__' && open({ q: r.key })} />
           </div>
         </div>
       )}
@@ -346,9 +346,9 @@ function SplitPanel({ title, subtitle, first, rows, labelWidth, onSelect, noun }
   return (
     <ChartPanel title={title} subtitle={subtitle} legend={<SeriesLegend series={OPEN_RESOLVED} />} table={seriesTable(splitRows(rows), first, OPEN_RESOLVED)}>
       {shown.length ? <SeriesBarsH rows={splitRows(shown)} series={OPEN_RESOLVED} labelWidth={labelWidth} onSelect={onSelect} /> : <p className="px-3 text-xs text-muted-foreground">No findings.</p>}
-      {other && (
+      {other && noun && (
         <p className="px-3 pt-1 text-xs text-muted-foreground">
-          {other.label.match(/\((\d+)\)/)?.[1] ?? 'Other'} other {noun ?? 'values'} account for <span className="num font-medium text-foreground">{other.total.toLocaleString('en-US')}</span> findings (listed in the table view).
+          {other.label.match(/\((\d+)\)/)?.[1] ?? 'Other'} other {noun} account for <span className="num font-medium text-foreground">{other.total.toLocaleString('en-US')}</span> findings (listed in the table view).
         </p>
       )}
     </ChartPanel>

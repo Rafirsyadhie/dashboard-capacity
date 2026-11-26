@@ -92,8 +92,8 @@ patchingDashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), 
       split('department', 10),
       split('vuln_status'),
       split('priority_cisa'),
-      split('app_name', 10),
-      split('plugin_name', 10),
+      split('app_name', 8),
+      split('plugin_name', 8),
     ]);
 
     const k = kpiRows[0] ?? {};
