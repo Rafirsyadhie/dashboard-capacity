@@ -116,6 +116,14 @@ export const INVENTORY_SHEET: (InventoryField & { derived?: boolean })[] = [
   ...INVENTORY_FIELDS.slice(1),
 ];
 
+/** Short host name: Fullname up to its first dot (an IP address stays whole); same as the server's shortHostname. */
+export function shortHostname(name: string | null | undefined): string {
+  const t = name?.trim();
+  if (!t) return '';
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(t)) return t;
+  return t.split('.')[0] || t;
+}
+
 /** Sheet column letter of the i-th inventory column (0 → A). */
 export const columnLetter = (i: number) => String.fromCharCode(65 + i);
 

@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
 import { CATEGORY_PAGE, formatDate, type Category } from '@/lib/format';
 import { hwModelKey, type HwModelRefView } from '@/lib/hardwareModels';
+import { shortHostname } from '@/lib/inventory';
 import type { FieldMeta, SheetColumnDef } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -35,14 +36,6 @@ const COMPUTED_HINT: Record<string, string> = {
   qEoes: 'Quarter of the EOS date.',
   qPenyelesaian: 'Quarter of Timeline.',
 };
-
-/** Same as the server's shortHostname (lib/text.ts). */
-function shortHostname(name: string | undefined): string {
-  const t = name?.trim();
-  if (!t) return '';
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(t)) return t;
-  return t.split('.')[0] || t;
-}
 
 /** Workbook quarter label "27-Q1", as the server's quarterLabelOf. */
 function quarterLabel(date: string | null | undefined): string {

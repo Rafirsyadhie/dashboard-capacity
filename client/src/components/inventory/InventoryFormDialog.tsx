@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
-import { columnLetter, INVENTORY_FIELDS, INVENTORY_SHEET, type InventoryRow } from '@/lib/inventory';
+import { columnLetter, INVENTORY_FIELDS, INVENTORY_SHEET, shortHostname, type InventoryRow } from '@/lib/inventory';
 import type { FilterOptions } from '@/lib/types';
 
 /** Values shown in the inventory sheet; offered as suggestions next to those already in the data. */
@@ -100,8 +100,22 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
         <form id="inventory-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             {INVENTORY_SHEET.map((f, i) => {
-              if (f.derived) return null;
               const id = `inv-${f.key}`;
+              if (f.derived) {
+                // Hostname (column B): computed from Fullname, never stored, as in the EOS form.
+                return (
+                  <div key={f.key} className="space-y-1">
+                    <Label htmlFor={id} className="gap-1.5 text-[13px]">
+                      <span className="num w-3.5 text-[11px] font-normal text-muted-foreground" aria-hidden>
+                        {columnLetter(i)}
+                      </span>
+                      {f.header}
+                    </Label>
+                    <Input id={id} value={shortHostname(values.hostname)} readOnly disabled />
+                    <p className="text-xs text-muted-foreground">Computed: Fullname up to its first dot.</p>
+                  </div>
+                );
+              }
               const suggestions = [...new Set([...(SHEET_CHOICES[f.key] ?? []), ...(options.data?.[f.key] ?? []).map((o) => o.value)])];
               return (
                 <div key={f.key} className="space-y-1">
