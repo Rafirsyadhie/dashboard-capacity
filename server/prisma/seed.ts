@@ -28,6 +28,7 @@ function osFields(os: string | null) {
 }
 import { inventoryKey } from '../src/domain/inventory';
 import { patchingKey } from '../src/domain/patching';
+import { seedPastEosRecords } from './seed-eos-past';
 import { seedSlaPassedFindings } from './seed-patching-sla-passed';
 import { addDaysUtc, addMonthsUtc, todayUtc, toIsoDate, utcDate } from '../src/lib/dates';
 import { normalizeIpv4 } from '../src/lib/ip';
@@ -500,6 +501,12 @@ async function seedRecords() {
   }
   if ((await prisma.eosRecord.count()) > 0) {
     console.log('EOS records already exist — skipping dummy records (use --fresh to reseed).');
+    // The three past-EOS demo records (2026-11-26) are added to a demo database only.
+    const real = await prisma.eosRecord.count({ where: { origin: { in: ['IMPORT', 'MANUAL'] } } });
+    if (real === 0) {
+      const added = await seedPastEosRecords(prisma, today);
+      if (added) console.log(`Added ${added} past-EOS demo record(s).`);
+    }
     return;
   }
   const inputs: RecordInput[] = [];
@@ -521,7 +528,9 @@ async function seedRecords() {
       { timeout: 60_000 },
     );
   }
-  console.log(`Created ${ids.length} dummy EOS records.`);
+  // Plus one record per category whose EOS date has passed, so "Already past EOS" is not empty (2026-11-26).
+  const past = await seedPastEosRecords(prisma, today);
+  console.log(`Created ${ids.length + past} dummy EOS records (${past} already past EOS).`);
 
   // A little follow-up activity so history and notes are not empty.
   const rina = await prisma.user.findUniqueOrThrow({ where: { username: 'cm.rina' } });
