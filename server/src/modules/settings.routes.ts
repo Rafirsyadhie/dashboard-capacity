@@ -24,7 +24,7 @@ const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
 const manage = requirePermission(PERMISSIONS.SETTINGS_MANAGE);
 
 // ---------------------------------------------------------------------------
-// Recommendation rules (readable by everyone for transparency; editable by admins)
+// EOS recommendation rules (readable by everyone for transparency; editable by admins)
 // ---------------------------------------------------------------------------
 settingsRouter.get('/recommendation', view, async (_req, res) => {
   const config = await loadRecommendationConfig();
@@ -133,7 +133,7 @@ settingsRouter.put('/recommendation', manage, async (req, res) => {
       action: 'RECOMMENDATION_RULES_UPDATE',
       entityType: 'recommendation_rules',
       entityId: rulesVersion,
-      summary: `Recommendation rules updated to version ${rulesVersion}`,
+      summary: `EOS recommendation rules updated to version ${rulesVersion}`,
       changes,
     });
   });

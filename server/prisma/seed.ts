@@ -760,11 +760,29 @@ async function seedPatching() {
  * Two models are left out so the "models without reference" list has something to show.
  */
 const HW_MODELS_NOT_IN_REFERENCE = ['ProLiant DL380 Gen10', 'PowerEdge R750'];
+/** Demo categories by form factor (data, not app logic: the app offers whatever categories are in use). */
+const HW_MODEL_CATEGORY: Record<string, string> = {
+  '9009-42A': 'Rack Server',
+  'FusionServer 2288H V5': 'Rack Server',
+  'PowerEdge R640': 'Rack Server',
+  'PowerEdge R740': 'Rack Server',
+  'PowerEdge R740xd': 'Rack Server',
+  'PowerEdge R750': 'Rack Server',
+  'ProLiant DL360 Gen10': 'Rack Server',
+  'ProLiant DL380 Gen10': 'Rack Server',
+  'FusionServer Pro CH121 V5': 'Blade Server',
+  'PowerEdge MX740c': 'Blade Server',
+  'ProLiant BL460c Gen10': 'Blade Server',
+  'Synergy 480 Gen10': 'Blade Server',
+  'UCS B200 M5': 'Blade Server',
+  'Smart-1 5150': 'Security Appliance',
+};
 async function seedHardwareModels() {
   if (FRESH) await prisma.hardwareModelEos.deleteMany({ where: { origin: 'SEED' } });
   const rows = HW_REPORT.filter(([, model]) => !HW_MODELS_NOT_IN_REFERENCE.includes(model)).map(([vendor, model, eosIso]) => ({
     vendor,
     model,
+    category: HW_MODEL_CATEGORY[model] ?? null,
     modelKey: hwModelKey(model)!,
     eosDate: d(eosIso),
     notes: 'Demo entry (public lifecycle date, approximate)',

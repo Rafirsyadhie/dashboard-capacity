@@ -386,11 +386,11 @@ function AccessTab() {
 export function SettingsPage() {
   return (
     <>
-      <PageHeader title="Settings" description="Recommendation rules, value mappings and access options. Every change is recorded in the audit log." />
+      <PageHeader title="Settings" description="EOS and Patching recommendation rules, value mappings and access options. Every change is recorded in the audit log." />
       <Tabs defaultValue="rules">
         <TabsList className="mb-4">
-          <TabsTrigger value="rules">Recommendation rules</TabsTrigger>
-          <TabsTrigger value="patching">Patching priority</TabsTrigger>
+          <TabsTrigger value="rules">EOS recommendations</TabsTrigger>
+          <TabsTrigger value="patching">Patching recommendations</TabsTrigger>
           <TabsTrigger value="mappings">Value mappings</TabsTrigger>
           <TabsTrigger value="columns">Column mappings</TabsTrigger>
           <TabsTrigger value="access">Viewer access</TabsTrigger>

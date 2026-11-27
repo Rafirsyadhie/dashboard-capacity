@@ -101,7 +101,7 @@ export function PatchingScoringTab() {
     onSuccess: async (r) => {
       setPreview(null);
       await qc.invalidateQueries();
-      toast.success(r.changed.length ? 'Patching priority saved; every finding uses it now' : 'No changes to save');
+      toast.success(r.changed.length ? 'Patching recommendation rules saved; every finding uses them now' : 'No changes to save');
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -180,14 +180,14 @@ export function PatchingScoringTab() {
         </Button>
         <Button disabled={!dirty || !!error || save.isPending || check.isPending} onClick={() => check.mutate()}>
           {check.isPending && <Loader2 className="animate-spin" />}
-          Save patching priority…
+          Save patching rules…
         </Button>
       </div>
 
       <AlertDialog open={!!preview} onOpenChange={(o) => !save.isPending && !o && setPreview(null)}>
         <AlertDialogContent className="sm:max-w-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle>Save the patching priority?</AlertDialogTitle>
+            <AlertDialogTitle>Save the patching recommendation rules?</AlertDialogTitle>
             <AlertDialogDescription>
               All {plural(preview?.total ?? 0, 'finding')} use the new points and cut-offs straight away. The change is recorded in the audit log.
             </AlertDialogDescription>
