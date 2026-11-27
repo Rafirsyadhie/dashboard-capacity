@@ -36,7 +36,95 @@ Internal web application for the **Capacity Management** team to monitor, analys
 
 ## Technology
 
-React 19 · TypeScript · Vite · Tailwind CSS 4 · shadcn/ui · Recharts · Lucide — Node.js · Express 5 · Prisma 6 — **MySQL 8.x** (managed with DBeaver) — ExcelJS (XLSX/CSV), pdfmake (PDF).
+The whole application is written in **TypeScript** and runs as a single Node.js process in production: the Express API also serves the built React app. MySQL runs separately.
+
+### Frontend (`client/`)
+
+| Library | Version | Used for |
+|---|---|---|
+| React | 19 | User interface |
+| Vite | 8 | Dev server and production build |
+| React Router | 7 | Page routing |
+| TanStack Query | 5 | Fetching and caching API data |
+| Tailwind CSS | 4 | Styling |
+| shadcn/ui (Radix UI primitives, `class-variance-authority`, `clsx`, `tailwind-merge`, `tw-animate-css`) | — | Buttons, dialogs, dropdowns, tables and other UI components |
+| Recharts | 3 | Dashboard and summary charts |
+| Lucide React | 0.550 | Icons |
+| Sonner | 2 | Toast notifications |
+| cmdk | 1 | Searchable multi-select filters |
+| IBM Plex Sans / Mono (`@fontsource`) | 5 | Fonts, bundled so the app needs no internet |
+
+### Backend (`server/`)
+
+| Library | Version | Used for |
+|---|---|---|
+| Node.js | 20.19+ (developed on 24) | Runtime |
+| Express | 5 | HTTP API and serving the built web app |
+| Prisma (ORM + migrations) | 6.19 | Database access, schema and migrations |
+| Zod | 3 | Validating request bodies and import rows |
+| ExcelJS | 4 | Reading XLSX/CSV imports, writing Excel/CSV exports and reports |
+| pdfmake | 0.2 | PDF reports |
+| Multer | 2 | File uploads (imports) |
+| Helmet | 8 | Security headers and content-security policy |
+| express-rate-limit | 8 | Login rate limiting |
+| cookie-parser | 1 | Session and CSRF cookies |
+| dotenv | 17 | Loading `server/.env` |
+
+Passwords are hashed with Node's built-in `crypto.scrypt`; no extra auth library is used.
+
+### Database
+
+| Software | Version | Used for |
+|---|---|---|
+| MySQL Server | 8.x (developed on 8.4 LTS) | Application database `eos_monitoring` |
+| DBeaver Community | any recent | Inspecting and managing the database (optional, client only) |
+
+### Development tools
+
+| Tool | Used for |
+|---|---|
+| TypeScript 5.9 | Type checking for server and client |
+| tsx | Running the server in watch mode and the scripts (seed, create-admin, recompute) |
+| Vitest 4 | Unit and API integration tests |
+| concurrently | Running server and client together with `npm run dev` |
+| Git + GitHub | Version control |
+| Visual Studio Code | Editor |
+
+## What to install
+
+Every library in the tables above is installed by `npm install` (development) or `npm ci` (server). Only the software below has to be installed by hand.
+
+### On a development laptop
+
+| Software | Version | Notes |
+|---|---|---|
+| **Node.js** (includes npm) | 20.19 or newer, LTS 22/24 recommended | <https://nodejs.org> |
+| **MySQL Server** | 8.x | Installer (Windows service) or the portable ZIP. See [docs/SETUP.md](docs/SETUP.md) |
+| **Git** | any recent | To clone and commit |
+| DBeaver Community | any recent | Optional, to look at the database |
+| Visual Studio Code | any recent | Optional, any editor works |
+
+### On an internal server (deployment)
+
+| Software | Notes |
+|---|---|
+| **Node.js** 20.19+ (LTS 22 recommended) | Runs the app (`npm start`) |
+| **MySQL Server** 8.x | On the same server or a separate database server. Create a dedicated user such as `eos_app` and do not use root |
+| **Reverse proxy**: IIS with URL Rewrite + ARR (Windows) or nginx (Linux) | The app only listens on `127.0.0.1:4000`, so other PCs reach it through the proxy. The proxy also provides HTTPS |
+| **Service manager**: NSSM or Task Scheduler (Windows), systemd or PM2 (Linux) | Keeps the app running after a crash or reboot |
+| **HTTPS certificate** (from the infrastructure team or the internal CA) | Required; set `COOKIE_SECURE=true` |
+| `mysqldump` (installed with MySQL) | Daily database backups |
+| Git | Only if the code is pulled from GitHub on the server |
+
+Check these with the infrastructure team before installing:
+
+- **Internet access.** `npm ci` downloads packages from npm and the Prisma engine files. Without internet access, use an internal npm mirror/proxy, or build on a laptop and copy `node_modules`, `server/dist` and `client/dist` to the server.
+- **Server OS.** If the server runs Linux but the build is made on Windows, add the Linux target to `binaryTargets` in `server/prisma/schema.prisma`. Building on the server itself avoids this.
+- **Ports.** 443 open for the proxy; 4000 stays local; 3306 open between the servers only if MySQL is on another machine.
+
+Build, configuration and go-live steps: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+
+### Project structure
 
 ```
 ├── client/                 React app (Vite)
