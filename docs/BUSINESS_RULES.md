@@ -33,6 +33,7 @@ Beyond the long-term window = *Monitor*. EOS passed = *EOS reached*. These defau
 
 - **Suggested action start** = EOS date − lead time (lead time + extra for High criticality).
 - **Recommended completion target** = EOS date − completion buffer, or the recorded target date if earlier. When EOS has passed: the recorded target date if it is still in the future, otherwise "as soon as possible".
+- **Settings screen** (2026-11-27): one card per category with the phase bands drawn as a timeline back from EOS, the windows and lead times written as sentences ("Start action 12 months before EOS"), the default next to any changed value, a per-category reset to defaults, and a worked example for a chosen EOS date. Saving first shows a dry run: how many records change phase and priority today, then asks to confirm the new rules version.
 
 ### Recommended action
 

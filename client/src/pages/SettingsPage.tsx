@@ -9,40 +9,55 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, errorMessage } from '@/lib/api';
-import { CATEGORY_LABEL, formatDateTime, type Category } from '@/lib/format';
+import { PhaseRulesCard, thresholdErrors, type Threshold } from '@/components/settings/PhaseRulesCard';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { formatDateTime, PHASE_LABEL, PRIORITY_LABEL, type Category, type Phase, type Priority } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-type Threshold = { immediateMonths: number; mediumTermMonths: number; longTermMonths: number; baseLeadMonths: number; criticalExtraLeadMonths: number; completionBufferDays: number };
 interface RulesData {
   thresholds: Record<Category, Threshold>;
+  defaults: Record<Category, Threshold>;
+  points: { phase: Record<string, number> };
   cutoffs: { critical: number; high: number; medium: number };
   approachingWindowMonths: number;
   rulesVersion: number;
 }
 
-const T_FIELDS: { key: keyof Threshold; label: string; unit: string }[] = [
-  { key: 'immediateMonths', label: 'Immediate window', unit: 'months before EOS' },
-  { key: 'mediumTermMonths', label: 'Medium-term window', unit: 'months before EOS' },
-  { key: 'longTermMonths', label: 'Long-term window', unit: 'months before EOS' },
-  { key: 'baseLeadMonths', label: 'Start lead time', unit: 'months before EOS' },
-  { key: 'criticalExtraLeadMonths', label: 'Extra lead time if critical', unit: 'months' },
-  { key: 'completionBufferDays', label: 'Completion buffer', unit: 'days before EOS' },
-];
+interface RulesPreview {
+  total: number;
+  byCategory: Record<Category, { records: number; phaseChanged: number; priorityChanged: number }>;
+  phaseMoves: { category: Category; from: Phase; to: Phase; count: number }[];
+  priorityMoves: { from: Priority; to: Priority; count: number }[];
+}
+
+const CATEGORIES: Category[] = ['OS', 'DB', 'HW'];
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** First day of the month eight months from now: with the defaults OS/DB are medium-term and Hardware immediate. */
+function defaultExampleEos(): string {
+  const n = new Date();
+  return new Date(Date.UTC(n.getFullYear(), n.getMonth() + 8, 1)).toISOString().slice(0, 10);
+}
 
 function RulesTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['rules'], queryFn: () => api.get<RulesData>('/settings/recommendation') });
   const [form, setForm] = useState<RulesData | null>(null);
+  const [exampleEos, setExampleEos] = useState(defaultExampleEos);
+  const [preview, setPreview] = useState<RulesPreview | null>(null);
   useEffect(() => {
     if (q.data) setForm(structuredClone(q.data));
   }, [q.data]);
+  const body = () => ({ thresholds: form!.thresholds, cutoffs: form!.cutoffs, approachingWindowMonths: form!.approachingWindowMonths });
+  const check = useMutation({
+    mutationFn: () => api.post<RulesPreview>('/settings/recommendation/preview', body()),
+    onSuccess: setPreview,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const save = useMutation({
-    mutationFn: () => api.put<{ changed: unknown[]; rulesVersion: number; recomputed?: number }>('/settings/recommendation', {
-      thresholds: form!.thresholds,
-      cutoffs: form!.cutoffs,
-      approachingWindowMonths: form!.approachingWindowMonths,
-    }),
+    mutationFn: () => api.put<{ changed: unknown[]; rulesVersion: number; recomputed?: number }>('/settings/recommendation', body()),
     onSuccess: async (r) => {
+      setPreview(null);
       await qc.invalidateQueries();
       toast.success(r.changed.length ? `Rules saved as version ${r.rulesVersion}; ${r.recomputed ?? 0} recommendations recomputed` : 'No changes to save');
     },
@@ -50,8 +65,11 @@ function RulesTab() {
   });
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   if (!form) return <p className="p-4 text-sm text-muted-foreground">Loading…</p>;
-  const setT = (c: Category, k: keyof Threshold, v: string) => setForm((f) => f && { ...f, thresholds: { ...f.thresholds, [c]: { ...f.thresholds[c], [k]: Number(v) } } });
+  const setT = (c: Category, k: keyof Threshold, v: string) =>
+    setForm((f) => f && { ...f, thresholds: { ...f.thresholds, [c]: { ...f.thresholds[c], [k]: v === '' ? Number.NaN : Number(v) } } });
+  const resetT = (c: Category) => setForm((f) => f && { ...f, thresholds: { ...f.thresholds, [c]: { ...f.defaults[c] } } });
   const dirty = JSON.stringify(form) !== JSON.stringify(q.data);
+  const invalid = CATEGORIES.some((c) => thresholdErrors(form.thresholds[c]));
 
   return (
     <div className="space-y-5">
@@ -59,37 +77,29 @@ function RulesTab() {
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <p>The defaults are starting points for the team to adjust, not company policy. Saving creates a new rules version, is recorded in the audit log, and recomputes every recommendation.</p>
       </div>
-      <Panel title="Time windows and lead times" description={`Current rules version ${form.rulesVersion}. Windows must increase: immediate < medium-term < long-term.`} bodyClassName="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b bg-muted/60 text-left text-xs text-muted-foreground">
-                <th className="px-4 py-2 font-medium">Setting</th>
-                {(['OS', 'DB', 'HW'] as Category[]).map((c) => (
-                  <th key={c} className="px-4 py-2 font-medium">
-                    {CATEGORY_LABEL[c]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {T_FIELDS.map((f) => (
-                <tr key={f.key} className="border-b last:border-0">
-                  <td className="px-4 py-2">
-                    <div>{f.label}</div>
-                    <div className="text-xs text-muted-foreground">{f.unit}</div>
-                  </td>
-                  {(['OS', 'DB', 'HW'] as Category[]).map((c) => (
-                    <td key={c} className="px-4 py-2">
-                      <Input type="number" min={0} className="h-8 w-24" value={form.thresholds[c][f.key]} onChange={(e) => setT(c, f.key, e.target.value)} aria-label={`${f.label} for ${CATEGORY_LABEL[c]}`} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">Phases and action timing</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Rules version {form.rulesVersion}. All windows count back from the EOS date; criticality comes from the workbook.</p>
         </div>
-      </Panel>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Example EOS date</span>
+          <Input type="date" className="h-8 w-40" value={exampleEos} onChange={(e) => setExampleEos(e.target.value)} />
+        </label>
+      </div>
+      {CATEGORIES.map((c) => (
+        <PhaseRulesCard
+          key={c}
+          category={c}
+          value={form.thresholds[c]}
+          defaults={form.defaults[c]}
+          points={form.points.phase}
+          exampleEos={exampleEos}
+          onChange={(k, v) => setT(c, k, v)}
+          onReset={() => resetT(c)}
+          disabled={save.isPending}
+        />
+      ))}
       <Panel title="Priority cut-offs and dashboard window">
         <div className="grid gap-4 sm:grid-cols-4">
           {(['critical', 'high', 'medium'] as const).map((k) => (
@@ -108,11 +118,71 @@ function RulesTab() {
         <Button variant="outline" disabled={!dirty || save.isPending} onClick={() => setForm(structuredClone(q.data!))}>
           Discard changes
         </Button>
-        <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-          {save.isPending && <Loader2 className="animate-spin" />}
-          Save rules
+        <Button disabled={!dirty || invalid || save.isPending || check.isPending} onClick={() => check.mutate()}>
+          {check.isPending && <Loader2 className="animate-spin" />}
+          Save rules…
         </Button>
       </div>
+      <AlertDialog open={!!preview} onOpenChange={(o) => !save.isPending && !o && setPreview(null)}>
+        <AlertDialogContent className="sm:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Save as rules version {form.rulesVersion + 1}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              All {plural(preview?.total ?? 0, 'recommendation')} are recomputed with the new rules. The change is recorded in the audit log.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {preview && <PreviewSummary preview={preview} />}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={save.isPending}>Cancel</AlertDialogCancel>
+            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+              {save.isPending && <Loader2 className="animate-spin" />}
+              Save version {form.rulesVersion + 1}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function PreviewSummary({ preview }: { preview: RulesPreview }) {
+  const phaseMoves = [...preview.phaseMoves].sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) || b.count - a.count);
+  const priorityMoves = [...preview.priorityMoves].sort((a, b) => b.count - a.count);
+  if (!phaseMoves.length && !priorityMoves.length) {
+    return <p className="rounded-md border px-3 py-2 text-sm text-muted-foreground">No record changes phase or priority today.</p>;
+  }
+  return (
+    <div className="max-h-72 space-y-3 overflow-y-auto text-sm scrollbar-thin">
+      {phaseMoves.length > 0 && (
+        <div>
+          <h3 className="mb-1 text-xs font-medium text-muted-foreground">Phase changes</h3>
+          <ul className="divide-y rounded-md border">
+            {phaseMoves.map((m) => (
+              <li key={`${m.category}${m.from}${m.to}`} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
+                <span>
+                  <span className="text-muted-foreground">{m.category}</span> · {PHASE_LABEL[m.from]} → <span className="font-medium">{PHASE_LABEL[m.to]}</span>
+                </span>
+                <span className="tabular-nums text-muted-foreground">{plural(m.count, 'record')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {priorityMoves.length > 0 && (
+        <div>
+          <h3 className="mb-1 text-xs font-medium text-muted-foreground">Priority changes</h3>
+          <ul className="divide-y rounded-md border">
+            {priorityMoves.map((m) => (
+              <li key={`${m.from}${m.to}`} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
+                <span>
+                  {PRIORITY_LABEL[m.from]} → <span className="font-medium">{PRIORITY_LABEL[m.to]}</span>
+                </span>
+                <span className="tabular-nums text-muted-foreground">{plural(m.count, 'record')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

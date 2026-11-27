@@ -3,12 +3,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../auth/middleware';
 import { PERMISSIONS, ROLE_CODES, VIEWER_CONFIGURABLE } from '../auth/permissions';
-import { SETTING_KEYS } from '../domain/defaults';
+import { DEFAULT_THRESHOLDS, SETTING_KEYS } from '../domain/defaults';
 import { FIELD_BY_KEY, SNAPSHOT_TARGET } from '../domain/fields';
 import { getValueMaps, invalidateValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings';
 import { GENERAL_RISKS, MITIGATION_RISKS, RISK_DISCLAIMER } from '../domain/recommendation/risk';
 import { POINTS } from '../domain/recommendation/engine';
-import { loadRecommendationConfig, recomputeRecommendations } from '../domain/recommendation/service';
+import { loadRecommendationConfig, previewRulesChange, recomputeRecommendations } from '../domain/recommendation/service';
 import { auditContext, writeAudit, type FieldChange } from '../lib/audit';
 import { invalidateCache } from '../lib/cache';
 import { badRequest, notFound, parse } from '../lib/http';
@@ -25,7 +25,7 @@ const manage = requirePermission(PERMISSIONS.SETTINGS_MANAGE);
 // ---------------------------------------------------------------------------
 settingsRouter.get('/recommendation', view, async (_req, res) => {
   const config = await loadRecommendationConfig();
-  res.json({ ...config, points: POINTS, generalRisks: GENERAL_RISKS, mitigationRisks: MITIGATION_RISKS, riskDisclaimer: RISK_DISCLAIMER });
+  res.json({ ...config, defaults: DEFAULT_THRESHOLDS, points: POINTS, generalRisks: GENERAL_RISKS, mitigationRisks: MITIGATION_RISKS, riskDisclaimer: RISK_DISCLAIMER });
 });
 
 const threshold = z
@@ -47,6 +47,12 @@ const recSchema = z.object({
     .object({ critical: z.number().int().min(1).max(100), high: z.number().int().min(1).max(100), medium: z.number().int().min(1).max(100) })
     .refine((c) => c.medium < c.high && c.high < c.critical, { message: 'Cut-offs must increase: medium < high < critical' }),
   approachingWindowMonths: z.number().int().min(1).max(60),
+});
+
+/** What saving these rules would change, without saving them (shown in the save confirmation). */
+settingsRouter.post('/recommendation/preview', manage, async (req, res) => {
+  const body = parse(recSchema, req.body);
+  res.json(await previewRulesChange({ thresholds: body.thresholds, cutoffs: body.cutoffs }));
 });
 
 settingsRouter.put('/recommendation', manage, async (req, res) => {

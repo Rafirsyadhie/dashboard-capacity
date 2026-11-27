@@ -115,6 +115,67 @@ export async function recomputeRecommendations(ids?: number[], db: Db = prisma):
   return processed;
 }
 
+export interface RulesPreview {
+  total: number;
+  byCategory: Record<EosCategory, { records: number; phaseChanged: number; priorityChanged: number }>;
+  phaseMoves: { category: EosCategory; from: string; to: string; count: number }[];
+  priorityMoves: { from: string; to: string; count: number }[];
+}
+
+/**
+ * Dry run of a rules change: computes every record with the current and the proposed
+ * configuration (same day) and counts the phase and priority moves. Nothing is written.
+ */
+export async function previewRulesChange(proposed: Pick<RecommendationConfig, 'thresholds' | 'cutoffs'>, db: Db = prisma): Promise<RulesPreview> {
+  const [current, maps] = await Promise.all([loadRecommendationConfig(db), getValueMaps(db)]);
+  const next: RecommendationConfig = { ...current, ...proposed };
+  const today = todayUtc();
+  const byCategory = {
+    OS: { records: 0, phaseChanged: 0, priorityChanged: 0 },
+    DB: { records: 0, phaseChanged: 0, priorityChanged: 0 },
+    HW: { records: 0, phaseChanged: 0, priorityChanged: 0 },
+  } as RulesPreview['byCategory'];
+  const phaseMoves = new Map<string, number>();
+  const priorityMoves = new Map<string, number>();
+  let total = 0;
+  let cursor = 0;
+  for (;;) {
+    const records = await db.eosRecord.findMany({ where: { id: { gt: cursor } }, include: recordForRecommendationInclude, orderBy: { id: 'asc' }, take: CHUNK });
+    if (records.length === 0) break;
+    for (const r of records) {
+      const input = buildRecommendationInput(r, maps);
+      const a = computeRecommendation(input, current, today);
+      const b = computeRecommendation(input, next, today);
+      const c = byCategory[r.category];
+      c.records++;
+      if (a.phase !== b.phase) {
+        c.phaseChanged++;
+        const k = `${r.category}|${a.phase}|${b.phase}`;
+        phaseMoves.set(k, (phaseMoves.get(k) ?? 0) + 1);
+      }
+      if (a.priority !== b.priority) {
+        c.priorityChanged++;
+        const k = `${a.priority}|${b.priority}`;
+        priorityMoves.set(k, (priorityMoves.get(k) ?? 0) + 1);
+      }
+    }
+    total += records.length;
+    cursor = records[records.length - 1].id;
+  }
+  return {
+    total,
+    byCategory,
+    phaseMoves: [...phaseMoves].map(([k, count]) => {
+      const [category, from, to] = k.split('|');
+      return { category: category as EosCategory, from, to, count };
+    }),
+    priorityMoves: [...priorityMoves].map(([k, count]) => {
+      const [from, to] = k.split('|');
+      return { from, to, count };
+    }),
+  };
+}
+
 let lastDailyRun: string | null = null;
 
 /** Days-to-EOS change every day, so recompute once per calendar day. */
