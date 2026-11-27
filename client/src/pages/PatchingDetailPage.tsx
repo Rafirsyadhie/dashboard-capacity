@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline, type TimelinePoint } from '@/components/common/DateTimeline';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
@@ -115,8 +116,11 @@ function RemarksNotesPanel({ d, canEdit }: { d: PatchingDetail; canEdit: boolean
           <ul className="space-y-3">
             {d.notes.map((n) => (
               <li key={n.id} className="text-sm">
-                <div className="text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">{n.author}</span> · {formatDateTime(n.createdAt)}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span>
+                    <span className="font-medium text-foreground">{n.author}</span> · {formatDateTime(n.createdAt)}
+                  </span>
+                  <NoteSnapshot priority={n.priority} status={n.status} />
                 </div>
                 <p className="mt-0.5 whitespace-pre-line break-words">{n.body}</p>
               </li>

@@ -221,6 +221,10 @@ describe('deleting an EOS record', () => {
       expect((await call('PATCH', `/records/${id}`, { as: 'cm.rina', body: { values: { osVersion: '2019' } } })).status).toBe(200);
       expect((await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json.os).toMatchObject({ osName: 'Windows Server', osVersion: '2019', osNormalized: 'Windows Server 2019' });
       expect((await call('POST', `/records/${id}/notes`, { as: 'cm.rina', body: { body: 'test note' } })).status).toBe(201);
+      // The note keeps the priority and follow-up status shown on the page when it was written (2026-11-27).
+      const withNote = (await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json as { notes: { priority: string | null; status: string | null }[]; recommendation: { priority: string }; displayStatus: string | null };
+      expect(withNote.notes[0]).toMatchObject({ priority: withNote.recommendation.priority, status: withNote.displayStatus });
+      expect(withNote.notes[0].priority).toBeTruthy();
       expect((await call('DELETE', `/records/${id}`, { as: 'viewer.ops' })).status).toBe(403);
       expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina', csrf: false })).status).toBe(403);
       expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina' })).status).toBe(204);
@@ -608,6 +612,8 @@ describe('patching', () => {
       const withNotes = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { notes: { body: string; author: string }[]; history: { action: string }[] };
       expect(withNotes.notes.map((n) => n.body)).toEqual(['Sudah koordinasi dengan PIC', 'Menunggu jadwal downtime']);
       expect(withNotes.notes[0].author).toBeTruthy();
+      const nowState = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { priority: string; actionStatus: string; notes: { priority: string | null; status: string | null }[] };
+      expect(nowState.notes[0]).toMatchObject({ priority: nowState.priority, status: nowState.actionStatus });
       expect(withNotes.history.some((h) => h.action === 'PATCHING_NOTE_ADD')).toBe(false);
       expect(await prisma.auditLog.count({ where: { action: 'PATCHING_NOTE_ADD', entityType: 'patching_item', entityId: String(id) } })).toBe(2);
 

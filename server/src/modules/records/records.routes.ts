@@ -7,7 +7,7 @@ import { FIELDS, fieldsForCategory, sourceHeaderFor, type FieldDef } from '../..
 import { getValueMaps } from '../../domain/mappings';
 import { computeRecommendation } from '../../domain/recommendation/engine';
 import { assessRisk } from '../../domain/recommendation/risk';
-import { buildRecommendationInput, loadRecommendationConfig } from '../../domain/recommendation/service';
+import { buildRecommendationInput, loadRecommendationConfig, recordForRecommendationInclude } from '../../domain/recommendation/service';
 import { afterRecordsChanged } from '../../domain/records/changes';
 import { createRecord, FULL_RECORD_INCLUDE, updateRecord, WriterCache, type RecordInput } from '../../domain/records/writer';
 import { auditContext, stringifyValue, writeAudit } from '../../lib/audit';
@@ -269,7 +269,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
     risk,
     snapshots: record.statusSnapshots.map((s) => ({ ...s, snapshotDate: toIsoDate(s.snapshotDate) })),
     sourceValues: record.sourceValues,
-    notes: record.notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System' })),
+    notes: record.notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status })),
     history: history.map((h) => ({
       id: h.id, changeSetId: h.changeSetId, changeType: h.changeType, fieldName: h.fieldName, oldValue: h.oldValue, newValue: h.newValue,
       note: h.note, importBatchId: h.importBatchId, changedAt: h.changedAt, changedBy: h.changedBy?.fullName ?? 'System',
@@ -444,8 +444,17 @@ recordsRouter.post('/:id/notes', edit, async (req, res) => {
   const user = currentUser(req);
   const { id } = parse(idParam, req.params);
   const { body } = parse(noteSchema, req.body);
-  if (!(await prisma.eosRecord.findUnique({ where: { id }, select: { id: true } }))) throw notFound('EOS record not found');
-  const note = await prisma.eosRecordNote.create({ data: { eosRecordId: id, authorId: user.id, body } });
+  const record = await prisma.eosRecord.findUnique({ where: { id }, include: recordForRecommendationInclude });
+  if (!record) throw notFound('EOS record not found');
+  // The note keeps the priority and follow-up status shown on the page right now (2026-11-27).
+  const today = todayUtc();
+  const [maps, config, displayRows] = await Promise.all([
+    getValueMaps(),
+    loadRecommendationConfig(),
+    prisma.$queryRaw<{ s: string | null }[]>`SELECT ${displayStatusSql(today)} AS s ${FROM_SQL} WHERE r.id = ${id}`,
+  ]);
+  const { priority } = computeRecommendation(buildRecommendationInput(record, maps), config, today);
+  const note = await prisma.eosRecordNote.create({ data: { eosRecordId: id, authorId: user.id, body, priority, status: displayRows[0]?.s ?? null } });
   await writeAudit(prisma, auditContext(req), { action: 'NOTE_ADD', entityType: 'eos_record', entityId: id, summary: `Added a note to record #${id}`, changes: [{ field: 'note', oldValue: null, newValue: body }] });
   res.status(201).json({ id: note.id });
 });

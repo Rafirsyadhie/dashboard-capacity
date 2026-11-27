@@ -1,5 +1,5 @@
 import type { FilterDef } from './filters';
-import { PRIORITY_LABEL, STATUS_LABEL, type Priority } from './format';
+import { PRIORITY_LABEL, STATUS_LABEL, type DisplayStatus, type Priority } from './format';
 
 /** SLA status (server SLA_STATUSES): RESOLVED = Status Done (Status alone decides, 2026-11-27); otherwise from SLA due. */
 export type SlaStatus = 'PASSED' | 'WITHIN_30' | 'LATER' | 'NO_DATE' | 'RESOLVED';
@@ -87,7 +87,8 @@ export interface PatchingDetail extends PatchingRow {
   provenance: { origin: string; sourceRowNumber: number | null; createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null };
   history: { id: number; action: string; summary: string; username: string | null; createdAt: string; changes: { field: string; oldValue: string | null; newValue: string | null }[] }[];
   /** "Team notes", newest first (added 2026-11-27). */
-  notes: { id: number; body: string; createdAt: string; author: string }[];
+  /** priority and status: as they were when the note was written (null on notes older than 2026-11-27). */
+  notes: { id: number; body: string; createdAt: string; author: string; priority: Priority | null; status: DisplayStatus | 'UNMAPPED' | null }[];
 }
 
 /** `computed`: worked out by the app (Count Days), shown in its sheet position but never edited. */

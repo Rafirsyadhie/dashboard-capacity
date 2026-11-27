@@ -175,7 +175,8 @@ export interface RecordDetail {
   risk: RiskView;
   snapshots: { id: number; snapshotDate: string; sourceColumn: string; statusValue: string | null }[];
   sourceValues: { id: number; columnIndex: number; sourceColumn: string; rawValue: string | null }[];
-  notes: { id: number; body: string; createdAt: string; author: string }[];
+  /** priority and status: as they were when the note was written (null on notes older than 2026-11-27). */
+  notes: { id: number; body: string; createdAt: string; author: string; priority: Priority | null; status: DisplayStatus | 'UNMAPPED' | null }[];
   history: HistoryEntry[];
   related: { id: number; category: Category; relation: 'same-asset' | 'same-ip'; label: string | null; assetName: string | null; ip: string | null; eosDate: string | null; priority: Priority | null }[];
   provenance: {

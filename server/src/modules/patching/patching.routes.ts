@@ -368,7 +368,7 @@ patchingRouter.get('/:id', view, async (req, res) => {
       updatedBy: item.updatedBy?.fullName ?? null,
     },
     history: history.map((h) => ({ id: h.id, action: h.action, summary: h.summary, username: h.username, createdAt: h.createdAt, changes: h.changes.map((c) => ({ field: c.fieldName, oldValue: c.oldValue, newValue: c.newValue })) })),
-    notes: notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System' })),
+    notes: notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status })),
   });
 });
 
@@ -384,8 +384,11 @@ patchingRouter.post('/:id/notes', edit, async (req, res) => {
   const { body } = parse(noteSchema, req.body);
   const item = await prisma.patchingItem.findUnique({ where: { id } });
   if (!item) throw notFound('Patching finding not found');
+  // The note keeps the Priority · app and Action status · app shown on the page right now (2026-11-27).
+  const rows = await prisma.$queryRaw<Record<string, unknown>[]>`${selectSql(todayUtc())} ${FROM_SQL} WHERE p.id = ${id}`;
+  const now = rows.length ? mapRow(rows[0]) : null;
   const note = await prisma.$transaction(async (tx) => {
-    const created = await tx.patchingItemNote.create({ data: { patchingItemId: id, authorId: user.id, body } });
+    const created = await tx.patchingItemNote.create({ data: { patchingItemId: id, authorId: user.id, body, priority: now?.priority ?? null, status: now?.actionStatus ?? null } });
     await writeAudit(tx, auditContext(req), {
       action: NOTE_ACTION,
       entityType: 'patching_item',

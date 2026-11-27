@@ -494,6 +494,9 @@ model EosRecordNote {
   eosRecordId Int       @map("eos_record_id")
   authorId    Int?      @map("author_id")
   body        String    @db.Text
+  /// Priority and follow-up status of the record when the note was written (added 2026-11-27; null on older notes).
+  priority    String?   @db.VarChar(20)
+  status      String?   @db.VarChar(30)
   createdAt   DateTime  @default(now()) @map("created_at")
   record      EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
   author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
@@ -879,6 +882,9 @@ model PatchingItemNote {
   patchingItemId Int          @map("patching_item_id")
   authorId       Int?         @map("author_id")
   body           String       @db.Text
+  /// Priority · app and Action status · app of the finding when the note was written (added 2026-11-27; null on older notes).
+  priority       String?      @db.VarChar(20)
+  status         String?      @db.VarChar(30)
   createdAt      DateTime     @default(now()) @map("created_at")
   item           PatchingItem @relation(fields: [patchingItemId], references: [id], onDelete: Cascade)
   author         User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
