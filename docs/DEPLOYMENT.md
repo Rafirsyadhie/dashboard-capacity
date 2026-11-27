@@ -58,7 +58,7 @@ Keep it running with a service manager (Windows: NSSM or a scheduled task; Linux
 
 - [ ] HTTPS with `COOKIE_SECURE=true`
 - [ ] Demo accounts removed; administrator password changed (your name at the bottom-left → Change password)
-- [ ] Recommendation thresholds reviewed and agreed by the team (Settings → EOS recommendations; Patching priority points in Settings → Patching recommendations)
+- [ ] Recommendation thresholds reviewed and agreed by the team (Settings → Recommendations → EOS; Patching priority points in Settings → Recommendations → Patching)
 - [ ] Value mappings reviewed against the real workbook (Settings → Value mappings → unmapped values)
 - [ ] Real workbooks imported with the Import button of each EOS page; validation results reviewed
 - [ ] Viewer report access decided (Settings → Viewer access)

@@ -6,6 +6,7 @@ import { CategoryTag, PhaseLabel, PriorityBadge, StatusBadge } from '@/component
 import { Pagination } from '@/components/common/DataTable';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
+import { EditRulesLink } from '@/components/recommendations/EditRulesLink';
 import { PatchingRecommendations } from '@/components/recommendations/PatchingRecommendations';
 import { RecommendationTabs } from '@/components/recommendations/RecommendationTabs';
 import { ScoreReasons } from '@/components/recommendations/ScoreReasons';
@@ -121,6 +122,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
             never assumes an upgrade: it asks for a decision.
           </p>
         </section>
+        <EditRulesLink type="eos" />
       </DialogContent>
     </Dialog>
   );

@@ -7,6 +7,7 @@ import { Pagination } from '@/components/common/DataTable';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, PageHeader } from '@/components/common/states';
 import { SlaDate } from '@/components/patching/SlaDate';
+import { EditRulesLink } from '@/components/recommendations/EditRulesLink';
 import { RecommendationTabs } from '@/components/recommendations/RecommendationTabs';
 import { ScoreReasons } from '@/components/recommendations/ScoreReasons';
 import { Button } from '@/components/ui/button';
@@ -43,7 +44,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
     ['SLA due passed', `+${p.sla.PASSED}`],
     ['SLA due within 30 days', `+${p.sla.WITHIN_30}`],
     ['No SLA date (First Seen or sla_cisa empty)', `+${p.sla.NO_DATE}`],
-    ['priority_cisa Critical or High / Medium / Low / other or blank', `+${p.cisa.high} / +${p.cisa.medium} / +${p.cisa.low} / +${p.cisa.other}`],
+    ['priority_cisa Critical / High / Medium / Low / other or blank', `+${p.cisa.critical} / +${p.cisa.high} / +${p.cisa.medium} / +${p.cisa.low} / +${p.cisa.other}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
     ['Timeline passed', `+${p.timelinePassed}`],
     ['Status value not recognised', `+${p.unmappedStatus}`],
@@ -73,6 +74,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
             Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A resolved finding (Status Done and vuln_status CLOSED) scores 0. SLA due = First Seen + sla_cisa days.
           </p>
         </section>
+        <EditRulesLink type="patching" />
       </DialogContent>
     </Dialog>
   );

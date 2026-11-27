@@ -3,7 +3,7 @@ import { prisma, type Db } from '../lib/prisma';
 import { DEFAULT_PATCHING_CUTOFFS, DEFAULT_PATCHING_POINTS, type PatchingCutoffs, type PatchingPoints } from './patching';
 
 /**
- * Patching priority scoring in use: score points and cut-offs, set in Settings → Patching recommendations
+ * Patching priority scoring in use: score points and cut-offs, set in Settings → Recommendations → Patching
  * and stored as JSON in app_settings. Separate from the EOS recommendation rules (Patching is
  * standalone). Patching priorities are computed in SQL on every request, so the SQL builders read
  * this module synchronously; it is refreshed from the database at most every few seconds

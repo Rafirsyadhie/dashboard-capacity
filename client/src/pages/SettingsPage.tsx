@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ErrorState, PageHeader, Panel } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
@@ -383,23 +384,54 @@ function AccessTab() {
   );
 }
 
+const SETTINGS_TABS = ['recommendations', 'mappings', 'columns', 'access'] as const;
+type SettingsTab = (typeof SETTINGS_TABS)[number];
+type RulesType = 'eos' | 'patching';
+
+/**
+ * Settings. The tab and, under Recommendations, the EOS / Patching choice live in the URL
+ * (?tab=recommendations&type=patching), so a link opens the right place and a refresh keeps it.
+ * The Recommendations content stays mounted (hidden) so unsaved edits survive switching tabs.
+ */
 export function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const tab: SettingsTab = (SETTINGS_TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as SettingsTab) : 'recommendations';
+  // Remember the last EOS / Patching choice while another tab is open.
+  const lastType = useRef<RulesType>('eos');
+  const urlType = params.get('type');
+  if (urlType === 'eos' || urlType === 'patching') lastType.current = urlType;
+  const type: RulesType = lastType.current;
+  const go = (next: { tab?: SettingsTab; type?: RulesType }) => {
+    const t = next.tab ?? tab;
+    setParams(t === 'recommendations' ? { tab: t, type: next.type ?? type } : { tab: t }, { replace: true });
+  };
   return (
     <>
-      <PageHeader title="Settings" description="EOS and Patching recommendation rules, value mappings and access options. Every change is recorded in the audit log." />
-      <Tabs defaultValue="rules">
+      <PageHeader title="Settings" description="Recommendation rules for EOS and Patching, value mappings and access options. Every change is recorded in the audit log." />
+      <Tabs value={tab} onValueChange={(v) => go({ tab: v as SettingsTab })}>
         <TabsList className="mb-4">
-          <TabsTrigger value="rules">EOS recommendations</TabsTrigger>
-          <TabsTrigger value="patching">Patching recommendations</TabsTrigger>
+          <TabsTrigger value="recommendations">Recommendations</TabsTrigger>
           <TabsTrigger value="mappings">Value mappings</TabsTrigger>
           <TabsTrigger value="columns">Column mappings</TabsTrigger>
           <TabsTrigger value="access">Viewer access</TabsTrigger>
         </TabsList>
-        <TabsContent value="rules">
-          <RulesTab />
-        </TabsContent>
-        <TabsContent value="patching">
-          <PatchingScoringTab />
+        <TabsContent value="recommendations" forceMount className="data-[state=inactive]:hidden">
+          <Tabs value={type} onValueChange={(v) => go({ type: v as RulesType })}>
+            <TabsList variant="line" className="mb-5 w-full justify-start border-b pb-1" aria-label="Recommendation rules">
+              <TabsTrigger value="eos" className="flex-none px-3">
+                EOS
+              </TabsTrigger>
+              <TabsTrigger value="patching" className="flex-none px-3">
+                Patching
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="eos" forceMount className="data-[state=inactive]:hidden">
+              <RulesTab />
+            </TabsContent>
+            <TabsContent value="patching" forceMount className="data-[state=inactive]:hidden">
+              <PatchingScoringTab />
+            </TabsContent>
+          </Tabs>
         </TabsContent>
         <TabsContent value="mappings">
           <MappingsTab />

@@ -120,7 +120,7 @@ export interface PatchingCutoffs {
 
 /**
  * Default priority score points (capped 0–100). Placeholders for the team to adjust; the values in
- * use are set in Settings → Patching recommendations (domain/patching-scoring.ts).
+ * use are set in Settings → Recommendations → Patching (domain/patching-scoring.ts).
  */
 export const DEFAULT_PATCHING_POINTS: PatchingPoints = {
   sla: { PASSED: 35, WITHIN_30: 20, NO_DATE: 10, LATER: 0 },
