@@ -119,7 +119,7 @@ export function PatchingDashboardPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Overview · Vulnerability assessment"
+        eyebrow="Dashboard · Vulnerability assessment"
         title="Patching overview"
         description={`Vulnerability findings and their SLA (First Seen + sla_cisa days). Resolved = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
       />

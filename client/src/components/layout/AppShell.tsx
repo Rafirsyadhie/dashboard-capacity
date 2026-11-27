@@ -36,10 +36,10 @@ interface NavItem {
 
 const NAV: { heading: string; items: NavItem[] }[] = [
   {
-    heading: 'Overview',
+    heading: 'Dashboard',
     items: [
-      { to: '/', label: 'EOS dashboard', icon: LayoutDashboard, permission: 'dashboard.view', end: true },
-      { to: '/dashboard/patching', label: 'Patching dashboard', icon: LayoutPanelTop, permission: 'dashboard.view' },
+      { to: '/', label: 'EOS Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', end: true },
+      { to: '/dashboard/patching', label: 'Patching Dashboard', icon: LayoutPanelTop, permission: 'dashboard.view' },
     ],
   },
   {
