@@ -40,7 +40,7 @@ const POINT_GROUPS: { title: string; rows: { path: string; label: string; note?:
   {
     title: 'SLA phase',
     rows: [
-      { path: 'points.phase.PASSED', label: 'SLA passed', note: 'SLA due already passed' },
+      { path: 'points.phase.PASSED', label: 'SLA overdue', note: 'SLA due date has passed' },
       { path: 'points.phase.URGENT', label: 'Urgent' },
       { path: 'points.phase.UPCOMING', label: 'Upcoming' },
       { path: 'points.phase.PLANNED', label: 'Planned' },
@@ -61,8 +61,8 @@ const POINT_GROUPS: { title: string; rows: { path: string; label: string; note?:
     title: 'Follow-up',
     rows: [
       { path: 'points.noTindakLanjut', label: 'Tindak Lanjut blank' },
-      { path: 'points.timelinePassed', label: 'Timeline passed' },
-      { path: 'points.startPassedNotStarted', label: 'Suggested start passed, work not started' },
+      { path: 'points.timelinePassed', label: 'Timeline overdue' },
+      { path: 'points.startPassedNotStarted', label: 'Start overdue, work not started' },
       { path: 'points.unmappedStatus', label: 'Status not recognised' },
     ],
   },
@@ -427,7 +427,7 @@ function Example({ rules, firstSeen, onFirstSeen, invalid }: { rules: Rules; fir
     const startCritical = isoDay(addMonthsUtc(fs, Math.max(0, t.startMonths - t.criticalEarlierMonths)));
     const finish = isoDay(new Date(fs.getTime() + (SLA_DAYS - t.finishBufferDays) * DAY));
     const phase = phaseOf(fs, today, rules);
-    const passed = (d: string) => (d < todayIso() ? <span className="text-sev-high"> (passed)</span> : null);
+    const passed = (d: string) => (d < todayIso() ? <span className="text-sev-high"> (overdue)</span> : null);
     body = (
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Phase today</dt>

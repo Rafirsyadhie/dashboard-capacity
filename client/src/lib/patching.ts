@@ -121,7 +121,7 @@ export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'v
 export const PATCHING_HEADER = { ...Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])), progressPercent: 'Progress' } as Record<string, string>;
 
 export const SLA_STATUS_LABEL: Record<SlaStatus, string> = {
-  PASSED: 'SLA passed',
+  PASSED: 'SLA overdue',
   WITHIN_30: 'Due within 30 days',
   LATER: 'Due later',
   NO_DATE: 'No SLA date',
@@ -266,7 +266,7 @@ export interface PatchingRecommendations {
 
 export type PatchingSlaPhase = 'PASSED' | 'URGENT' | 'UPCOMING' | 'PLANNED' | 'NO_DATE' | 'RESOLVED';
 export const SLA_PHASE_LABEL: Record<PatchingSlaPhase, string> = {
-  PASSED: 'SLA passed',
+  PASSED: 'SLA overdue',
   URGENT: 'Urgent',
   UPCOMING: 'Upcoming',
   PLANNED: 'Planned',

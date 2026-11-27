@@ -112,7 +112,7 @@ export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
 export const PATCHING_SLA_PHASES = ['PASSED', 'URGENT', 'UPCOMING', 'PLANNED', 'NO_DATE', 'RESOLVED'] as const;
 export type PatchingSlaPhase = (typeof PATCHING_SLA_PHASES)[number];
 export const PATCHING_SLA_PHASE_LABEL: Record<PatchingSlaPhase, string> = {
-  PASSED: 'SLA passed',
+  PASSED: 'SLA overdue',
   URGENT: 'Urgent',
   UPCOMING: 'Upcoming',
   PLANNED: 'Planned',

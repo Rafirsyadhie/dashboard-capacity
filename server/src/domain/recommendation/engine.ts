@@ -211,7 +211,7 @@ export function computeRecommendation(input: RecommendationInput, config: Recomm
     add(POINTS.noTargetDate, 'No target date (Timeline) recorded');
   }
 
-  if (isOverdue) add(POINTS.overdue, `Target date ${formatDisplayDate(input.targetDate)} passed ${pluralDays(diffDays(today, input.targetDate!))} ago`);
+  if (isOverdue) add(POINTS.overdue, `Target date ${formatDisplayDate(input.targetDate)} overdue by ${pluralDays(diffDays(today, input.targetDate!))}`);
 
   if (input.targetDate && input.eosDate && input.targetDate.getTime() > input.eosDate.getTime()) {
     add(POINTS.targetAfterEos, `Target date ${formatDisplayDate(input.targetDate)} is after the EOS date`);
@@ -219,7 +219,7 @@ export function computeRecommendation(input: RecommendationInput, config: Recomm
 
   const notStarted = input.actionStatus === null || input.actionStatus === 'NOT_STARTED' || input.actionStatus === 'UNMAPPED';
   if (notStarted && phase !== 'REACHED' && suggestedStartDate && suggestedStartDate.getTime() < today.getTime()) {
-    add(POINTS.startPassedNotStarted, `Recommended start date ${formatDisplayDate(suggestedStartDate)} passed but work has not started`);
+    add(POINTS.startPassedNotStarted, `Start overdue: recommended start date ${formatDisplayDate(suggestedStartDate)}, work not started`);
   }
 
   if (input.actionStatus === 'UNMAPPED') add(POINTS.unmappedStatus, `Status "${input.sourceStatus}" is not mapped to a standard status`);

@@ -43,15 +43,15 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
   const ph = rules.phases;
   const t = rules.timing;
   const rows: [string, string][] = [
-    ['SLA due passed', `+${p.phase.PASSED}`],
+    ['SLA overdue', `+${p.phase.PASSED}`],
     [`Urgent: ${ph.urgentFromMonths}+ months since First Seen`, `+${p.phase.URGENT}`],
     [`Upcoming: ${ph.upcomingFromMonths}–${ph.urgentFromMonths} months since First Seen`, `+${p.phase.UPCOMING}`],
     [`Planned: under ${ph.upcomingFromMonths} months since First Seen`, `+${p.phase.PLANNED}`],
     ['No SLA date (First Seen or sla_cisa empty)', `+${p.phase.NO_DATE}`],
     ['priority_cisa Critical / High / Medium / Low / other or blank', `+${p.cisa.critical} / +${p.cisa.high} / +${p.cisa.medium} / +${p.cisa.low} / +${p.cisa.other}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
-    ['Timeline passed', `+${p.timelinePassed}`],
-    ['Suggested start passed, work not started', `+${p.startPassedNotStarted}`],
+    ['Timeline overdue', `+${p.timelinePassed}`],
+    ['Start overdue, work not started', `+${p.startPassedNotStarted}`],
     ['Status value not recognised', `+${p.unmappedStatus}`],
   ];
   return (
@@ -88,7 +88,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
 
 function summaryOf(c: PatchingHostRecommendation['counts']): string {
   const parts = [c.open === c.total ? `${c.open} open` : `${c.open} open of ${c.total}`];
-  if (c.slaPassed) parts.push(`${c.slaPassed} past SLA`);
+  if (c.slaPassed) parts.push(`${c.slaPassed} SLA overdue`);
   if (c.overdue) parts.push(`${c.overdue} overdue`);
   if (c.noTindakLanjut) parts.push(`${c.noTindakLanjut} without Tindak Lanjut`);
   return parts.join(' · ');

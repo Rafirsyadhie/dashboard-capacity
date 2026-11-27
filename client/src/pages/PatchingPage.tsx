@@ -127,7 +127,7 @@ const TAB_KEYS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'compl
 const TABS = [
   { key: 'all', label: 'All findings' },
   { key: 'overdue', label: 'Overdue', alert: true },
-  { key: 'slaPassed', label: 'SLA passed', alert: true },
+  { key: 'slaPassed', label: 'SLA overdue', alert: true },
   { key: 'dueSoon', label: 'Due in 30 days' },
   { key: 'notStarted', label: 'Not started' },
   { key: 'completed', label: 'Completed' },

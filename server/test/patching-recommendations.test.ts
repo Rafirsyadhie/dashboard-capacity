@@ -76,7 +76,7 @@ describe('patching recommendations', () => {
     expect(dwh.slaStatus).toBe('PASSED');
     expect(dwh.counts).toMatchObject({ total: 2, open: 2, slaPassed: 1, dueSoon: 1, noTindakLanjut: 1 });
     expect(dwh.findings.map((f) => f.pluginName)).toEqual(['BlueKeep', 'MS13-037']);
-    expect(dwh.nextSteps[0]).toMatch(/^Patch the 1 finding past SLA first/);
+    expect(dwh.nextSteps[0]).toMatch(/^Patch the 1 finding with SLA overdue first/);
     expect(dwh.nextSteps.at(-1)).toMatch(/one maintenance window/);
   });
 
@@ -111,8 +111,8 @@ describe('patching recommendations', () => {
 
   it('recommends next steps for one finding, most urgent first', () => {
     const late = recommendFinding(finding({ slaStatus: 'PASSED', slaDue: '2026-10-01', tindakLanjut: null, actionStatus: 'OVERDUE', timeline: '2026-11-01' }), TODAY);
-    expect(late.nextSteps[0]).toBe('Patch this finding now: its SLA due passed on 1 Oct 2026.');
-    expect(late.nextSteps).toContain('The Timeline (1 Nov 2026) has passed: update it or escalate.');
+    expect(late.nextSteps[0]).toBe('Patch this finding now: its SLA is overdue (due 1 Oct 2026).');
+    expect(late.nextSteps).toContain('The Timeline (1 Nov 2026) is overdue: update it or escalate.');
     expect(late.nextSteps).toContain('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
     expect(late.reasons.map((r) => r.points)).toEqual([35, 30, 15, 15]);
 
@@ -134,7 +134,7 @@ describe('patching recommendations', () => {
       TODAY,
     );
     expect(h.counts).toMatchObject({ total: 2, open: 1, resolved: 1 });
-    expect(h.nextSteps[0]).toBe('Patch the 1 finding past SLA first (SLA due since 27 Oct 2026).');
+    expect(h.nextSteps[0]).toBe('Patch the 1 finding with SLA overdue first (SLA due since 27 Oct 2026).');
   });
 
   it('scores the SLA phase and a passed suggested start (action timing)', () => {
@@ -146,7 +146,7 @@ describe('patching recommendations', () => {
     // Not started (Status blank) and the suggested start has passed: +10, and a next step says so.
     expect(points({ status: null, actionStatus: 'NOT_STARTED' })).toEqual([10, 30, 10]);
     const rec = recommendFinding(finding({ status: null, actionStatus: 'NOT_STARTED' }), TODAY);
-    expect(rec.nextSteps[0]).toBe('Start patching: the suggested start (1 Oct 2026) has passed and work has not started.');
+    expect(rec.nextSteps[0]).toBe('Start patching: the suggested start (1 Oct 2026) is overdue and work has not started.');
     // Not started but the suggested start is still ahead: no points, and the step says when to start.
     const ahead = finding({ status: null, actionStatus: 'NOT_STARTED', suggestedStart: '2026-12-15' });
     expect(findingReasons(ahead, TODAY).map((x) => x.points)).toEqual([10, 30]);

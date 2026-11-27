@@ -30,7 +30,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** Labels and colours as on the Patching dashboard (client/src/pages/PatchingDashboardPage.tsx). */
 const SLA = [
-  { key: 'PASSED', label: 'SLA passed', color: '#b42318' },
+  { key: 'PASSED', label: 'SLA overdue', color: '#b42318' },
   { key: 'WITHIN_30', label: 'Due within 30 days', color: '#c2410c' },
   { key: 'LATER', label: 'Due later', color: '#2f6f62' },
   { key: 'NO_DATE', label: 'No SLA date', color: '#9aa5b4' },
@@ -74,7 +74,7 @@ function summaryContent(data: PatchingDashboardData): Content[] {
   const k = data.kpis;
   const tiles: [string, number, string][] = [
     ['Patching findings', k.total, `on ${k.hosts.toLocaleString('en-US')} ${k.hosts === 1 ? 'host' : 'hosts'}`],
-    ['SLA passed', k.slaPassed, 'SLA due date has passed, not resolved'],
+    ['SLA overdue', k.slaPassed, 'SLA due date has passed, not resolved'],
     ['SLA due within 30 days', k.dueSoon, 'SLA falls due in the next 30 days'],
     ['Need immediate attention', k.immediate, 'Critical or High priority, not resolved'],
     ['Overdue follow-ups', k.overdue, 'Timeline passed, Status not Done'],
@@ -195,7 +195,7 @@ export async function patchingReport(req: Request, res: Response) {
       block(['Key figure', 'Findings'], [
         ['Patching findings', k.total],
         ['Hosts', k.hosts],
-        ['SLA passed', k.slaPassed],
+        ['SLA overdue', k.slaPassed],
         ['SLA due within 30 days', k.dueSoon],
         ['Need immediate attention', k.immediate],
         ['Overdue follow-ups', k.overdue],

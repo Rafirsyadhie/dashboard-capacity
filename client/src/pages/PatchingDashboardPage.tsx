@@ -213,7 +213,7 @@ export function PatchingDashboardPage() {
                 </ul>
               </div>
             </div>
-            <Tile to={pageLink({ tab: 'slaPassed' })} label="SLA passed" value={k.slaPassed} sub="SLA due date has passed, not resolved" tone="critical" />
+            <Tile to={pageLink({ tab: 'slaPassed' })} label="SLA overdue" value={k.slaPassed} sub="SLA due date has passed, not resolved" tone="critical" />
             <Tile to={pageLink({ tab: 'dueSoon' })} label="SLA due within 30 days" value={k.dueSoon} sub="SLA falls due in the next 30 days" tone="warning" />
             <Tile to={pageLink({ priority: ['CRITICAL', 'HIGH'] })} label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not resolved" tone="critical" />
             <Tile to={pageLink({ tab: 'overdue' })} label="Overdue follow-ups" value={k.overdue} sub="Timeline passed, Status not Done" tone="critical" />
@@ -266,7 +266,7 @@ export function PatchingDashboardPage() {
             <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
               <SeriesColumns rows={d.slaByMonth.map((m) => ({ key: m.month, label: monthLabel(m.month, false), tooltipLabel: monthLabel(m.month, true), values: { count: m.count } }))} series={COUNT} highlightKey={thisMonth} />
               <div className="px-2">
-                <FindingList title="Longest past SLA" items={d.pastSla} empty="No open finding is past its SLA." more={k.slaPassed > d.pastSla.length ? { count: k.slaPassed, to: pageLink({ tab: 'slaPassed', sort: 'slaDue', dir: 'asc' }) } : undefined} />
+                <FindingList title="Longest SLA overdue" items={d.pastSla} empty="No open finding has its SLA overdue." more={k.slaPassed > d.pastSla.length ? { count: k.slaPassed, to: pageLink({ tab: 'slaPassed', sort: 'slaDue', dir: 'asc' }) } : undefined} />
               </div>
               <div className="px-2">
                 <FindingList title="Next SLA due" items={d.nextSla} empty="No open finding has an SLA due date ahead." />

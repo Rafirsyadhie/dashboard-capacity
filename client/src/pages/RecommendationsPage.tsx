@@ -60,9 +60,9 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
     ['Production system environment', `+${p.production}`],
     ['No mitigation decision (near / far from EOS)', `+${p.noDecisionNear} / +${p.noDecisionFar}`],
     ['Decision recorded but no target date', `+${p.noTargetDate}`],
-    ['Target date passed (overdue)', `+${p.overdue}`],
+    ['Target date overdue', `+${p.overdue}`],
     ['Target date after the EOS date', `+${p.targetAfterEos}`],
-    ['Recommended start passed, work not started', `+${p.startPassedNotStarted}`],
+    ['Start overdue, work not started', `+${p.startPassedNotStarted}`],
     ['Status value not mapped', `+${p.unmappedStatus}`],
   ];
   return (
@@ -168,7 +168,7 @@ function RecommendationRow({ row, rules, from }: { row: RecordRow; rules: RulesD
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs md:grid-cols-1">
           <div>
             <dt className="text-muted-foreground">Start by</dt>
-            <dd className={cn('num font-medium', startPassed && 'text-sev-high')}>{formatDate(row.suggestedStartDate)}{startPassed ? ' · passed' : ''}</dd>
+            <dd className={cn('num font-medium', startPassed && 'text-sev-high')}>{formatDate(row.suggestedStartDate)}{startPassed ? ' · overdue' : ''}</dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Complete by</dt>

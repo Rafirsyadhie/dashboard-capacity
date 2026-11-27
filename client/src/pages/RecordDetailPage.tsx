@@ -382,7 +382,7 @@ export function RecordDetailPage() {
               <div>
                 <dt className="text-xs text-muted-foreground">Suggested action start</dt>
                 <dd className="num mt-0.5 font-medium">{formatDate(rec.suggestedStartDate)}</dd>
-                {startPassed && rec.phase !== 'REACHED' && d.displayStatus !== 'COMPLETED' && <dd className="text-xs text-sev-high">Already passed — start now</dd>}
+                {startPassed && rec.phase !== 'REACHED' && d.displayStatus !== 'COMPLETED' && <dd className="text-xs text-sev-high">Overdue — start now</dd>}
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Recommended completion target</dt>

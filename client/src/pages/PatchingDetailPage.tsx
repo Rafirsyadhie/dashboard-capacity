@@ -345,7 +345,7 @@ export function PatchingDetailPage() {
               <div>
                 <dt className="text-xs text-muted-foreground">Timeline</dt>
                 <dd className={cn('num mt-1 font-medium', !d.timeline && 'font-normal text-muted-foreground')}>{d.timeline ? formatDate(d.timeline) : 'Not set'}</dd>
-                {d.actionStatus === 'OVERDUE' && <dd className="mt-0.5 text-xs text-st-overdue">Passed</dd>}
+                {d.actionStatus === 'OVERDUE' && <dd className="mt-0.5 text-xs text-st-overdue">Overdue</dd>}
                 {timelineAfterSla && <dd className="mt-0.5 text-xs text-sev-high">After the SLA due</dd>}
               </div>
               <div>
@@ -361,7 +361,7 @@ export function PatchingDetailPage() {
                 <div>
                   <dt className="text-xs text-muted-foreground">Suggested start</dt>
                   <dd className="num mt-1 font-medium">{formatDate(d.suggestedStart)}</dd>
-                  {startPassed && <dd className="mt-0.5 text-xs text-sev-high">Passed, work not started</dd>}
+                  {startPassed && <dd className="mt-0.5 text-xs text-sev-high">Overdue, work not started</dd>}
                 </div>
               )}
               {d.slaStatus !== 'RESOLVED' && d.recommendedFinish && (

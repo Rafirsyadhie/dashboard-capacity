@@ -9,12 +9,12 @@ import { cn } from '@/lib/utils';
  */
 const TAB_ITEMS: { tab: string; label: string; dot: string; hint: string }[] = [
   { tab: 'overdue', label: 'Overdue', dot: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
-  { tab: 'slaPassed', label: 'SLA passed', dot: 'bg-sev-high', hint: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.' },
+  { tab: 'slaPassed', label: 'SLA overdue', dot: 'bg-sev-high', hint: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.' },
   { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the Timeline has not passed.' },
   { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'Status is Done.' },
 ];
 const SLA_ORDER: { key: SlaStatus; bar: string; label: string }[] = [
-  { key: 'PASSED', bar: 'bg-sev-critical', label: 'SLA passed' },
+  { key: 'PASSED', bar: 'bg-sev-critical', label: 'SLA overdue' },
   { key: 'WITHIN_30', bar: 'bg-sev-high', label: 'Within 30 days' },
   { key: 'LATER', bar: 'bg-sev-low', label: 'Later' },
   { key: 'NO_DATE', bar: 'bg-muted-foreground/40', label: 'No SLA date' },

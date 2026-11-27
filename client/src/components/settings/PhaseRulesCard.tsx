@@ -166,7 +166,7 @@ export function PhaseRulesCard({ category, value, defaults, points, exampleEos, 
     const start = iso(addMonthsUtc(eos, -t.baseLeadMonths));
     const startHigh = iso(addMonthsUtc(eos, -highLead));
     const finish = iso(new Date(eos.getTime() - t.completionBufferDays * DAY));
-    const passed = (d: string) => (d < todayIso() ? <span className="text-sev-high"> (passed)</span> : null);
+    const passed = (d: string) => (d < todayIso() ? <span className="text-sev-high"> (overdue)</span> : null);
     example = (
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Phase today</dt>
