@@ -232,7 +232,7 @@ export function PatchingDashboardPage() {
           )}
           {k.closedNotDone > 0 && (
             <Notice count={k.closedNotDone} onShow={() => open({ vulnStatus: 'CLOSED', actionStatus: NOT_COMPLETED })}>
-              vuln_status CLOSED but Status not Done. They still count against the SLA until their Status is updated.
+              vuln_status CLOSED but Status not Done.
             </Notice>
           )}
 
