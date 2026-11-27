@@ -80,8 +80,11 @@ function Tile({ label, children, sub, hint }: { label: string; children: ReactNo
   );
 }
 
-/** "Team notes" under Monitoring history, the same list and form as on an EOS record (2026-11-27). */
-function TeamNotesPanel({ d, canEdit }: { d: PatchingDetail; canEdit: boolean }) {
+/**
+ * "Remarks and notes" under Monitoring history, laid out like the panel on an EOS record (2026-11-27):
+ * the sheet's Remark and Note on top, then the Team notes.
+ */
+function RemarksNotesPanel({ d, canEdit }: { d: PatchingDetail; canEdit: boolean }) {
   const qc = useQueryClient();
   const [body, setBody] = useState('');
   const add = useMutation({
@@ -94,32 +97,47 @@ function TeamNotesPanel({ d, canEdit }: { d: PatchingDetail; canEdit: boolean })
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
-    <Panel title="Team notes">
-      {d.notes.length === 0 && <p className="text-sm text-muted-foreground">No notes yet.</p>}
-      <ul className="space-y-3">
-        {d.notes.map((n) => (
-          <li key={n.id} className="text-sm">
-            <div className="text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">{n.author}</span> · {formatDateTime(n.createdAt)}
-            </div>
-            <p className="mt-0.5 whitespace-pre-line break-words">{n.body}</p>
-          </li>
-        ))}
-      </ul>
-      {canEdit && (
-        <form
-          className="mt-3 space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (body.trim()) add.mutate();
-          }}
-        >
-          <Textarea rows={2} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add a note for the team…" aria-label="New note" />
-          <Button type="submit" size="sm" variant="outline" disabled={!body.trim() || add.isPending}>
-            Add note
-          </Button>
-        </form>
-      )}
+    <Panel title="Remarks and notes">
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <div className="mb-1 text-xs text-muted-foreground">Remark (sheet)</div>
+            <p className="whitespace-pre-line break-words text-sm">{d.remark ?? <span className="text-muted-foreground">No remark recorded.</span>}</p>
+          </div>
+          <div>
+            <div className="mb-1 text-xs text-muted-foreground">Note (sheet)</div>
+            <p className="whitespace-pre-line break-words text-sm">{d.note ?? <span className="text-muted-foreground">No note recorded.</span>}</p>
+          </div>
+        </div>
+        <div className="border-t pt-4">
+          <div className="mb-2 text-xs font-medium text-muted-foreground">Team notes</div>
+          {d.notes.length === 0 && <p className="text-sm text-muted-foreground">No notes yet.</p>}
+          <ul className="space-y-3">
+            {d.notes.map((n) => (
+              <li key={n.id} className="text-sm">
+                <div className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">{n.author}</span> · {formatDateTime(n.createdAt)}
+                </div>
+                <p className="mt-0.5 whitespace-pre-line break-words">{n.body}</p>
+              </li>
+            ))}
+          </ul>
+          {canEdit && (
+            <form
+              className="mt-3 space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (body.trim()) add.mutate();
+              }}
+            >
+              <Textarea rows={2} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add a note for the team…" aria-label="New note" />
+              <Button type="submit" size="sm" variant="outline" disabled={!body.trim() || add.isPending}>
+                Add note
+              </Button>
+            </form>
+          )}
+        </div>
+      </div>
     </Panel>
   );
 }
@@ -440,7 +458,7 @@ export function PatchingDetailPage() {
               <HistoryList entries={d.history} />
             )}
           </Panel>
-          <TeamNotesPanel d={d} canEdit={can('records.edit')} />
+          <RemarksNotesPanel d={d} canEdit={can('records.edit')} />
         </div>
         <Panel title="Source">
           <DefinitionList
