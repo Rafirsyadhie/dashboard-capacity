@@ -92,7 +92,7 @@ function layout(t: Threshold) {
   return { bands: placed, pos };
 }
 
-function NumField({ value, onChange, label, defaultValue, invalid, disabled }: {
+export function NumField({ value, onChange, label, defaultValue, invalid, disabled }: {
   value: number;
   onChange: (v: string) => void;
   label: string;
@@ -116,7 +116,7 @@ function NumField({ value, onChange, label, defaultValue, invalid, disabled }: {
 }
 
 /** "(default 12)" after the sentence when the value differs from the default. */
-function DefaultHint({ value, defaultValue }: { value: number; defaultValue: number }) {
+export function DefaultHint({ value, defaultValue }: { value: number; defaultValue: number }) {
   if (value === defaultValue) return null;
   return <span className="ml-1.5 text-[11px] whitespace-nowrap text-muted-foreground">(default {defaultValue})</span>;
 }

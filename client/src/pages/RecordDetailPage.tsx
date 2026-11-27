@@ -400,7 +400,7 @@ export function RecordDetailPage() {
                 score={rec.score}
                 priority={rec.priority}
               />
-              <p className="mt-3 text-[11px] text-muted-foreground">Rules version {rec.rulesVersion}. Thresholds are configurable in Settings and are not company policy.</p>
+              <p className="mt-3 text-[11px] text-muted-foreground">Rules version {rec.rulesVersion}. Thresholds and score points are configurable in Settings and are not company policy.</p>
             </div>
           </Panel>
 

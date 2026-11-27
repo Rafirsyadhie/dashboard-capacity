@@ -36,6 +36,8 @@ export const SETTING_KEYS = {
   PRIORITY_HIGH_MIN: 'recommendation.priority.highMin',
   PRIORITY_MEDIUM_MIN: 'recommendation.priority.mediumMin',
   RULES_VERSION: 'recommendation.rulesVersion',
+  /** JSON of the score points (ScorePoints); missing keys fall back to DEFAULT_POINTS. */
+  SCORE_POINTS: 'recommendation.points',
   APPROACHING_WINDOW_MONTHS: 'dashboard.approachingWindowMonths',
 } as const;
 

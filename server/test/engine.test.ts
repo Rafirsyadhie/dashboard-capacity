@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_THRESHOLDS } from '../src/domain/defaults';
-import { computeRecommendation, type RecommendationConfig, type RecommendationInput } from '../src/domain/recommendation/engine';
+import { computeRecommendation, DEFAULT_POINTS, parseScorePoints, type RecommendationConfig, type RecommendationInput } from '../src/domain/recommendation/engine';
 import { assessRisk } from '../src/domain/recommendation/risk';
 
-const config: RecommendationConfig = { thresholds: DEFAULT_THRESHOLDS, cutoffs: { critical: 70, high: 45, medium: 25 }, rulesVersion: 1 };
+const config: RecommendationConfig = { thresholds: DEFAULT_THRESHOLDS, cutoffs: { critical: 70, high: 45, medium: 25 }, points: DEFAULT_POINTS, rulesVersion: 1 };
 const today = new Date(Date.UTC(2026, 10, 20));
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -79,8 +79,28 @@ describe('computeRecommendation', () => {
     expect(computeRecommendation(input({ category: 'OS', ...eos }), longerHw, today).phase).toBe('MEDIUM_TERM');
   });
 
+  it('scores with the configured points', () => {
+    const custom: RecommendationConfig = { ...config, points: { ...DEFAULT_POINTS, phase: { ...DEFAULT_POINTS.phase, IMMEDIATE: 40 }, production: 0 } };
+    const r = computeRecommendation(input(), custom, today);
+    expect(r.score).toBe(40 + 20);
+    expect(r.reasons[0]).toMatch(/\(\+40\)$/);
+    expect(r.reasons.some((x) => x.includes('System environment'))).toBe(true);
+  });
+
   it('is deterministic', () => {
     expect(computeRecommendation(input(), config, today)).toEqual(computeRecommendation(input(), config, today));
+  });
+});
+
+describe('parseScorePoints', () => {
+  it('falls back to the defaults for missing, invalid or unreadable values', () => {
+    expect(parseScorePoints(undefined)).toEqual(DEFAULT_POINTS);
+    expect(parseScorePoints('not json')).toEqual(DEFAULT_POINTS);
+    const p = parseScorePoints(JSON.stringify({ overdue: 25, phase: { REACHED: 60, IMMEDIATE: 'x' } }));
+    expect(p.overdue).toBe(25);
+    expect(p.phase.REACHED).toBe(60);
+    expect(p.phase.IMMEDIATE).toBe(DEFAULT_POINTS.phase.IMMEDIATE);
+    expect(p.criticality).toEqual(DEFAULT_POINTS.criticality);
   });
 });
 

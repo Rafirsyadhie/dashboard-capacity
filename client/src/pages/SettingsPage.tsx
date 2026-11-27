@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, errorMessage } from '@/lib/api';
 import { PhaseRulesCard, thresholdErrors, type Threshold } from '@/components/settings/PhaseRulesCard';
+import { pointsError, ScorePointsCard, setPoint, type ScorePoints } from '@/components/settings/ScorePointsCard';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { formatDateTime, PHASE_LABEL, PRIORITY_LABEL, type Category, type Phase, type Priority } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -17,7 +18,8 @@ import { cn } from '@/lib/utils';
 interface RulesData {
   thresholds: Record<Category, Threshold>;
   defaults: Record<Category, Threshold>;
-  points: { phase: Record<string, number> };
+  points: ScorePoints;
+  defaultPoints: ScorePoints;
   cutoffs: { critical: number; high: number; medium: number };
   approachingWindowMonths: number;
   rulesVersion: number;
@@ -48,7 +50,7 @@ function RulesTab() {
   useEffect(() => {
     if (q.data) setForm(structuredClone(q.data));
   }, [q.data]);
-  const body = () => ({ thresholds: form!.thresholds, cutoffs: form!.cutoffs, approachingWindowMonths: form!.approachingWindowMonths });
+  const body = () => ({ thresholds: form!.thresholds, cutoffs: form!.cutoffs, points: form!.points, approachingWindowMonths: form!.approachingWindowMonths });
   const check = useMutation({
     mutationFn: () => api.post<RulesPreview>('/settings/recommendation/preview', body()),
     onSuccess: setPreview,
@@ -68,8 +70,9 @@ function RulesTab() {
   const setT = (c: Category, k: keyof Threshold, v: string) =>
     setForm((f) => f && { ...f, thresholds: { ...f.thresholds, [c]: { ...f.thresholds[c], [k]: v === '' ? Number.NaN : Number(v) } } });
   const resetT = (c: Category) => setForm((f) => f && { ...f, thresholds: { ...f.thresholds, [c]: { ...f.defaults[c] } } });
+  const setP = (path: string, v: string) => setForm((f) => f && { ...f, points: setPoint(f.points, path, v === '' ? Number.NaN : Number(v)) });
   const dirty = JSON.stringify(form) !== JSON.stringify(q.data);
-  const invalid = CATEGORIES.some((c) => thresholdErrors(form.thresholds[c]));
+  const invalid = CATEGORIES.some((c) => thresholdErrors(form.thresholds[c])) || !!pointsError(form.points);
 
   return (
     <div className="space-y-5">
@@ -100,6 +103,13 @@ function RulesTab() {
           disabled={save.isPending}
         />
       ))}
+      <ScorePointsCard
+        value={form.points}
+        defaults={form.defaultPoints}
+        onChange={setP}
+        onReset={() => setForm((f) => f && { ...f, points: structuredClone(f.defaultPoints) })}
+        disabled={save.isPending}
+      />
       <Panel title="Priority cut-offs and dashboard window">
         <div className="grid gap-4 sm:grid-cols-4">
           {(['critical', 'high', 'medium'] as const).map((k) => (

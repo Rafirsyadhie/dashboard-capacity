@@ -7,7 +7,7 @@ import { DEFAULT_THRESHOLDS, SETTING_KEYS } from '../domain/defaults';
 import { FIELD_BY_KEY, SNAPSHOT_TARGET } from '../domain/fields';
 import { getValueMaps, invalidateValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings';
 import { GENERAL_RISKS, MITIGATION_RISKS, RISK_DISCLAIMER } from '../domain/recommendation/risk';
-import { POINTS } from '../domain/recommendation/engine';
+import { DEFAULT_POINTS } from '../domain/recommendation/engine';
 import { loadRecommendationConfig, previewRulesChange, recomputeRecommendations } from '../domain/recommendation/service';
 import { auditContext, writeAudit, type FieldChange } from '../lib/audit';
 import { invalidateCache } from '../lib/cache';
@@ -25,7 +25,7 @@ const manage = requirePermission(PERMISSIONS.SETTINGS_MANAGE);
 // ---------------------------------------------------------------------------
 settingsRouter.get('/recommendation', view, async (_req, res) => {
   const config = await loadRecommendationConfig();
-  res.json({ ...config, defaults: DEFAULT_THRESHOLDS, points: POINTS, generalRisks: GENERAL_RISKS, mitigationRisks: MITIGATION_RISKS, riskDisclaimer: RISK_DISCLAIMER });
+  res.json({ ...config, defaults: DEFAULT_THRESHOLDS, defaultPoints: DEFAULT_POINTS, generalRisks: GENERAL_RISKS, mitigationRisks: MITIGATION_RISKS, riskDisclaimer: RISK_DISCLAIMER });
 });
 
 const threshold = z
@@ -41,18 +41,43 @@ const threshold = z
     message: 'Windows must increase: immediate < medium-term < long-term',
   });
 
+const pt = z.number().int().min(0).max(100);
+const pointsSchema = z.object({
+  phase: z.object({ REACHED: pt, IMMEDIATE: pt, MEDIUM_TERM: pt, LONG_TERM: pt, MONITOR: pt, NO_DATE: pt }),
+  criticality: z.object({ HIGH: pt, MEDIUM: pt, LOW: pt, UNKNOWN: pt }),
+  production: pt,
+  noDecisionNear: pt,
+  noDecisionFar: pt,
+  noTargetDate: pt,
+  overdue: pt,
+  targetAfterEos: pt,
+  startPassedNotStarted: pt,
+  unmappedStatus: pt,
+});
+
+/** Flat "group.key" -> value view of the points, for the audit log. */
+function flattenPoints(p: z.infer<typeof pointsSchema>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(p)) {
+    if (typeof v === 'number') out[k] = v;
+    else for (const [k2, v2] of Object.entries(v)) out[`${k}.${k2}`] = v2;
+  }
+  return out;
+}
+
 const recSchema = z.object({
   thresholds: z.object({ OS: threshold, DB: threshold, HW: threshold }),
   cutoffs: z
     .object({ critical: z.number().int().min(1).max(100), high: z.number().int().min(1).max(100), medium: z.number().int().min(1).max(100) })
     .refine((c) => c.medium < c.high && c.high < c.critical, { message: 'Cut-offs must increase: medium < high < critical' }),
+  points: pointsSchema,
   approachingWindowMonths: z.number().int().min(1).max(60),
 });
 
 /** What saving these rules would change, without saving them (shown in the save confirmation). */
 settingsRouter.post('/recommendation/preview', manage, async (req, res) => {
   const body = parse(recSchema, req.body);
-  res.json(await previewRulesChange({ thresholds: body.thresholds, cutoffs: body.cutoffs }));
+  res.json(await previewRulesChange({ thresholds: body.thresholds, cutoffs: body.cutoffs, points: body.points }));
 });
 
 settingsRouter.put('/recommendation', manage, async (req, res) => {
@@ -69,6 +94,10 @@ settingsRouter.put('/recommendation', manage, async (req, res) => {
   for (const [k, v] of Object.entries(body.cutoffs)) {
     const old = before.cutoffs[k as keyof typeof before.cutoffs];
     if (old !== v) changes.push({ field: `cutoff.${k}`, oldValue: String(old), newValue: String(v) });
+  }
+  const oldPoints = flattenPoints(before.points);
+  for (const [k, v] of Object.entries(flattenPoints(body.points))) {
+    if (oldPoints[k] !== v) changes.push({ field: `points.${k}`, oldValue: String(oldPoints[k]), newValue: String(v) });
   }
   if (before.approachingWindowMonths !== body.approachingWindowMonths) {
     changes.push({ field: 'approachingWindowMonths', oldValue: String(before.approachingWindowMonths), newValue: String(body.approachingWindowMonths) });
@@ -91,6 +120,12 @@ settingsRouter.put('/recommendation', manage, async (req, res) => {
     await set(SETTING_KEYS.PRIORITY_MEDIUM_MIN, body.cutoffs.medium);
     await set(SETTING_KEYS.APPROACHING_WINDOW_MONTHS, body.approachingWindowMonths);
     await set(SETTING_KEYS.RULES_VERSION, rulesVersion);
+    const points = JSON.stringify(body.points);
+    await tx.appSetting.upsert({
+      where: { key: SETTING_KEYS.SCORE_POINTS },
+      update: { value: points, updatedById: user.id },
+      create: { key: SETTING_KEYS.SCORE_POINTS, value: points, valueType: 'json', description: 'Recommendation score points (JSON)', updatedById: user.id },
+    });
     await writeAudit(tx, auditContext(req), {
       action: 'RECOMMENDATION_RULES_UPDATE',
       entityType: 'recommendation_rules',

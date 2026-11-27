@@ -7,8 +7,8 @@ import { CATEGORY_LABEL } from '../normalize';
  * Deterministic, rule-based recommendation engine.
  *
  * Every point added to the priority score is accompanied by a written reason, so a
- * recommendation can always be explained and audited. The thresholds come from the
- * database (Settings); the rules themselves are listed in docs/BUSINESS_RULES.md.
+ * recommendation can always be explained and audited. The thresholds, cut-offs and score
+ * points come from the database (Settings); the rules themselves are listed in docs/BUSINESS_RULES.md.
  * This function is pure: same input + config + date => same output.
  */
 
@@ -26,9 +26,23 @@ export interface RecommendationInput {
   escalationTrigger: string | null;
 }
 
+export interface ScorePoints {
+  phase: Record<EosPhase, number>;
+  criticality: Record<CriticalityLevel, number>;
+  production: number;
+  noDecisionNear: number;
+  noDecisionFar: number;
+  noTargetDate: number;
+  overdue: number;
+  targetAfterEos: number;
+  startPassedNotStarted: number;
+  unmappedStatus: number;
+}
+
 export interface RecommendationConfig {
   thresholds: Record<EosCategory, ThresholdValues>;
   cutoffs: { critical: number; high: number; medium: number };
+  points: ScorePoints;
   rulesVersion: number;
 }
 
@@ -46,9 +60,10 @@ export interface RecommendationOutput {
   reasons: string[];
 }
 
-export const POINTS = {
-  phase: { REACHED: 50, IMMEDIATE: 35, MEDIUM_TERM: 20, LONG_TERM: 10, MONITOR: 0, NO_DATE: 15 } as Record<EosPhase, number>,
-  criticality: { HIGH: 20, MEDIUM: 10, LOW: 0, UNKNOWN: 5 } as Record<CriticalityLevel, number>,
+/** Default score points; administrators can change every one of them in Settings (stored as recommendation.points). */
+export const DEFAULT_POINTS: ScorePoints = {
+  phase: { REACHED: 50, IMMEDIATE: 35, MEDIUM_TERM: 20, LONG_TERM: 10, MONITOR: 0, NO_DATE: 15 },
+  criticality: { HIGH: 20, MEDIUM: 10, LOW: 0, UNKNOWN: 5 },
   production: 5,
   noDecisionNear: 15,
   noDecisionFar: 5,
@@ -57,7 +72,28 @@ export const POINTS = {
   targetAfterEos: 10,
   startPassedNotStarted: 10,
   unmappedStatus: 5,
-} as const;
+};
+
+/** Stored points over the defaults, key by key, so a missing or invalid value never breaks scoring. */
+export function parseScorePoints(raw: string | undefined): ScorePoints {
+  let stored: Record<string, unknown> = {};
+  try {
+    const v = raw ? JSON.parse(raw) : {};
+    if (v && typeof v === 'object') stored = v;
+  } catch {
+    /* fall back to the defaults */
+  }
+  const pick = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+  const group = <T extends Record<string, number>>(v: unknown, d: T): T => {
+    const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(d).map(([k, n]) => [k, pick(o[k], n)])) as T;
+  };
+  const out = { ...DEFAULT_POINTS, phase: group(stored.phase, DEFAULT_POINTS.phase), criticality: group(stored.criticality, DEFAULT_POINTS.criticality) };
+  for (const k of Object.keys(DEFAULT_POINTS) as (keyof ScorePoints)[]) {
+    if (k !== 'phase' && k !== 'criticality') out[k] = pick(stored[k], DEFAULT_POINTS[k]);
+  }
+  return out;
+}
 
 const AVG_DAYS_PER_MONTH = 30.4375;
 
@@ -92,6 +128,7 @@ function nextStepFor(type: MitigationType, category: EosCategory): string {
 
 export function computeRecommendation(input: RecommendationInput, config: RecommendationConfig, today: Date): RecommendationOutput {
   const t = config.thresholds[input.category];
+  const POINTS = config.points;
   const reasons: string[] = [];
   let score = 0;
   const add = (points: number, text: string) => {
@@ -154,7 +191,7 @@ export function computeRecommendation(input: RecommendationInput, config: Recomm
       add(POINTS.phase.LONG_TERM, `EOS in ${pluralDays(daysToEos!)} — inside the ${t.longTermMonths}-month long-term window`);
       break;
     case 'MONITOR':
-      add(0, `EOS is more than ${t.longTermMonths} months away — monitor`);
+      add(POINTS.phase.MONITOR, `EOS is more than ${t.longTermMonths} months away — monitor`);
       break;
     case 'NO_DATE':
       add(POINTS.phase.NO_DATE, 'EOS date is missing, so mitigation cannot be scheduled');

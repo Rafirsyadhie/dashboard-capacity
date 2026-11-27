@@ -70,7 +70,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
         <DialogHeader>
           <DialogTitle>How priorities are calculated</DialogTitle>
           <DialogDescription>
-            Deterministic rules, version {rules.rulesVersion}. The same inputs always give the same result, and every point is listed on the record. Thresholds are set by administrators in Settings and are not company policy.
+            Deterministic rules, version {rules.rulesVersion}. The same inputs always give the same result, and every point is listed on the record. Thresholds and score points are set by administrators in Settings and are not company policy.
           </DialogDescription>
         </DialogHeader>
         <section className="space-y-2">

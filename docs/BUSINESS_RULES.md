@@ -44,7 +44,9 @@ Beyond the long-term window = *Monitor*. EOS passed = *EOS reached*. These defau
 
 ### Priority score (points, capped 0–100)
 
-| Rule | Points |
+The points below are the defaults. Since 2026-11-27 an administrator can change each of them in **Settings → Recommendation rules → Score points** (0–100 each, stored as the `recommendation.points` setting); saving creates a new rules version, is audited and recomputes every recommendation.
+
+| Rule | Default points |
 |---|---|
 | EOS passed / immediate / medium-term / long-term / monitor | 50 / 35 / 20 / 10 / 0 |
 | EOS date missing | 15 |

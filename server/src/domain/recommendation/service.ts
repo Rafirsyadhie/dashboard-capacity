@@ -3,7 +3,7 @@ import { todayUtc } from '../../lib/dates';
 import { prisma, type Db } from '../../lib/prisma';
 import { DEFAULT_THRESHOLDS, SETTING_KEYS, type ThresholdValues } from '../defaults';
 import { getValueMaps, mapCriticality, type ValueMaps } from '../mappings';
-import { computeRecommendation, type RecommendationConfig, type RecommendationInput, type RecommendationOutput } from './engine';
+import { computeRecommendation, parseScorePoints, type RecommendationConfig, type RecommendationInput, type RecommendationOutput } from './engine';
 
 export async function loadRecommendationConfig(db: Db = prisma): Promise<RecommendationConfig & { approachingWindowMonths: number }> {
   const [rows, settings] = await Promise.all([db.recommendationThreshold.findMany(), db.appSetting.findMany()]);
@@ -29,6 +29,7 @@ export async function loadRecommendationConfig(db: Db = prisma): Promise<Recomme
       high: num(SETTING_KEYS.PRIORITY_HIGH_MIN, 45),
       medium: num(SETTING_KEYS.PRIORITY_MEDIUM_MIN, 25),
     },
+    points: parseScorePoints(settings.find((s) => s.key === SETTING_KEYS.SCORE_POINTS)?.value),
     rulesVersion: num(SETTING_KEYS.RULES_VERSION, 1),
     approachingWindowMonths: num(SETTING_KEYS.APPROACHING_WINDOW_MONTHS, 12),
   };
@@ -126,7 +127,7 @@ export interface RulesPreview {
  * Dry run of a rules change: computes every record with the current and the proposed
  * configuration (same day) and counts the phase and priority moves. Nothing is written.
  */
-export async function previewRulesChange(proposed: Pick<RecommendationConfig, 'thresholds' | 'cutoffs'>, db: Db = prisma): Promise<RulesPreview> {
+export async function previewRulesChange(proposed: Pick<RecommendationConfig, 'thresholds' | 'cutoffs' | 'points'>, db: Db = prisma): Promise<RulesPreview> {
   const [current, maps] = await Promise.all([loadRecommendationConfig(db), getValueMaps(db)]);
   const next: RecommendationConfig = { ...current, ...proposed };
   const today = todayUtc();
