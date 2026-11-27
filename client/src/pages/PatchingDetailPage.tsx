@@ -449,8 +449,28 @@ export function PatchingDetailPage() {
         </Panel>
       </div>
 
+      {/* Left: Source, then Monitoring history; right: Remarks and notes (2026-11-27, project owner's layout). */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
+          <Panel title="Source">
+            <DefinitionList
+              items={[
+                { label: 'Origin', value: ORIGIN_LABEL[d.provenance.origin] ?? d.provenance.origin },
+                { label: 'Sheet row', value: d.provenance.sourceRowNumber },
+                { label: 'Added', value: `${formatDateTime(d.provenance.createdAt)}${d.provenance.createdBy ? ` · ${d.provenance.createdBy}` : ''}` },
+                { label: 'Last changed', value: `${formatDateTime(d.provenance.updatedAt)}${d.provenance.updatedBy ? ` · ${d.provenance.updatedBy}` : ''}` },
+              ]}
+            />
+            {d.sourceValues.length > 0 && (
+              <div className="mt-4">
+                <button type="button" onClick={() => setShowSource((s) => !s)} className="inline-flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline" aria-expanded={showSource}>
+                  <ChevronDown className={cn('size-4 transition-transform', showSource && 'rotate-180')} />
+                  Original cells from the sheet ({d.sourceValues.length})
+                </button>
+                {showSource && <DefinitionList className="mt-3" items={d.sourceValues.map((s) => ({ label: s.sourceColumn, value: s.rawValue }))} />}
+              </div>
+            )}
+          </Panel>
           <Panel title="Monitoring history" description="Every change to this finding and its follow-up: what changed, when, and by whom.">
             {d.history.length === 0 ? (
               <p className="text-sm text-muted-foreground">No changes recorded yet{d.provenance.origin === 'IMPORT' ? ' (imports are listed in the audit trail)' : ''}.</p>
@@ -458,27 +478,8 @@ export function PatchingDetailPage() {
               <HistoryList entries={d.history} />
             )}
           </Panel>
-          <RemarksNotesPanel d={d} canEdit={can('records.edit')} />
         </div>
-        <Panel title="Source">
-          <DefinitionList
-            items={[
-              { label: 'Origin', value: ORIGIN_LABEL[d.provenance.origin] ?? d.provenance.origin },
-              { label: 'Sheet row', value: d.provenance.sourceRowNumber },
-              { label: 'Added', value: `${formatDateTime(d.provenance.createdAt)}${d.provenance.createdBy ? ` · ${d.provenance.createdBy}` : ''}` },
-              { label: 'Last changed', value: `${formatDateTime(d.provenance.updatedAt)}${d.provenance.updatedBy ? ` · ${d.provenance.updatedBy}` : ''}` },
-            ]}
-          />
-          {d.sourceValues.length > 0 && (
-            <div className="mt-4">
-              <button type="button" onClick={() => setShowSource((s) => !s)} className="inline-flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline" aria-expanded={showSource}>
-                <ChevronDown className={cn('size-4 transition-transform', showSource && 'rotate-180')} />
-                Original cells from the sheet ({d.sourceValues.length})
-              </button>
-              {showSource && <DefinitionList className="mt-3" items={d.sourceValues.map((s) => ({ label: s.sourceColumn, value: s.rawValue }))} />}
-            </div>
-          )}
-        </Panel>
+        <RemarksNotesPanel d={d} canEdit={can('records.edit')} />
       </div>
 
       {editing && <PatchingFormDialog open onOpenChange={setEditing} row={d} onSaved={() => void q.refetch()} />}
