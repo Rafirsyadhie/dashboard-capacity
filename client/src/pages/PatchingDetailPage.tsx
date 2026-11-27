@@ -23,6 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateShort, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
@@ -76,6 +77,50 @@ function Tile({ label, children, sub, hint }: { label: string; children: ReactNo
       <div className="truncate text-[15px] font-semibold">{children ?? <span className="font-normal text-muted-foreground">—</span>}</div>
       {sub && <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div>}
     </div>
+  );
+}
+
+/** "Team notes" under Monitoring history, the same list and form as on an EOS record (2026-11-27). */
+function TeamNotesPanel({ d, canEdit }: { d: PatchingDetail; canEdit: boolean }) {
+  const qc = useQueryClient();
+  const [body, setBody] = useState('');
+  const add = useMutation({
+    mutationFn: () => api.post(`/patching/${d.id}/notes`, { body }),
+    onSuccess: async () => {
+      setBody('');
+      await qc.invalidateQueries({ queryKey: ['patching-item', d.id] });
+      toast.success('Note added');
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Panel title="Team notes">
+      {d.notes.length === 0 && <p className="text-sm text-muted-foreground">No notes yet.</p>}
+      <ul className="space-y-3">
+        {d.notes.map((n) => (
+          <li key={n.id} className="text-sm">
+            <div className="text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{n.author}</span> · {formatDateTime(n.createdAt)}
+            </div>
+            <p className="mt-0.5 whitespace-pre-line break-words">{n.body}</p>
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <form
+          className="mt-3 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (body.trim()) add.mutate();
+          }}
+        >
+          <Textarea rows={2} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add a note for the team…" aria-label="New note" />
+          <Button type="submit" size="sm" variant="outline" disabled={!body.trim() || add.isPending}>
+            Add note
+          </Button>
+        </form>
+      )}
+    </Panel>
   );
 }
 
@@ -386,14 +431,17 @@ export function PatchingDetailPage() {
         </Panel>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Panel title="Monitoring history" description="Every change to this finding and its follow-up: what changed, when, and by whom.">
-          {d.history.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No changes recorded yet{d.provenance.origin === 'IMPORT' ? ' (imports are listed in the audit trail)' : ''}.</p>
-          ) : (
-            <HistoryList entries={d.history} />
-          )}
-        </Panel>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
+          <Panel title="Monitoring history" description="Every change to this finding and its follow-up: what changed, when, and by whom.">
+            {d.history.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No changes recorded yet{d.provenance.origin === 'IMPORT' ? ' (imports are listed in the audit trail)' : ''}.</p>
+            ) : (
+              <HistoryList entries={d.history} />
+            )}
+          </Panel>
+          <TeamNotesPanel d={d} canEdit={can('records.edit')} />
+        </div>
         <Panel title="Source">
           <DefinitionList
             items={[
@@ -422,7 +470,7 @@ export function PatchingDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this finding?</AlertDialogTitle>
             <AlertDialogDescription>
-              “{findingLabel(d)}” on {d.ipAddress ?? 'an unknown host'} is removed from Patching. The deletion and the removed values are kept in the audit trail.
+              “{findingLabel(d)}” on {d.ipAddress ?? 'an unknown host'} is removed from Patching together with its team notes. The deletion and the removed values are kept in the audit trail.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

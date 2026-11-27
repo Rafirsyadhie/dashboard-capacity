@@ -599,8 +599,21 @@ describe('patching', () => {
       expect(closedOnly.actionStatus).toBe('OVERDUE');
       expect(closedOnly.priorityScore).toBeGreaterThan(0);
 
+      // Team notes (2026-11-27): newest first, records.edit only, kept out of the Monitoring history, removed with the finding.
+      expect((await call('POST', `/patching/${id}/notes`, { as: 'viewer.ops', body: { body: 'x' } })).status).toBe(403);
+      expect((await call('POST', `/patching/${id}/notes`, { as: 'cm.rina', body: { body: '   ' } })).status).toBe(400);
+      expect((await call('POST', '/patching/999999999/notes', { as: 'cm.rina', body: { body: 'x' } })).status).toBe(404);
+      expect((await call('POST', `/patching/${id}/notes`, { as: 'cm.rina', body: { body: 'Menunggu jadwal downtime' } })).status).toBe(201);
+      expect((await call('POST', `/patching/${id}/notes`, { as: 'cm.rina', body: { body: 'Sudah koordinasi dengan PIC' } })).status).toBe(201);
+      const withNotes = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { notes: { body: string; author: string }[]; history: { action: string }[] };
+      expect(withNotes.notes.map((n) => n.body)).toEqual(['Sudah koordinasi dengan PIC', 'Menunggu jadwal downtime']);
+      expect(withNotes.notes[0].author).toBeTruthy();
+      expect(withNotes.history.some((h) => h.action === 'PATCHING_NOTE_ADD')).toBe(false);
+      expect(await prisma.auditLog.count({ where: { action: 'PATCHING_NOTE_ADD', entityType: 'patching_item', entityId: String(id) } })).toBe(2);
+
       expect((await call('DELETE', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(403);
       expect((await call('DELETE', `/patching/${id}`, { as: 'cm.rina' })).status).toBe(204);
+      expect(await prisma.patchingItemNote.count({ where: { patchingItemId: id } })).toBe(0);
       expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(404);
     } finally {
       await prisma.patchingItem.deleteMany({ where: { pluginName: { startsWith: PLUGIN } } });

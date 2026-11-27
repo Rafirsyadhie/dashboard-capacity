@@ -188,6 +188,7 @@ model User {
   updatedActions   EosAction[]        @relation("ActionUpdatedBy")
   actionChanges    EosActionHistory[]
   notes            EosRecordNote[]
+  patchingNotes    PatchingItemNote[]
   importBatches    ImportBatch[]
   reports          ReportHistory[]
   auditLogs        AuditLog[]
@@ -855,6 +856,7 @@ model PatchingItem {
   createdBy    User?                 @relation("PatchingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy    User?                 @relation("PatchingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   sourceValues PatchingSourceValue[]
+  notes        PatchingItemNote[]
 
   @@index([identityKey])
   @@index([ipAddressNormalized])
@@ -867,6 +869,22 @@ model PatchingItem {
   @@index([timeline])
   @@index([pic])
   @@map("patching_items")
+}
+
+/// "Team notes" on a patching finding (added 2026-11-27), like the EOS record notes.
+/// Patching-only: not linked to the inventory or the EOS records. A finding keeps its id
+/// across imports (matched on ip + pluginName), so the notes stay; deleting it removes them.
+model PatchingItemNote {
+  id             Int          @id @default(autoincrement())
+  patchingItemId Int          @map("patching_item_id")
+  authorId       Int?         @map("author_id")
+  body           String       @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at")
+  item           PatchingItem @relation(fields: [patchingItemId], references: [id], onDelete: Cascade)
+  author         User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([patchingItemId, createdAt])
+  @@map("patching_item_notes")
 }
 
 /// Every original cell of an imported patching row, with its original header.

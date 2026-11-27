@@ -86,6 +86,8 @@ export interface PatchingDetail extends PatchingRow {
   sourceValues: { columnIndex: number; sourceColumn: string; rawValue: string | null }[];
   provenance: { origin: string; sourceRowNumber: number | null; createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null };
   history: { id: number; action: string; summary: string; username: string | null; createdAt: string; changes: { field: string; oldValue: string | null; newValue: string | null }[] }[];
+  /** "Team notes", newest first (added 2026-11-27). */
+  notes: { id: number; body: string; createdAt: string; author: string }[];
 }
 
 /** `computed`: worked out by the app (Count Days), shown in its sheet position but never edited. */

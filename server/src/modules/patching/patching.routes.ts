@@ -340,16 +340,18 @@ patchingRouter.get('/:id', view, async (req, res) => {
   });
 
   // Other findings on the same host. Patching is not linked to the inventory or the EOS records (decided 2026-11-24).
-  const [sameHost, history] = await Promise.all([
+  const [sameHost, history, notes] = await Promise.all([
     item.ipAddressNormalized
       ? prisma.$queryRaw<Record<string, unknown>[]>`${selectSql(today)} ${FROM_SQL} WHERE p.ip_address_normalized = ${item.ipAddressNormalized} AND p.id <> ${id} ${orderBySql(undefined, undefined, today)} LIMIT 100`
       : Promise.resolve([]),
     prisma.auditLog.findMany({
-      where: { entityType: 'patching_item', entityId: String(id) },
+      // Team notes have their own panel, so their audit entries are left out of the history.
+      where: { entityType: 'patching_item', entityId: String(id), action: { not: NOTE_ACTION } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 50,
       include: { changes: true },
     }),
+    prisma.patchingItemNote.findMany({ where: { patchingItemId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { author: { select: { fullName: true } } } }),
   ]);
 
   res.json({
@@ -366,7 +368,34 @@ patchingRouter.get('/:id', view, async (req, res) => {
       updatedBy: item.updatedBy?.fullName ?? null,
     },
     history: history.map((h) => ({ id: h.id, action: h.action, summary: h.summary, username: h.username, createdAt: h.createdAt, changes: h.changes.map((c) => ({ field: c.fieldName, oldValue: c.oldValue, newValue: c.newValue })) })),
+    notes: notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System' })),
   });
+});
+
+// ---------------------------------------------------------------------------
+// Team notes (2026-11-27): same as the notes on an EOS record, same permission (records.edit).
+// ---------------------------------------------------------------------------
+const NOTE_ACTION = 'PATCHING_NOTE_ADD';
+const noteSchema = z.object({ body: z.string().trim().min(1).max(4000) });
+
+patchingRouter.post('/:id/notes', edit, async (req, res) => {
+  const user = currentUser(req);
+  const { id } = parse(idParam, req.params);
+  const { body } = parse(noteSchema, req.body);
+  const item = await prisma.patchingItem.findUnique({ where: { id } });
+  if (!item) throw notFound('Patching finding not found');
+  const note = await prisma.$transaction(async (tx) => {
+    const created = await tx.patchingItemNote.create({ data: { patchingItemId: id, authorId: user.id, body } });
+    await writeAudit(tx, auditContext(req), {
+      action: NOTE_ACTION,
+      entityType: 'patching_item',
+      entityId: id,
+      summary: `Added a note to patching finding "${labelOf(item)}"`.slice(0, 500),
+      changes: [{ field: 'note', oldValue: null, newValue: body }],
+    });
+    return created;
+  });
+  res.status(201).json({ id: note.id });
 });
 
 // ---------------------------------------------------------------------------
