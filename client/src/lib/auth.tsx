@@ -5,6 +5,7 @@ import { api, ApiError, setUnauthorizedHandler } from './api';
 export type Permission =
   | 'dashboard.view'
   | 'records.view'
+  | 'patching.view'
   | 'records.edit'
   | 'actions.edit'
   | 'import.run'
@@ -19,7 +20,7 @@ export interface AuthUser {
   username: string;
   fullName: string;
   email: string | null;
-  role: 'ADMIN' | 'CAPACITY' | 'VIEWER';
+  role: 'ADMIN' | 'CAPACITY' | 'VIEWER' | 'VIEWER_PATCHING';
   roleName: string;
   teamName: string | null;
   permissions: Permission[];

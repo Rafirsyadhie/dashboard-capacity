@@ -1,6 +1,8 @@
 export const PERMISSIONS = {
   DASHBOARD_VIEW: 'dashboard.view',
   RECORDS_VIEW: 'records.view',
+  /** Patching is viewed with its own permission since the Viewer role was split (2026-11-27). */
+  PATCHING_VIEW: 'patching.view',
   RECORDS_EDIT: 'records.edit',
   ACTIONS_EDIT: 'actions.edit',
   IMPORT_RUN: 'import.run',
@@ -14,8 +16,9 @@ export const PERMISSIONS = {
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 
 export const PERMISSION_DESCRIPTIONS: Record<PermissionCode, string> = {
-  'dashboard.view': 'View the executive dashboard',
-  'records.view': 'View EOS OS, DB and Hardware records, recommendations, risks and follow-up progress',
+  'dashboard.view': 'View the EOS dashboard',
+  'records.view': 'View EOS OS, DB and Hardware records, the inventory, EOS recommendations, risks and follow-up progress',
+  'patching.view': 'View Patching findings, the Patching dashboard and Patching recommendations',
   'records.edit': 'Create and edit EOS records and notes',
   'actions.edit': 'Create and update follow-up actions, statuses, target dates and remarks',
   'import.run': 'Upload and import Excel/CSV data',
@@ -29,7 +32,10 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionCode, string> = {
 export const ROLE_CODES = {
   ADMIN: 'ADMIN',
   CAPACITY: 'CAPACITY',
+  /** "Viewer · EOS": EOS (OS, DB, Hardware) and the inventory. Kept the code of the old single Viewer role. */
   VIEWER: 'VIEWER',
+  /** "Viewer · Patching": Patching only (added 2026-11-27). */
+  VIEWER_PATCHING: 'VIEWER_PATCHING',
 } as const;
 
 export type RoleCode = (typeof ROLE_CODES)[keyof typeof ROLE_CODES];
@@ -48,14 +54,22 @@ export const ROLE_DEFINITIONS: Record<RoleCode, { name: string; description: str
     permissions: ALL.filter((p) => p !== PERMISSIONS.USERS_MANAGE && p !== PERMISSIONS.SETTINGS_MANAGE),
   },
   VIEWER: {
-    name: 'Viewer',
-    description: 'Read-only access for other internal teams',
+    name: 'Viewer · EOS',
+    description: 'Read-only: EOS Operating System, DB and Hardware, the inventory and the EOS dashboard',
     permissions: [PERMISSIONS.DASHBOARD_VIEW, PERMISSIONS.RECORDS_VIEW, PERMISSIONS.REPORTS_EXPORT],
+  },
+  VIEWER_PATCHING: {
+    name: 'Viewer · Patching',
+    description: 'Read-only: Patching findings, the Patching dashboard and Patching recommendations',
+    permissions: [PERMISSIONS.PATCHING_VIEW, PERMISSIONS.REPORTS_EXPORT],
   },
 };
 
+/** The two read-only roles (the Viewer role was split into EOS and Patching on 2026-11-27). */
+export const VIEWER_ROLES: RoleCode[] = [ROLE_CODES.VIEWER, ROLE_CODES.VIEWER_PATCHING];
+
 /**
- * Permissions an administrator may toggle for the Viewer role. Everything else is
+ * Permissions an administrator may toggle for each viewer role. Everything else is
  * fixed so a viewer can never receive write access through configuration.
  */
 export const VIEWER_CONFIGURABLE: PermissionCode[] = [PERMISSIONS.REPORTS_EXPORT];

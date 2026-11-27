@@ -100,7 +100,8 @@ Demo accounts (development only — change passwords or disable before sharing t
 |---|---|---|
 | `admin` | Administrator | `SEED_ADMIN_PASSWORD` |
 | `cm.rina`, `cm.bayu` | Capacity Management | `SEED_CAPACITY_PASSWORD` |
-| `viewer.ops`, `viewer.audit` | Viewer (read-only) | `SEED_VIEWER_PASSWORD` |
+| `viewer.ops`, `viewer.audit` | Viewer · EOS (read-only: EOS and inventory) | `SEED_VIEWER_PASSWORD` |
+| `viewer.patch` | Viewer · Patching (read-only: Patching only) | `SEED_VIEWER_PASSWORD` |
 
 Change a password in the app: click your name at the bottom-left → **Change password**. An administrator can reset any password or unlock an account that was locked after five failed sign-ins in **User Management**.
 

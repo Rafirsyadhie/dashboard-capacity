@@ -355,28 +355,50 @@ function ColumnMappingsTab() {
   );
 }
 
+interface AccessRole {
+  code: string;
+  name: string;
+  description: string | null;
+  options: { permission: string; enabled: boolean }[];
+}
+
+/** One panel per viewer role: Viewer · EOS and Viewer · Patching (split on 2026-11-27). */
 function AccessTab() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['access'], queryFn: () => api.get<{ viewer: { permission: string; enabled: boolean }[] }>('/settings/access') });
+  const q = useQuery({ queryKey: ['access'], queryFn: () => api.get<{ roles: AccessRole[] }>('/settings/access') });
   const save = useMutation({
-    mutationFn: (b: { permission: string; enabled: boolean }) => api.put('/settings/access', b),
+    mutationFn: (b: { role: string; permission: string; enabled: boolean }) => api.put('/settings/access', b),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['access'] });
       toast.success('Viewer access updated');
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
-  const exportPerm = q.data?.viewer.find((v) => v.permission === 'reports.export');
   return (
-    <Panel title="Viewer role" description="Viewers (other internal teams) always have read-only access. They can never import, edit records, change follow-up or manage users — the API enforces this regardless of these settings.">
-      <label className={cn('flex items-start justify-between gap-6', !exportPerm && 'opacity-60')}>
-        <span>
-          <span className="block text-sm font-medium">Allow viewers to generate and download reports</span>
-          <span className="block text-xs text-muted-foreground">Includes Excel, CSV and PDF reports and filtered exports. Takes effect on the viewer’s next request.</span>
-        </span>
-        <Switch checked={!!exportPerm?.enabled} disabled={!exportPerm || save.isPending} onCheckedChange={(enabled) => save.mutate({ permission: 'reports.export', enabled })} />
-      </label>
-    </Panel>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Viewers (other internal teams) always have read-only access. They can never import, edit records, change follow-up or manage users — the API enforces this regardless of these settings. Choose a viewer’s role in User Management.
+      </p>
+      {(q.data?.roles ?? []).map((role) => {
+        const exportPerm = role.options.find((v) => v.permission === 'reports.export');
+        return (
+          <Panel key={role.code} title={role.name} description={role.description ?? undefined}>
+            <label className={cn('flex items-start justify-between gap-6', !exportPerm && 'opacity-60')}>
+              <span>
+                <span className="block text-sm font-medium">Allow these viewers to generate and download reports</span>
+                <span className="block text-xs text-muted-foreground">Includes Excel, CSV and PDF reports and filtered exports of the pages they can open. Takes effect on the viewer’s next request.</span>
+              </span>
+              <Switch
+                aria-label={`Reports for ${role.name}`}
+                checked={!!exportPerm?.enabled}
+                disabled={!exportPerm || save.isPending}
+                onCheckedChange={(enabled) => save.mutate({ role: role.code, permission: 'reports.export', enabled })}
+              />
+            </label>
+          </Panel>
+        );
+      })}
+    </div>
   );
 }
 

@@ -12,6 +12,7 @@ import '../src/config/env';
 import '../src/routes';
 import { createApp } from '../src/app';
 import { INVENTORY_COLUMNS, INVENTORY_SHEET } from '../src/domain/inventory';
+import { hashPassword } from '../src/auth/password';
 import { PATCHING_COLUMNS } from '../src/domain/patching';
 import { todayUtc } from '../src/lib/dates';
 import { prisma } from '../src/lib/prisma';
@@ -26,7 +27,10 @@ const PASSWORDS: Record<string, string> = {
   admin: process.env.SEED_ADMIN_PASSWORD ?? '',
   'cm.rina': process.env.SEED_CAPACITY_PASSWORD ?? '',
   'viewer.ops': process.env.SEED_VIEWER_PASSWORD ?? '',
+  /** "Viewer · Patching" (Viewer split, 2026-11-27): created for the run and removed afterwards. */
+  'zz.viewer.patch': process.env.SEED_VIEWER_PASSWORD ?? '',
 };
+const PATCH_VIEWER = 'zz.viewer.patch';
 
 async function call(method: string, path: string, opts: { as?: string; body?: unknown; csrf?: boolean } = {}) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -46,6 +50,9 @@ async function call(method: string, path: string, opts: { as?: string; body?: un
 beforeAll(async () => {
   recordId = (await prisma.eosRecord.findFirstOrThrow({ orderBy: { id: 'asc' } })).id;
   actionId = (await prisma.eosAction.findFirstOrThrow({ where: { eosRecordId: recordId, isPrimary: true } })).id;
+  const patchRole = await prisma.role.findUniqueOrThrow({ where: { code: 'VIEWER_PATCHING' } });
+  await prisma.user.deleteMany({ where: { username: PATCH_VIEWER } });
+  await prisma.user.create({ data: { username: PATCH_VIEWER, fullName: 'Test Patching Viewer', roleId: patchRole.id, passwordHash: await hashPassword(PASSWORDS[PATCH_VIEWER]) } });
   server = createApp().listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -62,7 +69,28 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise((r) => server.close(r));
+  await prisma.user.deleteMany({ where: { username: PATCH_VIEWER } });
   await prisma.$disconnect();
+});
+
+describe('viewer roles (split 2026-11-27)', () => {
+  it('Viewer · EOS sees EOS and the inventory but not Patching; Viewer · Patching sees Patching only', async () => {
+    for (const p of ['/records?pageSize=1', '/inventory?pageSize=1', '/dashboard', '/hardware-models']) expect((await call('GET', p, { as: 'viewer.ops' })).status, `EOS viewer ${p}`).toBe(200);
+    for (const p of ['/patching?pageSize=1', '/dashboard/patching', '/patching/recommendations']) expect((await call('GET', p, { as: 'viewer.ops' })).status, `EOS viewer ${p}`).toBe(403);
+    for (const p of ['/patching?pageSize=1', '/dashboard/patching', '/patching/recommendations', `/patching/layout`]) expect((await call('GET', p, { as: PATCH_VIEWER })).status, `Patching viewer ${p}`).toBe(200);
+    for (const p of ['/records?pageSize=1', '/inventory?pageSize=1', '/dashboard', '/hardware-models', `/records/${recordId}`, '/reports/os?format=csv', '/exports/records?category=OS&format=csv']) {
+      expect((await call('GET', p, { as: PATCH_VIEWER })).status, `Patching viewer ${p}`).toBe(403);
+    }
+    // Neither viewer can write.
+    expect((await call('POST', '/patching', { as: PATCH_VIEWER, body: { values: { ipAddress: '10.1.1.1', pluginName: 'x' } } })).status).toBe(403);
+    // Admin and Capacity Management still see both.
+    for (const who of ['admin', 'cm.rina']) for (const p of ['/patching?pageSize=1', '/records?pageSize=1']) expect((await call('GET', p, { as: who })).status, `${who} ${p}`).toBe(200);
+    // Each viewer's report history only lists its own kind of report.
+    const hist = (await call('GET', '/reports/history?pageSize=100', { as: PATCH_VIEWER })).json as { items: { reportType: string }[] };
+    expect(hist.items.every((i) => i.reportType === 'patching')).toBe(true);
+    const eosHist = (await call('GET', '/reports/history?type=patching', { as: 'viewer.ops' })).json as { total: number };
+    expect(eosHist.total).toBe(0);
+  });
 });
 
 describe('authentication', () => {
@@ -492,7 +520,7 @@ describe('patching', () => {
   const PLUGIN = `zz-test-patching-${Date.now()}`;
 
   it('lists findings with the summary and SLA due computed from First Seen + sla_cisa', async () => {
-    const res = await call('GET', '/patching?pageSize=200', { as: 'viewer.ops' });
+    const res = await call('GET', '/patching?pageSize=200', { as: PATCH_VIEWER });
     expect(res.status).toBe(200);
     const summary = res.json.summary as { total: number; hosts: number; slaStatus: Record<string, number> };
     expect(summary.total).toBe(res.json.total);
@@ -501,23 +529,23 @@ describe('patching', () => {
       if (!r.firstSeen || r.slaCisa === null) expect(r.slaDue).toBeNull();
       else expect(r.slaDue).toBe(new Date(Date.parse(`${r.firstSeen.slice(0, 10)}T00:00:00Z`) + r.slaCisa * 86_400_000).toISOString().slice(0, 10));
     }
-    const layout = await call('GET', '/patching/layout', { as: 'viewer.ops' });
+    const layout = await call('GET', '/patching/layout', { as: PATCH_VIEWER });
     expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due', 'Priority', 'Action status', 'Progress']);
   });
 
   it('filters by agingStatus and SLA status', async () => {
-    const overdue = await call('GET', '/patching?agingStatus=Overdue&pageSize=200', { as: 'viewer.ops' });
+    const overdue = await call('GET', '/patching?agingStatus=Overdue&pageSize=200', { as: PATCH_VIEWER });
     for (const r of overdue.json.items as { agingStatus: string }[]) expect(r.agingStatus).toBe('Overdue');
-    const passed = await call('GET', '/patching?slaStatus=PASSED&pageSize=200', { as: 'viewer.ops' });
+    const passed = await call('GET', '/patching?slaStatus=PASSED&pageSize=200', { as: PATCH_VIEWER });
     const today = new Date().toISOString().slice(0, 10);
     for (const r of passed.json.items as { slaDue: string }[]) expect(r.slaDue <= today).toBe(true);
-    const opts = await call('GET', '/patching/filter-options', { as: 'viewer.ops' });
+    const opts = await call('GET', '/patching/filter-options', { as: PATCH_VIEWER });
     expect(opts.status).toBe(200);
     expect(Array.isArray(opts.json.tindakLanjut)).toBe(true);
   });
 
   it('heatmap: 6 months of SLA due per priority; a cell opens the same findings', async () => {
-    const d = (await call('GET', '/dashboard/patching', { as: 'viewer.ops' })).json as { asOf: string; slaByMonth: { month: string; count: number }[]; slaByMonthPriority: Record<string, string | number>[] };
+    const d = (await call('GET', '/dashboard/patching', { as: PATCH_VIEWER })).json as { asOf: string; slaByMonth: { month: string; count: number }[]; slaByMonthPriority: Record<string, string | number>[] };
     expect(d.slaByMonthPriority).toHaveLength(6);
     expect(d.slaByMonth).toHaveLength(6);
     expect(d.slaByMonthPriority[0].month).toBe(d.asOf.slice(0, 7));
@@ -526,7 +554,7 @@ describe('patching', () => {
       expect(cells.reduce((sum, [, v]) => sum + v, 0)).toBe(d.slaByMonth[i].count);
       for (const [priority, count] of cells) {
         const q = `slaDueMonth=${row.month}&priority=${priority}&slaStatus=PASSED&slaStatus=WITHIN_30&slaStatus=LATER&slaStatus=NO_DATE&pageSize=200`;
-        const list = await call('GET', `/patching?${q}`, { as: 'viewer.ops' });
+        const list = await call('GET', `/patching?${q}`, { as: PATCH_VIEWER });
         expect(list.json.total, `${row.month} ${priority}`).toBe(count);
         for (const r of list.json.items as { slaDue: string }[]) expect(r.slaDue.slice(0, 7)).toBe(row.month);
       }
@@ -535,42 +563,42 @@ describe('patching', () => {
 
   it('only Capacity Management can add, edit and delete findings', async () => {
     const values = { ipAddress: '10.251.1.1', pluginName: PLUGIN, firstSeen: 'Oct 29, 2026 @ 05:20:17.000', slaCisa: '180', tindakLanjut: 'Patch', remark: 'Baris 1\nBaris 2' };
-    expect((await call('POST', '/patching', { as: 'viewer.ops', body: { values } })).status).toBe(403);
+    expect((await call('POST', '/patching', { as: PATCH_VIEWER, body: { values } })).status).toBe(403);
     expect((await call('POST', '/patching', { as: 'cm.rina', body: { values: { ...values, timeline: 'minggu depan' } } })).status).toBe(400);
     const created = await call('POST', '/patching', { as: 'cm.rina', body: { values } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
     try {
       // Blank Status = Not started.
-      const fresh = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { actionStatus: string; priorityScore: number };
+      const fresh = (await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).json as { actionStatus: string; priorityScore: number };
       expect(fresh.actionStatus).toBe('NOT_STARTED');
       expect((await call('POST', '/patching', { as: 'cm.rina', body: { values: { ipAddress: '10.251.1.1', pluginName: PLUGIN } } })).status).toBe(409);
       const patched = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { timeline: '22-Oct-26', status: 'Not Done' } } });
       expect(patched.status).toBe(200);
       expect((patched.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['status', 'timeline', 'timelineRaw']);
-      const detail = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
+      const detail = await call('GET', `/patching/${id}`, { as: PATCH_VIEWER });
       // Count Days is the sheet formula ABS(Timeline - TODAY()), computed on the day.
       const countDays = Math.abs(Math.round((Date.UTC(2026, 9, 22) - todayUtc().getTime()) / 86_400_000));
       expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaCisa: 180, slaDue: '2027-04-27', timeline: '2026-10-22', countDays, remark: 'Baris 1\nBaris 2', ipAddressNormalized: '10.251.1.1' });
       // "Not Done" with a passed Timeline: Overdue, and the passed Timeline adds 15 points.
       expect(detail.json).toMatchObject({ actionStatus: 'OVERDUE', priorityScore: fresh.priorityScore + 15 });
-      const overdueList = await call('GET', `/patching?actionStatus=OVERDUE&priority=${detail.json.priority}&q=${encodeURIComponent(PLUGIN)}`, { as: 'viewer.ops' });
+      const overdueList = await call('GET', `/patching?actionStatus=OVERDUE&priority=${detail.json.priority}&q=${encodeURIComponent(PLUGIN)}`, { as: PATCH_VIEWER });
       expect((overdueList.json.items as { id: number }[]).map((r) => r.id)).toEqual([id]);
-      expect((await call('GET', `/patching?actionStatus=COMPLETED&q=${encodeURIComponent(PLUGIN)}`, { as: 'viewer.ops' })).json.total).toBe(0);
+      expect((await call('GET', `/patching?actionStatus=COMPLETED&q=${encodeURIComponent(PLUGIN)}`, { as: PATCH_VIEWER })).json.total).toBe(0);
       const unmapped = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { status: 'Menunggu CISO' } } });
       expect(unmapped.status).toBe(200);
-      expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json).toMatchObject({ actionStatus: 'OVERDUE', priorityScore: fresh.priorityScore + 20 });
+      expect((await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).json).toMatchObject({ actionStatus: 'OVERDUE', priorityScore: fresh.priorityScore + 20 });
       expect((await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { status: 'Not Done' } } })).status).toBe(200);
       const computed = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { countDays: '3' } } });
       expect(computed.status).toBe(400);
       expect((computed.json.details as { path: string }[]).map((e) => e.path)).toEqual(['countDays']);
-      const sorted = await call('GET', `/patching?sort=countDays&dir=desc&q=${encodeURIComponent(PLUGIN)}`, { as: 'viewer.ops' });
+      const sorted = await call('GET', `/patching?sort=countDays&dir=desc&q=${encodeURIComponent(PLUGIN)}`, { as: PATCH_VIEWER });
       expect((sorted.json.items as { id: number; countDays: number | null }[]).find((r) => r.id === id)?.countDays).toBe(countDays);
       expect((detail.json.history as { action: string }[]).map((h) => h.action)).toEqual(['PATCHING_UPDATE', 'PATCHING_CREATE']);
 
       // Update follow-up: only the follow-up columns, audited separately.
       const followUp = { status: 'Done', dac: 'Done', pic: 'budi@example.co.id', note: 'Patched 25 Nov' };
-      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'viewer.ops', body: { values: followUp } })).status).toBe(403);
+      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: PATCH_VIEWER, body: { values: followUp } })).status).toBe(403);
       const outside = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { ...followUp, department: 'IT', countDays: '3' } } });
       expect(outside.status).toBe(400);
       expect((outside.json.details as { path: string }[]).map((e) => e.path).sort()).toEqual(['countDays', 'department']);
@@ -579,14 +607,14 @@ describe('patching', () => {
       expect(bad.status).toBe(400);
       expect((bad.json.details as { path: string }[]).map((e) => e.path)).toEqual(['progressPercent']);
       expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { progressPercent: '40' } } })).status).toBe(200);
-      expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json.progressPercent).toBe(40);
+      expect((await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).json.progressPercent).toBe(40);
       // … and Status becoming Done sets it to 100%.
       const fu = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: followUp, changeNote: 'Patch dipasang saat maintenance window' } });
       expect(fu.status).toBe(200);
       expect((fu.json.changed as { field: string }[]).map((c) => c.field).sort()).toEqual(['dac', 'note', 'pic', 'progressPercent', 'status']);
       // A change note alone is recorded too, as on the EOS follow-up.
       expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: {}, changeNote: 'Sudah dicek ulang' } })).status).toBe(200);
-      const afterFu = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
+      const afterFu = await call('GET', `/patching/${id}`, { as: PATCH_VIEWER });
       expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', progressPercent: 100 });
       const history = afterFu.json.history as { action: string; changes: { field: string; newValue: string | null }[] }[];
       expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
@@ -598,29 +626,29 @@ describe('patching', () => {
       expect(String(afterFu.json.vulnStatus ?? '').toUpperCase()).not.toBe('CLOSED');
       // vuln_status CLOSED with Status not Done: still open.
       expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { vulnStatus: 'CLOSED', status: 'Not Done' } } })).status).toBe(200);
-      const closedOnly = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { slaStatus: string; actionStatus: string; priorityScore: number };
+      const closedOnly = (await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).json as { slaStatus: string; actionStatus: string; priorityScore: number };
       expect(closedOnly.slaStatus).not.toBe('RESOLVED');
       expect(closedOnly.actionStatus).toBe('OVERDUE');
       expect(closedOnly.priorityScore).toBeGreaterThan(0);
 
       // Team notes (2026-11-27): newest first, records.edit only, kept out of the Monitoring history, removed with the finding.
-      expect((await call('POST', `/patching/${id}/notes`, { as: 'viewer.ops', body: { body: 'x' } })).status).toBe(403);
+      expect((await call('POST', `/patching/${id}/notes`, { as: PATCH_VIEWER, body: { body: 'x' } })).status).toBe(403);
       expect((await call('POST', `/patching/${id}/notes`, { as: 'cm.rina', body: { body: '   ' } })).status).toBe(400);
       expect((await call('POST', '/patching/999999999/notes', { as: 'cm.rina', body: { body: 'x' } })).status).toBe(404);
       expect((await call('POST', `/patching/${id}/notes`, { as: 'cm.rina', body: { body: 'Menunggu jadwal downtime' } })).status).toBe(201);
       expect((await call('POST', `/patching/${id}/notes`, { as: 'cm.rina', body: { body: 'Sudah koordinasi dengan PIC' } })).status).toBe(201);
-      const withNotes = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { notes: { body: string; author: string }[]; history: { action: string }[] };
+      const withNotes = (await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).json as { notes: { body: string; author: string }[]; history: { action: string }[] };
       expect(withNotes.notes.map((n) => n.body)).toEqual(['Sudah koordinasi dengan PIC', 'Menunggu jadwal downtime']);
       expect(withNotes.notes[0].author).toBeTruthy();
-      const nowState = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { priority: string; actionStatus: string; notes: { priority: string | null; status: string | null }[] };
+      const nowState = (await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).json as { priority: string; actionStatus: string; notes: { priority: string | null; status: string | null }[] };
       expect(nowState.notes[0]).toMatchObject({ priority: nowState.priority, status: nowState.actionStatus });
       expect(withNotes.history.some((h) => h.action === 'PATCHING_NOTE_ADD')).toBe(false);
       expect(await prisma.auditLog.count({ where: { action: 'PATCHING_NOTE_ADD', entityType: 'patching_item', entityId: String(id) } })).toBe(2);
 
-      expect((await call('DELETE', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(403);
+      expect((await call('DELETE', `/patching/${id}`, { as: PATCH_VIEWER })).status).toBe(403);
       expect((await call('DELETE', `/patching/${id}`, { as: 'cm.rina' })).status).toBe(204);
       expect(await prisma.patchingItemNote.count({ where: { patchingItemId: id } })).toBe(0);
-      expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).status).toBe(404);
+      expect((await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).status).toBe(404);
     } finally {
       await prisma.patchingItem.deleteMany({ where: { pluginName: { startsWith: PLUGIN } } });
     }
@@ -682,7 +710,7 @@ describe('patching', () => {
     const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
     expect(header.startsWith('ip,appname,pluginName,solution,First Seen')).toBe(true);
     expect(header.endsWith('SLA due (app),Priority (app),Action status (app),Progress % (app)')).toBe(true);
-    const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies['viewer.ops'] } });
+    const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies[PATCH_VIEWER] } });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await tpl.arrayBuffer());
     expect((wb.getWorksheet('Patching')!.getRow(1).values as unknown[]).slice(1)).toEqual(PATCHING_COLUMNS.map((c) => c.header));
@@ -714,11 +742,11 @@ describe('tabs of the EOS and Patching pages', () => {
   });
 
   it('counts each Patching tab like the list filtered by that tab', async () => {
-    const base = await call('GET', '/patching?pageSize=1', { as: 'viewer.ops' });
+    const base = await call('GET', '/patching?pageSize=1', { as: PATCH_VIEWER });
     const tabs = (base.json.summary as { tabs: Record<string, number> }).tabs;
     expect(tabs.all).toBe(base.json.total);
     for (const tab of ['overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed']) {
-      const list = await call('GET', `/patching?tab=${tab}&pageSize=200`, { as: 'viewer.ops' });
+      const list = await call('GET', `/patching?tab=${tab}&pageSize=200`, { as: PATCH_VIEWER });
       expect(list.json.total).toBe(tabs[tab]);
       // The tab counts ignore the selected tab.
       expect((list.json.summary as { tabs: Record<string, number> }).tabs.all).toBe(tabs.all);
@@ -751,9 +779,9 @@ describe('tabs of the EOS and Patching pages', () => {
   });
 
   it('Patching dashboard figures match the Patching page tabs', async () => {
-    const page = await call('GET', '/patching?pageSize=1', { as: 'viewer.ops' });
+    const page = await call('GET', '/patching?pageSize=1', { as: PATCH_VIEWER });
     const tabs = (page.json.summary as { tabs: Record<string, number> }).tabs;
-    const res = await call('GET', '/dashboard/patching', { as: 'viewer.ops' });
+    const res = await call('GET', '/dashboard/patching', { as: PATCH_VIEWER });
     expect(res.status).toBe(200);
     const d = res.json as { kpis: Record<string, number>; sla: Record<string, number>; actionStatus: Record<string, number>; priority: Record<string, number> };
     expect(d.kpis.total).toBe(page.json.total);
@@ -763,13 +791,13 @@ describe('tabs of the EOS and Patching pages', () => {
     expect(d.kpis.notStarted).toBe(tabs.notStarted);
     // The tiles' "Show findings" links: Resolved opens tab Completed, immediate attention opens Priority Critical/High.
     expect(d.kpis.resolved).toBe(tabs.completed);
-    expect((await call('GET', '/patching?priority=CRITICAL&priority=HIGH&pageSize=1', { as: 'viewer.ops' })).json.total).toBe(d.kpis.immediate);
+    expect((await call('GET', '/patching?priority=CRITICAL&priority=HIGH&pageSize=1', { as: PATCH_VIEWER })).json.total).toBe(d.kpis.immediate);
     expect(Object.values(d.sla).reduce((a, b) => a + b, 0)).toBe(d.kpis.total);
     expect(d.sla.RESOLVED).toBe(d.kpis.resolved);
     expect(d.kpis.open + d.kpis.resolved).toBe(d.kpis.total);
     expect(Object.values(d.priority).reduce((a, b) => a + b, 0)).toBe(d.kpis.open);
     // Filters apply as on the Patching page.
-    const filtered = await call('GET', '/dashboard/patching?slaStatus=RESOLVED', { as: 'viewer.ops' });
+    const filtered = await call('GET', '/dashboard/patching?slaStatus=RESOLVED', { as: PATCH_VIEWER });
     expect((filtered.json as { kpis: Record<string, number> }).kpis.total).toBe(d.kpis.resolved);
   });
 });

@@ -34,12 +34,12 @@ import { recommendFinding, recommendHosts } from './recommendations';
 
 export const patchingRouter = Router();
 
-const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
+const view = requirePermission(PERMISSIONS.PATCHING_VIEW);
 const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
 const actionsEdit = requirePermission(PERMISSIONS.ACTIONS_EDIT);
 /** Audit field that carries the follow-up change note; the sheet's own Note column is `note`. */
 const CHANGE_NOTE_FIELD = 'changeNote';
-const exportPerm = requirePermission(PERMISSIONS.REPORTS_EXPORT);
+const exportPerm = requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.PATCHING_VIEW);
 const importPerm = requirePermission(PERMISSIONS.IMPORT_RUN);
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.IMPORT_MAX_FILE_MB * 1024 * 1024, files: 1 } });

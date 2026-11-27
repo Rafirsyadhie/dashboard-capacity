@@ -31,6 +31,8 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   permission?: Permission;
+  /** Hidden when the user has this permission (an alternative entry for another role). */
+  without?: Permission;
   end?: boolean;
 }
 
@@ -39,7 +41,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     heading: 'Dashboard',
     items: [
       { to: '/', label: 'EOS Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', end: true },
-      { to: '/dashboard/patching', label: 'Patching Dashboard', icon: LayoutPanelTop, permission: 'dashboard.view' },
+      { to: '/dashboard/patching', label: 'Patching Dashboard', icon: LayoutPanelTop, permission: 'patching.view' },
     ],
   },
   {
@@ -48,7 +50,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { to: '/monitoring/os', label: 'EOS Operating System', icon: Server, permission: 'records.view' },
       { to: '/monitoring/db', label: 'EOS DB', icon: Database, permission: 'records.view' },
       { to: '/monitoring/hw', label: 'EOS Hardware', icon: Cpu, permission: 'records.view' },
-      { to: '/monitoring/patching', label: 'Patching', icon: ShieldCheck, permission: 'records.view' },
+      { to: '/monitoring/patching', label: 'Patching', icon: ShieldCheck, permission: 'patching.view' },
     ],
   },
   {
@@ -62,7 +64,9 @@ const NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: 'Insights',
     items: [
+      // EOS tab for EOS access, otherwise straight to the Patching tab (Viewer split, 2026-11-27).
       { to: '/recommendations', label: 'Recommendations', icon: Lightbulb, permission: 'records.view' },
+      { to: '/recommendations/patching', label: 'Recommendations', icon: Lightbulb, permission: 'patching.view', without: 'records.view' },
     ],
   },
   {
@@ -97,7 +101,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 pb-4 scrollbar-thin" aria-label="Main">
       {NAV.map((group) => {
-        const items = group.items.filter((i) => !i.permission || can(i.permission));
+        const items = group.items.filter((i) => (!i.permission || can(i.permission)) && !(i.without && can(i.without)));
         if (items.length === 0) return null;
         return (
           <div key={group.heading}>

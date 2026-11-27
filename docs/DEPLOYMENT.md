@@ -61,6 +61,6 @@ Keep it running with a service manager (Windows: NSSM or a scheduled task; Linux
 - [ ] Recommendation thresholds reviewed and agreed by the team (Settings → Recommendations → EOS; Patching priority points in Settings → Recommendations → Patching)
 - [ ] Value mappings reviewed against the real workbook (Settings → Value mappings → unmapped values)
 - [ ] Real workbooks imported with the Import button of each EOS page; validation results reviewed
-- [ ] Viewer report access decided (Settings → Viewer access)
+- [ ] Viewer report access decided for Viewer · EOS and Viewer · Patching (Settings → Viewer access); each viewer has the right role (User Management)
 - [ ] Database backups scheduled and a restore tested
 - [ ] Optional: integrate company SSO — `auth/session.ts` and `modules/auth.routes.ts` are the single places that create sessions.

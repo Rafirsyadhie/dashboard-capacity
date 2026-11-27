@@ -2,7 +2,7 @@ import { Prisma, type EosCategory, type MappingType } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../auth/middleware';
-import { PERMISSIONS, ROLE_CODES, VIEWER_CONFIGURABLE } from '../auth/permissions';
+import { PERMISSIONS, ROLE_CODES, VIEWER_CONFIGURABLE, VIEWER_ROLES } from '../auth/permissions';
 import { DEFAULT_THRESHOLDS, SETTING_KEYS } from '../domain/defaults';
 import { FIELD_BY_KEY, SNAPSHOT_TARGET } from '../domain/fields';
 import { getValueMaps, invalidateValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings';
@@ -341,17 +341,25 @@ settingsRouter.delete('/column-mappings/:id', manage, async (req, res) => {
 // ---------------------------------------------------------------------------
 // Viewer access options (only the permissions listed in VIEWER_CONFIGURABLE)
 // ---------------------------------------------------------------------------
+// One set of options per viewer role (Viewer · EOS and Viewer · Patching, split on 2026-11-27).
 settingsRouter.get('/access', manage, async (_req, res) => {
-  const role = await prisma.role.findUniqueOrThrow({ where: { code: ROLE_CODES.VIEWER }, include: { permissions: true } });
-  res.json({ viewer: VIEWER_CONFIGURABLE.map((p) => ({ permission: p, enabled: role.permissions.some((x) => x.permissionCode === p) })) });
+  const roles = await prisma.role.findMany({ where: { code: { in: VIEWER_ROLES } }, include: { permissions: true }, orderBy: { id: 'asc' } });
+  res.json({
+    roles: roles.map((role) => ({
+      code: role.code,
+      name: role.name,
+      description: role.description,
+      options: VIEWER_CONFIGURABLE.map((p) => ({ permission: p, enabled: role.permissions.some((x) => x.permissionCode === p) })),
+    })),
+  });
 });
 
-const accessSchema = z.object({ permission: z.string(), enabled: z.boolean() });
+const accessSchema = z.object({ role: z.enum(VIEWER_ROLES as [string, ...string[]]).default(ROLE_CODES.VIEWER), permission: z.string(), enabled: z.boolean() });
 
 settingsRouter.put('/access', manage, async (req, res) => {
-  const { permission, enabled } = parse(accessSchema, req.body);
-  if (!(VIEWER_CONFIGURABLE as string[]).includes(permission)) throw badRequest('This permission cannot be changed for the Viewer role');
-  const role = await prisma.role.findUniqueOrThrow({ where: { code: ROLE_CODES.VIEWER } });
+  const { role: roleCode, permission, enabled } = parse(accessSchema, req.body);
+  if (!(VIEWER_CONFIGURABLE as string[]).includes(permission)) throw badRequest('This permission cannot be changed for a viewer role');
+  const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } });
   const has = await prisma.rolePermission.findUnique({ where: { roleId_permissionCode: { roleId: role.id, permissionCode: permission } } });
   if (enabled && !has) await prisma.rolePermission.create({ data: { roleId: role.id, permissionCode: permission } });
   if (!enabled && has) await prisma.rolePermission.delete({ where: { roleId_permissionCode: { roleId: role.id, permissionCode: permission } } });
@@ -360,7 +368,7 @@ settingsRouter.put('/access', manage, async (req, res) => {
       action: 'PERMISSION_CHANGE',
       entityType: 'role',
       entityId: role.id,
-      summary: `${enabled ? 'Granted' : 'Revoked'} "${permission}" for the Viewer role`,
+      summary: `${enabled ? 'Granted' : 'Revoked'} "${permission}" for the ${role.name} role`,
       changes: [{ field: permission, oldValue: has ? 'granted' : 'not granted', newValue: enabled ? 'granted' : 'not granted' }],
     });
   }

@@ -134,7 +134,7 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
 
 export type PatchingDashboardData = Awaited<ReturnType<typeof patchingDashboardData>>;
 
-patchingDashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (req, res) => {
+patchingDashboardRouter.get('/', requirePermission(PERMISSIONS.PATCHING_VIEW), async (req, res) => {
   // The dashboard has no tabs; every other Patching filter applies.
   const filters = { ...parse(filterSchema, req.query), tab: undefined };
   const today = todayUtc();

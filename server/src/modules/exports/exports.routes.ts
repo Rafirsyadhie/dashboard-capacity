@@ -121,7 +121,7 @@ export function describeFilters(f: Record<string, unknown>): string {
 
 const exportQuery = z.object({ format: z.enum(['xlsx', 'csv']).default('xlsx'), sort: z.string().optional(), dir: z.enum(['asc', 'desc']).optional() });
 
-exportsRouter.get('/records', requirePermission(PERMISSIONS.REPORTS_EXPORT), async (req, res) => {
+exportsRouter.get('/records', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.RECORDS_VIEW), async (req, res) => {
   const user = currentUser(req);
   const filters = parse(filterSchema, req.query);
   const { format, sort, dir } = parse(exportQuery, req.query);

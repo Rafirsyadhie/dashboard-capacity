@@ -38,11 +38,15 @@ reportsRouter.get('/types', requirePermission(PERMISSIONS.REPORTS_EXPORT), (_req
 });
 
 reportsRouter.get('/history', requirePermission(PERMISSIONS.REPORTS_EXPORT), async (req, res) => {
+  // Each viewer role only sees the history of the reports it can open (Viewer split, 2026-11-27).
+  const perms = currentUser(req).permissions;
+  const allowed = [...(perms.includes(PERMISSIONS.RECORDS_VIEW) ? REPORTS.map((r) => r.key) : []), ...(perms.includes(PERMISSIONS.PATCHING_VIEW) ? ['patching'] : [])];
   const page = Math.max(1, Number(req.query.page) || 1);
   const pageSize = Math.min(100, Number(req.query.pageSize) || 20);
   const def = REPORTS.find((r) => r.category === req.query.category);
   // ?type=patching lists the Patching reports (2026-11-27).
-  const where = req.query.type === 'patching' ? { reportType: 'patching' } : def ? { reportType: def.key } : {};
+  const wanted = req.query.type === 'patching' ? 'patching' : def ? def.key : null;
+  const where = { reportType: wanted ? (allowed.includes(wanted) ? wanted : '__none__') : { in: allowed } };
   const [items, total] = await Promise.all([
     prisma.reportHistory.findMany({ where, orderBy: { generatedAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { generatedBy: { select: { fullName: true } } } }),
     prisma.reportHistory.count({ where }),
@@ -101,11 +105,11 @@ const title = (k: string) => STATUS_TEXT[k] ?? CATEGORY_TEXT[k] ?? (k.charAt(0) 
 // Route
 // ---------------------------------------------------------------------------
 /** The Patching page's report (2026-11-27); registered before /:key. */
-reportsRouter.get('/patching', requirePermission(PERMISSIONS.REPORTS_EXPORT), patchingReport);
+reportsRouter.get('/patching', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.PATCHING_VIEW), patchingReport);
 
 const formatSchema = z.object({ format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx') });
 
-reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT), async (req, res) => {
+reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.RECORDS_VIEW), async (req, res) => {
   const user = currentUser(req);
   const def = REPORTS.find((r) => r.key === req.params.key);
   if (!def) throw badRequest('Unknown report type');

@@ -69,6 +69,16 @@ function RequireAuth() {
 }
 
 /** Hides pages the user cannot use. The API enforces the same permission independently. */
+/**
+ * The start page: the EOS dashboard, or the Patching dashboard for a Patching-only viewer
+ * (the Viewer role was split on 2026-11-27).
+ */
+function Home() {
+  const { can } = useAuth();
+  if (!can('dashboard.view') && can('patching.view')) return <Navigate to="/dashboard/patching" replace />;
+  return <Guard permission="dashboard.view"><DashboardPage /></Guard>;
+}
+
 function Guard({ permission, children }: { permission: Permission; children: ReactNode }) {
   const { can } = useAuth();
   if (!can(permission)) {
@@ -91,16 +101,16 @@ const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { index: true, element: <Guard permission="dashboard.view"><DashboardPage /></Guard> },
-          { path: 'dashboard/patching', element: <Guard permission="dashboard.view"><PatchingDashboardPage /></Guard> },
+          { index: true, element: <Home /> },
+          { path: 'dashboard/patching', element: <Guard permission="patching.view"><PatchingDashboardPage /></Guard> },
           { path: 'monitoring/os', element: <Guard permission="records.view"><MonitoringPage key="OS" category="OS" /></Guard> },
           { path: 'monitoring/db', element: <Guard permission="records.view"><MonitoringPage key="DB" category="DB" /></Guard> },
           { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },
           // Opened from the "Model EOS reference" button on EOS Hardware (no sidebar item; Rafi 2026-11-26).
           { path: 'monitoring/hw/models', element: <Guard permission="records.view"><HardwareModelsPage /></Guard> },
           { path: 'monitoring/hw-models', element: <Navigate to="/monitoring/hw/models" replace /> },
-          { path: 'monitoring/patching', element: <Guard permission="records.view"><PatchingPage /></Guard> },
-          { path: 'monitoring/patching/:id', element: <Guard permission="records.view"><PatchingDetailPage /></Guard> },
+          { path: 'monitoring/patching', element: <Guard permission="patching.view"><PatchingPage /></Guard> },
+          { path: 'monitoring/patching/:id', element: <Guard permission="patching.view"><PatchingDetailPage /></Guard> },
           { path: 'records/:id', element: <Guard permission="records.view"><RecordDetailPage /></Guard> },
           { path: 'inventory', element: <Navigate to="/inventory/os" replace /> },
           { path: 'inventory/os', element: <Guard permission="records.view"><InventoryPage key="server" view="server" /></Guard> },
@@ -109,7 +119,7 @@ const router = createBrowserRouter([
           { path: 'inventory/hardware', element: <Guard permission="records.view"><InventoryPage key="hardware" view="hardware" /></Guard> },
           { path: 'inventory/:id', element: <Guard permission="records.view"><InventoryDetailPage /></Guard> },
           { path: 'recommendations', element: <Guard permission="records.view"><RecommendationsPage key="eos" /></Guard> },
-          { path: 'recommendations/patching', element: <Guard permission="records.view"><RecommendationsPage key="patching" tab="patching" /></Guard> },
+          { path: 'recommendations/patching', element: <Guard permission="patching.view"><RecommendationsPage key="patching" tab="patching" /></Guard> },
           // Follow-up Management was removed (2026-11-25); old links open the dashboard.
           { path: 'follow-up', element: <Navigate to="/" replace /> },
           { path: 'reports', element: <Navigate to="/monitoring/os" replace /> },

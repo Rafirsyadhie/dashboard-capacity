@@ -23,7 +23,7 @@ export const inventoryRouter = Router();
 
 const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
 const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
-const exportPerm = requirePermission(PERMISSIONS.REPORTS_EXPORT);
+const exportPerm = requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.RECORDS_VIEW);
 const importPerm = requirePermission(PERMISSIONS.IMPORT_RUN);
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.IMPORT_MAX_FILE_MB * 1024 * 1024, files: 1 } });
