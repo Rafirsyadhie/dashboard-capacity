@@ -83,7 +83,7 @@ function RulesTab() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Phases and action timing</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">All windows count back from the EOS date; criticality comes from the workbook.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">All windows count back from the EOS date; criticality comes from each record’s Critical column.</p>
         </div>
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Example EOS date</span>
