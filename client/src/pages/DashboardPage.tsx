@@ -197,7 +197,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title="EOS overview"
+        title="EOS Dashboard"
         description={d ? `End of Support exposure across operating systems, databases and hardware. Figures as of ${formatDate(d.asOf)}.` : 'End of Support exposure across operating systems, databases and hardware.'}
       />
 
