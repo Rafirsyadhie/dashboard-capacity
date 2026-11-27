@@ -128,7 +128,7 @@ const PHASE_TONE: Record<string, string> = {
   PLANNED: 'bg-sev-low-soft text-sev-low',
   UPCOMING: 'bg-sev-medium-soft text-sev-medium',
   URGENT: 'bg-sev-high-soft text-sev-high',
-  PASSED: 'bg-sev-critical-soft text-sev-critical',
+  PASSED: 'bg-sev-critical text-white',
 };
 const PHASE_TEXT: Record<string, string> = { PLANNED: 'text-sev-low', UPCOMING: 'text-sev-medium', URGENT: 'text-sev-high', PASSED: 'text-sev-critical' };
 

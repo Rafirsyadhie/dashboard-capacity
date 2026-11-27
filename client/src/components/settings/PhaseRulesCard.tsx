@@ -70,7 +70,7 @@ function layout(t: Threshold) {
     { key: 'MEDIUM_TERM', label: 'Medium-term', from: med, to: imm, className: 'bg-sev-medium-soft text-sev-medium' },
     { key: 'IMMEDIATE', label: 'Immediate', from: imm, to: 0, className: 'bg-sev-high-soft text-sev-high' },
     // Months after EOS are negative. No setting: the EOS date itself is the boundary.
-    { key: 'REACHED', label: 'EOS reached', from: 0, to: -REACHED_SPAN, className: 'bg-sev-critical-soft text-sev-critical' },
+    { key: 'REACHED', label: 'EOS reached', from: 0, to: -REACHED_SPAN, className: 'bg-sev-critical text-white' },
   ];
   const raw = bands.map((b) => b.from - b.to);
   const sum = raw.reduce((a, b) => a + b, 0) || 1;
