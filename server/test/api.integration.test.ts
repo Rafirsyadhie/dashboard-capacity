@@ -832,6 +832,27 @@ describe('hardware model reference (EOS per hardware model)', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Hardware models', 'Models without reference', 'Report info']);
-    expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, 'Vendor', 'Model', 'EOS date', 'EOS Hardware records', 'Notes']);
+    expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, 'Vendor', 'Model', 'Category', 'EOS date', 'EOS Hardware records', 'Notes']);
+  });
+
+  it('keeps a category per model and offers the categories already in use', async () => {
+    const ids: number[] = [];
+    try {
+      const a = await call('POST', '/hardware-models', { as: 'cm.rina', body: { model: 'Test Category Model A', category: 'Test Appliance', eosDate: '2030-03-31' } });
+      expect(a.status).toBe(201);
+      ids.push(a.json.id as number);
+      // The same category typed in other case / spacing is stored with the spelling already in use.
+      const b = await call('POST', '/hardware-models', { as: 'cm.rina', body: { model: 'Test Category Model B', category: '  test   APPLIANCE ', eosDate: '2030-03-31' } });
+      ids.push(b.json.id as number);
+      const list = await call('GET', '/hardware-models', { as: 'viewer.ops' });
+      const items = list.json.items as { id: number; category: string | null }[];
+      expect(items.filter((i) => ids.includes(i.id)).map((i) => i.category)).toEqual(['Test Appliance', 'Test Appliance']);
+      expect(list.json.categories as string[]).toContain('Test Appliance');
+      // Clearing the category is allowed.
+      await call('PATCH', `/hardware-models/${ids[1]}`, { as: 'cm.rina', body: { model: 'Test Category Model B', category: null, eosDate: '2030-03-31' } });
+      expect((await prisma.hardwareModelEos.findUniqueOrThrow({ where: { id: ids[1] } })).category).toBeNull();
+    } finally {
+      await prisma.hardwareModelEos.deleteMany({ where: { id: { in: ids } } });
+    }
   });
 });

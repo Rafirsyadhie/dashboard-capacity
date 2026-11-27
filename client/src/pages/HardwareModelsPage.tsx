@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, download, errorMessage, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -21,6 +22,7 @@ export interface HwModelItem {
   id: number;
   vendor: string | null;
   model: string;
+  category: string | null;
   modelKey: string;
   eosDate: string;
   notes: string | null;
@@ -38,12 +40,14 @@ interface UnmatchedModel {
 }
 export interface HwModelsData {
   items: HwModelItem[];
+  /** Categories already in use (the dropdown's choices). */
+  categories: string[];
   unmatched: UnmatchedModel[];
   recordsWithoutModel: number;
   hwRecordCount: number;
 }
 
-type Draft = { id?: number; vendor: string; model: string; eosDate: string; notes: string; recordCount: number };
+type Draft = { id?: number; vendor: string; model: string; category: string; eosDate: string; notes: string; recordCount: number };
 
 const hwRecordsLink = (model: string) => `/monitoring/hw${toQuery({ q: model })}`;
 
@@ -57,14 +61,73 @@ function EosCell({ iso }: { iso: string }) {
   );
 }
 
-function ModelDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+const NO_CATEGORY = '__none__';
+const NEW_CATEGORY = '__new__';
+
+/**
+ * Category dropdown. The choices are the categories already used in the reference (nothing is
+ * built in); "New category…" switches to a text box, and the new name becomes a choice once saved.
+ */
+function CategoryField({ id, value, options, onChange }: { id: string; value: string; options: string[]; onChange: (v: string) => void }) {
+  const [typing, setTyping] = useState(() => !!value && !options.includes(value));
+  if (typing) {
+    return (
+      <div className="space-y-1">
+        <Input id={id} value={value} maxLength={50} autoFocus onChange={(e) => onChange(e.target.value)} placeholder="e.g. Server, Storage" />
+        {options.length > 0 && (
+          <button
+            type="button"
+            className="text-xs text-primary hover:underline"
+            onClick={() => {
+              setTyping(false);
+              if (!options.includes(value)) onChange('');
+            }}
+          >
+            Choose from the list
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <Select
+      value={value || NO_CATEGORY}
+      onValueChange={(v) => {
+        if (v === NEW_CATEGORY) {
+          setTyping(true);
+          onChange('');
+        } else onChange(v === NO_CATEGORY ? '' : v);
+      }}
+    >
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NO_CATEGORY}>
+          <span className="text-muted-foreground">No category</span>
+        </SelectItem>
+        {options.map((c) => (
+          <SelectItem key={c} value={c}>
+            {c}
+          </SelectItem>
+        ))}
+        <SelectSeparator />
+        <SelectItem value={NEW_CATEGORY}>
+          <Plus /> New category…
+        </SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+function ModelDialog({ draft, categories, onClose }: { draft: Draft; categories: string[]; onClose: () => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(draft);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (k: 'vendor' | 'model' | 'eosDate' | 'notes', v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: 'vendor' | 'model' | 'category' | 'eosDate' | 'notes', v: string) => setForm((f) => ({ ...f, [k]: v }));
   const save = useMutation({
     mutationFn: () => {
-      const body = { vendor: form.vendor || null, model: form.model, eosDate: form.eosDate, notes: form.notes || null };
+      const body = { vendor: form.vendor || null, model: form.model, category: form.category.trim() || null, eosDate: form.eosDate, notes: form.notes || null };
       return draft.id ? api.patch<{ recordsUpdated: number }>(`/hardware-models/${draft.id}`, body) : api.post<{ recordsUpdated: number }>('/hardware-models', body);
     },
     onSuccess: async (r) => {
@@ -80,7 +143,7 @@ function ModelDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) 
   });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{draft.id ? `Edit ${draft.model}` : 'Add hardware model'}</DialogTitle>
           <DialogDescription>
@@ -96,7 +159,7 @@ function ModelDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) 
             save.mutate();
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
+          <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr_1fr]">
             <div className="space-y-1">
               <Label htmlFor="hm-vendor">Vendor</Label>
               <Input id="hm-vendor" value={form.vendor} maxLength={100} onChange={(e) => set('vendor', e.target.value)} placeholder="Dell Inc." />
@@ -105,6 +168,11 @@ function ModelDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) 
               <Label htmlFor="hm-model">Model</Label>
               <Input id="hm-model" value={form.model} maxLength={150} onChange={(e) => set('model', e.target.value)} required placeholder="PowerEdge R740" aria-invalid={!!errors.model || undefined} />
               {errors.model && <p className="text-xs text-sev-critical">{errors.model}</p>}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="hm-category">Category</Label>
+              <CategoryField id="hm-category" value={form.category} options={categories} onChange={(v) => set('category', v)} />
+              {errors.category && <p className="text-xs text-sev-critical">{errors.category}</p>}
             </div>
           </div>
           <div className="space-y-1">
@@ -169,7 +237,7 @@ export function HardwareModelsPage() {
   const items = useMemo(() => {
     const needle = search.trim().toLowerCase();
     const all = q.data?.items ?? [];
-    return needle ? all.filter((i) => `${i.vendor ?? ''} ${i.model} ${i.notes ?? ''}`.toLowerCase().includes(needle)) : all;
+    return needle ? all.filter((i) => `${i.vendor ?? ''} ${i.model} ${i.category ?? ''} ${i.notes ?? ''}`.toLowerCase().includes(needle)) : all;
   }, [q.data, search]);
 
   const data = q.data;
@@ -204,7 +272,7 @@ export function HardwareModelsPage() {
               </Button>
             )}
             {canEdit && (
-              <Button size="sm" onClick={() => setDraft({ vendor: '', model: '', eosDate: '', notes: '', recordCount: 0 })}>
+              <Button size="sm" onClick={() => setDraft({ vendor: '', model: '', category: '', eosDate: '', notes: '', recordCount: 0 })}>
                 <Plus />
                 Add model
               </Button>
@@ -226,7 +294,7 @@ export function HardwareModelsPage() {
           <div className="flex items-center gap-2 border-b p-3">
             <div className="relative w-full max-w-xs">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search vendor, model or notes" className="h-8 pl-8" aria-label="Search hardware models" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search vendor, model, category or notes" className="h-8 pl-8" aria-label="Search hardware models" />
             </div>
             {search && items.length !== data?.items.length && (
               <span className="text-xs text-muted-foreground">
@@ -235,7 +303,7 @@ export function HardwareModelsPage() {
             )}
           </div>
           <DataTable
-            minWidth={760}
+            minWidth={860}
             columns={[
               {
                 key: 'model',
@@ -247,6 +315,7 @@ export function HardwareModelsPage() {
                   </div>
                 ),
               },
+              { key: 'category', header: 'Category', cell: (m) => (m.category ? <span>{m.category}</span> : <span className="text-muted-foreground">—</span>) },
               { key: 'eos', header: 'EOS date', cell: (m) => <EosCell iso={m.eosDate} /> },
               {
                 key: 'records',
@@ -280,7 +349,7 @@ export function HardwareModelsPage() {
                       header: <span className="sr-only">Actions</span>,
                       cell: (m: HwModelItem) => (
                         <div className="flex justify-end gap-1.5">
-                          <Button variant="outline" size="xs" onClick={() => setDraft({ id: m.id, vendor: m.vendor ?? '', model: m.model, eosDate: m.eosDate, notes: m.notes ?? '', recordCount: m.recordCount })}>
+                          <Button variant="outline" size="xs" onClick={() => setDraft({ id: m.id, vendor: m.vendor ?? '', model: m.model, category: m.category ?? '', eosDate: m.eosDate, notes: m.notes ?? '', recordCount: m.recordCount })}>
                             Edit
                           </Button>
                           <Button variant="outline" size="xs" className="text-sev-critical hover:text-sev-critical" onClick={() => setDeleting(m)} aria-label={`Remove ${m.model}`}>
@@ -296,7 +365,10 @@ export function HardwareModelsPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-medium">{m.model}</div>
-                  <div className="text-xs text-muted-foreground">{m.vendor ?? 'Vendor not set'}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {m.vendor ?? 'Vendor not set'}
+                    {m.category && <> · {m.category}</>}
+                  </div>
                   <div className="mt-1.5 text-sm">
                     <span className="num font-medium">{formatDate(m.eosDate)}</span>
                     <span className="num text-xs text-muted-foreground"> · {formatRelativeDays(daysUntil(m.eosDate))}</span>
@@ -313,7 +385,7 @@ export function HardwareModelsPage() {
                 </div>
                 {canEdit && (
                   <div className="flex shrink-0 gap-1.5">
-                    <Button variant="outline" size="xs" onClick={() => setDraft({ id: m.id, vendor: m.vendor ?? '', model: m.model, eosDate: m.eosDate, notes: m.notes ?? '', recordCount: m.recordCount })}>
+                    <Button variant="outline" size="xs" onClick={() => setDraft({ id: m.id, vendor: m.vendor ?? '', model: m.model, category: m.category ?? '', eosDate: m.eosDate, notes: m.notes ?? '', recordCount: m.recordCount })}>
                       Edit
                     </Button>
                     <Button variant="outline" size="xs" className="text-sev-critical hover:text-sev-critical" onClick={() => setDeleting(m)} aria-label={`Remove ${m.model}`}>
@@ -397,7 +469,7 @@ export function HardwareModelsPage() {
                         header: <span className="sr-only">Add</span>,
                         cell: (u: UnmatchedModel) => (
                           <div className="flex justify-end">
-                            <Button variant="outline" size="xs" onClick={() => setDraft({ vendor: u.vendor ?? '', model: u.model, eosDate: u.sheetDates.length === 1 ? u.sheetDates[0] : '', notes: '', recordCount: u.recordCount })}>
+                            <Button variant="outline" size="xs" onClick={() => setDraft({ vendor: u.vendor ?? '', model: u.model, category: '', eosDate: u.sheetDates.length === 1 ? u.sheetDates[0] : '', notes: '', recordCount: u.recordCount })}>
                               <Plus />
                               Add
                             </Button>
@@ -417,7 +489,7 @@ export function HardwareModelsPage() {
                     <div className={cn('num mt-1 text-xs', u.sheetDates.length > 1 && 'text-sev-high')}>{u.sheetDates.length ? u.sheetDates.map(formatDate).join(' · ') : 'No date'}</div>
                   </div>
                   {canEdit && (
-                    <Button variant="outline" size="xs" onClick={() => setDraft({ vendor: u.vendor ?? '', model: u.model, eosDate: u.sheetDates.length === 1 ? u.sheetDates[0] : '', notes: '', recordCount: u.recordCount })}>
+                    <Button variant="outline" size="xs" onClick={() => setDraft({ vendor: u.vendor ?? '', model: u.model, category: '', eosDate: u.sheetDates.length === 1 ? u.sheetDates[0] : '', notes: '', recordCount: u.recordCount })}>
                       <Plus />
                       Add
                     </Button>
@@ -432,7 +504,7 @@ export function HardwareModelsPage() {
         )}
       </div>
 
-      {draft && <ModelDialog draft={draft} onClose={() => setDraft(null)} />}
+      {draft && <ModelDialog draft={draft} categories={data?.categories ?? []} onClose={() => setDraft(null)} />}
       <AlertDialog open={confirmBulk} onOpenChange={(o) => !fromRecords.isPending && setConfirmBulk(o)}>
         <AlertDialogContent>
           <AlertDialogHeader>

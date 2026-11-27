@@ -185,7 +185,8 @@ Decided 2026-11-26 (the project owner: "untuk eos hardware, penentuan eos nya it
 
 | Topic | Rule |
 |---|---|
-| **What it is** | One EOS date per hardware model (vendor, model, EOS date, notes). |
+| **What it is** | One EOS date per hardware model (vendor, model, category, EOS date, notes). |
+| **Category** (added 2026-11-27) | Kind of hardware (e.g. Server, Storage), shown in its own column right after Model, in the export after Model, and searchable. Chosen from a dropdown whose choices are **the categories already used in the reference** — none are built into the app, so a new kind of hardware only needs **New category…** in the dropdown, after which it is a choice for every model. A category typed in other case or spacing is saved with the spelling already in use. Optional; information only (it does not affect the EOS date or matching). |
 | **Matching** | An EOS Hardware record matches an entry when its **Model** is the same, ignoring upper/lower case and extra spaces. The vendor is for information only and is not part of the match. One entry per model. |
 | **Which date wins** | When the model has an entry, the entry's EOS date **is** the record's EOS date: it replaces the sheet's EOS_EOES_HW on import and the date typed in the record form (the field is locked in the form, with a note). Records whose model has no entry keep the date from the sheet or the form, as before. |
 | **Changing an entry** | Adding or editing an entry moves every EOS Hardware record with that model to the new date straight away (EOS year, quarter, priority and recommendation are recomputed). Removing an entry leaves the records' current dates as they are; they can be edited per record again. Every change is in the audit log (`HW_MODEL_CREATE / UPDATE / DELETE`). |

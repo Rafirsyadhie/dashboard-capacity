@@ -702,6 +702,8 @@ model HardwareModelEos {
   id          Int         @id @default(autoincrement())
   vendor      String?     @db.VarChar(100)
   model       String      @db.VarChar(150)
+  /// Kind of hardware (e.g. Server, Storage). Free text: the choices are the categories already used (added 2026-11-27).
+  category    String?     @db.VarChar(50)
   /// Normalised model (lib/text normKey) used for matching; unique.
   modelKey    String      @unique @map("model_key") @db.VarChar(150)
   eosDate     DateTime    @map("eos_date") @db.Date
@@ -717,6 +719,7 @@ model HardwareModelEos {
 
   @@index([eosDate])
   @@index([vendor])
+  @@index([category])
   @@map("hardware_model_eos")
 }
 

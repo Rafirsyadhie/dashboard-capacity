@@ -10,7 +10,7 @@ import { auditContext, diffFields, writeAudit } from '../lib/audit';
 import { parseDateCell, toIsoDate } from '../lib/dates';
 import { badRequest, conflict, notFound, parse } from '../lib/http';
 import { prisma } from '../lib/prisma';
-import { clean } from '../lib/text';
+import { clean, normKey } from '../lib/text';
 import { addInfoSheet, addTableSheet, fileStamp } from './exports/tabular';
 
 /**
@@ -63,6 +63,18 @@ function unmatchedModels(records: HwRow[], keys: Set<string>) {
     .sort((a, b) => b.recordCount - a.recordCount || a.model.localeCompare(b.model));
 }
 
+function categoriesOf(items: { category: string | null }[]): string[] {
+  return [...new Set(items.map((i) => i.category).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b));
+}
+
+/** A category typed again in other case or spacing is stored with the spelling already in use. */
+async function canonicalCategory(raw: string | null | undefined): Promise<string | null> {
+  const value = clean(raw, 50);
+  if (!value) return null;
+  const used = await prisma.hardwareModelEos.findMany({ where: { category: { not: null } }, select: { category: true }, distinct: ['category'] });
+  return used.find((u) => u.category !== null && normKey(u.category) === normKey(value))?.category ?? value;
+}
+
 async function listing() {
   const [items, records] = await Promise.all([
     prisma.hardwareModelEos.findMany({ orderBy: [{ eosDate: 'asc' }, { model: 'asc' }], include: { updatedBy: { select: { fullName: true } } } }),
@@ -78,6 +90,7 @@ async function listing() {
       id: i.id,
       vendor: i.vendor,
       model: i.model,
+      category: i.category,
       modelKey: i.modelKey,
       eosDate: toIsoDate(i.eosDate),
       notes: i.notes,
@@ -86,6 +99,8 @@ async function listing() {
       updatedAt: i.updatedAt,
       updatedBy: i.updatedBy?.fullName ?? null,
     })),
+    /** Categories already in use: the choices of the Category dropdown (none are built in). */
+    categories: categoriesOf(items),
     unmatched: unmatchedModels(records, new Set(items.map((i) => i.modelKey))),
     recordsWithoutModel: records.filter((r) => !hwModelKey(r.hardwareModel)).length,
     hwRecordCount: records.length,
@@ -111,13 +126,14 @@ const dateString = z
 const entrySchema = z.object({
   vendor: z.string().max(100).nullish(),
   model: z.string().trim().min(1, 'Model is required').max(150),
+  category: z.string().max(50).nullish(),
   eosDate: dateString,
   notes: z.string().max(500).nullish(),
 });
 
-function entryData(body: z.infer<typeof entrySchema>) {
+async function entryData(body: z.infer<typeof entrySchema>) {
   const model = clean(body.model, 150)!;
-  return { vendor: clean(body.vendor, 100), model, modelKey: hwModelKey(model)!, eosDate: body.eosDate, notes: clean(body.notes, 500) };
+  return { vendor: clean(body.vendor, 100), model, category: await canonicalCategory(body.category), modelKey: hwModelKey(model)!, eosDate: body.eosDate, notes: clean(body.notes, 500) };
 }
 
 async function ensureFree(modelKey: string, exceptId?: number) {
@@ -125,11 +141,11 @@ async function ensureFree(modelKey: string, exceptId?: number) {
   if (taken && taken.id !== exceptId) throw conflict(`Model "${taken.model}" is already in the reference`, [{ path: 'model', message: 'This model is already in the reference' }]);
 }
 
-const AUDIT_KEYS = ['vendor', 'model', 'eosDate', 'notes'] as const;
+const AUDIT_KEYS = ['vendor', 'model', 'category', 'eosDate', 'notes'] as const;
 
 hardwareModelsRouter.post('/', edit, async (req, res) => {
   const user = currentUser(req);
-  const data = entryData(parse(entrySchema, req.body));
+  const data = await entryData(parse(entrySchema, req.body));
   await ensureFree(data.modelKey);
   const { id, synced } = await prisma.$transaction(async (tx) => {
     const created = await tx.hardwareModelEos.create({ data: { ...data, origin: 'MANUAL', createdById: user.id, updatedById: user.id } });
@@ -152,7 +168,7 @@ hardwareModelsRouter.patch('/:id', edit, async (req, res) => {
   const { id } = parse(idParam, req.params);
   const existing = await prisma.hardwareModelEos.findUnique({ where: { id } });
   if (!existing) throw notFound('Hardware model not found');
-  const data = entryData(parse(entrySchema, req.body));
+  const data = await entryData(parse(entrySchema, req.body));
   await ensureFree(data.modelKey, id);
   const changes = diffFields(existing, data, [...AUDIT_KEYS]);
   if (changes.length === 0) {
@@ -187,7 +203,7 @@ hardwareModelsRouter.delete('/:id', edit, async (req, res) => {
       entityType: 'hardware_model_eos',
       entityId: id,
       summary: `Removed hardware model "${existing.model}" (EOS ${toIsoDate(existing.eosDate)}) from the reference; records keep their current EOS date`,
-      changes: diffFields<Record<string, unknown>>(existing, { vendor: null, model: null, eosDate: null, notes: null }, [...AUDIT_KEYS]),
+      changes: diffFields<Record<string, unknown>>(existing, { vendor: null, model: null, category: null, eosDate: null, notes: null }, [...AUDIT_KEYS]),
     });
   });
   res.status(204).end();
@@ -233,6 +249,7 @@ hardwareModelsRouter.get('/export', view, exportPerm, async (_req, res) => {
     columns: [
       { header: 'Vendor', value: (r) => r.vendor, width: 18 },
       { header: 'Model', value: (r) => r.model, width: 32 },
+      { header: 'Category', value: (r) => r.category, width: 16 },
       { header: 'EOS date', value: (r) => (r.eosDate ? new Date(`${r.eosDate}T00:00:00.000Z`) : null), numFmt: 'd mmm yyyy', width: 14 },
       { header: 'EOS Hardware records', value: (r) => r.recordCount, width: 12 },
       { header: 'Notes', value: (r) => r.notes, width: 48 },
