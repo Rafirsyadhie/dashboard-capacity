@@ -72,9 +72,11 @@ describe('computeRecommendation', () => {
     expect(r.reasons[0]).toContain('Done Terminate');
   });
 
-  it('uses the longer hardware windows', () => {
-    const r = computeRecommendation(input({ category: 'HW', eosDate: day('2027-07-01'), systemEnvironment: null }), config, today);
-    expect(r.phase).toBe('IMMEDIATE'); // ~7 months: inside HW's 9-month window, outside OS's 6
+  it("uses each category's own windows", () => {
+    const longerHw: RecommendationConfig = { ...config, thresholds: { ...config.thresholds, HW: { ...config.thresholds.HW, immediateMonths: 9, mediumTermMonths: 18, longTermMonths: 36 } } };
+    const eos = { eosDate: day('2027-07-01'), systemEnvironment: null }; // ~7 months away
+    expect(computeRecommendation(input({ category: 'HW', ...eos }), longerHw, today).phase).toBe('IMMEDIATE');
+    expect(computeRecommendation(input({ category: 'OS', ...eos }), longerHw, today).phase).toBe('MEDIUM_TERM');
   });
 
   it('is deterministic', () => {

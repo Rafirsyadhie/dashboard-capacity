@@ -14,11 +14,13 @@ export interface ThresholdValues {
   completionBufferDays: number;
 }
 
+/** One set of defaults for every category (decided 2026-11-27); each category can still be changed in Settings. */
+const SAME_FOR_ALL: ThresholdValues = { immediateMonths: 6, mediumTermMonths: 12, longTermMonths: 24, baseLeadMonths: 12, criticalExtraLeadMonths: 3, completionBufferDays: 30 };
+
 export const DEFAULT_THRESHOLDS: Record<EosCategory, ThresholdValues> = {
-  OS: { immediateMonths: 6, mediumTermMonths: 12, longTermMonths: 24, baseLeadMonths: 12, criticalExtraLeadMonths: 3, completionBufferDays: 30 },
-  DB: { immediateMonths: 6, mediumTermMonths: 12, longTermMonths: 24, baseLeadMonths: 9, criticalExtraLeadMonths: 3, completionBufferDays: 30 },
-  // Hardware refreshes involve procurement, so the windows are longer by default.
-  HW: { immediateMonths: 9, mediumTermMonths: 18, longTermMonths: 36, baseLeadMonths: 12, criticalExtraLeadMonths: 6, completionBufferDays: 60 },
+  OS: { ...SAME_FOR_ALL },
+  DB: { ...SAME_FOR_ALL },
+  HW: { ...SAME_FOR_ALL },
 };
 
 /**

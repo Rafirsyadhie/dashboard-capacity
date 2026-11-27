@@ -33,7 +33,7 @@ interface RulesPreview {
 const CATEGORIES: Category[] = ['OS', 'DB', 'HW'];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** First day of the month eight months from now: with the defaults OS/DB are medium-term and Hardware immediate. */
+/** First day of the month eight months from now: medium-term with the default windows. */
 function defaultExampleEos(): string {
   const n = new Date();
   return new Date(Date.UTC(n.getFullYear(), n.getMonth() + 8, 1)).toISOString().slice(0, 10);
