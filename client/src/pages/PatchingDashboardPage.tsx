@@ -227,7 +227,7 @@ export function PatchingDashboardPage() {
 
           {k.doneNotClosed > 0 && (
             <Notice count={k.doneNotClosed} onShow={() => open({ actionStatus: 'AWAITING_VERIFICATION' })}>
-              Status Done but vuln_status not CLOSED (Awaiting verification). They still count against the SLA: the fix may not have worked, or the host needs a rescan.
+              Status Done but vuln_status not CLOSED (Awaiting verification).
             </Notice>
           )}
           {k.closedNotDone > 0 && (
