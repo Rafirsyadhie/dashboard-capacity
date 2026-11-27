@@ -86,7 +86,7 @@ function Brand() {
       </svg>
       <div className="leading-tight">
         <div className="text-sm font-semibold text-white">PAC-MAN Monitoring</div>
-        <div className="text-[11px] text-sidebar-foreground/80">Capacity Management</div>
+        <div className="text-[11px] text-sidebar-foreground/80">Patching And Capacity Management</div>
       </div>
     </div>
   );

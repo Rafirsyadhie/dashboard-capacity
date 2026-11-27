@@ -44,7 +44,7 @@ export function LoginPage() {
           </svg>
           <div className="leading-tight">
             <div className="font-semibold text-white">PAC-MAN Monitoring</div>
-            <div className="text-xs">Capacity Management</div>
+            <div className="text-xs">Patching And Capacity Management</div>
           </div>
         </div>
         <div className="max-w-md">
