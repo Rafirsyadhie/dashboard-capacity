@@ -127,7 +127,7 @@ export function PatchingScoringTab() {
       </p>
       <Panel
         title="Patching score points"
-        description="Points added to a finding’s priority score when the condition applies. The total is capped at 100; a Resolved finding (Status Done and vuln_status CLOSED) always scores 0."
+        description="Points added to a finding’s priority score when the condition applies. The total is capped at 100; a Resolved finding (Status Done) always scores 0."
         actions={
           <Button variant="ghost" size="sm" onClick={() => setForm(structuredClone({ points: defaults.points, cutoffs: defaults.cutoffs }))} disabled={save.isPending || isDefault}>
             <RotateCcw /> Reset to defaults

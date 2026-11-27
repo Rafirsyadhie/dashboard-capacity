@@ -40,7 +40,6 @@ export interface HostCounts {
   noTindakLanjut: number;
   overdue: number;
   timelineAfterSla: number;
-  awaitingVerification: number;
   unmapped: number;
 }
 
@@ -112,10 +111,9 @@ const daysBetween = (later: string, earlier: string) => Math.round((Date.parse(l
 
 /** Written next steps for a host, most urgent first. */
 function nextSteps(open: PatchingRow[], c: HostCounts, today: string): string[] {
-  if (c.open === 0) return ['All findings on this host are resolved (Status Done and vuln_status CLOSED).'];
+  if (c.open === 0) return ['All findings on this host are resolved (Status Done).'];
   const steps: string[] = [];
-  // A finding already Done (awaiting a rescan) is not patched again; it has its own step below.
-  const passed = open.filter((r) => r.slaStatus === 'PASSED' && baseStatus(r.status) !== 'COMPLETED');
+  const passed = open.filter((r) => r.slaStatus === 'PASSED');
   if (passed.length) steps.push(`Patch the ${findingsOf(passed.length)} past SLA first (SLA due since ${show(minDate(passed.map((r) => r.slaDue)))}).`);
   if (c.overdue) steps.push(`Timeline passed on ${findingsOf(c.overdue)}: update the Timeline or escalate.`);
   if (c.noTindakLanjut) steps.push(`Decide the Tindak Lanjut (Patch, Terminate or Assessment) for ${findingsOf(c.noTindakLanjut)}.`);
@@ -125,7 +123,6 @@ function nextSteps(open: PatchingRow[], c: HostCounts, today: string): string[] 
     const first = show(minDate(soon.map((r) => r.slaDue)));
     steps.push(soon.length === 1 ? `1 finding reaches its SLA within 30 days (on ${first}).` : `${soon.length} findings reach their SLA within 30 days (the first on ${first}).`);
   }
-  if (c.awaitingVerification) steps.push(`Status Done but vuln_status not CLOSED on ${findingsOf(c.awaitingVerification)}: ask for a rescan to confirm the fix.`);
   if (c.unmapped) steps.push(`Status value not recognised on ${findingsOf(c.unmapped)}: correct the Status.`);
   if (c.noSlaDate) steps.push(`First Seen or sla_cisa is empty on ${findingsOf(c.noSlaDate)}: the SLA due cannot be computed.`);
   const oldest = minDate(open.map((r) => r.firstSeen?.slice(0, 10) ?? null));
@@ -149,15 +146,14 @@ export interface FindingRecommendation {
  */
 export function recommendFinding(r: PatchingRow, today: string): FindingRecommendation {
   const reasons = findingReasons(r, today);
-  if (r.slaStatus === 'RESOLVED') return { nextSteps: ['Resolved: Status is Done and vuln_status is CLOSED. Nothing more to do.'], reasons };
+  if (r.slaStatus === 'RESOLVED') return { nextSteps: ['Resolved: Status is Done. Nothing more to do.'], reasons };
   const steps: string[] = [];
   const status = baseStatus(r.status);
-  if (r.actionStatus === 'AWAITING_VERIFICATION') steps.push('Status is Done but vuln_status is not CLOSED: ask for a rescan to confirm the fix.');
-  if (r.slaStatus === 'PASSED' && status !== 'COMPLETED') steps.push(`Patch this finding now: its SLA due passed on ${show(r.slaDue)}.`);
+  if (r.slaStatus === 'PASSED') steps.push(`Patch this finding now: its SLA due passed on ${show(r.slaDue)}.`);
   if (r.actionStatus === 'OVERDUE') steps.push(`The Timeline (${show(r.timeline)}) has passed: update it or escalate.`);
   if (isBlank(r.tindakLanjut)) steps.push('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
-  if (r.timeline && r.slaDue && r.timeline > r.slaDue && status !== 'COMPLETED') steps.push(`The Timeline (${show(r.timeline)}) is after the SLA due (${show(r.slaDue)}): bring it forward.`);
-  if (r.slaStatus === 'WITHIN_30' && status !== 'COMPLETED') steps.push(`Patch before the SLA due on ${show(r.slaDue)} (${daysBetween(r.slaDue!, today)} days left).`);
+  if (r.timeline && r.slaDue && r.timeline > r.slaDue) steps.push(`The Timeline (${show(r.timeline)}) is after the SLA due (${show(r.slaDue)}): bring it forward.`);
+  if (r.slaStatus === 'WITHIN_30') steps.push(`Patch before the SLA due on ${show(r.slaDue)} (${daysBetween(r.slaDue!, today)} days left).`);
   if (status === 'UNMAPPED') steps.push(`Status "${r.status}" is not recognised: correct the Status.`);
   if (r.slaStatus === 'NO_DATE') steps.push('First Seen or sla_cisa is empty: the SLA due cannot be computed.');
   const firstSeen = r.firstSeen?.slice(0, 10) ?? null;
@@ -195,8 +191,7 @@ export function recommendHosts(rows: PatchingRow[], today: string): HostRecommen
       noSlaDate: open.filter((r) => r.slaStatus === 'NO_DATE').length,
       noTindakLanjut: open.filter((r) => isBlank(r.tindakLanjut)).length,
       overdue: open.filter((r) => r.actionStatus === 'OVERDUE').length,
-      timelineAfterSla: open.filter((r) => r.timeline && r.slaDue && r.timeline > r.slaDue && baseStatus(r.status) !== 'COMPLETED').length,
-      awaitingVerification: open.filter((r) => r.actionStatus === 'AWAITING_VERIFICATION').length,
+      timelineAfterSla: open.filter((r) => r.timeline && r.slaDue && r.timeline > r.slaDue).length,
       unmapped: open.filter((r) => baseStatus(r.status) === 'UNMAPPED').length,
     };
     const slaDue = minDate(open.map((r) => r.slaDue));

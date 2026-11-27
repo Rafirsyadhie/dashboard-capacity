@@ -583,19 +583,17 @@ describe('patching', () => {
       // A change note alone is recorded too, as on the EOS follow-up.
       expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: {}, changeNote: 'Sudah dicek ulang' } })).status).toBe(200);
       const afterFu = await call('GET', `/patching/${id}`, { as: 'viewer.ops' });
-      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'AWAITING_VERIFICATION', progressPercent: 100 });
+      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', progressPercent: 100 });
       const history = afterFu.json.history as { action: string; changes: { field: string; newValue: string | null }[] }[];
       expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
       expect(history[0].changes).toEqual([{ field: 'changeNote', oldValue: null, newValue: 'Sudah dicek ulang' }]);
       expect(history[1].changes.find((c) => c.field === 'changeNote')?.newValue).toBe('Patch dipasang saat maintenance window');
-      // Resolved (§7, 2026-11-26): Status Done AND vuln_status CLOSED; vuln_status is in Update follow-up.
-      // Done but not CLOSED: Awaiting verification (not Overdue, though the Timeline has passed), not resolved, still scored.
-      expect(afterFu.json.slaStatus).not.toBe('RESOLVED');
-      expect(afterFu.json.priorityScore).toBeGreaterThan(0);
-      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { vulnStatus: 'CLOSED' } } })).status).toBe(200);
-      expect((await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json).toMatchObject({ vulnStatus: 'CLOSED', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED', priority: 'LOW', priorityScore: 0 });
-      // CLOSED but not Done: not resolved either.
-      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { status: 'Not Done' } } })).status).toBe(200);
+      // Completed / Resolved (§7, 2026-11-27): Status alone decides; vuln_status plays no part.
+      // Status Done with vuln_status not CLOSED: Completed (not Overdue, though the Timeline has passed), Resolved, score 0.
+      expect(afterFu.json).toMatchObject({ slaStatus: 'RESOLVED', priority: 'LOW', priorityScore: 0 });
+      expect(String(afterFu.json.vulnStatus ?? '').toUpperCase()).not.toBe('CLOSED');
+      // vuln_status CLOSED with Status not Done: still open.
+      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { vulnStatus: 'CLOSED', status: 'Not Done' } } })).status).toBe(200);
       const closedOnly = (await call('GET', `/patching/${id}`, { as: 'viewer.ops' })).json as { slaStatus: string; actionStatus: string; priorityScore: number };
       expect(closedOnly.slaStatus).not.toBe('RESOLVED');
       expect(closedOnly.actionStatus).toBe('OVERDUE');
@@ -705,11 +703,11 @@ describe('tabs of the EOS and Patching pages', () => {
       expect(list.json.total).toBe(tabs[tab]);
       // The tab counts ignore the selected tab.
       expect((list.json.summary as { tabs: Record<string, number> }).tabs.all).toBe(tabs.all);
-      const items = list.json.items as { actionStatus: string; slaStatus: string; vulnStatus: string | null }[];
+      const items = list.json.items as { actionStatus: string; slaStatus: string; status: string | null }[];
       if (tab === 'slaPassed') for (const r of items) expect([r.slaStatus, r.actionStatus]).not.toContain('COMPLETED');
       if (tab === 'slaPassed') for (const r of items) expect(r.slaStatus).toBe('PASSED');
-      // Completed = Status Done and vuln_status CLOSED (§7, 2026-11-26).
-      if (tab === 'completed') for (const r of items) expect([r.actionStatus, r.slaStatus, r.vulnStatus?.trim().toUpperCase()]).toEqual(['COMPLETED', 'RESOLVED', 'CLOSED']);
+      // Completed = Status Done, whatever vuln_status says (§7, 2026-11-27).
+      if (tab === 'completed') for (const r of items) expect([r.actionStatus, r.slaStatus, ['done', 'completed'].includes(r.status?.trim().toLowerCase() ?? '')]).toEqual(['COMPLETED', 'RESOLVED', true]);
     }
   });
 

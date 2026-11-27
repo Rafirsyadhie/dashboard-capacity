@@ -181,7 +181,7 @@ export function PatchingDetailPage() {
   }));
   const ipDiffers = d.ipAddress && d.ipAddressNormalized && d.ipAddress !== d.ipAddressNormalized;
   const rec = d.recommendation;
-  const timelineAfterSla = !!(d.timeline && d.slaDue && d.timeline > d.slaDue && d.actionStatus !== 'COMPLETED' && d.actionStatus !== 'AWAITING_VERIFICATION');
+  const timelineAfterSla = !!(d.timeline && d.slaDue && d.timeline > d.slaDue && d.actionStatus !== 'COMPLETED');
   // Open findings on this host, this one included, for the link to the host's recommendation.
   const hostIp = d.ipAddressNormalized;
   const hostOpen = d.sameHost.filter((f) => f.slaStatus !== 'RESOLVED').length + (d.slaStatus !== 'RESOLVED' ? 1 : 0);
@@ -299,7 +299,7 @@ export function PatchingDetailPage() {
             {rec.reasons.length > 0 ? (
               <ScoreReasons reasons={rec.reasons} score={d.priorityScore} priority={d.priority} />
             ) : (
-              <p className="text-sm text-muted-foreground">Resolved findings (Status Done and vuln_status CLOSED) score 0.</p>
+              <p className="text-sm text-muted-foreground">Resolved findings (Status Done) score 0.</p>
             )}
             {hostIp && (
               <p className="mt-4 text-xs text-muted-foreground">

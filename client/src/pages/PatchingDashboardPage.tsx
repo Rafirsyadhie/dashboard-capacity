@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, SearchX, ShieldCheck } from 'lucide-react';
+import { ArrowRight, SearchX, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import type { ReactNode } from 'react';
 import { PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, PageHeader } from '@/components/common/states';
@@ -20,7 +19,7 @@ type Split = { key: string; label: string; open: number; resolved: number; total
 interface ListItem { id: number; pluginName: string | null; ipAddress: string | null; appName: string | null; slaDue: string | null; days: number; priority: Priority }
 interface PatchingDashboardData {
   asOf: string;
-  kpis: Record<'total' | 'hosts' | 'open' | 'resolved' | 'slaPassed' | 'dueSoon' | 'overdue' | 'immediate' | 'critical' | 'notStarted' | 'done' | 'closedNotDone' | 'doneNotClosed', number>;
+  kpis: Record<'total' | 'hosts' | 'open' | 'resolved' | 'slaPassed' | 'dueSoon' | 'overdue' | 'immediate' | 'critical' | 'notStarted', number>;
   sla: Record<SlaStatus, number>;
   actionStatus: Record<string, number>;
   priority: Record<string, number>;
@@ -53,7 +52,6 @@ const ACTION_ROWS: { key: PatchingActionStatus; color: string }[] = [
   { key: 'OVERDUE', color: '#b42318' },
   { key: 'NOT_STARTED', color: '#55657a' },
   { key: 'IN_PROGRESS', color: '#1d5fa8' },
-  { key: 'AWAITING_VERIFICATION', color: '#96680a' },
   { key: 'UNMAPPED', color: '#7b5a93' },
   { key: 'COMPLETED', color: '#1d7a4b' },
 ];
@@ -65,7 +63,6 @@ const PRIORITY_ROWS: { key: Priority; color: string }[] = [
 ];
 /** SLA statuses of a finding that is not resolved. */
 const OPEN_SLA: SlaStatus[] = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE'];
-const NOT_COMPLETED: PatchingActionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'UNMAPPED'];
 
 const COUNT: Series[] = [{ key: 'count', label: 'Findings', color: '#2f5d9e' }];
 const OPEN_RESOLVED: Series[] = [
@@ -124,7 +121,7 @@ export function PatchingDashboardPage() {
       <PageHeader
         eyebrow="Overview · Vulnerability assessment"
         title="Patching overview"
-        description={`Vulnerability findings and their SLA (First Seen + sla_cisa days). Resolved = Status Done and vuln_status CLOSED.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
+        description={`Vulnerability findings and their SLA (First Seen + sla_cisa days). Resolved = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
       />
 
       {!(noData && unfiltered) && (
@@ -222,26 +219,15 @@ export function PatchingDashboardPage() {
             <Tile to={pageLink({ priority: ['CRITICAL', 'HIGH'] })} label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not resolved" tone="critical" />
             <Tile to={pageLink({ tab: 'overdue' })} label="Overdue follow-ups" value={k.overdue} sub="Timeline passed, Status not Done" tone="critical" />
             <Tile to={pageLink({ tab: 'notStarted' })} label="Not started" value={k.notStarted} sub="No Status yet, Timeline not passed" />
-            <Tile to={pageLink({ tab: 'completed' })} label="Resolved" value={k.resolved} sub="Status Done and vuln_status CLOSED" tone="good" />
+            <Tile to={pageLink({ tab: 'completed' })} label="Resolved" value={k.resolved} sub="Status Done" tone="good" />
           </section>
-
-          {k.doneNotClosed > 0 && (
-            <Notice count={k.doneNotClosed} onShow={() => open({ actionStatus: 'AWAITING_VERIFICATION' })}>
-              Status Done but vuln_status not CLOSED (Awaiting verification).
-            </Notice>
-          )}
-          {k.closedNotDone > 0 && (
-            <Notice count={k.closedNotDone} onShow={() => open({ vulnStatus: 'CLOSED', actionStatus: NOT_COMPLETED })}>
-              vuln_status CLOSED but Status not Done.
-            </Notice>
-          )}
 
           {/* Status breakdowns */}
           <div className="grid gap-4 lg:grid-cols-2">
             <ChartPanel title="SLA status" subtitle="Every finding has one SLA status. Select a bar to open those findings." table={seriesTable(valueRows(SLA_ROWS, d.sla, (s) => SLA_STATUS_LABEL[s]), 'SLA status', COUNT)}>
               <SeriesBarsH rows={valueRows(SLA_ROWS, d.sla, (s) => SLA_STATUS_LABEL[s]).map((r) => ({ ...r, tooltipLabel: `${r.label}: ${SLA_STATUS_HINT[r.key as SlaStatus]}` }))} series={COUNT} labelWidth={124} onSelect={(r) => open({ slaStatus: r.key })} />
             </ChartPanel>
-            <ChartPanel title="Action status" subtitle="Completed = Done and CLOSED; Done alone = Awaiting verification. Select a bar to open those findings." table={seriesTable(valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s]), 'Action status', COUNT)}>
+            <ChartPanel title="Action status" subtitle="Completed = Status Done. Select a bar to open those findings." table={seriesTable(valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s]), 'Action status', COUNT)}>
               <SeriesBarsH rows={valueRows(ACTION_ROWS, d.actionStatus, (s) => PATCHING_ACTION_STATUS_LABEL[s])} series={COUNT} labelWidth={124} onSelect={(r) => open({ actionStatus: r.key })} />
             </ChartPanel>
           </div>
@@ -320,22 +306,6 @@ export function PatchingDashboardPage() {
         </div>
       )}
     </>
-  );
-}
-
-/** A finding that is only half resolved (Done or CLOSED, not both): listed so it gets checked. */
-function Notice({ count, onShow, children }: { count: number; onShow: () => void; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-sev-medium/30 bg-sev-medium-soft px-4 py-2.5 text-sm" role="status">
-      <AlertTriangle className="size-4 shrink-0 text-sev-medium" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="num font-semibold">{count.toLocaleString('en-US')}</span> finding{count === 1 ? '' : 's'}: {children}
-      </span>
-      <Button size="xs" variant="outline" onClick={onShow}>
-        Show them
-        <ArrowRight />
-      </Button>
-    </div>
   );
 }
 

@@ -135,10 +135,10 @@ const TABS = [
 const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
   all: 'Every finding of the patching sheet.',
   overdue: 'Timeline passed and Status is not Done. Overdue is derived from the date — Status is never changed automatically.',
-  slaPassed: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not both Done and CLOSED.',
-  dueSoon: 'SLA due falls in the next 30 days and the finding is not both Done and CLOSED.',
+  slaPassed: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.',
+  dueSoon: 'SLA due falls in the next 30 days and Status is not Done.',
   notStarted: 'Status is blank and the Timeline has not passed.',
-  completed: 'vuln_status is CLOSED and Status is Done.',
+  completed: 'Status is Done.',
 };
 
 const dash = <span className="text-muted-foreground">—</span>;

@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils';
  * Recommendations → Patching (decided 2026-11-26): one recommendation per host (ip), with the
  * priority of its highest finding, the earliest SLA due of its open findings, written next steps
  * and the findings themselves. "Include completed" also shows hosts whose findings are all
- * resolved (Status Done and vuln_status CLOSED), like the EOS tab.
+ * resolved (Status Done), like the EOS tab.
  */
 
 const GRID = 'md:grid-cols-[96px_minmax(0,1.1fr)_minmax(0,1.7fr)_140px_32px]';
@@ -71,7 +71,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
             </tbody>
           </table>
           <p className="text-xs text-muted-foreground">
-            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A resolved finding (Status Done and vuln_status CLOSED) scores 0. SLA due = First Seen + sla_cisa days.
+            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A resolved finding (Status Done) scores 0. SLA due = First Seen + sla_cisa days.
           </p>
         </section>
         <EditRulesLink type="patching" />

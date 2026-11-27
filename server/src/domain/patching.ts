@@ -58,7 +58,7 @@ export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.compute
 
 /**
  * Columns the "Update follow-up" dialog may change. vuln_status is the one scanner column in it
- * (added 2026-11-26, so a finding can be marked CLOSED); the other scanner columns and Department
+ * (added 2026-11-26; kept as written, it does not decide Completed); the other scanner columns and Department
  * are left to the full Edit form; Count Days is computed.
  */
 export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const;
@@ -97,11 +97,11 @@ export function isDoneStatus(status: unknown): boolean {
   return typeof status === 'string' && PATCHING_STATUS_MAP.COMPLETED.includes(status.trim().toLowerCase());
 }
 /**
- * Action statuses shown for a finding (§7, 2026-11-26): Completed = Status Done and vuln_status CLOSED;
- * Awaiting verification = Status Done, vuln_status not CLOSED; otherwise Overdue when the Timeline
- * has passed, else the mapped Status.
+ * Action statuses shown for a finding (§7, 2026-11-27): Completed = Status Done/Completed (Status
+ * alone decides; vuln_status plays no part); otherwise Overdue when the Timeline has passed, else
+ * the mapped Status.
  */
-export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'AWAITING_VERIFICATION', 'COMPLETED', 'UNMAPPED'] as const;
+export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'] as const;
 export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
 
 export interface PatchingPoints {
@@ -129,7 +129,7 @@ export const DEFAULT_PATCHING_POINTS: PatchingPoints = {
   timelinePassed: 15,
   unmappedStatus: 5,
 };
-/** Same as the EOS defaults; a Resolved finding (Status Done and vuln_status CLOSED) is always Low (score 0). */
+/** Same as the EOS defaults; a Resolved finding (Status Done) is always Low (score 0). */
 export const DEFAULT_PATCHING_CUTOFFS: PatchingCutoffs = { critical: 70, high: 45, medium: 25 };
 export const PATCHING_PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export type PatchingPriority = (typeof PATCHING_PRIORITIES)[number];
@@ -138,7 +138,6 @@ export const PATCHING_ACTION_STATUS_LABEL: Record<PatchingActionStatus, string> 
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
   OVERDUE: 'Overdue',
-  AWAITING_VERIFICATION: 'Awaiting verification',
   COMPLETED: 'Completed',
   UNMAPPED: 'Unmapped status',
 };

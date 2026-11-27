@@ -40,7 +40,6 @@ const ACTION = [
   { key: 'OVERDUE', label: 'Overdue', color: '#b42318' },
   { key: 'NOT_STARTED', label: 'Not started', color: '#55657a' },
   { key: 'IN_PROGRESS', label: 'In progress', color: '#1d5fa8' },
-  { key: 'AWAITING_VERIFICATION', label: 'Awaiting verification', color: '#96680a' },
   { key: 'UNMAPPED', label: 'Unmapped status', color: '#7b5a93' },
   { key: 'COMPLETED', label: 'Completed', color: '#1d7a4b' },
 ];
@@ -80,7 +79,7 @@ function summaryContent(data: PatchingDashboardData): Content[] {
     ['Need immediate attention', k.immediate, 'Critical or High priority, not resolved'],
     ['Overdue follow-ups', k.overdue, 'Timeline passed, Status not Done'],
     ['Not started', k.notStarted, 'No Status yet, Timeline not passed'],
-    ['Resolved', k.resolved, 'Status Done and vuln_status CLOSED'],
+    ['Resolved', k.resolved, 'Status Done'],
   ];
   const tileRow: Content = {
     table: {
@@ -108,7 +107,7 @@ function summaryContent(data: PatchingDashboardData): Content[] {
   const statusRow: Content = {
     columns: [
       panel('SLA status', 'Every finding has one SLA status', bars(SLA, data.sla)),
-      panel('Action status', 'Completed = Done and CLOSED; Done alone = Awaiting verification', bars(ACTION, data.actionStatus)),
+      panel('Action status', 'Completed = Status Done', bars(ACTION, data.actionStatus)),
       panel('Priority', 'Priority (app) of open findings (not yet resolved)', bars(PRIORITY, data.priority)),
     ],
     columnGap: 25,

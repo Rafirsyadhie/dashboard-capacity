@@ -7,7 +7,7 @@ import { cached } from '../../lib/cache';
 import { addMonthsUtc, todayUtc, toIsoDate } from '../../lib/dates';
 import { parse } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
-import { actionStatusSql, BASE_STATUS_SQL, buildWhere, EMPTY_TOKEN, filterSchema, FROM_SQL, prioritySql, priorityScoreSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, VULN_CLOSED_SQL, type PatchingFilters } from './query';
+import { actionStatusSql, buildWhere, EMPTY_TOKEN, filterSchema, FROM_SQL, prioritySql, priorityScoreSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, type PatchingFilters } from './query';
 
 /**
  * Patching dashboard (BUSINESS_RULES §7, added 2026-11-26): separate from the EOS dashboard, since
@@ -22,7 +22,7 @@ function baseCte(where: Prisma.Sql, today: Date) {
   return Prisma.sql`WITH base AS (
     SELECT p.id, p.ip_address, p.ip_address_normalized, p.app_name, p.plugin_name, p.department, p.tindak_lanjut, p.vuln_status, p.priority_cisa, p.first_seen,
       ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla, ${actionStatusSql(today)} AS action, ${prioritySql(today)} AS priority,
-      ${priorityScoreSql(today)} AS score, ${BASE_STATUS_SQL} AS base_status, ${VULN_CLOSED_SQL} AS closed
+      ${priorityScoreSql(today)} AS score
     ${FROM_SQL} ${where}
   )`;
 }
@@ -70,10 +70,7 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
         SUM(action = 'OVERDUE') AS overdue,
         SUM(priority IN ('CRITICAL', 'HIGH')) AS immediate,
         SUM(priority = 'CRITICAL') AS critical,
-        SUM(action = 'NOT_STARTED') AS notStarted,
-        SUM(base_status = 'COMPLETED') AS done,
-        SUM(closed = 1 AND base_status <> 'COMPLETED') AS closedNotDone,
-        SUM(action = 'AWAITING_VERIFICATION') AS doneNotClosed
+        SUM(action = 'NOT_STARTED') AS notStarted
       FROM base`,
     countBy(Prisma.sql`sla`),
     countBy(Prisma.sql`action`),
@@ -96,7 +93,7 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
   ]);
 
   const k = kpiRows[0] ?? {};
-  const kpis = Object.fromEntries(['total', 'hosts', 'resolved', 'slaPassed', 'dueSoon', 'overdue', 'immediate', 'critical', 'notStarted', 'done', 'closedNotDone', 'doneNotClosed'].map((x) => [x, n(k[x])])) as Record<string, number>;
+  const kpis = Object.fromEntries(['total', 'hosts', 'resolved', 'slaPassed', 'dueSoon', 'overdue', 'immediate', 'critical', 'notStarted'].map((x) => [x, n(k[x])])) as Record<string, number>;
   kpis.open = kpis.total - kpis.resolved;
 
   const months = (from: Date, length = 12) => Array.from({ length }, (_, i) => toIsoDate(addMonthsUtc(from, i))!.slice(0, 7));

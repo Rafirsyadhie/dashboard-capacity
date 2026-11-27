@@ -9,7 +9,7 @@ import { addDaysUtc } from '../src/lib/dates';
  *
  *   1. Tindak Lanjut blank, no Timeline                          → Critical, Not started
  *   2. Patch with a Timeline that has passed, Status Not Done    → Critical, Overdue
- *   3. Status Done but vuln_status still OPEN (same host as 2)   → High, Awaiting verification
+ *   3. Status Not Done, Timeline still ahead (same host as 2)     → High, In progress
  *
  * Idempotent: a finding whose ip + pluginName already exists is skipped.
  */
@@ -99,10 +99,10 @@ export function slaPassedFindings(today: Date): Prisma.PatchingItemCreateManyInp
       slaDueDaysAgo: 55,
       priorityCisa: 'Priority 2 (Medium)',
       tindakLanjut: 'Patch',
-      timeline: addDaysUtc(today, -60),
-      status: 'Done',
-      remark: 'Sudah di-patch, menunggu hasil rescan',
-      progressPercent: 100,
+      timeline: addDaysUtc(today, 14),
+      status: 'Not Done',
+      remark: 'Dijadwalkan pada maintenance window berikutnya',
+      progressPercent: 60,
     }),
   ];
 }

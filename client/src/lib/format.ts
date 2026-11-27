@@ -11,10 +11,7 @@ export const CATEGORY_PATH: Record<Category, string> = { OS: '/monitoring/os', D
 
 export const PRIORITY_LABEL: Record<Priority, string> = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
 
-/** Patching only: Status Done, vuln_status not yet CLOSED (§7, 2026-11-26). */
-export type AwaitingVerification = 'AWAITING_VERIFICATION';
-
-export const STATUS_LABEL: Record<DisplayStatus | 'UNMAPPED' | AwaitingVerification, string> = {
+export const STATUS_LABEL: Record<DisplayStatus | 'UNMAPPED', string> = {
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
   PENDING: 'Pending',
@@ -23,7 +20,6 @@ export const STATUS_LABEL: Record<DisplayStatus | 'UNMAPPED' | AwaitingVerificat
   OVERDUE: 'Overdue',
   REQUIRES_ATTENTION: 'Requires attention',
   UNMAPPED: 'Unmapped status',
-  AWAITING_VERIFICATION: 'Awaiting verification',
 };
 
 export const PHASE_LABEL: Record<Phase, string> = {

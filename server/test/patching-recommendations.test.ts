@@ -49,7 +49,7 @@ describe('patching recommendations', () => {
     expect(findingReasons(r, TODAY).map((x) => x.points)).toEqual([35, 30, 15, 15, 5]);
     expect(r.priorityScore).toBe(100);
     expect(r.priority).toBe('CRITICAL');
-    expect(findingReasons(finding({ slaStatus: 'RESOLVED', status: 'Done', vulnStatus: 'CLOSED' }), TODAY)).toEqual([]);
+    expect(findingReasons(finding({ slaStatus: 'RESOLVED', status: 'Done', actionStatus: 'COMPLETED' }), TODAY)).toEqual([]);
   });
 
   it('groups findings per host; the host takes its highest priority and earliest open SLA due', () => {
@@ -73,27 +73,27 @@ describe('patching recommendations', () => {
     expect(dwh.nextSteps.at(-1)).toMatch(/one maintenance window/);
   });
 
-  it('flags awaiting verification, a Timeline after the SLA due and old findings', () => {
+  it('flags a Timeline after the SLA due and old findings', () => {
     const [h] = recommendHosts(
       [
-        finding({ status: 'Done', actionStatus: 'AWAITING_VERIFICATION', firstSeen: '2024-05-28T10:53:46' }),
+        finding({ firstSeen: '2024-05-28T10:53:46' }),
         finding({ timeline: '2027-03-01', slaDue: '2027-01-28' }),
       ],
       TODAY,
     );
-    expect(h.counts).toMatchObject({ awaitingVerification: 1, timelineAfterSla: 1 });
-    expect(h.nextSteps.join('\n')).toMatch(/ask for a rescan/);
+    expect(h.counts).toMatchObject({ timelineAfterSla: 1 });
+    expect(h.nextSteps.join('\n')).not.toMatch(/rescan/);
     expect(h.nextSteps.join('\n')).toMatch(/bring it forward/);
     expect(h.nextSteps.join('\n')).toMatch(/first seen on 28 May 2024/);
   });
 
   it('keeps a fully resolved host (when completed are included) as Low, with no SLA due', () => {
-    const [h] = recommendHosts([finding({ status: 'Done', vulnStatus: 'CLOSED', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED' })], TODAY);
+    const [h] = recommendHosts([finding({ status: 'Done', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED' })], TODAY);
     expect(h.allResolved).toBe(true);
     expect(h.priority).toBe('LOW');
     expect(h.slaDue).toBeNull();
     expect(h.slaStatus).toBe('RESOLVED');
-    expect(h.nextSteps).toEqual(['All findings on this host are resolved (Status Done and vuln_status CLOSED).']);
+    expect(h.nextSteps).toEqual(['All findings on this host are resolved (Status Done).']);
   });
 
   it('puts findings without an ip in one group', () => {
@@ -109,27 +109,24 @@ describe('patching recommendations', () => {
     expect(late.nextSteps).toContain('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
     expect(late.reasons.map((r) => r.points)).toEqual([35, 30, 15, 15]);
 
-    const done = recommendFinding(finding({ status: 'Done', actionStatus: 'AWAITING_VERIFICATION', slaStatus: 'PASSED', slaDue: '2026-10-01' }), TODAY);
-    expect(done.nextSteps[0]).toMatch(/ask for a rescan/);
-    expect(done.nextSteps.join(' | ')).not.toMatch(/Patch this finding now/);
-
     expect(recommendFinding(finding({ slaStatus: 'WITHIN_30', slaDue: '2026-12-06' }), TODAY).nextSteps[0]).toBe('Patch before the SLA due on 6 Dec 2026 (10 days left).');
     expect(recommendFinding(finding({}), TODAY).nextSteps).toEqual(['On track: patch before the SLA due on 28 Jan 2027.']);
-    expect(recommendFinding(finding({ status: 'Done', vulnStatus: 'CLOSED', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED' }), TODAY)).toEqual({
-      nextSteps: ['Resolved: Status is Done and vuln_status is CLOSED. Nothing more to do.'],
+    // Status Done is enough (2026-11-27), even with vuln_status still OPEN.
+    expect(recommendFinding(finding({ status: 'Done', vulnStatus: 'OPEN', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED' }), TODAY)).toEqual({
+      nextSteps: ['Resolved: Status is Done. Nothing more to do.'],
       reasons: [],
     });
   });
 
-  it('does not ask to patch a finding that is already Done and awaiting a rescan', () => {
+  it('leaves a Done finding out of the host steps, even with vuln_status still OPEN', () => {
     const [h] = recommendHosts(
       [
         finding({ slaStatus: 'PASSED', slaDue: '2026-10-27', actionStatus: 'OVERDUE', timeline: '2026-11-06' }),
-        finding({ slaStatus: 'PASSED', slaDue: '2026-10-02', status: 'Done', actionStatus: 'AWAITING_VERIFICATION' }),
+        finding({ slaStatus: 'RESOLVED', slaDue: '2026-10-02', status: 'Done', vulnStatus: 'OPEN', actionStatus: 'COMPLETED' }),
       ],
       TODAY,
     );
+    expect(h.counts).toMatchObject({ total: 2, open: 1, resolved: 1 });
     expect(h.nextSteps[0]).toBe('Patch the 1 finding past SLA first (SLA due since 27 Oct 2026).');
-    expect(h.nextSteps.join(' | ')).toMatch(/ask for a rescan/);
   });
 });

@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils';
  */
 const TAB_ITEMS: { tab: string; label: string; dot: string; hint: string }[] = [
   { tab: 'overdue', label: 'Overdue', dot: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
-  { tab: 'slaPassed', label: 'SLA passed', dot: 'bg-sev-high', hint: 'SLA due (First Seen + sla_cisa days) has passed and the finding is not both Done and CLOSED.' },
+  { tab: 'slaPassed', label: 'SLA passed', dot: 'bg-sev-high', hint: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.' },
   { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the Timeline has not passed.' },
-  { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'vuln_status is CLOSED and Status is Done.' },
+  { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'Status is Done.' },
 ];
 const SLA_ORDER: { key: SlaStatus; bar: string; label: string }[] = [
   { key: 'PASSED', bar: 'bg-sev-critical', label: 'SLA passed' },
