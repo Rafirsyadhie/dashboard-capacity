@@ -95,6 +95,8 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
   HW: [
     col('IP_Address', 'ipDisplay', 'text', 'ipAddress'),
     col('Application', 'application', 'text', 'application'),
+    // Not in the team's HW sheet; added 2026-11-27 so Hardware has a criticality like OS and DB.
+    col('Critical', 'criticality', 'text', 'criticality'),
     col('Support Group', 'supportGroup', 'text', 'supportGroup'),
     col('PIC', 'pic', 'text', 'pic'),
     col('SerialNumber', 'serialNumber', 'text', 'serialNumber'),
