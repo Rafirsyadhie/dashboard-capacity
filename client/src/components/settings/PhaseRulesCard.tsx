@@ -50,10 +50,14 @@ export function thresholdErrors(t: Threshold): string | null {
 
 type Band = { key: Phase; label: string; from: number; to: number; className: string };
 
+/** Months shown after the EOS date; the band keeps the minimum width anyway. */
+const REACHED_SPAN = 2;
+
 /**
  * Visual positions on the bar. Bands keep a minimum width so a short window stays
  * readable; months inside a band are placed linearly. 0 = left edge (far from EOS),
- * 100 = EOS.
+ * 100 = the right end of "EOS reached", the short band after the EOS date (added 2026-11-27,
+ * like "SLA passed" on the Patching card).
  */
 function layout(t: Threshold) {
   const imm = Math.max(t.immediateMonths, 0);
@@ -65,11 +69,13 @@ function layout(t: Threshold) {
     { key: 'LONG_TERM', label: 'Long-term', from: long, to: med, className: 'bg-sev-low-soft text-sev-low' },
     { key: 'MEDIUM_TERM', label: 'Medium-term', from: med, to: imm, className: 'bg-sev-medium-soft text-sev-medium' },
     { key: 'IMMEDIATE', label: 'Immediate', from: imm, to: 0, className: 'bg-sev-high-soft text-sev-high' },
+    // Months after EOS are negative. No setting: the EOS date itself is the boundary.
+    { key: 'REACHED', label: 'EOS reached', from: 0, to: -REACHED_SPAN, className: 'bg-sev-critical-soft text-sev-critical' },
   ];
   const raw = bands.map((b) => b.from - b.to);
   const sum = raw.reduce((a, b) => a + b, 0) || 1;
-  const MIN = 11;
-  let widths = raw.map((r) => Math.max((r / sum) * 100, MIN));
+  // Minimum width per band; "EOS reached" needs a little more for its label.
+  let widths = raw.map((r, i) => Math.max((r / sum) * 100, bands[i].key === 'REACHED' ? 15 : 11));
   const total = widths.reduce((a, b) => a + b, 0);
   widths = widths.map((w) => (w / total) * 100);
   let left = 0;
@@ -204,23 +210,25 @@ export function PhaseRulesCard({ category, value, defaults, points, exampleEos, 
               ))}
               <div className={cn('flex h-9 overflow-hidden rounded-md border text-xs font-medium', orderBad && 'border-destructive')}>
                 {bands.map((b) => (
-                  <div key={b.key} className={cn('flex items-center justify-center truncate border-r px-1 last:border-r-0', b.className)} style={{ width: `${b.width}%` }}>
+                  <div key={b.key} title={b.label} className={cn('flex items-center justify-center truncate border-r px-1 last:border-r-0', b.className)} style={{ width: `${b.width}%` }}>
                     <span className="truncate">{b.label}</span>
                   </div>
                 ))}
               </div>
               <div className="relative mt-1 h-4 text-[11px] text-muted-foreground tabular-nums">
                 {bands.slice(1).map((b) => (
-                  <span key={b.key} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${b.left}%` }}>
-                    {b.from} mo
+                  <span key={b.key} className={cn('absolute -translate-x-1/2 whitespace-nowrap', b.key === 'REACHED' && 'font-medium text-foreground')} style={{ left: `${b.left}%` }}>
+                    {b.key === 'REACHED' ? 'EOS' : `${b.from} mo`}
                   </span>
                 ))}
-                <span className="absolute right-0 font-medium text-foreground">EOS</span>
               </div>
             </div>
           </div>
 
           <ul className="divide-y rounded-md border text-sm">
+            <PhaseRow dot="bg-sev-critical" name="EOS reached" points={points.REACHED}>
+              EOS date already passed
+            </PhaseRow>
             <PhaseRow dot="bg-sev-high" name="Immediate" points={points.IMMEDIATE}>
               EOS within {field('immediateMonths', 'Immediate window', orderBad)} months{hint('immediateMonths')}
             </PhaseRow>
