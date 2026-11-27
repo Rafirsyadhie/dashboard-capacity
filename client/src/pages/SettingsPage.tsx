@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -78,10 +78,6 @@ function RulesTab() {
 
   return (
     <div className="space-y-5">
-      <div className="flex gap-2 rounded-md border border-sev-medium/30 bg-sev-medium-soft px-3 py-2 text-sm text-sev-medium">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-        <p>Saving creates a new rules version, is recorded in the audit log, and recomputes every recommendation.</p>
-      </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Phases and action timing</h2>
