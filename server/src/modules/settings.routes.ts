@@ -143,19 +143,27 @@ settingsRouter.put('/recommendation', manage, async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Patching priority (score points and cut-offs). Separate from the EOS rules: Patching is
+// Patching recommendation rules (SLA phases, action timing, score points, cut-offs). Separate from the EOS rules: Patching is
 // standalone. Priorities are computed in SQL on each request, so nothing is recomputed on save.
 // ---------------------------------------------------------------------------
 settingsRouter.get('/patching-scoring', view, async (_req, res) => {
   res.json({ ...(await loadPatchingScoring()), defaults: DEFAULT_PATCHING_SCORING });
 });
 
+const month = z.number().int().min(0).max(5);
 const patchingScoringSchema = z.object({
+  phases: z
+    .object({ upcomingFromMonths: month.min(1), urgentFromMonths: month.min(1) })
+    .refine((p) => p.upcomingFromMonths < p.urgentFromMonths, { message: 'Phases must increase: Upcoming starts before Urgent' }),
+  timing: z
+    .object({ startMonths: month, criticalEarlierMonths: month, finishBufferDays: z.number().int().min(0).max(179) })
+    .refine((t) => t.criticalEarlierMonths <= t.startMonths, { message: 'Starting earlier for Critical or High cannot go before First Seen' }),
   points: z.object({
-    sla: z.object({ PASSED: pt, WITHIN_30: pt, NO_DATE: pt, LATER: pt }),
+    phase: z.object({ PASSED: pt, URGENT: pt, UPCOMING: pt, PLANNED: pt, NO_DATE: pt }),
     cisa: z.object({ critical: pt, high: pt, medium: pt, low: pt, other: pt }),
     noTindakLanjut: pt,
     timelinePassed: pt,
+    startPassedNotStarted: pt,
     unmappedStatus: pt,
   }),
   cutoffs: z
@@ -181,7 +189,7 @@ settingsRouter.put('/patching-scoring', manage, async (req, res) => {
   const user = currentUser(req);
   const body = parse(patchingScoringSchema, req.body);
   const before = await loadPatchingScoring();
-  const flat = (s: typeof body) => ({ ...flattenGroups(s.points, 'points'), ...flattenGroups(s.cutoffs, 'cutoff') });
+  const flat = (s: typeof body) => ({ ...flattenGroups(s.phases, 'phases'), ...flattenGroups(s.timing, 'timing'), ...flattenGroups(s.points, 'points'), ...flattenGroups(s.cutoffs, 'cutoff') });
   const old = flat(before);
   const changes: FieldChange[] = Object.entries(flat(body))
     .filter(([k, v]) => old[k] !== v)
@@ -192,12 +200,12 @@ settingsRouter.put('/patching-scoring', manage, async (req, res) => {
     await tx.appSetting.upsert({
       where: { key: PATCHING_SCORING_KEY },
       update: { value, updatedById: user.id },
-      create: { key: PATCHING_SCORING_KEY, value, valueType: 'json', description: 'Patching priority score points and cut-offs (JSON)', updatedById: user.id },
+      create: { key: PATCHING_SCORING_KEY, value, valueType: 'json', description: 'Patching recommendation rules: SLA phases, action timing, score points and cut-offs (JSON)', updatedById: user.id },
     });
     await writeAudit(tx, auditContext(req), {
       action: 'PATCHING_SCORING_UPDATE',
       entityType: 'patching_scoring',
-      summary: `Patching priority points and cut-offs updated (${changes.length} value${changes.length === 1 ? '' : 's'})`,
+      summary: `Patching recommendation rules updated (${changes.length} value${changes.length === 1 ? '' : 's'})`,
       changes,
     });
   });

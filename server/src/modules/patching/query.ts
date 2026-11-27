@@ -7,6 +7,7 @@ import {
   PATCHING_STORED_COLUMNS,
   type PatchingActionStatus,
   type PatchingPriority,
+  type PatchingSlaPhase,
 } from '../../domain/patching';
 import { patchingScoring, type PatchingScoring } from '../../domain/patching-scoring';
 import { addDaysUtc, toIsoDate } from '../../lib/dates';
@@ -100,6 +101,45 @@ export function slaStatusSql(today: Date): Prisma.Sql {
 
 const timelinePassed = (today: Date) => Prisma.sql`(p.timeline IS NOT NULL AND p.timeline < ${today})`;
 
+const MONTH_DAYS = 30.4375;
+const CISA_SQL = Prisma.sql`LOWER(COALESCE(p.priority_cisa, ''))`;
+/** priority_cisa Critical or High: action timing starts earlier. */
+const CISA_CRITICAL_SQL = Prisma.sql`(${CISA_SQL} LIKE '%critical%' OR ${CISA_SQL} LIKE '%high%')`;
+
+/**
+ * SLA phase (2026-11-27) by the months since First Seen: Planned, Upcoming, Urgent, then SLA passed
+ * once the SLA due has passed. Resolved findings and findings without an SLA due are kept apart.
+ */
+export function slaPhaseSql(today: Date, scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
+  const since = Prisma.sql`DATEDIFF(${today}, DATE(p.first_seen))`;
+  const ph = scoring.phases;
+  return Prisma.sql`(CASE
+    WHEN ${RESOLVED_SQL} THEN 'RESOLVED'
+    WHEN ${SLA_DUE_SQL} IS NULL THEN 'NO_DATE'
+    WHEN ${SLA_DUE_SQL} < ${today} THEN 'PASSED'
+    WHEN ${since} >= ${ph.urgentFromMonths * MONTH_DAYS} THEN 'URGENT'
+    WHEN ${since} >= ${ph.upcomingFromMonths * MONTH_DAYS} THEN 'UPCOMING'
+    ELSE 'PLANNED' END)`;
+}
+
+/** Suggested start (action timing): First Seen + start months, earlier for priority_cisa Critical or High. */
+export function suggestedStartSql(scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
+  const t = scoring.timing;
+  const early = Math.max(0, t.startMonths - t.criticalEarlierMonths);
+  return Prisma.sql`(CASE WHEN p.first_seen IS NULL THEN NULL
+    ELSE DATE_ADD(DATE(p.first_seen), INTERVAL (CASE WHEN ${CISA_CRITICAL_SQL} THEN ${early} ELSE ${t.startMonths} END) MONTH) END)`;
+}
+
+/** Recommended finish (action timing): the SLA due minus the finish buffer. */
+export function recommendedFinishSql(scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
+  return Prisma.sql`(CASE WHEN ${SLA_DUE_SQL} IS NULL THEN NULL ELSE DATE_SUB(${SLA_DUE_SQL}, INTERVAL ${scoring.timing.finishBufferDays} DAY) END)`;
+}
+
+/** Suggested start passed while the work has not started (Status blank or not recognised), SLA not yet passed. */
+function startPassedSql(today: Date, scoring: PatchingScoring): Prisma.Sql {
+  return Prisma.sql`(${BASE_STATUS_SQL} IN ('NOT_STARTED', 'UNMAPPED') AND ${SLA_DUE_SQL} >= ${today} AND ${suggestedStartSql(scoring)} < ${today})`;
+}
+
 /**
  * Action status shown (§7, 2026-11-27): Status Done/Completed = Completed (the same findings as
  * Resolved), never Overdue; otherwise a passed Timeline shows Overdue (as on the EOS records);
@@ -113,16 +153,18 @@ export function actionStatusSql(today: Date): Prisma.Sql {
 /** Priority score 0–100; 0 for a Resolved finding (Status Done, 2026-11-27). */
 export function priorityScoreSql(today: Date, scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
   const pts = scoring.points;
-  const sla = slaStatusSql(today);
-  const cisa = Prisma.sql`LOWER(COALESCE(p.priority_cisa, ''))`;
+  const phase = slaPhaseSql(today, scoring);
+  const cisa = CISA_SQL;
   return Prisma.sql`(CASE
     WHEN ${RESOLVED_SQL} THEN 0
     ELSE LEAST(100,
-      (CASE ${sla} WHEN 'PASSED' THEN ${pts.sla.PASSED} WHEN 'WITHIN_30' THEN ${pts.sla.WITHIN_30} WHEN 'NO_DATE' THEN ${pts.sla.NO_DATE} ELSE ${pts.sla.LATER} END)
+      (CASE ${phase} WHEN 'PASSED' THEN ${pts.phase.PASSED} WHEN 'URGENT' THEN ${pts.phase.URGENT} WHEN 'UPCOMING' THEN ${pts.phase.UPCOMING}
+              WHEN 'PLANNED' THEN ${pts.phase.PLANNED} WHEN 'NO_DATE' THEN ${pts.phase.NO_DATE} ELSE 0 END)
       + (CASE WHEN ${cisa} LIKE '%critical%' THEN ${pts.cisa.critical} WHEN ${cisa} LIKE '%high%' THEN ${pts.cisa.high}
               WHEN ${cisa} LIKE '%medium%' THEN ${pts.cisa.medium} WHEN ${cisa} LIKE '%low%' THEN ${pts.cisa.low} ELSE ${pts.cisa.other} END)
       + (CASE WHEN ${blank(Prisma.sql`p.tindak_lanjut`)} THEN ${pts.noTindakLanjut} ELSE 0 END)
       + (CASE WHEN ${timelinePassed(today)} THEN ${pts.timelinePassed} ELSE 0 END)
+      + (CASE WHEN ${startPassedSql(today, scoring)} THEN ${pts.startPassedNotStarted} ELSE 0 END)
       + (CASE WHEN ${BASE_STATUS_SQL} = 'UNMAPPED' THEN ${pts.unmappedStatus} ELSE 0 END))
     END)`;
 }
@@ -234,6 +276,7 @@ export function orderBySql(sort: string | undefined, dir: 'asc' | 'desc' | undef
 
 export function selectSql(today: Date) {
   return Prisma.sql`SELECT p.*, ${countDaysSql(today)} AS count_days, ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla_status,
+    ${slaPhaseSql(today)} AS sla_phase, ${suggestedStartSql()} AS suggested_start, ${recommendedFinishSql()} AS recommended_finish,
     ${priorityScoreSql(today)} AS priority_score, ${prioritySql(today)} AS priority, ${actionStatusSql(today)} AS action_status`;
 }
 
@@ -273,6 +316,9 @@ export function mapRow(r: Row) {
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,
     slaDue: date(r.sla_due),
     slaStatus: str(r.sla_status) as SlaStatus,
+    slaPhase: str(r.sla_phase) as PatchingSlaPhase,
+    suggestedStart: date(r.suggested_start),
+    recommendedFinish: date(r.recommended_finish),
     priority: str(r.priority) as PatchingPriority,
     priorityScore: num(r.priority_score) ?? 0,
     actionStatus: str(r.action_status) as PatchingActionStatus,

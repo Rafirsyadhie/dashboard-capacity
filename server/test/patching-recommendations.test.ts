@@ -34,11 +34,18 @@ function finding(p: Partial<PatchingRow>): PatchingRow {
     updatedAt: null,
     slaDue: '2027-01-28',
     slaStatus: 'LATER',
+    // 1 Aug -> 26 Nov is ~3.9 months since First Seen: Upcoming (defaults 3 / 5 months).
+    slaPhase: 'UPCOMING',
+    // First Seen + 3 months, 1 earlier for priority_cisa High; SLA due − 30 days.
+    suggestedStart: '2026-10-01',
+    recommendedFinish: '2026-12-29',
     priority: 'MEDIUM',
     priorityScore: 30,
     actionStatus: 'IN_PROGRESS',
   };
   const r = { ...base, ...p };
+  // The phase follows the SLA status when that decides it (passed, resolved, no date).
+  if (!p.slaPhase && (p.slaStatus === 'PASSED' || p.slaStatus === 'RESOLVED' || p.slaStatus === 'NO_DATE')) r.slaPhase = p.slaStatus;
   const score = Math.min(100, findingReasons(r, TODAY).reduce((n, x) => n + x.points, 0));
   return { ...r, priorityScore: score, priority: priorityOf(score) };
 }
@@ -110,7 +117,7 @@ describe('patching recommendations', () => {
     expect(late.reasons.map((r) => r.points)).toEqual([35, 30, 15, 15]);
 
     expect(recommendFinding(finding({ slaStatus: 'WITHIN_30', slaDue: '2026-12-06' }), TODAY).nextSteps[0]).toBe('Patch before the SLA due on 6 Dec 2026 (10 days left).');
-    expect(recommendFinding(finding({}), TODAY).nextSteps).toEqual(['On track: patch before the SLA due on 28 Jan 2027.']);
+    expect(recommendFinding(finding({}), TODAY).nextSteps).toEqual(['On track: finish by 29 Dec 2026 (SLA due 28 Jan 2027).']);
     // Status Done is enough (2026-11-27), even with vuln_status still OPEN.
     expect(recommendFinding(finding({ status: 'Done', vulnStatus: 'OPEN', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED' }), TODAY)).toEqual({
       nextSteps: ['Resolved: Status is Done. Nothing more to do.'],
@@ -128,5 +135,21 @@ describe('patching recommendations', () => {
     );
     expect(h.counts).toMatchObject({ total: 2, open: 1, resolved: 1 });
     expect(h.nextSteps[0]).toBe('Patch the 1 finding past SLA first (SLA due since 27 Oct 2026).');
+  });
+
+  it('scores the SLA phase and a passed suggested start (action timing)', () => {
+    const points = (p: Partial<PatchingRow>) => findingReasons(finding(p), TODAY).map((x) => x.points);
+    // priority_cisa High (+30) plus the phase.
+    expect(points({ slaPhase: 'PLANNED' })).toEqual([5, 30]);
+    expect(points({ slaPhase: 'UPCOMING' })).toEqual([10, 30]);
+    expect(points({ slaPhase: 'URGENT' })).toEqual([20, 30]);
+    // Not started (Status blank) and the suggested start has passed: +10, and a next step says so.
+    expect(points({ status: null, actionStatus: 'NOT_STARTED' })).toEqual([10, 30, 10]);
+    const rec = recommendFinding(finding({ status: null, actionStatus: 'NOT_STARTED' }), TODAY);
+    expect(rec.nextSteps[0]).toBe('Start patching: the suggested start (1 Oct 2026) has passed and work has not started.');
+    // Not started but the suggested start is still ahead: no points, and the step says when to start.
+    const ahead = finding({ status: null, actionStatus: 'NOT_STARTED', suggestedStart: '2026-12-15' });
+    expect(findingReasons(ahead, TODAY).map((x) => x.points)).toEqual([10, 30]);
+    expect(recommendFinding(ahead, TODAY).nextSteps).toEqual(['On track: start by 15 Dec 2026 and finish by 29 Dec 2026 (SLA due 28 Jan 2027).']);
   });
 });

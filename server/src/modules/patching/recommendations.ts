@@ -88,16 +88,26 @@ export function findingReasons(r: PatchingRow, today: string): Reason[] {
   if (r.slaStatus === 'RESOLVED') return [];
   const pts = patchingScoring().points;
   const out: Reason[] = [];
-  if (r.slaStatus === 'PASSED') out.push({ label: `SLA due passed (${show(r.slaDue)})`, points: pts.sla.PASSED });
-  else if (r.slaStatus === 'WITHIN_30') out.push({ label: `SLA due within 30 days (${show(r.slaDue)})`, points: pts.sla.WITHIN_30 });
-  else if (r.slaStatus === 'NO_DATE') out.push({ label: 'No SLA date (First Seen or sla_cisa empty)', points: pts.sla.NO_DATE });
+  const ph = patchingScoring().phases;
+  if (r.slaPhase === 'PASSED') out.push({ label: `SLA due passed (${show(r.slaDue)})`, points: pts.phase.PASSED });
+  else if (r.slaPhase === 'URGENT') out.push({ label: `Urgent: ${ph.urgentFromMonths}+ months since First Seen, SLA due ${show(r.slaDue)}`, points: pts.phase.URGENT });
+  else if (r.slaPhase === 'UPCOMING') out.push({ label: `Upcoming: ${ph.upcomingFromMonths}–${ph.urgentFromMonths} months since First Seen`, points: pts.phase.UPCOMING });
+  else if (r.slaPhase === 'PLANNED') out.push({ label: `Planned: under ${ph.upcomingFromMonths} months since First Seen`, points: pts.phase.PLANNED });
+  else if (r.slaPhase === 'NO_DATE') out.push({ label: 'No SLA date (First Seen or sla_cisa empty)', points: pts.phase.NO_DATE });
   const cisa = (r.priorityCisa ?? '').toLowerCase();
   const level = cisa.includes('critical') ? 'critical' : cisa.includes('high') ? 'high' : cisa.includes('medium') ? 'medium' : cisa.includes('low') ? 'low' : 'other';
   out.push({ label: isBlank(r.priorityCisa) ? 'priority_cisa blank' : `priority_cisa "${r.priorityCisa}"`, points: pts.cisa[level] });
   if (isBlank(r.tindakLanjut)) out.push({ label: 'Tindak Lanjut blank', points: pts.noTindakLanjut });
   if (r.timeline && r.timeline < today) out.push({ label: `Timeline passed (${show(r.timeline)})`, points: pts.timelinePassed });
+  if (startPassed(r, today)) out.push({ label: `Suggested start ${show(r.suggestedStart)} passed, work not started`, points: pts.startPassedNotStarted });
   if (baseStatus(r.status) === 'UNMAPPED') out.push({ label: `Status "${r.status}" not recognised`, points: pts.unmappedStatus });
   return out.filter((x) => x.points > 0);
+}
+
+/** Suggested start passed while the work has not started and the SLA due has not passed, like startPassedSql (query.ts). */
+function startPassed(r: PatchingRow, today: string): boolean {
+  const status = baseStatus(r.status);
+  return (status === 'NOT_STARTED' || status === 'UNMAPPED') && !!r.slaDue && r.slaDue >= today && !!r.suggestedStart && r.suggestedStart < today;
 }
 
 export function priorityOf(score: number): PatchingPriority {
@@ -118,6 +128,8 @@ function nextSteps(open: PatchingRow[], c: HostCounts, today: string): string[] 
   if (c.overdue) steps.push(`Timeline passed on ${findingsOf(c.overdue)}: update the Timeline or escalate.`);
   if (c.noTindakLanjut) steps.push(`Decide the Tindak Lanjut (Patch, Terminate or Assessment) for ${findingsOf(c.noTindakLanjut)}.`);
   if (c.timelineAfterSla) steps.push(`The Timeline of ${findingsOf(c.timelineAfterSla)} is after its SLA due: bring it forward.`);
+  const late = open.filter((r) => startPassed(r, today));
+  if (late.length) steps.push(`Start patching ${findingsOf(late.length)}: the suggested start (from ${show(minDate(late.map((r) => r.suggestedStart)))}) has passed and work has not started.`);
   const soon = open.filter((r) => r.slaStatus === 'WITHIN_30');
   if (soon.length) {
     const first = show(minDate(soon.map((r) => r.slaDue)));
@@ -153,12 +165,17 @@ export function recommendFinding(r: PatchingRow, today: string): FindingRecommen
   if (r.actionStatus === 'OVERDUE') steps.push(`The Timeline (${show(r.timeline)}) has passed: update it or escalate.`);
   if (isBlank(r.tindakLanjut)) steps.push('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
   if (r.timeline && r.slaDue && r.timeline > r.slaDue) steps.push(`The Timeline (${show(r.timeline)}) is after the SLA due (${show(r.slaDue)}): bring it forward.`);
+  if (startPassed(r, today)) steps.push(`Start patching: the suggested start (${show(r.suggestedStart)}) has passed and work has not started.`);
   if (r.slaStatus === 'WITHIN_30') steps.push(`Patch before the SLA due on ${show(r.slaDue)} (${daysBetween(r.slaDue!, today)} days left).`);
   if (status === 'UNMAPPED') steps.push(`Status "${r.status}" is not recognised: correct the Status.`);
   if (r.slaStatus === 'NO_DATE') steps.push('First Seen or sla_cisa is empty: the SLA due cannot be computed.');
   const firstSeen = r.firstSeen?.slice(0, 10) ?? null;
   if (firstSeen && daysBetween(today, firstSeen) > 365) steps.push(`First seen on ${show(firstSeen)} (${daysBetween(today, firstSeen)} days ago).`);
-  if (steps.length === 0) steps.push(r.slaDue ? `On track: patch before the SLA due on ${show(r.slaDue)}.` : 'On track.');
+  if (steps.length === 0) {
+    const by = r.recommendedFinish ?? r.slaDue;
+    const start = status === 'NOT_STARTED' && r.suggestedStart ? `start by ${show(r.suggestedStart)} and ` : '';
+    steps.push(by ? `On track: ${start}finish by ${show(by)} (SLA due ${show(r.slaDue)}).` : 'On track.');
+  }
   return { nextSteps: steps, reasons };
 }
 

@@ -27,7 +27,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateShort, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
 import { columnLetter, daysUntil } from '@/lib/inventory';
-import { APP_COLUMN_HINT, findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, SLA_STATUS_LABEL, type PatchingDetail } from '@/lib/patching';
+import { APP_COLUMN_HINT, findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, SLA_PHASE_LABEL, SLA_PHASE_TONE, SLA_STATUS_LABEL, type PatchingDetail } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
 const ORIGIN_LABEL: Record<string, string> = { IMPORT: 'Imported', MANUAL: 'Entered in the app', SEED: 'Demo data' };
@@ -182,12 +182,16 @@ export function PatchingDetailPage() {
   const ipDiffers = d.ipAddress && d.ipAddressNormalized && d.ipAddress !== d.ipAddressNormalized;
   const rec = d.recommendation;
   const timelineAfterSla = !!(d.timeline && d.slaDue && d.timeline > d.slaDue && d.actionStatus !== 'COMPLETED');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const startPassed = !!(d.suggestedStart && d.suggestedStart < todayIso && d.slaStatus !== 'PASSED' && d.slaStatus !== 'RESOLVED' && (d.actionStatus === 'NOT_STARTED' || d.actionStatus === 'UNMAPPED'));
   // Open findings on this host, this one included, for the link to the host's recommendation.
   const hostIp = d.ipAddressNormalized;
   const hostOpen = d.sameHost.filter((f) => f.slaStatus !== 'RESOLVED').length + (d.slaStatus !== 'RESOLVED' ? 1 : 0);
   const timelinePoints: TimelinePoint[] = [
     ...(d.firstSeen ? [{ date: d.firstSeen.slice(0, 10), label: 'First Seen', tone: 'bg-muted-foreground' }] : []),
+    ...(d.suggestedStart && d.slaStatus !== 'RESOLVED' ? [{ date: d.suggestedStart, label: 'Suggested start', tone: 'bg-foreground' }] : []),
     ...(d.timeline ? [{ date: d.timeline, label: 'Target (Timeline)', tone: 'bg-st-progress' }] : []),
+    ...(d.recommendedFinish && d.slaStatus !== 'RESOLVED' ? [{ date: d.recommendedFinish, label: 'Finish by', tone: 'bg-blue-600' }] : []),
     ...(d.slaDue ? [{ date: d.slaDue, label: 'SLA due', tone: 'bg-sev-critical' }] : []),
     { date: new Date().toISOString().slice(0, 10), label: 'Today', tone: 'bg-primary', square: true },
   ];
@@ -286,6 +290,24 @@ export function PatchingDetailPage() {
                 <dd className="mt-1 font-medium">{d.slaDue ? <SlaDate date={d.slaDue} status={d.slaStatus} /> : '—'}</dd>
                 {d.slaDue && d.slaStatus !== 'RESOLVED' && <dd className="mt-0.5 text-xs text-muted-foreground">{formatRelativeDays(daysUntil(d.slaDue))}</dd>}
               </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">SLA phase</dt>
+                <dd className={cn('mt-1 font-medium', SLA_PHASE_TONE[d.slaPhase])}>{SLA_PHASE_LABEL[d.slaPhase]}</dd>
+              </div>
+              {d.slaStatus !== 'RESOLVED' && d.suggestedStart && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Suggested start</dt>
+                  <dd className="num mt-1 font-medium">{formatDate(d.suggestedStart)}</dd>
+                  {startPassed && <dd className="mt-0.5 text-xs text-sev-high">Passed, work not started</dd>}
+                </div>
+              )}
+              {d.slaStatus !== 'RESOLVED' && d.recommendedFinish && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Finish by</dt>
+                  <dd className="num mt-1 font-medium">{formatDate(d.recommendedFinish)}</dd>
+                  <dd className="mt-0.5 text-xs text-muted-foreground">before the SLA due</dd>
+                </div>
+              )}
               {d.solution && (
                 <div className="col-span-full">
                   <dt className="text-xs text-muted-foreground">Scanner's solution</dt>
@@ -309,7 +331,7 @@ export function PatchingDetailPage() {
                 </Link>
               </p>
             )}
-            <p className="mt-2 text-[11px] text-muted-foreground">Points are fixed for Patching (Recommendations → Patching → How priorities are calculated).</p>
+            <p className="mt-2 text-[11px] text-muted-foreground">Phases, timing and points are set in Settings → Recommendations → Patching (see Recommendations → Patching → How priorities are calculated).</p>
           </div>
         </div>
       </Panel>

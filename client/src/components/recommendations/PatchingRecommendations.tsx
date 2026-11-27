@@ -40,13 +40,18 @@ const GRID = 'md:grid-cols-[96px_minmax(0,1.1fr)_minmax(0,1.7fr)_140px_32px]';
 function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChange: (o: boolean) => void; rules: PatchingPriorityRules | undefined }) {
   if (!rules) return null;
   const p = rules.points;
+  const ph = rules.phases;
+  const t = rules.timing;
   const rows: [string, string][] = [
-    ['SLA due passed', `+${p.sla.PASSED}`],
-    ['SLA due within 30 days', `+${p.sla.WITHIN_30}`],
-    ['No SLA date (First Seen or sla_cisa empty)', `+${p.sla.NO_DATE}`],
+    ['SLA due passed', `+${p.phase.PASSED}`],
+    [`Urgent: ${ph.urgentFromMonths}+ months since First Seen`, `+${p.phase.URGENT}`],
+    [`Upcoming: ${ph.upcomingFromMonths}–${ph.urgentFromMonths} months since First Seen`, `+${p.phase.UPCOMING}`],
+    [`Planned: under ${ph.upcomingFromMonths} months since First Seen`, `+${p.phase.PLANNED}`],
+    ['No SLA date (First Seen or sla_cisa empty)', `+${p.phase.NO_DATE}`],
     ['priority_cisa Critical / High / Medium / Low / other or blank', `+${p.cisa.critical} / +${p.cisa.high} / +${p.cisa.medium} / +${p.cisa.low} / +${p.cisa.other}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
     ['Timeline passed', `+${p.timelinePassed}`],
+    ['Suggested start passed, work not started', `+${p.startPassedNotStarted}`],
     ['Status value not recognised', `+${p.unmappedStatus}`],
   ];
   return (
@@ -71,6 +76,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
             </tbody>
           </table>
           <p className="text-xs text-muted-foreground">
+            Action timing: start {t.startMonths} months after First Seen ({Math.max(0, t.startMonths - t.criticalEarlierMonths)} for priority_cisa Critical or High), finish {t.finishBufferDays} days before the SLA due.
             Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A resolved finding (Status Done) scores 0. SLA due = First Seen + sla_cisa days.
           </p>
         </section>

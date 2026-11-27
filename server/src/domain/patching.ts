@@ -104,12 +104,42 @@ export function isDoneStatus(status: unknown): boolean {
 export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'] as const;
 export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
 
+/**
+ * SLA phase of an open finding by the months since First Seen (decided 2026-11-27; sla_cisa is always
+ * 180 days, so the SLA due is about 6 months after First Seen): Planned, then Upcoming from
+ * `upcomingFromMonths`, then Urgent from `urgentFromMonths`, then SLA passed after the SLA due.
+ */
+export const PATCHING_SLA_PHASES = ['PASSED', 'URGENT', 'UPCOMING', 'PLANNED', 'NO_DATE', 'RESOLVED'] as const;
+export type PatchingSlaPhase = (typeof PATCHING_SLA_PHASES)[number];
+export const PATCHING_SLA_PHASE_LABEL: Record<PatchingSlaPhase, string> = {
+  PASSED: 'SLA passed',
+  URGENT: 'Urgent',
+  UPCOMING: 'Upcoming',
+  PLANNED: 'Planned',
+  NO_DATE: 'No SLA date',
+  RESOLVED: 'Resolved',
+};
+export interface PatchingPhases {
+  upcomingFromMonths: number;
+  urgentFromMonths: number;
+}
+/**
+ * Action timing (like the EOS one, 2026-11-27): start patching `startMonths` after First Seen
+ * (`criticalEarlierMonths` earlier when priority_cisa is Critical or High) and finish
+ * `finishBufferDays` before the SLA due.
+ */
+export interface PatchingTiming {
+  startMonths: number;
+  criticalEarlierMonths: number;
+  finishBufferDays: number;
+}
 export interface PatchingPoints {
-  sla: { PASSED: number; WITHIN_30: number; NO_DATE: number; LATER: number };
+  phase: { PASSED: number; URGENT: number; UPCOMING: number; PLANNED: number; NO_DATE: number };
   /** priority_cisa, by the level written in it ("Priority 1 (High)" -> high). */
   cisa: { critical: number; high: number; medium: number; low: number; other: number };
   noTindakLanjut: number;
   timelinePassed: number;
+  startPassedNotStarted: number;
   unmappedStatus: number;
 }
 export interface PatchingCutoffs {
@@ -118,15 +148,21 @@ export interface PatchingCutoffs {
   medium: number;
 }
 
+/** Length of the SLA in months (sla_cisa 180 days); the phases must start before it ends. */
+export const PATCHING_SLA_MONTHS = 180 / 30.4375;
+
 /**
- * Default priority score points (capped 0–100). Placeholders for the team to adjust; the values in
- * use are set in Settings → Recommendations → Patching (domain/patching-scoring.ts).
+ * Defaults (placeholders for the team to adjust); the values in use are set in
+ * Settings → Recommendations → Patching (domain/patching-scoring.ts).
  */
+export const DEFAULT_PATCHING_PHASES: PatchingPhases = { upcomingFromMonths: 3, urgentFromMonths: 5 };
+export const DEFAULT_PATCHING_TIMING: PatchingTiming = { startMonths: 3, criticalEarlierMonths: 1, finishBufferDays: 30 };
 export const DEFAULT_PATCHING_POINTS: PatchingPoints = {
-  sla: { PASSED: 35, WITHIN_30: 20, NO_DATE: 10, LATER: 0 },
+  phase: { PASSED: 35, URGENT: 20, UPCOMING: 10, PLANNED: 5, NO_DATE: 10 },
   cisa: { critical: 30, high: 30, medium: 15, low: 5, other: 10 },
   noTindakLanjut: 15,
   timelinePassed: 15,
+  startPassedNotStarted: 10,
   unmappedStatus: 5,
 };
 /** Same as the EOS defaults; a Resolved finding (Status Done) is always Low (score 0). */

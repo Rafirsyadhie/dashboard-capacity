@@ -8,8 +8,10 @@ describe('parsePatchingScoring', () => {
   });
 
   it('keeps stored values and fills missing or invalid ones from the defaults', () => {
-    const s = parsePatchingScoring(JSON.stringify({ points: { sla: { PASSED: 40 }, noTindakLanjut: 'x' }, cutoffs: { critical: 80 } }));
-    expect(s.points.sla).toEqual({ ...DEFAULT_PATCHING_SCORING.points.sla, PASSED: 40 });
+    const s = parsePatchingScoring(JSON.stringify({ phases: { urgentFromMonths: 4 }, points: { phase: { PASSED: 40 }, noTindakLanjut: 'x' }, cutoffs: { critical: 80 } }));
+    expect(s.points.phase).toEqual({ ...DEFAULT_PATCHING_SCORING.points.phase, PASSED: 40 });
+    expect(s.phases).toEqual({ ...DEFAULT_PATCHING_SCORING.phases, urgentFromMonths: 4 });
+    expect(s.timing).toEqual(DEFAULT_PATCHING_SCORING.timing);
     expect(s.points.noTindakLanjut).toBe(DEFAULT_PATCHING_SCORING.points.noTindakLanjut);
     expect(s.points.cisa).toEqual(DEFAULT_PATCHING_SCORING.points.cisa);
     expect(s.cutoffs).toEqual({ ...DEFAULT_PATCHING_SCORING.cutoffs, critical: 80 });

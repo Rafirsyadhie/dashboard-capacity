@@ -39,7 +39,13 @@ export interface PatchingRow {
   /** First Seen + sla_cisa days, computed by the server. */
   slaDue: string | null;
   slaStatus: SlaStatus;
-  /** Computed by the server from SLA due, priority_cisa, Tindak Lanjut, Timeline, Status and vuln_status. */
+  /** Planned / Upcoming / Urgent by the months since First Seen, set in Settings (2026-11-27). */
+  slaPhase: PatchingSlaPhase;
+  /** Action timing: First Seen + start months (earlier for priority_cisa Critical or High). */
+  suggestedStart: string | null;
+  /** Action timing: SLA due − finish buffer. */
+  recommendedFinish: string | null;
+  /** Computed by the server from the SLA phase, priority_cisa, Tindak Lanjut, Timeline, action timing and Status. */
   priority: Priority;
   priorityScore: number;
   actionStatus: PatchingActionStatus;
@@ -256,13 +262,35 @@ export interface PatchingRecommendations {
   truncated: boolean;
 }
 
-export interface PatchingPriorityRules {
+export type PatchingSlaPhase = 'PASSED' | 'URGENT' | 'UPCOMING' | 'PLANNED' | 'NO_DATE' | 'RESOLVED';
+export const SLA_PHASE_LABEL: Record<PatchingSlaPhase, string> = {
+  PASSED: 'SLA passed',
+  URGENT: 'Urgent',
+  UPCOMING: 'Upcoming',
+  PLANNED: 'Planned',
+  NO_DATE: 'No SLA date',
+  RESOLVED: 'Resolved',
+};
+export const SLA_PHASE_TONE: Record<PatchingSlaPhase, string> = {
+  PASSED: 'text-sev-critical',
+  URGENT: 'text-sev-high',
+  UPCOMING: 'text-sev-medium',
+  PLANNED: 'text-sev-low',
+  NO_DATE: 'text-st-unmapped',
+  RESOLVED: 'text-muted-foreground',
+};
+
+/** Patching recommendation rules (Settings → Recommendations → Patching), same shape as the server's PatchingScoring. */
+export type PatchingPriorityRules = {
+  phases: { upcomingFromMonths: number; urgentFromMonths: number };
+  timing: { startMonths: number; criticalEarlierMonths: number; finishBufferDays: number };
   points: {
-    sla: Record<'PASSED' | 'WITHIN_30' | 'NO_DATE' | 'LATER', number>;
+    phase: Record<'PASSED' | 'URGENT' | 'UPCOMING' | 'PLANNED' | 'NO_DATE', number>;
     cisa: Record<'critical' | 'high' | 'medium' | 'low' | 'other', number>;
     noTindakLanjut: number;
     timelinePassed: number;
+    startPassedNotStarted: number;
     unmappedStatus: number;
   };
   cutoffs: { critical: number; high: number; medium: number };
-}
+};
