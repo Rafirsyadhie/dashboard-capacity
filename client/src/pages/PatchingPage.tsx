@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ClipboardCheck, FileUp, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { ClipboardCheck, FileBarChart, FileUp, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { DataTable, Pagination, type Column } from '@/components/common/DataTable';
@@ -13,6 +13,7 @@ import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDi
 import { PatchingSummaryCharts } from '@/components/patching/PatchingSummaryCharts';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
 import { PatchingImportDialog } from '@/components/patching/PatchingImportDialog';
+import { ReportDialog } from '@/components/reports/ReportDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -313,6 +314,7 @@ export function PatchingPage() {
   const filters = useUrlFilters('patching', { sort: DEFAULT_SORT }, PATCHING_FILTER_KEYS);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [updating, setUpdating] = useState<PatchingRow | null>(null);
   const [tableLayout, setTableLayout] = useTableLayout();
   const [tab, setTab] = useUrlTab(TAB_KEYS, 'tab');
@@ -394,7 +396,16 @@ export function PatchingPage() {
             actions={
               <>
                 <TableLayoutToggle value={tableLayout} onChange={setTableLayout} />
-                {can('reports.export') && <ExportButton path="/patching/export" params={{ ...filters.apiParams, ...tabParam, ...(filters.sort ? { sort: filters.sort } : {}), ...(filters.dir ? { dir: filters.dir } : {}) }} label="Patching" />}
+                {can('reports.export') && (
+                  <>
+                    {/* Report as on the EOS pages (2026-11-27): summary + every finding, with the filters and tab. */}
+                    <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
+                      <FileBarChart />
+                      Report
+                    </Button>
+                    <ExportButton path="/patching/export" params={{ ...filters.apiParams, ...tabParam, ...(filters.sort ? { sort: filters.sort } : {}), ...(filters.dir ? { dir: filters.dir } : {}) }} label="Patching" />
+                  </>
+                )}
               </>
             }
           />
@@ -423,6 +434,7 @@ export function PatchingPage() {
         )}
       </div>
       {creating && <PatchingFormDialog open onOpenChange={setCreating} onSaved={(id) => navigate(`/monitoring/patching/${id}`, { state: { from } })} />}
+      {reporting && <ReportDialog title="Patching Report" path="/reports/patching" historyQuery={{ type: 'patching' }} noun="finding" params={{ ...filters.apiParams, ...tabParam }} activeFilters={filters.activeCount + (tab === 'all' ? 0 : 1)} open onOpenChange={setReporting} />}
       {importing && <PatchingImportDialog open onOpenChange={setImporting} />}
       {updating && <PatchingFollowUpDialog row={updating} open onOpenChange={(o) => !o && setUpdating(null)} />}
     </>

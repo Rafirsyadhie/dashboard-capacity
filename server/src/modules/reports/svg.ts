@@ -80,14 +80,14 @@ export function stateBarsSvg(rows: { label: string; value: number; color: string
 
 /** Same sequential ramp as the dashboard heatmap (client/src/components/dashboard/charts.tsx HEAT_RAMP). */
 export const HEAT_RAMP = ['#9fb5d5', '#7d9ac4', '#5e80b4', '#4468a1', '#2f5289', '#1d3d6e'];
-const CAT_LABEL: Record<string, string> = { OS: 'Operating system', DB: 'Database', HW: 'Hardware' };
+export const CAT_LABEL: Record<string, string> = { OS: 'Operating system', DB: 'Database', HW: 'Hardware' };
 
 /**
- * Month × category heatmap, laid out like the dashboard's: one column per month, one row per
- * category, the count in each cell ("·" for none) and a row total. `max` sets the colour scale so
- * two heatmaps can share it.
+ * Month heatmap, laid out like the dashboard's: one column per month, one row per category (EOS)
+ * or priority (Patching), the count in each cell ("·" for none) and a row total. `max` sets the
+ * colour scale so two heatmaps can share it.
  */
-export function monthHeatmapSvg(opts: { months: { key: string; label: string; current?: boolean }[]; rows: string[]; value: (row: string, month: string) => number; max: number; width?: number }): string {
+export function monthHeatmapSvg(opts: { months: { key: string; label: string; current?: boolean }[]; rows: { key: string; label: string; color: string }[]; value: (row: string, month: string) => number; max: number; width?: number }): string {
   const width = opts.width ?? 786;
   const labelW = 92;
   const totalW = 44;
@@ -105,11 +105,11 @@ export function monthHeatmapSvg(opts: { months: { key: string; label: string; cu
   out += `<text x="${width - totalW / 2}" y="9" font-size="7" fill="${INK}" text-anchor="middle">Total</text>`;
   opts.rows.forEach((r, ri) => {
     const y = headH + ri * (rowH + gap);
-    out += `<rect x="0" y="${y + rowH / 2 - 3}" width="6" height="6" fill="${CAT_COLORS[r] ?? INK}"/>`;
-    out += `<text x="10" y="${y + rowH / 2 + 2.5}" font-size="7.5" fill="#13213a">${esc(CAT_LABEL[r] ?? r)}</text>`;
+    out += `<rect x="0" y="${y + rowH / 2 - 3}" width="6" height="6" fill="${r.color}"/>`;
+    out += `<text x="10" y="${y + rowH / 2 + 2.5}" font-size="7.5" fill="#13213a">${esc(r.label)}</text>`;
     let total = 0;
     opts.months.forEach((m, i) => {
-      const v = opts.value(r, m.key);
+      const v = opts.value(r.key, m.key);
       total += v;
       const x = labelW + i * (cellW + gap);
       const fill = v > 0 ? HEAT_RAMP[step(v)] : '#f1f4f8';
@@ -123,7 +123,7 @@ export function monthHeatmapSvg(opts: { months: { key: string; label: string; cu
 }
 
 /** Horizontal bars stacked by category (OS / DB / HW) with the total at the end, for the top-5 lists. */
-export function stackedBarsHSvg(rows: { label: string; values: Record<string, number> }[], series: string[], width = 380, rowH = 18, labelW = 128): string {
+export function stackedBarsHSvg(rows: { label: string; values: Record<string, number> }[], series: string[], width = 380, rowH = 18, labelW = 128, colors: Record<string, string> = CAT_COLORS): string {
   const height = rows.length * rowH + 4;
   const totals = rows.map((r) => series.reduce((s, k) => s + (r.values[k] ?? 0), 0));
   const max = Math.max(1, ...totals);
@@ -138,7 +138,7 @@ export function stackedBarsHSvg(rows: { label: string; values: Record<string, nu
       const v = r.values[k] ?? 0;
       if (v <= 0) continue;
       const w = (v / max) * plotW;
-      out += `<rect x="${x.toFixed(1)}" y="${y + 4}" width="${Math.max(0.8, w - 1).toFixed(1)}" height="${rowH - 8}" fill="${CAT_COLORS[k] ?? INK}"/>`;
+      out += `<rect x="${x.toFixed(1)}" y="${y + 4}" width="${Math.max(0.8, w - 1).toFixed(1)}" height="${rowH - 8}" fill="${colors[k] ?? INK}"/>`;
       x += w;
     }
     out += `<text x="${(x + 4).toFixed(1)}" y="${y + rowH / 2 + 2.5}" font-size="7.5" fill="${INK}">${totals[i].toLocaleString('en-US')}</text>`;

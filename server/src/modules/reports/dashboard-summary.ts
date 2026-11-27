@@ -5,7 +5,7 @@ import { addMonthsUtc } from '../../lib/dates';
 import { prisma } from '../../lib/prisma';
 import { baseCte, grouped, loadKpis, topN, type Breakdown } from '../dashboard.routes';
 import type { RecordFilters } from '../records/query';
-import { CAT_COLORS, monthHeatmapSvg, stackedBarsHSvg, stackedColumnsSvg, stateBarsSvg } from './svg';
+import { CAT_COLORS, CAT_LABEL, monthHeatmapSvg, stackedBarsHSvg, stackedColumnsSvg, stateBarsSvg } from './svg';
 
 /**
  * Dashboard-style summary for the EOS PDF reports (2026-11-26, at the project owner's request):
@@ -129,7 +129,7 @@ export async function dashboardSummary(filters: RecordFilters, today: Date): Pro
   const heatmap = (y: number): Content => ({
     stack: [
       sectionTitle(`EOS per month · ${y}`, y === year ? 'Records whose EOS date falls in each month of this year; the current month is in bold.' : 'Records whose EOS date falls in each month of next year.'),
-      { svg: monthHeatmapSvg({ months: months(y), rows: cats, value: cell, max }), width: 786 },
+      { svg: monthHeatmapSvg({ months: months(y), rows: cats.map((c) => ({ key: c, label: CAT_LABEL[c], color: CAT_COLORS[c] })), value: cell, max }), width: 786 },
     ],
     margin: [0, 0, 0, 12],
     unbreakable: true,

@@ -168,7 +168,7 @@ patchingRouter.get('/template', view, async (_req, res) => {
 const d = (iso: string | null | undefined) => (iso ? new Date(`${iso}T00:00:00.000Z`) : null);
 const dt = (iso: string | null | undefined) => (iso ? new Date(`${iso}.000Z`) : null);
 
-function exportColumns(): TabularColumn<PatchingRow>[] {
+export function exportColumns(): TabularColumn<PatchingRow>[] {
   return PATCHING_LAYOUT.map((c): TabularColumn<PatchingRow> => {
     const header = c.app ? `${c.header} (app)` : c.header;
     if (c.id === 'slaDue') return { header, value: (r) => d(r.slaDue), numFmt: 'd mmm yyyy', width: 14 };

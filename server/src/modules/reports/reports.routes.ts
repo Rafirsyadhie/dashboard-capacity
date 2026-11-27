@@ -1,8 +1,6 @@
 import type { ReportFormat } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { Router, type Response } from 'express';
-import PdfPrinter from 'pdfmake';
-import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
@@ -14,6 +12,8 @@ import { columnsFor, describeFilters, MAX_EXPORT_ROWS } from '../exports/exports
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular';
 import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
 import { dashboardSummary } from './dashboard-summary';
+import { pdfTable, PDF_ROW_LIMIT, writePdf } from './pdf';
+import { patchingReport } from './patching-report';
 
 export const reportsRouter = Router();
 
@@ -41,12 +41,13 @@ reportsRouter.get('/history', requirePermission(PERMISSIONS.REPORTS_EXPORT), asy
   const page = Math.max(1, Number(req.query.page) || 1);
   const pageSize = Math.min(100, Number(req.query.pageSize) || 20);
   const def = REPORTS.find((r) => r.category === req.query.category);
-  const where = def ? { reportType: def.key } : {};
+  // ?type=patching lists the Patching reports (2026-11-27).
+  const where = req.query.type === 'patching' ? { reportType: 'patching' } : def ? { reportType: def.key } : {};
   const [items, total] = await Promise.all([
     prisma.reportHistory.findMany({ where, orderBy: { generatedAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { generatedBy: { select: { fullName: true } } } }),
     prisma.reportHistory.count({ where }),
   ]);
-  res.json({ total, page, pageSize, items: items.map((i) => ({ ...i, generatedBy: i.generatedBy.fullName, title: REPORTS.find((r) => r.key === i.reportType)?.title ?? i.reportType })) });
+  res.json({ total, page, pageSize, items: items.map((i) => ({ ...i, generatedBy: i.generatedBy.fullName, title: REPORTS.find((r) => r.key === i.reportType)?.title ?? (i.reportType === 'patching' ? 'Patching Report' : i.reportType) })) });
 });
 
 async function recordRows(filters: RecordFilters, today: Date): Promise<ListRow[]> {
@@ -94,69 +95,14 @@ const title = (k: string) => STATUS_TEXT[k] ?? CATEGORY_TEXT[k] ?? (k.charAt(0) 
 // ---------------------------------------------------------------------------
 // PDF
 // ---------------------------------------------------------------------------
-const printer = new PdfPrinter({ Helvetica: { normal: 'Helvetica', bold: 'Helvetica-Bold', italics: 'Helvetica-Oblique', bolditalics: 'Helvetica-BoldOblique' } });
-const NAVY = '#12325b';
-const PDF_ROW_LIMIT = 1500;
 
-function pdfTable(headers: string[], body: (string | number | null)[][], widths: (number | string)[]): Content {
-  return {
-    table: {
-      headerRows: 1,
-      widths,
-      body: [
-        headers.map((h) => ({ text: h, bold: true, color: '#ffffff', fillColor: NAVY, fontSize: 7 }) as TableCell),
-        ...body.map((row, i) => row.map((c) => ({ text: c === null || c === undefined ? '—' : String(c), fontSize: 6.8, fillColor: i % 2 ? '#f5f7fa' : null }) as TableCell)),
-      ],
-    },
-    layout: { hLineWidth: () => 0.3, vLineWidth: () => 0, hLineColor: () => '#dbe1e9', paddingTop: () => 2.5, paddingBottom: () => 2.5, paddingLeft: () => 3, paddingRight: () => 3 },
-  };
-}
-
-function writePdf(res: Response, opts: { title: string; meta: [string, string][]; summary: Content[]; detailTitle: string; table: Content; truncated: number | null; fileName: string }) {
-  const doc: TDocumentDefinitions = {
-    pageSize: 'A4',
-    pageOrientation: 'landscape',
-    pageMargins: [28, 54, 28, 34],
-    defaultStyle: { font: 'Helvetica', fontSize: 8, color: '#13213a' },
-    info: { title: opts.title, author: 'EOS Monitoring System', subject: 'End of Support report' },
-    header: (page) =>
-      page === 1
-        ? { text: '' }
-        : { margin: [28, 18, 28, 0], columns: [{ text: opts.title, fontSize: 8, bold: true, color: NAVY }, { text: 'EOS Monitoring System', fontSize: 8, color: '#5a6a7f', alignment: 'right' }] },
-    footer: (current, total) => ({
-      margin: [28, 8, 28, 0],
-      columns: [
-        { text: 'Internal — generated from the EOS Monitoring System. Derived values reflect the rules on the generation date.', fontSize: 6.5, color: '#5a6a7f' },
-        { text: `Page ${current} of ${total}`, fontSize: 6.5, color: '#5a6a7f', alignment: 'right' },
-      ],
-    }),
-    content: [
-      { canvas: [{ type: 'rect', x: 0, y: 0, w: 786, h: 4, color: NAVY }], margin: [0, -24, 0, 10] },
-      { text: opts.title, fontSize: 17, bold: true, color: NAVY },
-      { text: 'EOS Monitoring System · Capacity Management', fontSize: 8.5, color: '#5a6a7f', margin: [0, 2, 0, 10] },
-      {
-        table: { widths: [110, '*'], body: opts.meta.map(([k, v]) => [{ text: k, bold: true, fontSize: 7.5 }, { text: v, fontSize: 7.5 }]) },
-        layout: 'noBorders',
-        margin: [0, 0, 0, 10],
-      },
-      // Dashboard-style summary for this category (2026-11-26), then every record, straight after it
-      // (no forced page break, so the page with the top 5 lists is not left half empty).
-      ...opts.summary,
-      { text: opts.detailTitle, fontSize: 10, bold: true, color: NAVY, margin: [0, 10, 0, 4] },
-      ...(opts.truncated ? [{ text: `Showing the first ${PDF_ROW_LIMIT.toLocaleString('en-US')} of ${opts.truncated.toLocaleString('en-US')} records. Use the Excel or CSV format for the complete list.`, fontSize: 7, italics: true, color: '#a16207', margin: [0, 0, 0, 4] } as Content] : []),
-      opts.table,
-    ],
-  };
-  const pdf = printer.createPdfKitDocument(doc);
-  res.setHeader('Content-Disposition', `attachment; filename="${opts.fileName}"`);
-  res.type('application/pdf');
-  pdf.pipe(res);
-  pdf.end();
-}
 
 // ---------------------------------------------------------------------------
 // Route
 // ---------------------------------------------------------------------------
+/** The Patching page's report (2026-11-27); registered before /:key. */
+reportsRouter.get('/patching', requirePermission(PERMISSIONS.REPORTS_EXPORT), patchingReport);
+
 const formatSchema = z.object({ format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx') });
 
 reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT), async (req, res) => {
