@@ -6,6 +6,9 @@ import { PERMISSIONS, ROLE_CODES, VIEWER_CONFIGURABLE } from '../auth/permission
 import { DEFAULT_THRESHOLDS, SETTING_KEYS } from '../domain/defaults';
 import { FIELD_BY_KEY, SNAPSHOT_TARGET } from '../domain/fields';
 import { getValueMaps, invalidateValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings';
+import { DEFAULT_PATCHING_SCORING, loadPatchingScoring, PATCHING_SCORING_KEY, refreshPatchingScoring } from '../domain/patching-scoring';
+import { FROM_SQL as PATCHING_FROM_SQL, prioritySql as patchingPrioritySql } from './patching/query';
+import { todayUtc } from '../lib/dates';
 import { GENERAL_RISKS, MITIGATION_RISKS, RISK_DISCLAIMER } from '../domain/recommendation/risk';
 import { DEFAULT_POINTS } from '../domain/recommendation/engine';
 import { loadRecommendationConfig, previewRulesChange, recomputeRecommendations } from '../domain/recommendation/service';
@@ -138,6 +141,80 @@ settingsRouter.put('/recommendation', manage, async (req, res) => {
   invalidateCache();
   res.json({ changed: changes, rulesVersion, recomputed: n });
 });
+
+// ---------------------------------------------------------------------------
+// Patching priority (score points and cut-offs). Separate from the EOS rules: Patching is
+// standalone. Priorities are computed in SQL on each request, so nothing is recomputed on save.
+// ---------------------------------------------------------------------------
+settingsRouter.get('/patching-scoring', view, async (_req, res) => {
+  res.json({ ...(await loadPatchingScoring()), defaults: DEFAULT_PATCHING_SCORING });
+});
+
+const patchingScoringSchema = z.object({
+  points: z.object({
+    sla: z.object({ PASSED: pt, WITHIN_30: pt, NO_DATE: pt, LATER: pt }),
+    cisa: z.object({ critical: pt, high: pt, medium: pt, low: pt, other: pt }),
+    noTindakLanjut: pt,
+    timelinePassed: pt,
+    unmappedStatus: pt,
+  }),
+  cutoffs: z
+    .object({ critical: z.number().int().min(1).max(100), high: z.number().int().min(1).max(100), medium: z.number().int().min(1).max(100) })
+    .refine((c) => c.medium < c.high && c.high < c.critical, { message: 'Cut-offs must increase: medium < high < critical' }),
+});
+
+/** Open findings whose priority would change, by old -> new priority (Resolved findings stay Low). */
+settingsRouter.post('/patching-scoring/preview', manage, async (req, res) => {
+  const next = parse(patchingScoringSchema, req.body);
+  const current = await loadPatchingScoring();
+  const today = todayUtc();
+  const rows = await prisma.$queryRaw<{ a: string; b: string; n: bigint }[]>`
+    SELECT ${patchingPrioritySql(today, current)} AS a, ${patchingPrioritySql(today, next)} AS b, COUNT(*) AS n
+    ${PATCHING_FROM_SQL} GROUP BY a, b`;
+  res.json({
+    total: rows.reduce((s, r) => s + Number(r.n), 0),
+    priorityMoves: rows.filter((r) => r.a !== r.b).map((r) => ({ from: r.a, to: r.b, count: Number(r.n) })),
+  });
+});
+
+settingsRouter.put('/patching-scoring', manage, async (req, res) => {
+  const user = currentUser(req);
+  const body = parse(patchingScoringSchema, req.body);
+  const before = await loadPatchingScoring();
+  const flat = (s: typeof body) => ({ ...flattenGroups(s.points, 'points'), ...flattenGroups(s.cutoffs, 'cutoff') });
+  const old = flat(before);
+  const changes: FieldChange[] = Object.entries(flat(body))
+    .filter(([k, v]) => old[k] !== v)
+    .map(([k, v]) => ({ field: k, oldValue: String(old[k]), newValue: String(v) }));
+  if (changes.length === 0) return res.json({ changed: [] });
+  const value = JSON.stringify(body);
+  await prisma.$transaction(async (tx) => {
+    await tx.appSetting.upsert({
+      where: { key: PATCHING_SCORING_KEY },
+      update: { value, updatedById: user.id },
+      create: { key: PATCHING_SCORING_KEY, value, valueType: 'json', description: 'Patching priority score points and cut-offs (JSON)', updatedById: user.id },
+    });
+    await writeAudit(tx, auditContext(req), {
+      action: 'PATCHING_SCORING_UPDATE',
+      entityType: 'patching_scoring',
+      summary: `Patching priority points and cut-offs updated (${changes.length} value${changes.length === 1 ? '' : 's'})`,
+      changes,
+    });
+  });
+  await refreshPatchingScoring(true);
+  invalidateCache();
+  res.json({ changed: changes });
+});
+
+/** { a: 1, b: { c: 2 } } -> { "prefix.a": 1, "prefix.b.c": 2 }, for the audit log. */
+function flattenGroups(o: object, prefix: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (typeof v === 'number') out[`${prefix}.${k}`] = v;
+    else Object.assign(out, flattenGroups(v as object, `${prefix}.${k}`));
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Value mappings (original workbook values -> standard values)

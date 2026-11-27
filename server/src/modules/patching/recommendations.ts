@@ -1,4 +1,5 @@
-import { PATCHING_PRIORITY_CUTOFFS, PATCHING_PRIORITY_POINTS, PATCHING_STATUS_MAP, type PatchingPriority } from '../../domain/patching';
+import { PATCHING_STATUS_MAP, type PatchingPriority } from '../../domain/patching';
+import { patchingScoring } from '../../domain/patching-scoring';
 import { formatDisplayDate } from '../../lib/dates';
 import type { PatchingRow } from './query';
 
@@ -86,7 +87,7 @@ function baseStatus(status: string | null): 'NOT_STARTED' | 'COMPLETED' | 'IN_PR
  */
 export function findingReasons(r: PatchingRow, today: string): Reason[] {
   if (r.slaStatus === 'RESOLVED') return [];
-  const pts = PATCHING_PRIORITY_POINTS;
+  const pts = patchingScoring().points;
   const out: Reason[] = [];
   if (r.slaStatus === 'PASSED') out.push({ label: `SLA due passed (${show(r.slaDue)})`, points: pts.sla.PASSED });
   else if (r.slaStatus === 'WITHIN_30') out.push({ label: `SLA due within 30 days (${show(r.slaDue)})`, points: pts.sla.WITHIN_30 });
@@ -101,7 +102,7 @@ export function findingReasons(r: PatchingRow, today: string): Reason[] {
 }
 
 export function priorityOf(score: number): PatchingPriority {
-  const c = PATCHING_PRIORITY_CUTOFFS;
+  const c = patchingScoring().cutoffs;
   return score >= c.critical ? 'CRITICAL' : score >= c.high ? 'HIGH' : score >= c.medium ? 'MEDIUM' : 'LOW';
 }
 

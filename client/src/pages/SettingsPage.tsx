@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, errorMessage } from '@/lib/api';
+import { PatchingScoringTab } from '@/components/settings/PatchingScoringTab';
 import { PhaseRulesCard, thresholdErrors, type Threshold } from '@/components/settings/PhaseRulesCard';
 import { pointsError, ScorePointsCard, setPoint, type ScorePoints } from '@/components/settings/ScorePointsCard';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -389,12 +390,16 @@ export function SettingsPage() {
       <Tabs defaultValue="rules">
         <TabsList className="mb-4">
           <TabsTrigger value="rules">Recommendation rules</TabsTrigger>
+          <TabsTrigger value="patching">Patching priority</TabsTrigger>
           <TabsTrigger value="mappings">Value mappings</TabsTrigger>
           <TabsTrigger value="columns">Column mappings</TabsTrigger>
           <TabsTrigger value="access">Viewer access</TabsTrigger>
         </TabsList>
         <TabsContent value="rules">
           <RulesTab />
+        </TabsContent>
+        <TabsContent value="patching">
+          <PatchingScoringTab />
         </TabsContent>
         <TabsContent value="mappings">
           <MappingsTab />

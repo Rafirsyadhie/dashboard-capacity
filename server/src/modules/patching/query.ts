@@ -3,13 +3,12 @@ import { z } from 'zod';
 import {
   PATCHING_ACTION_STATUSES,
   PATCHING_PRIORITIES,
-  PATCHING_PRIORITY_CUTOFFS,
-  PATCHING_PRIORITY_POINTS,
   PATCHING_STATUS_MAP,
   PATCHING_STORED_COLUMNS,
   type PatchingActionStatus,
   type PatchingPriority,
 } from '../../domain/patching';
+import { patchingScoring, type PatchingScoring } from '../../domain/patching-scoring';
 import { addDaysUtc, toIsoDate } from '../../lib/dates';
 
 /**
@@ -114,8 +113,8 @@ export function actionStatusSql(today: Date): Prisma.Sql {
 }
 
 /** Priority score 0–100; 0 for a Resolved finding (Status Done and vuln_status CLOSED, 2026-11-26). */
-export function priorityScoreSql(today: Date): Prisma.Sql {
-  const pts = PATCHING_PRIORITY_POINTS;
+export function priorityScoreSql(today: Date, scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
+  const pts = scoring.points;
   const sla = slaStatusSql(today);
   const cisa = Prisma.sql`LOWER(COALESCE(p.priority_cisa, ''))`;
   return Prisma.sql`(CASE
@@ -130,9 +129,9 @@ export function priorityScoreSql(today: Date): Prisma.Sql {
     END)`;
 }
 
-export function prioritySql(today: Date): Prisma.Sql {
-  const score = priorityScoreSql(today);
-  const c = PATCHING_PRIORITY_CUTOFFS;
+export function prioritySql(today: Date, scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
+  const score = priorityScoreSql(today, scoring);
+  const c = scoring.cutoffs;
   return Prisma.sql`(CASE WHEN ${score} >= ${c.critical} THEN 'CRITICAL' WHEN ${score} >= ${c.high} THEN 'HIGH' WHEN ${score} >= ${c.medium} THEN 'MEDIUM' ELSE 'LOW' END)`;
 }
 

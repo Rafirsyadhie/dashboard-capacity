@@ -13,14 +13,13 @@ import {
   PATCHING_COLUMNS,
   PATCHING_FOLLOW_UP_KEYS,
   PATCHING_LAYOUT,
-  PATCHING_PRIORITY_CUTOFFS,
   PATCHING_PRIORITY_LABEL,
-  PATCHING_PRIORITY_POINTS,
   PATCHING_PROGRESS,
   patchingFieldLabel,
   RAW_OF,
   type PatchingPriority,
 } from '../../domain/patching';
+import { patchingScoring } from '../../domain/patching-scoring';
 import { auditContext, writeAudit } from '../../lib/audit';
 import { cached, invalidateCache } from '../../lib/cache';
 import { todayUtc, toIsoDate } from '../../lib/dates';
@@ -321,7 +320,7 @@ patchingRouter.get('/recommendations', view, async (req, res) => {
 
 /** The rules behind the Patching priority, for "How priorities are calculated". */
 patchingRouter.get('/recommendations/rules', view, (_req, res) => {
-  res.json({ points: PATCHING_PRIORITY_POINTS, cutoffs: PATCHING_PRIORITY_CUTOFFS });
+  res.json(patchingScoring());
 });
 
 // ---------------------------------------------------------------------------

@@ -104,17 +104,33 @@ export function isDoneStatus(status: unknown): boolean {
 export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'AWAITING_VERIFICATION', 'COMPLETED', 'UNMAPPED'] as const;
 export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
 
-/** Priority score points (capped 0–100). Placeholders for the team to adjust, like the EOS ones. */
-export const PATCHING_PRIORITY_POINTS = {
-  sla: { PASSED: 35, WITHIN_30: 20, NO_DATE: 10, LATER: 0 },
+export interface PatchingPoints {
+  sla: { PASSED: number; WITHIN_30: number; NO_DATE: number; LATER: number };
   /** priority_cisa, by the level written in it ("Priority 1 (High)" -> high). */
+  cisa: { critical: number; high: number; medium: number; low: number; other: number };
+  noTindakLanjut: number;
+  timelinePassed: number;
+  unmappedStatus: number;
+}
+export interface PatchingCutoffs {
+  critical: number;
+  high: number;
+  medium: number;
+}
+
+/**
+ * Default priority score points (capped 0–100). Placeholders for the team to adjust; the values in
+ * use are set in Settings → Patching priority (domain/patching-scoring.ts).
+ */
+export const DEFAULT_PATCHING_POINTS: PatchingPoints = {
+  sla: { PASSED: 35, WITHIN_30: 20, NO_DATE: 10, LATER: 0 },
   cisa: { critical: 30, high: 30, medium: 15, low: 5, other: 10 },
   noTindakLanjut: 15,
   timelinePassed: 15,
   unmappedStatus: 5,
-} as const;
-/** Same cut-offs as the EOS defaults; a Resolved finding (Status Done and vuln_status CLOSED) is always Low (score 0). */
-export const PATCHING_PRIORITY_CUTOFFS = { critical: 70, high: 45, medium: 25 } as const;
+};
+/** Same as the EOS defaults; a Resolved finding (Status Done and vuln_status CLOSED) is always Low (score 0). */
+export const DEFAULT_PATCHING_CUTOFFS: PatchingCutoffs = { critical: 70, high: 45, medium: 25 };
 export const PATCHING_PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export type PatchingPriority = (typeof PATCHING_PRIORITIES)[number];
 export const PATCHING_PRIORITY_LABEL: Record<PatchingPriority, string> = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
