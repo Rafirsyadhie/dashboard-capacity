@@ -1,106 +1,148 @@
-# Skrip Demo & Testing — PAC-MAN Monitoring
+# Skenario Testing — PAC-MAN Monitoring
 
-## 0. Persiapan
+Isi kolom ✓ dengan **OK** / **Gagal** saat testing. Data uji di bawah fiktif, boleh diganti.
 
-- [ ] Jalankan `start-eos.cmd` → http://localhost:4000
-- [ ] Backup dulu: `backup-eos.cmd` (catat nama file di `D:\eos-backups`)
-- [ ] Dashboard menampilkan data demo (fiktif)
-- [ ] Password akun demo: `SEED_*_PASSWORD` di `server/.env`
-- [ ] File contoh import: `database/samples/EOS-OS-sample.xlsx`, `database/samples/EOS-DB-sample.csv`
-- [ ] Jendela biasa (admin) + jendela InPrivate (viewer)
+## Persiapan
 
-Akun: `admin` (Administrator) · `cm.rina` / `cm.bayu` (Capacity Management) · `viewer.ops` (Viewer · EOS) · `viewer.patch` (Viewer · Patching)
+- [ ] `start-eos.cmd` → http://localhost:4000
+- [ ] `backup-eos.cmd` dulu (untuk restore setelah testing)
+- [ ] Password akun: `SEED_*_PASSWORD` di `server/.env`
+- [ ] File import: `database/samples/EOS-OS-sample.xlsx`, `database/samples/EOS-DB-sample.csv`
 
-## 1. Login
+Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `viewer.ops` (Viewer · EOS) · `viewer.patch` (Viewer · Patching)
 
-- [ ] Login `admin` password salah → ditolak
-- [ ] Login `admin` password benar → masuk EOS Dashboard
+---
 
-## 2. EOS Dashboard
+## A. Login & akun
 
-- [ ] KPI total + breakdown OS / DB / HW
-- [ ] Grafik per tahun, kuartal, criticality, aplikasi, support group
-- [ ] Klik sel heatmap bulan × kategori → halaman EOS tersaring sesuai sel
-- [ ] Klik angka di Mitigation progress → halaman EOS di tab yang sesuai
-- [ ] Pasang filter → semua angka dan grafik ikut berubah
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| A1 | Login benar | `admin` + password benar | Masuk EOS Dashboard | |
+| A2 | Login salah | `admin` + password salah | Ditolak, tetap di halaman login | |
+| A3 | Akun terkunci | `cm.bayu` password salah 5x | Pesan akun terkunci sementara | |
+| A4 | Unlock akun | Admin → User Management → **Unlock** `cm.bayu` | `cm.bayu` bisa login lagi | |
+| A5 | Ganti password lemah | Login `cm.bayu` → nama di kiri bawah → **Change password** → `abc123` | Ditolak (min. 10 karakter, huruf besar + kecil, angka/simbol) | |
+| A6 | Ganti password valid | Password baru `DemoTest@2026` | Berhasil, login ulang dengan password baru bisa | |
+| A7 | Logout | Klik nama → **Sign out** | Kembali ke halaman login | |
 
-## 3. EOS Operating System
+## B. EOS record (Operating System) — input, edit, delete
 
-- [ ] Klik batang grafik ringkasan → tabel tersaring
-- [ ] Tab All records / Overdue / Requires attention / On track / Due in 30 days / Completed → jumlah sesuai isi tabel
-- [ ] Search server/aplikasi
-- [ ] Multi-filter (Support group + Criticality) → URL ikut berubah
-- [ ] F5 → filter tetap
-- [ ] Toggle Compact ↔ Sheet → Sheet sama dengan kolom Excel tim
-- [ ] Sort kolom Priority
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| B1 | Input record baru | EOS Operating System → **New record** → isi: Fullname `srv-demo-01`, IP_Address `10.10.10.10`, OS `Windows Server`, OS Version `2016`, EOS_EOES_OS 3 bulan dari hari ini, Critical `Critical`, Application `Demo App` → simpan | Notifikasi sukses, record muncul di tabel dengan Priority otomatis | |
+| B2 | Input tanpa identitas | **New record** → kosongkan Fullname, Hostname, IP_Address, SerialNumber → simpan | Ditolak: butuh minimal nama, IP, atau serial number | |
+| B3 | Cari record | Search `srv-demo-01` | Hanya record B1 yang tampil | |
+| B4 | Edit record | Buka `srv-demo-01` → **Edit record** → ubah OS Version jadi `2019` → simpan | Data berubah di detail dan tabel | |
+| B5 | Update follow-up | **Update** → Status `In Progress`, target date bulan depan, PIC, progress `40`, remarks → simpan | Status, target date, progress berubah | |
+| B6 | Jadi Overdue | **Update** → target date kemarin → simpan | Record pindah ke tab **Overdue** | |
+| B7 | Completed | **Update** → Status `Done` → simpan | Record pindah ke tab **Completed**, progress 100% | |
+| B8 | Tambah catatan | **Add note** → tulis catatan → simpan | Catatan muncul dengan priority & status saat itu | |
+| B9 | Cek history | Scroll ke Monitoring history | Semua perubahan B4–B7 tercatat (nilai lama → baru, user, waktu) | |
+| B10 | Batal hapus | **Delete** → Cancel | Record tetap ada | |
+| B11 | Hapus record | **Delete** → **Delete record** | Record hilang dari tabel | |
 
-## 4. Detail record + Update
+## C. EOS DB & EOS Hardware
 
-- [ ] Buka record dari tab Requires attention
-- [ ] General information, EOS information, Recommended mitigation, Action timeline
-- [ ] Skor priority + alasan tiap poin
-- [ ] Risk assessment if no action is taken
-- [ ] Update: status, target date, PIC, progress %, remarks → simpan
-- [ ] Monitoring history mencatat nilai lama → baru
-- [ ] Tambah catatan di Remarks and notes
-- [ ] Original source values
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| C1 | Input record DB | EOS DB → **New record** → IP_Address `10.10.10.20`, Application `Demo App`, DB Name `Oracle 12c`, EOES of DB 6 bulan dari hari ini → simpan | Record muncul di EOS DB | |
+| C2 | Edit & hapus DB | Edit salah satu field → simpan, lalu **Delete** | Berubah, lalu hilang | |
+| C3 | Input record HW | EOS Hardware → **New record** → IP_Address `10.10.10.30`, Hardware Vendor `HPE`, Model `ProLiant DL380 Gen10`, SerialNumber `SN-DEMO-01` → simpan | Record muncul di EOS Hardware | |
+| C4 | Tambah model EOS | **Model EOS reference** → **Add model** → `ProLiant DL380 Gen10`, tanggal EOS → simpan | Model masuk daftar; record HW model itu ikut tanggal EOS-nya | |
+| C5 | Model duplikat | **Add model** → `ProLiant DL380 Gen10` lagi | Ditolak: model sudah ada | |
+| C6 | Edit tanggal model | **Edit** model → ganti tanggal EOS | Tanggal EOS record HW model itu ikut berubah | |
+| C7 | Hapus model | Hapus model dari reference → konfirmasi | Model hilang dari daftar, tanggal di record tetap | |
 
-## 5. Report, Export, Import
+## D. Inventory
 
-- [ ] Pasang filter → Report PDF → isi sesuai filter
-- [ ] Report Excel
-- [ ] Export → format kolom seperti sheet tim
-- [ ] Import `EOS-OS-sample.xlsx` → pilih sheet → mapping otomatis
-- [ ] Preview validasi: baris baru / berubah / error
-- [ ] Commit import → hasil bisa diunduh
-- [ ] Import history mencatat import tadi
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| D1 | Input server | Inventory → Operating System → **Add to inventory** → Fullname `srv-inv-01`, IP `10.10.10.40`, OS, Function → simpan | Server muncul di tabel | |
+| D2 | Input duplikat | **Add to inventory** dengan Fullname, IP, dan Database Type yang sama dengan D1 | Ditolak: baris yang sama sudah ada | |
+| D3 | Cek di view lain | Function `Database` → cek menu Inventory → DB; IsVirtual `Physic` → cek Inventory → Hardware | Server muncul di view yang sesuai | |
+| D4 | Edit server | Buka `srv-inv-01` → **Edit** → ubah field → simpan | Data berubah + tercatat di history | |
+| D5 | Hapus server | **Delete** → konfirmasi | Server hilang dari tabel | |
 
-## 6. EOS Hardware
+## E. Patching
 
-- [ ] Model EOS reference → daftar model + tanggal EOS
-- [ ] Models without reference
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| E1 | Input finding | Patching → **Add finding** → ip `10.10.10.50`, pluginName `Demo Vulnerability`, First Seen hari ini, sla_cisa `180`, priority_cisa → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
+| E2 | Input duplikat | **Add finding** dengan ip + pluginName sama seperti E1 | Ditolak: finding sudah ada | |
+| E3 | Input tanpa identitas | **Add finding** tanpa ip dan pluginName | Ditolak | |
+| E4 | Edit finding | Buka finding → **Edit finding** → ubah field → simpan | Data berubah | |
+| E5 | Update follow-up | **Update** → Status `DONE` → simpan | Pindah ke tab **Completed**, progress 100% | |
+| E6 | Tambah catatan | **Add note** → simpan | Catatan muncul | |
+| E7 | Hapus finding | **Delete** → konfirmasi | Finding hilang | |
 
-## 7. Inventory
+## F. Import
 
-- [ ] Operating System / DB / Hardware → kolom sama dengan sheet inventori
-- [ ] Detail server → record EOS terkait (IP + hostname)
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| F1 | Import XLSX | EOS Operating System → **Import** → `EOS-OS-sample.xlsx` → pilih sheet | Kolom terpetakan otomatis | |
+| F2 | Preview | Lanjut ke preview | Terlihat jumlah baris baru / berubah / error | |
+| F3 | Commit | Commit import | Data masuk ke tabel; hasil bisa diunduh | |
+| F4 | Import ulang file sama | Ulangi F1–F3 dengan file yang sama | Baris dilaporkan unchanged, tidak dobel | |
+| F5 | Batal import | **Import** → upload → batalkan sebelum commit | Tidak ada data yang berubah | |
+| F6 | Import CSV | EOS DB → **Import** → `EOS-DB-sample.csv` | CSV bisa diimpor | |
+| F7 | Import history | **Import history** | Import F3 & F6 tercatat | |
+| F8 | Import Inventory & Patching | **Import** di halaman Inventory dan Patching (file export dari halaman itu sendiri) | Preview + commit berjalan | |
 
-## 8. Patching
+## G. Filter, report, export
 
-- [ ] Patching Dashboard: KPI, heatmap SLA due × priority, top vulnerabilities
-- [ ] Tab Overdue / SLA overdue / Not started
-- [ ] SLA due = First Seen + 180 hari
-- [ ] Detail finding → finding lain di IP yang sama
-- [ ] Update status + progress → tercatat di history
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| G1 | Tab | Klik tiap tab (All records, Overdue, Requires attention, On track, Due in 30 days, Completed) | Jumlah di tab = isi tabel | |
+| G2 | Multi-filter | Pilih Support group + Criticality | Tabel tersaring, URL berubah | |
+| G3 | Filter tersimpan | F5 | Filter tetap | |
+| G4 | Sort | Klik header Priority | Urutan berubah | |
+| G5 | Compact / Sheet | Ganti tampilan tabel | Sheet = kolom Excel tim | |
+| G6 | Export | Pasang filter → **Export** | File hanya berisi data sesuai filter | |
+| G7 | Report PDF / Excel | **Report** → PDF, lalu Excel | File terunduh sesuai filter | |
+| G8 | Klik grafik | Klik batang grafik ringkasan / sel heatmap dashboard | Tabel tersaring sesuai yang diklik | |
 
-## 9. Hak akses (jendela InPrivate)
+## H. User Management
 
-- [ ] `viewer.ops` → hanya EOS, Inventory, Recommendations
-- [ ] `viewer.ops` → tidak ada tombol Update / Import / New record
-- [ ] `viewer.patch` → langsung Patching Dashboard, hanya menu Patching
-- [ ] `viewer.patch` buka `/monitoring/os` → "You do not have access to this page"
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| H1 | Tambah user | **New user** → username `test.user`, nama, role Viewer · EOS, password `TestUser@2026` → simpan | User muncul; bisa login | |
+| H2 | Username duplikat | **New user** → username `test.user` lagi | Ditolak: username sudah dipakai | |
+| H3 | Password lemah | **New user** → password `12345` | Ditolak | |
+| H4 | Ganti role | **Edit** `test.user` → role Viewer · Patching | Saat login, menu yang tampil berubah | |
+| H5 | Nonaktifkan user | **Edit** `test.user` → matikan **Account active** | `test.user` tidak bisa login | |
+| H6 | Nonaktifkan diri sendiri | **Edit** `admin` | Switch Account active tidak bisa diubah | |
 
-## 10. Admin
+## I. Settings
 
-- [ ] Settings → Recommendations: window fase, lead time, poin skor
-- [ ] Settings → Value mappings, Column mappings
-- [ ] Settings → Viewer access
-- [ ] User Management: tambah user, ganti role, nonaktifkan
-- [ ] Audit Log mencatat semua aktivitas demo
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| I1 | Ubah aturan | Settings → Recommendations → ubah satu poin skor → preview → simpan | Priority record ikut berubah | |
+| I2 | Kembalikan aturan | Kembalikan nilai I1 → simpan | Priority kembali seperti semula | |
+| I3 | Value mapping | Value mappings → tambah mapping → simpan, lalu hapus | Mapping tersimpan, lalu hilang | |
+| I4 | Matikan report viewer | Viewer access → matikan report untuk Viewer · EOS | `viewer.ops` tidak melihat tombol Report / Export | |
+| I5 | Hidupkan lagi | Nyalakan kembali | Tombol muncul lagi | |
 
-## 11. Opsional
+## J. Hak akses
 
-- [ ] Recommendations EOS + tab Patching
-- [ ] EOS DB → New record → priority otomatis
-- [ ] Import `EOS-DB-sample.csv` di EOS DB
-- [ ] `cm.bayu` password salah 5x → terkunci
-- [ ] Admin → User Management → Unlock `cm.bayu`
-- [ ] Change password (akun demo, bukan admin)
-- [ ] `cm.rina` → bisa import & update, tidak ada Settings / User Management
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| J1 | Viewer · EOS | Login `viewer.ops` | Hanya EOS, Inventory, Recommendations; tidak ada New record / Update / Import / Delete | |
+| J2 | Viewer · Patching | Login `viewer.patch` | Langsung Patching Dashboard; hanya menu Patching | |
+| J3 | Akses lewat URL | `viewer.patch` buka `/monitoring/os` | "You do not have access to this page" | |
+| J4 | Capacity Management | Login `cm.rina` | Bisa input / edit / import; tidak ada Settings & User Management | |
 
-## 12. Setelah demo
+## K. Audit Log
 
-- [ ] Restore (kalau perlu):
+| No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
+|---|---|---|---|---|
+| K1 | Cek jejak | Login admin → Audit Log | Login gagal, lockout, input, edit, delete, import, perubahan settings & user dari testing di atas tercatat | |
+| K2 | Filter audit | Filter berdasarkan user / aksi | Hanya entri yang sesuai tampil | |
+
+---
+
+## Setelah testing
+
+- [ ] Restore data seperti sebelum testing:
   ```powershell
   npm run local:stop
   npm run local:restore -- -File D:\eos-backups\<file-backup>.sql
