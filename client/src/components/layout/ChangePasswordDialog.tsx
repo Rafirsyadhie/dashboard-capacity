@@ -44,6 +44,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
   const policy = next ? policyError(next) : null;
   const mismatch = confirm.length > 0 && confirm !== next;
   const canSubmit = !!current && !!next && !policy && confirm === next && !save.isPending;
+  const required = (value: string, label: string) => touched && !value && <p className="text-xs text-sev-critical">{label} is required</p>;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -63,7 +64,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Change password</DialogTitle>
-          <DialogDescription>You stay signed in here. Other browsers where you are signed in will be signed out.</DialogDescription>
+          <DialogDescription>All fields are required (marked *). You stay signed in here. Other browsers where you are signed in will be signed out.</DialogDescription>
         </DialogHeader>
         <form id="change-password" onSubmit={submit} className="space-y-3" noValidate>
           {serverError && (
@@ -72,19 +73,27 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
             </div>
           )}
           <div className="space-y-1">
-            <Label htmlFor="pw-current">Current password</Label>
-            <Input id="pw-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} autoFocus />
+            <Label htmlFor="pw-current" required>
+              Current password
+            </Label>
+            <Input id="pw-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} aria-invalid={(touched && !current) || undefined} autoFocus />
+            {required(current, 'Current password')}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="pw-new">New password</Label>
-            <Input id="pw-new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} aria-invalid={(touched || next.length > 0) && !!policy} aria-describedby="pw-rules" />
-            <p id="pw-rules" className={policy && (touched || next.length > 0) ? 'text-xs text-sev-critical' : 'text-xs text-muted-foreground'}>
-              {policy && (touched || next.length > 0) ? policy : 'At least 10 characters, upper- and lower-case letters, and a digit or symbol.'}
+            <Label htmlFor="pw-new" required>
+              New password
+            </Label>
+            <Input id="pw-new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} aria-invalid={(touched && !next) || ((touched || next.length > 0) && !!policy)} aria-describedby="pw-rules" />
+            <p id="pw-rules" className={(touched && !next) || (policy && (touched || next.length > 0)) ? 'text-xs text-sev-critical' : 'text-xs text-muted-foreground'}>
+              {touched && !next ? 'New password is required' : policy && (touched || next.length > 0) ? policy : 'At least 10 characters, upper- and lower-case letters, and a digit or symbol.'}
             </p>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="pw-confirm">Confirm new password</Label>
-            <Input id="pw-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch} />
+            <Label htmlFor="pw-confirm" required>
+              Confirm new password
+            </Label>
+            <Input id="pw-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch || (touched && !confirm)} />
+            {required(confirm, 'Confirm new password')}
             {mismatch && <p className="text-xs text-sev-critical">The passwords do not match.</p>}
           </div>
         </form>
@@ -92,7 +101,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancel
           </Button>
-          <Button type="submit" form="change-password" disabled={!canSubmit}>
+          <Button type="submit" form="change-password" disabled={save.isPending}>
             {save.isPending && <Loader2 className="animate-spin" />}
             Change password
           </Button>

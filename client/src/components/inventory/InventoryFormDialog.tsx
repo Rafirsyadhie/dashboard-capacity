@@ -33,6 +33,9 @@ interface Props {
   onSaved?: (id: number) => void;
 }
 
+/** Both identify the server, so both are required (decided 2026-11-30). */
+const REQUIRED = new Set<string>(['hostname', 'ipAddress']);
+
 const asText = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
 export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromView, onSaved }: Props) {
@@ -81,8 +84,9 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
   function submit(e: FormEvent) {
     e.preventDefault();
     setErrors({});
-    if (!values.hostname?.trim() && !values.ipAddress?.trim()) {
-      setErrors({ hostname: 'Provide at least a Fullname or an IP_Address' });
+    const missing = INVENTORY_FIELDS.filter((f) => REQUIRED.has(f.key) && !values[f.key]?.trim());
+    if (missing.length) {
+      setErrors(Object.fromEntries(missing.map((f) => [f.key, `${f.header} is required`])));
       return;
     }
     save.mutate();
@@ -95,7 +99,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit server' : 'Add to inventory'}</DialogTitle>
-          <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname (column B) is filled from Fullname. A server needs a Fullname or an IP_Address.</DialogDescription>
+          <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname (column B) is filled from Fullname. Fullname and IP_Address are required (marked *).</DialogDescription>
         </DialogHeader>
         <form id="inventory-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
@@ -119,7 +123,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
               const suggestions = [...new Set([...(SHEET_CHOICES[f.key] ?? []), ...(options.data?.[f.key] ?? []).map((o) => o.value)])];
               return (
                 <div key={f.key} className="space-y-1">
-                  <Label htmlFor={id} className="gap-1.5 text-[13px]">
+                  <Label htmlFor={id} className="gap-1.5 text-[13px]" required={REQUIRED.has(f.key)}>
                     <span className="num w-3.5 text-[11px] font-normal text-muted-foreground" aria-hidden>
                       {columnLetter(i)}
                     </span>

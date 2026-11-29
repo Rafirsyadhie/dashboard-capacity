@@ -94,6 +94,10 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
   function submit(e: FormEvent) {
     e.preventDefault();
     setErrors({});
+    if (!isPrimary && !form.title.trim()) {
+      setErrors({ title: 'Action title is required' });
+      return;
+    }
     save.mutate();
   }
 
@@ -107,7 +111,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
           <DialogDescription>
             {isPrimary
               ? 'This is the follow-up from the workbook (Tindak Lanjut, Timeline, Remark, Summary Status). Every change is recorded in the history.'
-              : 'An additional task that supports this record’s mitigation. Every change is recorded in the history.'}
+              : 'An additional task that supports this record’s mitigation. Action title is required (marked *). Every change is recorded in the history.'}
           </DialogDescription>
         </DialogHeader>
         <form id="action-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
@@ -118,8 +122,10 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
           )}
           {!isPrimary && (
             <div className="space-y-1">
-              <Label htmlFor="a-title">Action title</Label>
-              <Input id="a-title" value={form.title} onChange={(e) => set('title', e.target.value)} required placeholder="e.g. Application compatibility test" />
+              <Label htmlFor="a-title" required>
+                Action title
+              </Label>
+              <Input id="a-title" value={form.title} onChange={(e) => set('title', e.target.value)} aria-invalid={!!errors.title || undefined} placeholder="e.g. Application compatibility test" />
               {err('title')}
             </div>
           )}
@@ -188,7 +194,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
             <Textarea id="a-remark" rows={3} value={form.remark} onChange={(e) => set('remark', e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="a-note">Change note (optional)</Label>
+            <Label htmlFor="a-note">Change note</Label>
             <Textarea id="a-note" rows={2} value={form.note} onChange={(e) => set('note', e.target.value)} placeholder="Why is this changing? Saved with the history entry." />
           </div>
         </form>
@@ -196,7 +202,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
           <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" form="action-form" disabled={save.isPending || (!action && !form.title.trim())}>
+          <Button type="submit" form="action-form" disabled={save.isPending}>
             {save.isPending && <Loader2 className="animate-spin" />}
             {action ? 'Save changes' : 'Add action'}
           </Button>

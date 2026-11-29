@@ -147,15 +147,20 @@ function ModelDialog({ draft, categories, onClose }: { draft: Draft; categories:
         <DialogHeader>
           <DialogTitle>{draft.id ? `Edit ${draft.model}` : 'Add hardware model'}</DialogTitle>
           <DialogDescription>
-            Every EOS Hardware record with this model takes this EOS date. The model is matched without regard to upper/lower case or extra spaces; the vendor is for information only.
+            Model and EOS date are required (marked *). Every EOS Hardware record with this model takes this EOS date. The model is matched without regard to upper/lower case or extra spaces; the vendor is for information only.
           </DialogDescription>
         </DialogHeader>
         <form
           id="hw-model-form"
           className="space-y-3"
+          noValidate
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            setErrors({});
+            const missing: Record<string, string> = {};
+            if (!form.model.trim()) missing.model = 'Model is required';
+            if (!form.eosDate) missing.eosDate = 'EOS date is required';
+            setErrors(missing);
+            if (Object.keys(missing).length) return;
             save.mutate();
           }}
         >
@@ -165,8 +170,10 @@ function ModelDialog({ draft, categories, onClose }: { draft: Draft; categories:
               <Input id="hm-vendor" value={form.vendor} maxLength={100} onChange={(e) => set('vendor', e.target.value)} placeholder="Dell Inc." />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="hm-model">Model</Label>
-              <Input id="hm-model" value={form.model} maxLength={150} onChange={(e) => set('model', e.target.value)} required placeholder="PowerEdge R740" aria-invalid={!!errors.model || undefined} />
+              <Label htmlFor="hm-model" required>
+                Model
+              </Label>
+              <Input id="hm-model" value={form.model} maxLength={150} onChange={(e) => set('model', e.target.value)} placeholder="PowerEdge R740" aria-invalid={!!errors.model || undefined} />
               {errors.model && <p className="text-xs text-sev-critical">{errors.model}</p>}
             </div>
             <div className="space-y-1">
@@ -176,12 +183,14 @@ function ModelDialog({ draft, categories, onClose }: { draft: Draft; categories:
             </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="hm-eos">EOS date</Label>
-            <Input id="hm-eos" type="date" value={form.eosDate} onChange={(e) => set('eosDate', e.target.value)} required className="w-48" aria-invalid={!!errors.eosDate || undefined} />
+            <Label htmlFor="hm-eos" required>
+              EOS date
+            </Label>
+            <Input id="hm-eos" type="date" value={form.eosDate} onChange={(e) => set('eosDate', e.target.value)} className="w-48" aria-invalid={!!errors.eosDate || undefined} />
             {errors.eosDate && <p className="text-xs text-sev-critical">{errors.eosDate}</p>}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="hm-notes">Notes (optional)</Label>
+            <Label htmlFor="hm-notes">Notes</Label>
             <Textarea id="hm-notes" value={form.notes} maxLength={500} rows={2} onChange={(e) => set('notes', e.target.value)} placeholder="Source, e.g. vendor bulletin or contract" />
           </div>
           {form.recordCount > 0 && (

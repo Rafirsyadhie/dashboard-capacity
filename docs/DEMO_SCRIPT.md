@@ -29,8 +29,8 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| B1 | Input record baru | EOS Operating System → **New record** → isi: Fullname `srv-demo-01`, IP_Address `10.10.10.10`, OS `Windows Server`, OS Version `2016`, EOS_EOES_OS 3 bulan dari hari ini, Critical `Critical`, Application `Demo App` → simpan | Notifikasi sukses, record muncul di tabel dengan Priority otomatis | |
-| B2 | Input tanpa identitas | **New record** → kosongkan Fullname, Hostname, IP_Address, SerialNumber → simpan | Ditolak: butuh minimal nama, IP, atau serial number | |
+| B1 | Input record baru | EOS Operating System → **New record** → isi: Fullname `srv-demo-01`, IP_Address `10.10.10.10`, SerialNumber `SN-OS-DEMO-01`, OS `Windows Server`, OS Version `2016`, EOS_EOES_OS 3 bulan dari hari ini, Critical `Critical`, Application `Demo App` → simpan | Notifikasi sukses, record muncul di tabel dengan Priority otomatis | |
+| B2 | Field wajib kosong | **New record** → isi Fullname saja, kosongkan IP_Address dan SerialNumber → simpan | Ditolak: muncul "IP_Address is required" dan "SerialNumber is required" di bawah field-nya (field wajib bertanda bintang merah) | |
 | B3 | Cari record | Search `srv-demo-01` | Hanya record B1 yang tampil | |
 | B4 | Edit record | Buka `srv-demo-01` → **Edit record** → ubah OS Version jadi `2019` → simpan | Data berubah di detail dan tabel | |
 | B5 | Update follow-up | **Update** → Status `In Progress`, target date bulan depan, PIC, progress `40`, remarks → simpan | Status, target date, progress berubah | |
@@ -58,6 +58,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
 | D1 | Input server | Inventory → Operating System → **Add to inventory** → Fullname `srv-inv-01`, IP `10.10.10.40`, OS, Function → simpan | Server muncul di tabel | |
+| D1b | Field wajib kosong | **Add to inventory** → isi Fullname saja, IP_Address kosong → simpan | Ditolak: "IP_Address is required" | |
 | D2 | Input duplikat | **Add to inventory** dengan Fullname, IP, dan Database Type yang sama dengan D1 | Ditolak: baris yang sama sudah ada | |
 | D3 | Cek di view lain | Function `Database` → cek menu Inventory → DB; IsVirtual `Physic` → cek Inventory → Hardware | Server muncul di view yang sesuai | |
 | D4 | Edit server | Buka `srv-inv-01` → **Edit** → ubah field → simpan | Data berubah + tercatat di history | |
@@ -69,7 +70,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 |---|---|---|---|---|
 | E1 | Input finding | Patching → **Add finding** → ip `10.10.10.50`, pluginName `Demo Vulnerability`, First Seen hari ini, sla_cisa `180`, priority_cisa → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
 | E2 | Input duplikat | **Add finding** dengan ip + pluginName sama seperti E1 | Ditolak: finding sudah ada | |
-| E3 | Input tanpa identitas | **Add finding** tanpa ip dan pluginName | Ditolak | |
+| E3 | Field wajib kosong | **Add finding** → isi ip saja, pluginName kosong → simpan | Ditolak: "pluginName is required" | |
 | E4 | Edit finding | Buka finding → **Edit finding** → ubah field → simpan | Data berubah | |
 | E5 | Update follow-up | **Update** → Status `DONE` → simpan | Pindah ke tab **Completed**, progress 100% | |
 | E6 | Tambah catatan | **Add note** → simpan | Catatan muncul | |

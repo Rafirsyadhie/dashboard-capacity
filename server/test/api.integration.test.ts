@@ -239,10 +239,17 @@ describe('data integrity', () => {
 describe('deleting an EOS record', () => {
   it('only Capacity Management can delete; everything of the record goes, the audit keeps the values', async () => {
     const name = `zz-test-delete-${Date.now()}.example.local`;
-    const created = await call('POST', '/records', { as: 'cm.rina', body: { category: 'OS', values: { assetName: name, ipAddress: '10.251.1.1', osNormalized: 'Windows Server 2016', eosDate: '2027-01-12' } } });
+    // Every identifier column of the sheet is required (2026-11-30): OS needs Fullname, IP_Address and SerialNumber.
+    const partial = await call('POST', '/records', { as: 'cm.rina', body: { category: 'OS', values: { assetName: name, ipAddress: '10.251.1.1' } } });
+    expect(partial.status).toBe(400);
+    expect(partial.json.details).toEqual([{ path: 'serialNumber', message: 'SerialNumber is required' }]);
+    const created = await call('POST', '/records', { as: 'cm.rina', body: { category: 'OS', values: { assetName: name, ipAddress: '10.251.1.1', serialNumber: 'ZZDELTEST1', osNormalized: 'Windows Server 2016', eosDate: '2027-01-12' } } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
     try {
+      const cleared = await call('PATCH', `/records/${id}`, { as: 'cm.rina', body: { values: { ipAddress: null } } });
+      expect(cleared.status).toBe(400);
+      expect(cleared.json.details).toEqual([{ path: 'ipAddress', message: 'IP_Address is required' }]);
       // OS_Normalized is split into OS and OS Version.
       const detail = await call('GET', `/records/${id}`, { as: 'viewer.ops' });
       expect(detail.json.os).toMatchObject({ osName: 'Windows Server', osVersion: '2016', osNormalized: 'Windows Server 2016' });
@@ -383,7 +390,11 @@ describe('inventory', () => {
 
   it('only Capacity Management can add, edit and delete rows', async () => {
     expect((await call('POST', '/inventory', { as: 'viewer.ops', body: { values: { hostname: HOST } } })).status).toBe(403);
-    expect((await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST, eosOsDate: 'soon' } } })).status).toBe(400);
+    expect((await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST, ipAddress: '10.250.1.1', eosOsDate: 'soon' } } })).status).toBe(400);
+    // Fullname and IP_Address are both required (2026-11-30).
+    const noIp = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST } } });
+    expect(noIp.status).toBe(400);
+    expect(noIp.json.details).toEqual([{ path: 'ipAddress', message: 'IP_Address is required' }]);
     const created = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST, ipAddress: '10.250.1.1', operatingSystem: 'Red Hat Enterprise Linux 8.10', eosOsDate: '2029-05-31', core: '8', ramGb: '16' } } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
@@ -565,6 +576,10 @@ describe('patching', () => {
     const values = { ipAddress: '10.251.1.1', pluginName: PLUGIN, firstSeen: 'Oct 29, 2026 @ 05:20:17.000', slaCisa: '180', tindakLanjut: 'Patch', remark: 'Baris 1\nBaris 2' };
     expect((await call('POST', '/patching', { as: PATCH_VIEWER, body: { values } })).status).toBe(403);
     expect((await call('POST', '/patching', { as: 'cm.rina', body: { values: { ...values, timeline: 'minggu depan' } } })).status).toBe(400);
+    // ip and pluginName are both required (2026-11-30).
+    const noPlugin = await call('POST', '/patching', { as: 'cm.rina', body: { values: { ...values, pluginName: null } } });
+    expect(noPlugin.status).toBe(400);
+    expect(noPlugin.json.details).toEqual([{ path: 'pluginName', message: 'pluginName is required' }]);
     const created = await call('POST', '/patching', { as: 'cm.rina', body: { values } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
@@ -806,7 +821,7 @@ describe('hardware model reference (EOS per hardware model)', () => {
   const MODEL = 'Test Model ZX-9000';
   it('sets the EOS date of every EOS Hardware record with that model; only Capacity Management edits', async () => {
     let refId = 0;
-    const created = await call('POST', '/records', { as: 'cm.rina', body: { category: 'HW', values: { assetName: 'hw-model-ref-test', serialNumber: 'HWREFTEST1', hardwareModel: MODEL, eosDate: '2030-01-15' } } });
+    const created = await call('POST', '/records', { as: 'cm.rina', body: { category: 'HW', values: { assetName: 'hw-model-ref-test', ipAddress: '10.252.0.9', serialNumber: 'HWREFTEST1', hardwareModel: MODEL, eosDate: '2030-01-15' } } });
     expect(created.status).toBe(201);
     const id = created.json.id as number;
     try {

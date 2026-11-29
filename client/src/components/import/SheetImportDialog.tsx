@@ -125,12 +125,14 @@ export function SheetImportDialog({ open, onOpenChange, config }: { open: boolea
               </Button>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-file`}>Excel (.xlsx) or CSV file</Label>
+              <Label htmlFor={`${formId}-file`} required>
+                Excel (.xlsx) or CSV file
+              </Label>
               <Input id={`${formId}-file`} type="file" accept=".xlsx,.xlsm,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               <p className="text-xs text-muted-foreground">{config.fileHint}</p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-sheet`}>Sheet name (optional)</Label>
+              <Label htmlFor={`${formId}-sheet`}>Sheet name</Label>
               <Input id={`${formId}-sheet`} value={sheetName} onChange={(e) => setSheetName(e.target.value)} placeholder="Found automatically" className="sm:max-w-xs" />
             </div>
             <fieldset className="space-y-2">

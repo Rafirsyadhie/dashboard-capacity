@@ -447,13 +447,17 @@ async function ensureUnique(identityKey: string, exceptId?: number) {
 }
 
 const bodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
-const NEEDS_ID = [{ path: 'ipAddress', message: 'Provide at least an ip or a pluginName' }];
+/** ip and pluginName identify a finding, so both are required (decided 2026-11-30). */
+function assertIdentifiers(v: { ipAddress?: unknown; pluginName?: unknown }) {
+  const missing = (['ipAddress', 'pluginName'] as const).filter((key) => !v[key]);
+  if (missing.length) throw badRequest('Validation failed', missing.map((path) => ({ path, message: `${path === 'ipAddress' ? 'ip' : path} is required` })));
+}
 
 patchingRouter.post('/', edit, async (req, res) => {
   const user = currentUser(req);
   const { values: raw } = parse(bodySchema, req.body);
   const values = withDerived(formValues(raw));
-  if (!values.ipAddress && !values.pluginName) throw badRequest('Validation failed', NEEDS_ID);
+  assertIdentifiers(values);
   await ensureUnique(String(values.identityKey));
   const created = await prisma.$transaction(async (tx) => {
     const item = await tx.patchingItem.create({
@@ -499,7 +503,8 @@ async function updateItem(req: Request, id: number, raw: Record<string, unknown>
   if (!existing) throw notFound('Patching finding not found');
   const values = withDerived(formValues(raw), existing);
   const merged = { ...existing, ...values };
-  if (!merged.ipAddress && !merged.pluginName) throw badRequest('Validation failed', NEEDS_ID);
+  // The follow-up cannot change ip or pluginName, so only the full edit checks them.
+  if (kind === 'edit') assertIdentifiers(merged);
   if (values.identityKey !== existing.identityKey) await ensureUnique(String(values.identityKey), id);
   const changes = diffPatching(existing, values);
   // A change note alone is still recorded, as on the EOS follow-up.

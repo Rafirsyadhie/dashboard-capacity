@@ -70,36 +70,49 @@ function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{user ? `Edit ${user.fullName}` : 'New user'}</DialogTitle>
-          <DialogDescription>Role changes and deactivation sign the user out immediately. All changes are written to the audit log.</DialogDescription>
+          <DialogDescription>
+            {user ? 'Full name and Role are required (marked *).' : 'Username, Full name, Role and Initial password are required (marked *).'} Role changes and deactivation sign the user out immediately. All changes are written to the audit log.
+          </DialogDescription>
         </DialogHeader>
         <form
           id="user-form"
           className="space-y-3"
+          noValidate
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            setErrors({});
+            const missing: Record<string, string> = {};
+            if (!user && !form.username.trim()) missing.username = 'Username is required';
+            if (!form.fullName.trim()) missing.fullName = 'Full name is required';
+            if (!user && !form.password) missing.password = 'Initial password is required';
+            setErrors(missing);
+            if (Object.keys(missing).length) return;
             save.mutate();
           }}
         >
           {!user && (
             <div className="space-y-1">
-              <Label htmlFor="u-username">Username</Label>
-              <Input id="u-username" value={form.username} onChange={(e) => set('username', e.target.value)} required autoComplete="off" />
+              <Label htmlFor="u-username" required>
+                Username
+              </Label>
+              <Input id="u-username" value={form.username} onChange={(e) => set('username', e.target.value)} autoComplete="off" aria-invalid={!!errors.username || undefined} />
               {errors.username && <p className="text-xs text-sev-critical">{errors.username}</p>}
             </div>
           )}
           <div className="space-y-1">
-            <Label htmlFor="u-name">Full name</Label>
-            <Input id="u-name" value={form.fullName} onChange={(e) => set('fullName', e.target.value)} required />
+            <Label htmlFor="u-name" required>
+              Full name
+            </Label>
+            <Input id="u-name" value={form.fullName} onChange={(e) => set('fullName', e.target.value)} aria-invalid={!!errors.fullName || undefined} />
+            {errors.fullName && <p className="text-xs text-sev-critical">{errors.fullName}</p>}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="u-email">Email (optional)</Label>
+            <Label htmlFor="u-email">Email</Label>
             <Input id="u-email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
             {errors.email && <p className="text-xs text-sev-critical">{errors.email}</p>}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>Role</Label>
+              <Label required>Role</Label>
               <Select value={form.roleId} onValueChange={(v) => set('roleId', v)} disabled={isSelf}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
@@ -132,9 +145,13 @@ function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | 
           </div>
           {role && <p className="text-xs text-muted-foreground">{role.description}</p>}
           <div className="space-y-1">
-            <Label htmlFor="u-pw">{user ? 'Reset password (optional)' : 'Initial password'}</Label>
-            <Input id="u-pw" type="password" value={form.password} onChange={(e) => set('password', e.target.value)} required={!user} autoComplete="new-password" />
-            <p className={cn('text-xs', errors.password ? 'text-sev-critical' : 'text-muted-foreground')}>{errors.password ?? 'At least 10 characters with upper- and lower-case letters and a digit or symbol.'}</p>
+            <Label htmlFor="u-pw" required={!user}>
+              {user ? 'Reset password' : 'Initial password'}
+            </Label>
+            <Input id="u-pw" type="password" value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" aria-invalid={!!errors.password || undefined} />
+            <p className={cn('text-xs', errors.password ? 'text-sev-critical' : 'text-muted-foreground')}>
+              {errors.password ?? `${user ? 'Leave empty to keep the current password. ' : ''}At least 10 characters with upper- and lower-case letters and a digit or symbol.`}
+            </p>
           </div>
           {user && (
             <label className={cn('flex items-center justify-between gap-4 text-sm', isSelf && 'opacity-60')}>

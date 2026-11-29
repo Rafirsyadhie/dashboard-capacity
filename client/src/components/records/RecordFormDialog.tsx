@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 type Meta = FieldMeta & { maxLength: number | null };
 
 const EDITABLE_STORES = ['asset', 'application', 'record', 'os', 'db'];
+/** Identifier columns: every one the category's sheet shows is required (decided 2026-11-30). */
 const IDENTIFIERS = ['assetName', 'ipAddress', 'serialNumber'];
 
 type Item =
@@ -36,6 +37,11 @@ const COMPUTED_HINT: Record<string, string> = {
   qEoes: 'Quarter of the EOS date.',
   qPenyelesaian: 'Quarter of Timeline.',
 };
+
+/** "A", "A and B", "A, B and C". */
+function listOf(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 /** Workbook quarter label "27-Q1", as the server's quarterLabelOf. */
 function quarterLabel(date: string | null | undefined): string {
@@ -97,6 +103,8 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     return out;
   }, [fields.data, layout.data, recordId]);
   const editable = items.filter((i): i is Extract<Item, { kind: 'edit' }> => i.kind === 'edit');
+  const required = editable.filter((i) => IDENTIFIERS.includes(i.key));
+  const requiredKeys = new Set(required.map((i) => i.key));
   const loading = fields.isLoading || layout.isLoading;
 
   const save = useMutation({
@@ -134,9 +142,9 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
   function submit(e: FormEvent) {
     e.preventDefault();
     setErrors({});
-    const ids = editable.filter((i) => IDENTIFIERS.includes(i.key));
-    if (ids.length && !ids.some((i) => values[i.key]?.trim())) {
-      setErrors({ [ids[0].key]: `Fill in at least ${ids.map((i) => i.header).join(' or ')}` });
+    const missing = required.filter((i) => !values[i.key]?.trim());
+    if (missing.length) {
+      setErrors(Object.fromEntries(missing.map((i) => [i.key, `${i.header} is required`])));
       return;
     }
     save.mutate();
@@ -191,6 +199,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
           <DialogTitle>{recordId ? 'Edit record' : `New ${CATEGORY_PAGE[category]} record`}</DialogTitle>
           <DialogDescription>
             Fields follow the {CATEGORY_PAGE[category]} sheet: same headers, same order.{' '}
+            {required.length > 0 && `${listOf(required.map((i) => i.header))} ${required.length === 1 ? 'is' : 'are'} required (marked *). `}
             {recordId
               ? 'Follow-up columns are changed from the follow-up panel.'
               : 'Follow-up columns (Tindak Lanjut, Timeline, Remark, Summary Status…) are filled in from the follow-up panel after the record is created.'}
@@ -205,7 +214,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
               const wide = (item.kind === 'edit' && item.meta.type === 'longtext') || (item.kind === 'followUp' && item.type === 'longtext');
               return (
                 <div key={item.key} className={cn('space-y-1', wide && 'sm:col-span-2')}>
-                  <Label htmlFor={id} className="text-[13px]">
+                  <Label htmlFor={id} className="text-[13px]" required={requiredKeys.has(item.key)}>
                     {item.header}
                   </Label>
                   {item.kind === 'edit' && control(item)}

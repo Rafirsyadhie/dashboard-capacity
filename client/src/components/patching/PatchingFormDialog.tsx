@@ -31,6 +31,9 @@ interface Props {
   onSaved?: (id: number) => void;
 }
 
+/** Both identify the finding, so both are required (decided 2026-11-30). */
+const REQUIRED = new Set<string>(['ipAddress', 'pluginName']);
+
 const asText = (row: PatchingRow | undefined, key: keyof PatchingRow, type: string) => {
   const v = row?.[key];
   if (v === null || v === undefined) return '';
@@ -78,8 +81,9 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
   function submit(e: FormEvent) {
     e.preventDefault();
     setErrors({});
-    if (!values.ipAddress?.trim() && !values.pluginName?.trim()) {
-      setErrors({ ipAddress: 'Provide at least an ip or a pluginName' });
+    const missing = PATCHING_FIELDS.filter((f) => REQUIRED.has(f.key) && !values[f.key]?.trim());
+    if (missing.length) {
+      setErrors(Object.fromEntries(missing.map((f) => [f.key, `${f.header} is required`])));
       return;
     }
     save.mutate();
@@ -92,7 +96,7 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit finding' : 'Add finding'}</DialogTitle>
-          <DialogDescription>Fields follow the patching sheet: same headers, same order (A–R). A finding needs an ip or a pluginName; ip + pluginName must be unique.</DialogDescription>
+          <DialogDescription>Fields follow the patching sheet: same headers, same order (A–R). ip and pluginName are required (marked *); ip + pluginName must be unique.</DialogDescription>
         </DialogHeader>
         <form id="patching-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
@@ -108,7 +112,7 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
               };
               return (
                 <div key={f.key} className={cn('space-y-1', wide && 'sm:col-span-2')}>
-                  <Label htmlFor={id} className="gap-1.5 text-[13px]">
+                  <Label htmlFor={id} className="gap-1.5 text-[13px]" required={REQUIRED.has(f.key)}>
                     <span className="num w-3.5 text-[11px] font-normal text-muted-foreground" aria-hidden>
                       {columnLetter(i)}
                     </span>

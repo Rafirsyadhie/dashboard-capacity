@@ -347,11 +347,20 @@ async function ensureUnique(identityKey: string, exceptId?: number) {
 
 const bodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
 
+/** Fullname and IP_Address identify a server, so both are required (decided 2026-11-30). */
+function assertIdentifiers(v: { hostname?: unknown; ipAddress?: unknown }) {
+  const missing = [
+    ['hostname', 'Fullname'],
+    ['ipAddress', 'IP_Address'],
+  ].filter(([key]) => !v[key as keyof typeof v]);
+  if (missing.length) throw badRequest('Validation failed', missing.map(([path, header]) => ({ path, message: `${header} is required` })));
+}
+
 inventoryRouter.post('/', edit, async (req, res) => {
   const user = currentUser(req);
   const { values: raw } = parse(bodySchema, req.body);
   const values = withDerived(formValues(raw));
-  if (!values.ipAddress && !values.hostname) throw badRequest('Validation failed', [{ path: 'hostname', message: 'Provide at least a Fullname or an IP_Address' }]);
+  assertIdentifiers(values);
   await ensureUnique(String(values.identityKey));
   const created = await prisma.$transaction(async (tx) => {
     const item = await tx.inventoryItem.create({
@@ -378,7 +387,7 @@ inventoryRouter.patch('/:id', edit, async (req, res) => {
   if (!existing) throw notFound('Inventory row not found');
   const values = withDerived(formValues(raw), existing);
   const merged = { ...existing, ...values };
-  if (!merged.ipAddress && !merged.hostname) throw badRequest('Validation failed', [{ path: 'hostname', message: 'Provide at least a Fullname or an IP_Address' }]);
+  assertIdentifiers(merged);
   if (values.identityKey !== existing.identityKey) await ensureUnique(String(values.identityKey), id);
   const changes = diffInventory(existing, values);
   if (changes.length) {

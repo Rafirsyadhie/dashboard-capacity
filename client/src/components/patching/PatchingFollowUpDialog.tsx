@@ -162,7 +162,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
             {err('note')}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="pf-change-note">Change note (optional)</Label>
+            <Label htmlFor="pf-change-note">Change note</Label>
             <Textarea id="pf-change-note" rows={2} maxLength={2000} value={form.changeNote} onChange={(e) => set('changeNote', e.target.value)} placeholder="Why is this changing? Saved with the history entry." />
             {err('changeNote')}
           </div>

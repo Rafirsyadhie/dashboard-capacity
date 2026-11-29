@@ -78,6 +78,8 @@ Two lists are always kept apart:
 | **An IP alone is never an identity.** | Two rows that share only an IP are never merged. |
 | **Related records** | The record page lists records of the same asset and, separately labelled, records with the same normalised IP. |
 
+**Required fields in the forms (decided 2026-11-30).** Every identifier column a form shows is required, not "one of them", and is marked with a red asterisk: EOS OS — Fullname, IP_Address and SerialNumber · EOS DB — IP_Address · EOS Hardware — IP_Address and SerialNumber · Inventory — Fullname and IP_Address · Patching finding — ip and pluginName. Saving an existing record in its form also needs them, so a record imported without one gets it filled in on its next edit. Imports are unchanged: a row still needs only one identifier.
+
 ## 4. Import rules
 
 - Any column that is not mapped to a field is still stored as an original source value; hidden columns and sheets are read like any other.
@@ -148,7 +150,7 @@ Added 2026-11-24 at the project owner's request, as **Monitoring → Patching** 
 
 | Rule | Detail |
 |---|---|
-| **One row per** | Finding: a vulnerability (pluginName) on a host (ip). ip + pluginName identify it (case and spacing in pluginName are ignored). A row needs an ip or a pluginName. |
+| **One row per** | Finding: a vulnerability (pluginName) on a host (ip). ip + pluginName identify it (case and spacing in pluginName are ignored). The Add/Edit finding form requires both ip and pluginName (2026-11-30); an imported row needs at least one of them. |
 | **Values** | Kept as written in the sheet, including agingStatus (not recalculated, see §5 Q13). First Seen keeps its time ("Oct 29, 2026 @ 05:20:17.000"; also an Excel date); Timeline is a date ("22-Oct-26"). A cell that is not a valid date is kept as text. Long texts (solution, Remark, Note) keep their line breaks. |
 | **Count Days** (decided 2026-11-25) | The sheet formula `=IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY()))`, computed by the app on the day (Asia/Jakarta date) and never stored: the number of days between Timeline and today, without sign, so a Timeline in the future also counts up. Empty when Timeline is empty or not a date. Stays in its sheet position (column N); sortable. Not imported (the cell is kept only as an original value) and read-only in Edit finding. |
 | **SLA due · app** | The column the app adds: calendar date of First Seen + sla_cisa days, at the far right of the table and exports. Never stored. Its **SLA status** on the day: **Resolved** when Status is Done/Completed (**Status alone decides**, 2026-11-27, new information from the project owner; vuln_status is kept as written and plays no part — on 2026-11-26 it was "Done and CLOSED"); otherwise **SLA overdue** (SLA due before today), **due within 30 days**, **due later**, or **no SLA date** (First Seen or sla_cisa empty). So **SLA overdue = SLA due before today and Status not Done**: a finding that is CLOSED but not Done still counts; one that is Done is Resolved whatever vuln_status says. Every finding has exactly one SLA status. The SLA status is used the same way by the SLA due column (a Resolved finding keeps its date, in grey, with no red dot), the "SLA due (app)" filter, the SLA due chart, the tabs and the Patching dashboard. The app does not record when a finding was closed, so it cannot tell whether a Resolved finding was closed late. |

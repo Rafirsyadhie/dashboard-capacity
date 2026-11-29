@@ -17,7 +17,7 @@ import { badRequest, notFound, parse } from '../../lib/http';
 import { normalizeIpv4 } from '../../lib/ip';
 import { prisma } from '../../lib/prisma';
 import { clean, cleanMultiline } from '../../lib/text';
-import { resolveLayout } from '../../domain/sheet-layout';
+import { resolveLayout, SHEET_LAYOUT } from '../../domain/sheet-layout';
 import { hwModelKey } from '../../domain/hardware-models';
 import { attachSnapshots, buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, snapshotHeaders } from './query';
 
@@ -344,15 +344,28 @@ function toRecordInput(category: EosCategory, raw: Record<string, unknown>, orig
   return { category, values, raws, provenance: { origin } };
 }
 
+/**
+ * Identifier columns are all required (decided 2026-11-30): every one the category's sheet
+ * shows — OS: Fullname, IP_Address, SerialNumber; HW: IP_Address, SerialNumber; DB: IP_Address.
+ */
+const IDENTIFIER_FIELDS = ['assetName', 'ipAddress', 'serialNumber'];
+function requiredIdentifiers(category: EosCategory): { key: string; header: string }[] {
+  return SHEET_LAYOUT[category]
+    .map((c) => ({ key: c.field === 'ipDisplay' ? 'ipAddress' : c.field, header: c.header }))
+    .filter((c) => IDENTIFIER_FIELDS.includes(c.key));
+}
+function assertIdentifiers(category: EosCategory, valueOf: (key: string) => unknown) {
+  const missing = requiredIdentifiers(category).filter((c) => valueOf(c.key) === null || valueOf(c.key) === undefined || valueOf(c.key) === '');
+  if (missing.length) throw badRequest('Validation failed', missing.map((c) => ({ path: c.key, message: `${c.header} is required` })));
+}
+
 const createSchema = z.object({ category: z.enum(['OS', 'DB', 'HW']), values: z.record(z.string(), z.unknown()) });
 
 recordsRouter.post('/', edit, async (req, res) => {
   const user = currentUser(req);
   const { category, values } = parse(createSchema, req.body);
   const input = toRecordInput(category, values, 'MANUAL');
-  if (!input.values.assetName && !input.values.ipAddress && !input.values.serialNumber) {
-    throw badRequest('Validation failed', [{ path: 'assetName', message: 'Provide at least a name, IP address or serial number' }]);
-  }
+  assertIdentifiers(category, (key) => input.values[key]);
   const maps = await getValueMaps();
   const id = await prisma.$transaction(async (tx) => {
     const newId = await createRecord(tx, input, { userId: user.id, maps, cache: new WriterCache() });
@@ -378,6 +391,8 @@ recordsRouter.patch('/:id', edit, async (req, res) => {
   const existing = await prisma.eosRecord.findUnique({ where: { id }, include: FULL_RECORD_INCLUDE });
   if (!existing) throw notFound('EOS record not found');
   const input = toRecordInput(existing.category, values, 'MANUAL');
+  const stored: Record<string, unknown> = { assetName: existing.asset.assetName, ipAddress: existing.asset.ipAddress, serialNumber: existing.serialNumber };
+  assertIdentifiers(existing.category, (key) => (key in input.values ? input.values[key] : stored[key]));
   const maps = await getValueMaps();
   const diffs = await prisma.$transaction(async (tx) => {
     const d = await updateRecord(tx, existing, input, { userId: user.id, maps, cache: new WriterCache() });
