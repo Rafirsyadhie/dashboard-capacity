@@ -147,7 +147,52 @@ Build, configuration and go-live steps: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.m
 
 ## Daily use on this laptop
 
-Double-click **`start-eos.cmd`** in the project folder: it starts MySQL and the app at http://localhost:4000 and opens the browser. **`stop-eos.cmd`** stops both, **`backup-eos.cmd`** makes a backup (one is also made automatically each day). Before importing the real workbook, clear the demo data once with `npm run local:clear-data`. Details: **[docs/LOCAL_USE.md](docs/LOCAL_USE.md)**.
+Double-click **`start-eos.cmd`** in the project folder: it starts MySQL and the app at http://localhost:4000 and opens the browser. **`stop-eos.cmd`** stops both, **`backup-eos.cmd`** makes a backup (one is also made automatically each day). Before importing the real workbook, clear the demo data once (see below). Details: **[docs/LOCAL_USE.md](docs/LOCAL_USE.md)**.
+
+## Switching from demo data to real data
+
+**1. Clear the demo data.** With MySQL running (start it with `start-eos.cmd`), run from the project folder:
+
+```powershell
+npm run local:clear-data
+```
+
+It lists what will be removed and asks you to type `DELETE`. It **backs up the database first** (`D:\eos-backups\eos_monitoring-<date>-<time>-pre-clear.sql`) and then removes:
+
+- every EOS record (OS, DB, Hardware)
+- every inventory row and patching finding
+- the import and report history
+- the demo entries of the hardware model reference
+
+It keeps users, roles, recommendation settings, value and column mappings and the audit log. The audit log also records the clearing.
+
+**2. Import the real sheets** in the app (http://localhost:4000). Each sheet has its own Import button:
+
+| Sheet | Where to import it |
+|---|---|
+| EOS OS | **EOS Operating System → Import** |
+| EOS DB | **EOS DB → Import** |
+| EOS Hardware | **EOS Hardware → Import** |
+| Inventory | **Inventory → Import** |
+| Patching | **Monitoring → Patching → Import** |
+
+Every import shows a review step before anything is saved: new records, updates, unchanged rows, rows that need review and rows that cannot be imported. After the EOS Hardware import, open **EOS Hardware → Model EOS reference** and give each model an EOS date. Every hardware record of that model then uses that date.
+
+**3. Replace the demo accounts.**
+
+- Create real accounts in **User Management**.
+- Deactivate `cm.rina`, `cm.bayu`, `viewer.ops` and `viewer.audit`.
+- Change the `admin` password (your name at the bottom-left → **Change password**).
+
+**To undo**, restore the `-pre-clear` backup:
+
+```powershell
+npm run local:stop
+npm run local:restore -- -File D:\eos-backups\eos_monitoring-<date>-<time>-pre-clear.sql
+npm run local:start
+```
+
+> `npm run local:clear-data` also removes real data, so run it again only if you want to start over (it still backs up first). `npm run db:seed -- --fresh` refuses to run once real records exist, so demo data cannot overwrite real data by accident.
 
 ## Quick start (development)
 
