@@ -46,7 +46,7 @@ export const MITIGATION_LABEL: Record<Mitigation, string> = {
   UNDECIDED: 'Undecided',
 };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "2027-01-12" -> "12 Jan 2027" (the workbook's own format). */
 export function formatDate(iso: string | null | undefined): string {
