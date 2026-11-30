@@ -49,8 +49,6 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
       for (const k of PATCHING_FOLLOW_UP_KEYS) {
         const now = form[k].trim();
         if (now === initial[k].trim()) continue;
-        // An emptied Progress is left as it was.
-        if (k === 'progressPercent' && now === '') continue;
         values[k] = now === '' ? null : now;
       }
       const changeNote = form.changeNote.trim();
@@ -104,7 +102,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>Update follow-up</DialogTitle>
-          <DialogDescription>This is the follow-up from the patching sheet (Tindak Lanjut, Timeline, Status, vuln_status, DAC, Remark, Note) and its progress. Every change is recorded in the history.</DialogDescription>
+          <DialogDescription>This is the follow-up from the patching sheet (Tindak Lanjut, Timeline, Status, vuln_status, DAC, Remark, Note). Every change is recorded in the history.</DialogDescription>
         </DialogHeader>
         <form id="patching-follow-up-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -121,21 +119,6 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
             <div className="space-y-1">
               <Label htmlFor="pf-status">Status</Label>
               {text('status', 100, 'e.g. Not Done')}
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="pf-progressPercent">Progress (%)</Label>
-              <Input
-                id="pf-progressPercent"
-                type="number"
-                min={0}
-                max={100}
-                step={1}
-                value={form.progressPercent}
-                aria-invalid={!!errors.progressPercent || undefined}
-                onChange={(e) => set('progressPercent', e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">Set to 100% automatically when Status becomes Done.</p>
-              {err('progressPercent')}
             </div>
             <div className="space-y-1">
               <Label htmlFor="pf-vulnStatus">vuln_status</Label>

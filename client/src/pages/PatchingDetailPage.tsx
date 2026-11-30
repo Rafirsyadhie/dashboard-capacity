@@ -22,7 +22,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { api, errorMessage } from '@/lib/api';
@@ -171,10 +170,6 @@ function FollowUpCard({ d, canEdit, onEdit }: { d: PatchingDetail; canEdit: bool
           </Button>
         )}
       </div>
-      <div className="mt-2.5 flex items-center gap-3">
-        <Progress value={d.progressPercent} className="h-1.5 flex-1" aria-label="Progress" />
-        <span className="num w-9 text-right text-xs text-muted-foreground">{d.progressPercent}%</span>
-      </div>
       {d.remark && <p className="mt-2 whitespace-pre-line text-sm">{d.remark}</p>}
       {d.note && (
         <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">
@@ -320,7 +315,7 @@ export function PatchingDetailPage() {
         <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCiso ? ` · ${d.priorityCiso}` : ''}`}>
           <PriorityBadge priority={d.priority} />
         </Tile>
-        <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'} · Progress ${d.progressPercent}%`}>
+        <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'}`}>
           <StatusBadge status={d.actionStatus} patching />
         </Tile>
       </div>

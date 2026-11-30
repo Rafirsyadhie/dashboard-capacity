@@ -178,7 +178,6 @@ export function exportColumns(): TabularColumn<PatchingRow>[] {
     if (c.id === 'slaDue') return { header, value: (r) => d(r.slaDue), numFmt: 'd mmm yyyy', width: 14 };
     if (c.id === 'priority') return { header, value: (r) => PATCHING_PRIORITY_LABEL[r.priority], width: 14 };
     if (c.id === 'actionStatus') return { header, value: (r) => PATCHING_ACTION_STATUS_LABEL[r.actionStatus], width: 20 };
-    if (c.id === 'progressPercent') return { header: 'Progress % (app)', value: (r) => r.progressPercent, width: 16 };
     if (c.id === 'firstSeen') return { header, value: (r) => dt(r.firstSeen) ?? r.firstSeenRaw, numFmt: 'mmm d, yyyy hh:mm:ss', width: 22 };
     if (c.id === 'timeline') return { header, value: (r) => d(r.timeline) ?? r.timelineRaw, numFmt: 'd-mmm-yy', width: 12 };
     const key = c.id as keyof PatchingRow;

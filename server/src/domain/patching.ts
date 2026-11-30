@@ -65,8 +65,9 @@ export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.compute
 export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const;
 
 /**
- * Progress (%) of a finding (added 2026-11-25): not a sheet column. Filled in "Update follow-up";
- * Status becoming Done sets it to 100, like the EOS follow-up (Completed = 100%).
+ * Progress (%) of a finding (added 2026-11-25): not a sheet column. Status becoming Done sets it
+ * to 100. Taken out of the screens and exports on 2026-11-30 (Status is only Done / Not Done, so a
+ * percentage added little); the stored value and the API field stay, and old history still shows it.
  */
 export const PATCHING_PROGRESS = { key: 'progressPercent', header: 'Progress' } as const;
 
@@ -184,7 +185,7 @@ export const PATCHING_ACTION_STATUS_LABEL: Record<PatchingActionStatus, string> 
 export interface PatchingViewColumn {
   id: string;
   header: string;
-  type: PatchingFieldType | 'sla' | 'priority' | 'actionStatus' | 'progress';
+  type: PatchingFieldType | 'sla' | 'priority' | 'actionStatus';
   sortKey: string;
   app?: boolean;
 }
@@ -194,7 +195,6 @@ export const PATCHING_LAYOUT: PatchingViewColumn[] = [
   { id: 'slaDue', header: PATCHING_APP_COLUMNS.slaDue, type: 'sla', sortKey: 'slaDue', app: true },
   { id: 'priority', header: PATCHING_APP_COLUMNS.priority, type: 'priority', sortKey: 'priority', app: true },
   { id: 'actionStatus', header: PATCHING_APP_COLUMNS.actionStatus, type: 'actionStatus', sortKey: 'actionStatus', app: true },
-  { id: 'progressPercent', header: PATCHING_PROGRESS.header, type: 'progress', sortKey: 'progressPercent', app: true },
 ];
 
 /**

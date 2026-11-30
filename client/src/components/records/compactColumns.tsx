@@ -5,7 +5,6 @@ import { PriorityBadge, StatusBadge } from '@/components/common/badges';
 import type { Column } from '@/components/common/DataTable';
 import { Term } from '@/components/common/Term';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { formatDate, formatRelativeDays, type Category } from '@/lib/format';
 import { daysUntil } from '@/lib/inventory';
 import type { RecordRow } from '@/lib/types';
@@ -185,21 +184,6 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
           {r.sourceStatus && <div className="mt-0.5 max-w-[115px] truncate text-[11px] text-muted-foreground" title={r.sourceStatus}>Workbook: “{r.sourceStatus}”</div>}
         </div>
       ),
-    },
-    {
-      key: 'progress',
-      header: 'Progress',
-      headClassName: head,
-      skeleton: 'w-20',
-      cell: (r) =>
-        r.actionId === null ? (
-          dash
-        ) : (
-          <div className="flex w-[72px] items-center gap-1.5">
-            <Progress value={r.progressPercent ?? 0} className="h-1.5" aria-label="Progress" />
-            <span className="num w-8 text-right text-xs text-muted-foreground">{r.progressPercent ?? 0}%</span>
-          </div>
-        ),
     },
     {
       key: 'pic',

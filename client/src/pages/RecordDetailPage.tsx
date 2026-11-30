@@ -21,7 +21,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { api, errorMessage } from '@/lib/api';
@@ -101,10 +100,6 @@ function ActionRow({ a, onEdit, canEdit }: { a: ActionItem; onEdit: () => void; 
             {a.isPrimary ? 'Update follow-up' : 'Update'}
           </Button>
         )}
-      </div>
-      <div className="mt-2.5 flex items-center gap-3">
-        <Progress value={a.progressPercent} className="h-1.5 flex-1" aria-label="Progress" />
-        <span className="num w-9 text-right text-xs text-muted-foreground">{a.progressPercent}%</span>
       </div>
       {(a.responsiblePic || a.responsibleTeam) && (
         <div className="mt-2 text-xs text-muted-foreground">

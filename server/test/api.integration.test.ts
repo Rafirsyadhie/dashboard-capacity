@@ -647,7 +647,7 @@ describe('patching', () => {
       else expect(r.slaDue).toBe(new Date(Date.parse(`${r.firstSeen.slice(0, 10)}T00:00:00Z`) + r.slaCiso * 86_400_000).toISOString().slice(0, 10));
     }
     const layout = await call('GET', '/patching/layout', { as: PATCH_VIEWER });
-    expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due', 'Priority', 'Action status', 'Progress']);
+    expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due', 'Priority', 'Action status']);
   });
 
   it('filters by agingStatus and SLA status', async () => {
@@ -842,7 +842,7 @@ describe('patching', () => {
     expect(res.status).toBe(200);
     const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
     expect(header.startsWith('ip,appname,pluginName,solution,First Seen')).toBe(true);
-    expect(header.endsWith('SLA due (app),Priority (app),Action status (app),Progress % (app)')).toBe(true);
+    expect(header.endsWith('SLA due (app),Priority (app),Action status (app)')).toBe(true);
     const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies[PATCH_VIEWER] } });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await tpl.arrayBuffer());

@@ -16,7 +16,6 @@ import { PatchingImportDialog } from '@/components/patching/PatchingImportDialog
 import { ReportDialog } from '@/components/reports/ReportDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useUrlFilters } from '@/lib/filters';
@@ -56,21 +55,10 @@ function Truncated({ value, width = 'max-w-[240px]', mono }: { value: string; wi
   );
 }
 
-/** The progress bar of the EOS pages. */
-function ProgressBar({ value }: { value: number }) {
-  return (
-    <div className="flex w-[72px] items-center gap-1.5">
-      <Progress value={value} className="h-1.5" aria-label="Progress" />
-      <span className="num w-8 text-right text-xs text-muted-foreground">{value}%</span>
-    </div>
-  );
-}
-
 function cellFor(c: PatchingColumnDef, r: PatchingRow) {
   if (c.type === 'sla') return <SlaDate date={r.slaDue} status={r.slaStatus} />;
   if (c.type === 'priority') return <span title={`Score ${r.priorityScore}`}><PriorityBadge priority={r.priority} /></span>;
   if (c.type === 'actionStatus') return <StatusBadge status={r.actionStatus} patching />;
-  if (c.type === 'progress') return <ProgressBar value={r.progressPercent} />;
   if (c.id === 'firstSeen') {
     if (r.firstSeen) return <span className="num whitespace-nowrap">{formatFirstSeen(r.firstSeen)}</span>;
     return r.firstSeenRaw ? <span className="italic text-muted-foreground" title="Not a valid date">{r.firstSeenRaw}</span> : null;
@@ -240,14 +228,6 @@ function compactColumns(from: string, canUpdate: boolean, onUpdate: (r: Patching
           </div>
         </div>
       ),
-    },
-    {
-      key: 'progress',
-      header: 'Progress',
-      sortKey: 'progressPercent',
-      headClassName: head,
-      skeleton: 'w-20',
-      cell: (r) => <ProgressBar value={r.progressPercent} />,
     },
     {
       key: 'pic',

@@ -77,7 +77,7 @@ export interface PatchingList {
 export interface PatchingColumnDef {
   id: string;
   header: string;
-  type: FieldType | 'sla' | 'priority' | 'actionStatus' | 'progress';
+  type: FieldType | 'sla' | 'priority' | 'actionStatus';
   sortKey: string;
   app?: boolean;
 }
@@ -119,8 +119,8 @@ export const PATCHING_FIELDS: PatchingField[] = [
   { key: 'note', header: 'Note', type: 'longtext', maxLength: 10_000 },
 ];
 
-/** Columns the "Update follow-up" dialog changes; same list as the server's PATCHING_FOLLOW_UP_KEYS. */
-export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note', 'progressPercent'] as const satisfies readonly (keyof PatchingRow)[];
+/** Columns the "Update follow-up" dialog changes (Progress was taken out of the app on 2026-11-30). */
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note'] as const satisfies readonly (keyof PatchingRow)[];
 
 export const PATCHING_HEADER = { ...Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])), progressPercent: 'Progress' } as Record<string, string>;
 
@@ -161,7 +161,6 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 export const APP_COLUMN_HINT: Record<string, string> = {
   slaDue: 'Computed by the app: First Seen + sla_ciso days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
   priority: 'Computed by the app from SLA due, priority_ciso, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
-  progressPercent: 'Progress (%) of the follow-up, filled in Update follow-up; Status Done sets it to 100%',
   actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due has passed, then Timeline missed when the Timeline has passed',
 };
 

@@ -33,7 +33,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | B4 | Edit record | Buka `srv-demo-01` → **Edit record** → ubah OS Version jadi `2019` → simpan | Data berubah di detail dan tabel | |
 | B5 | Update follow-up | **Update** → Status `In Progress`, Timeline bulan depan, PIC, progress `40`, remarks → simpan | Status, Timeline, progress berubah | |
 | B6 | Jadi Overdue | **Update** → Timeline kemarin → simpan | Record pindah ke tab **Overdue** | |
-| B7 | Completed | **Update** → Status `Done` → simpan | Record pindah ke tab **Completed**, progress 100% | |
+| B7 | Completed | **Update** → Status `Done` → simpan | Record pindah ke tab **Completed** | |
 | B8 | Tambah catatan | **Add note** → tulis catatan → simpan | Catatan muncul dengan priority & status saat itu | |
 | B9 | Cek history | Scroll ke Monitoring history | Semua perubahan B4–B7 tercatat (nilai lama → baru, user, waktu) | |
 | B10 | Batal hapus | **Delete** → Cancel | Record tetap ada | |
@@ -70,7 +70,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | E2 | Input duplikat | **Add finding** dengan ip + pluginName sama seperti E1 | Ditolak: finding sudah ada | |
 | E3 | Field wajib kosong | **Add finding** → isi ip saja, pluginName kosong → simpan | Ditolak: "pluginName is required" | |
 | E4 | Edit finding | Buka finding → **Edit finding** → ubah field → simpan | Data berubah | |
-| E5 | Update follow-up | **Update** → Status `DONE` → simpan | Pindah ke tab **Completed**, progress 100% | |
+| E5 | Update follow-up | **Update** → Status `DONE` → simpan | Pindah ke tab **Completed** | |
 | E6 | Tambah catatan | **Add note** → simpan | Catatan muncul | |
 | E7 | Hapus finding | **Delete** → konfirmasi | Finding hilang | |
 

@@ -35,7 +35,6 @@ type FormState = {
   mitigationType: Mitigation;
   targetDate: string;
   status: string;
-  progressPercent: string;
   responsiblePic: string;
   responsibleTeam: string;
   escalationTrigger: string;
@@ -50,7 +49,6 @@ function initialState(a?: ActionItem): FormState {
     mitigationType: a?.mitigationType ?? 'UNDECIDED',
     targetDate: a?.targetDate ?? '',
     status: a && a.status !== 'UNMAPPED' ? a.status : a ? '' : 'NOT_STARTED',
-    progressPercent: String(a?.progressPercent ?? 0),
     responsiblePic: a?.responsiblePic ?? '',
     responsibleTeam: a?.responsibleTeam ?? '',
     escalationTrigger: a?.escalationTrigger ?? '',
@@ -87,7 +85,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
       const payload: Record<string, unknown> = {};
       (Object.keys(form) as (keyof FormState)[]).forEach((k) => {
         if (k === 'note') return;
-        if (form[k] !== initial[k]) payload[k] = k === 'progressPercent' ? Number(form[k]) : form[k] === '' ? null : form[k];
+        if (form[k] !== initial[k]) payload[k] = form[k] === '' ? null : form[k];
       });
       if (payload.status === null) delete payload.status;
       if (form.note.trim()) payload.note = form.note.trim();
@@ -189,11 +187,6 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">Overdue is shown automatically when the Timeline passes; it is never set by hand.</p>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="a-progress">Progress (%)</Label>
-              <Input id="a-progress" type="number" min={0} max={100} step={5} value={form.progressPercent} onChange={(e) => set('progressPercent', e.target.value)} />
-              {err('progressPercent')}
             </div>
             <div className="space-y-1">
               <Label htmlFor="a-pic">Responsible PIC</Label>

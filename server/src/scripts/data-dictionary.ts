@@ -93,7 +93,7 @@ lines.push('| Count Days (not stored) | \\|Timeline − today\\| days, the sheet
 lines.push('| SLA due (not stored) | First Seen + sla_ciso days | SLA column, filter and summary on the Patching page |');
 lines.push('| Priority (not stored) | Score from SLA due, priority_ciso, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |');
 lines.push('| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due has passed, else Timeline missed when Timeline has passed | Action status column and filter on the Patching page, detail page, exports |');
-lines.push('| Progress (`progress_percent`, stored) | 0–100, typed in Update follow-up; Status becoming Done sets 100 (BUSINESS_RULES §7) | Progress column on the Patching page, detail page, exports |');
+lines.push('| Progress (`progress_percent`, stored) | 0–100; Status becoming Done sets 100 (BUSINESS_RULES §7) | Not shown since 2026-11-30 (kept in the database) |');
 lines.push('');
 
 const out = path.resolve(__dirname, '../../../docs/DATA_DICTIONARY.md');
