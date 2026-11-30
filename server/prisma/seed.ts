@@ -457,6 +457,8 @@ async function seedAccessControl() {
   if (CONFIG_ONLY) return;
   const roles = Object.fromEntries((await prisma.role.findMany()).map((r) => [r.code, r.id]));
   const teams = Object.fromEntries((await prisma.team.findMany()).map((t) => [t.name, t.id]));
+  // Viewer · Patching has its own seed password since 2026-11-30, falling back to the EOS viewer one.
+  const patchingViewerPw = process.env.SEED_VIEWER_PATCHING_PASSWORD || process.env.SEED_VIEWER_PASSWORD;
   const users = [
     { username: 'admin', fullName: 'System Administrator', email: 'admin@example.local', role: 'ADMIN', team: 'Capacity Management', pw: process.env.SEED_ADMIN_PASSWORD },
     { username: 'cm.rina', fullName: 'Rina Kusumawardani', email: 'rina.k@example.local', role: 'CAPACITY', team: 'Capacity Management', pw: process.env.SEED_CAPACITY_PASSWORD },
@@ -464,9 +466,9 @@ async function seedAccessControl() {
     { username: 'viewer.ops', fullName: 'Andi Saputra', email: 'andi.s@example.local', role: 'VIEWER', team: 'Infrastructure Operations', pw: process.env.SEED_VIEWER_PASSWORD },
     { username: 'viewer.audit', fullName: 'Maya Lestari', email: 'maya.l@example.local', role: 'VIEWER', team: 'Internal Audit', pw: process.env.SEED_VIEWER_PASSWORD },
     // Patching-only viewer (the Viewer role was split on 2026-11-27).
-    { username: 'viewer.patch', fullName: 'Dimas Pratama', email: 'dimas.p@example.local', role: 'VIEWER_PATCHING', team: 'Infrastructure Operations', pw: process.env.SEED_VIEWER_PASSWORD },
-    { username: 'viewer.secops', fullName: 'Nadia Rahmawati', email: 'nadia.r@example.local', role: 'VIEWER_PATCHING', team: 'Information Security', pw: process.env.SEED_VIEWER_PASSWORD },
-    { username: 'viewer.apps', fullName: 'Hendra Wijaya', email: 'hendra.w@example.local', role: 'VIEWER_PATCHING', team: 'Application Support', pw: process.env.SEED_VIEWER_PASSWORD },
+    { username: 'viewer.patch', fullName: 'Dimas Pratama', email: 'dimas.p@example.local', role: 'VIEWER_PATCHING', team: 'Infrastructure Operations', pw: patchingViewerPw },
+    { username: 'viewer.secops', fullName: 'Nadia Rahmawati', email: 'nadia.r@example.local', role: 'VIEWER_PATCHING', team: 'Information Security', pw: patchingViewerPw },
+    { username: 'viewer.apps', fullName: 'Hendra Wijaya', email: 'hendra.w@example.local', role: 'VIEWER_PATCHING', team: 'Application Support', pw: patchingViewerPw },
   ];
   for (const u of users) {
     if (await prisma.user.findUnique({ where: { username: u.username } })) continue;
