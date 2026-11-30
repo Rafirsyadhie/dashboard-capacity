@@ -627,10 +627,13 @@ async function seedInventory() {
   for (let i = 1; i <= Math.max(3, Math.round((15 * SCALE) / 460)); i++) {
     const [os, eosIso] = pk(linuxOrWindows);
     const app = pk(APPS);
+    // Some have no EOS OS Date; then no original text either, as an import would store it
+    // (a date-like text with no date made the first re-import of an export an "update").
+    const withDate = ch(0.85);
     push({
       ipAddress: `10.140.${100 + i}.${150 + i}`, hostname: `n${app.code}web${String(i).padStart(2, '0')}`, klasifikasi: 'Application', systemEnvironment: 'Non Production',
       application: app.name, serverFunction: 'Web', criticality: 'Non Critical', groupName: app.group, pic: pk(app.pics), ...osFields(os),
-      eosOsDate: ch(0.85) ? d(eosIso) : null, eosOsDateRaw: eosIso, ...specs(), hardwareModel: 'RHEL', vendorHardware: 'oVirt', osVendor: OS_VENDOR(os),
+      eosOsDate: withDate ? d(eosIso) : null, eosOsDateRaw: withDate ? eosIso : null, ...specs(), hardwareModel: 'RHEL', vendorHardware: 'oVirt', osVendor: OS_VENDOR(os),
       isVirtual: 'Virtual', lokasiServer: pk(['DC North', 'DC South']), lokasiVm: 'VPC-OLVM', databaseType: null, databaseVersion: null,
     });
   }
