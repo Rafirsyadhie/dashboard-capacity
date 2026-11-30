@@ -19,11 +19,9 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 |---|---|---|---|---|
 | A1 | Login benar | `admin` + password benar | Masuk EOS Dashboard | |
 | A2 | Login salah | `admin` + password salah | Ditolak, tetap di halaman login | |
-| A3 | Akun terkunci | `cm.bayu` password salah 5x | Pesan akun terkunci sementara | |
-| A4 | Unlock akun | Admin → User Management → **Unlock** `cm.bayu` | `cm.bayu` bisa login lagi | |
-| A5 | Ganti password lemah | Login `cm.bayu` → nama di kiri bawah → **Change password** → `abc123` | Ditolak (min. 10 karakter, huruf besar + kecil, angka/simbol) | |
-| A6 | Ganti password valid | Password baru `DemoTest@2026` | Berhasil, login ulang dengan password baru bisa | |
-| A7 | Logout | Klik nama → **Sign out** | Kembali ke halaman login | |
+| A3 | Ganti password lemah | Login `cm.bayu` → nama di kiri bawah → **Change password** → `abc123` | Ditolak (min. 10 karakter, huruf besar + kecil, angka/simbol) | |
+| A4 | Ganti password valid | Password baru `DemoTest@2026` | Berhasil, login ulang dengan password baru bisa | |
+| A5 | Logout | Klik nama → **Sign out** | Kembali ke halaman login | |
 
 ## B. EOS record (Operating System) — input, edit, delete
 
