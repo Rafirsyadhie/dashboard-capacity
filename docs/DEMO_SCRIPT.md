@@ -66,7 +66,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| E1 | Input finding | Patching → **Add finding** → IP Address `10.10.10.50`, Plugin Name `Demo Vulnerability`, First Seen hari ini, SLA CISO `180`, Priority CISO → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
+| E1 | Input finding | Patching → **Add finding** → IP Address `10.10.10.50`, Plugin Name `Demo Vulnerability`, First Seen hari ini, SLA CISO `180`, Priority CISO `Priority 1 (High)` → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
 | E2 | Input duplikat | **Add finding** dengan IP Address + Plugin Name sama seperti E1 | Ditolak: finding sudah ada | |
 | E3 | Field wajib kosong | **Add finding** → isi IP Address saja, Plugin Name kosong → simpan | Ditolak: "Plugin Name is required" | |
 | E4 | Edit finding | Buka finding → **Edit finding** → ubah field → simpan | Data berubah | |
@@ -115,9 +115,9 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| I1 | Ubah aturan | Settings → Recommendations → ubah satu poin skor → preview → simpan | Priority record ikut berubah | |
-| I2 | Kembalikan aturan | Kembalikan nilai I1 → simpan | Priority kembali seperti semula | |
-| I3 | Value mapping | Value mappings → tambah mapping → simpan, lalu hapus | Mapping tersimpan, lalu hilang | |
+| I1 | Ubah aturan | Settings → Recommendations → ubah satu poin skor → **Save rules…** → cek ringkasan perubahan → **Save version N** | Priority record ikut berubah | |
+| I2 | Kembalikan aturan | Kembalikan nilai I1 → **Save rules…** → **Save version N** | Priority kembali seperti semula | |
+| I3 | Value mapping | Value mappings → catat standard value satu mapping yang kolom Records-nya lebih dari 0 → hapus (ikon tempat sampah) → nilai itu muncul sebagai *unmapped* → pilih standard value yang sama → **Save mapping** | Mapping hilang, lalu tersimpan lagi; record kembali seperti semula | |
 | I4 | Matikan report viewer | Viewer access → matikan report untuk Viewer · EOS | `viewer.ops` tidak melihat tombol Report / Export | |
 | I5 | Hidupkan lagi | Nyalakan kembali | Tombol muncul lagi | |
 
