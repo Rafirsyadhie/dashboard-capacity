@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { env, STORAGE_DIR } from '../../config/env';
-import { FIELD_BY_KEY, fieldsForCategory, SNAPSHOT_TARGET, sourceHeaderFor, suggestMapping } from '../../domain/fields';
+import { FIELD_BY_KEY, fieldsForCategory, labelFor, SNAPSHOT_TARGET, sourceHeaderFor, suggestMapping } from '../../domain/fields';
 import { resolveLayout } from '../../domain/sheet-layout';
 import { afterRecordsChanged } from '../../domain/records/changes';
 import { auditContext, writeAudit } from '../../lib/audit';
@@ -124,7 +124,7 @@ importsRouter.post('/:id/analyze', run, async (req, res) => {
     columns: suggestion.map((s) => ({ ...s, letter: columnLetter(s.columnIndex) })),
     samples,
     fields: [
-      ...fieldsForCategory(batch.category).map((f) => ({ key: f.key, label: f.label, sourceHeader: sourceHeaderFor(f, batch.category), group: f.group, type: f.type })),
+      ...fieldsForCategory(batch.category).map((f) => ({ key: f.key, label: labelFor(f, batch.category), sourceHeader: sourceHeaderFor(f, batch.category), group: f.group, type: f.type })),
       { key: SNAPSHOT_TARGET, label: 'Dated status snapshot (… per DDMMYY)', sourceHeader: 'Backup Summary Status per 170626', group: 'monitoring', type: 'snapshot' },
     ],
   });
@@ -140,6 +140,11 @@ const previewSchema = z.object({
   columns: z.array(z.object({ columnIndex: z.number().int().min(1), header: z.string(), targetField: z.string().nullable() })).min(1),
 });
 
+function fieldLabel(key: string, category: EosCategory): string {
+  const f = FIELD_BY_KEY.get(key);
+  return f ? labelFor(f, category) : key;
+}
+
 function rowView(p: Preview, row: Preview['rows'][number], decisions: Record<number, Decision> = {}) {
   return {
     rowNumber: row.rowNumber,
@@ -148,7 +153,7 @@ function rowView(p: Preview, row: Preview['rows'][number], decisions: Record<num
     planned: plannedOutcome(row, p.strategy, decisions[row.rowNumber]),
     messages: row.messages,
     matchedRecordIds: row.matchedRecordIds,
-    diffs: row.diffs.map((d) => ({ ...d, label: d.field.startsWith('snapshot:') ? d.field.slice(9) : (FIELD_BY_KEY.get(d.field)?.label ?? d.field) })),
+    diffs: row.diffs.map((d) => ({ ...d, label: d.field.startsWith('snapshot:') ? d.field.slice(9) : fieldLabel(d.field, p.category) })),
   };
 }
 
@@ -303,6 +308,9 @@ importsRouter.get('/', view, async (req, res) => {
   res.json({ total, page, pageSize, items: items.map(({ storedFile: _s, fileHash: _h, ...b }) => ({ ...b, importedBy: b.importedBy.fullName })) });
 });
 
+/** The workbook's own EOS date headers, renamed EOS OS/DB/HW Date on 2026-11-30 (still imported). */
+const OLD_EOS_HEADER: Record<EosCategory, string> = { OS: 'EOS_EOES_OS', DB: 'EOES of DB', HW: 'EOS_EOES_HW' };
+
 importsRouter.get('/template', view, async (req, res) => {
   const category = parse(categoryEnum, req.query.category) as EosCategory;
   const wb = new ExcelJS.Workbook();
@@ -314,6 +322,7 @@ importsRouter.get('/template', view, async (req, res) => {
   addInfoSheet(wb, `EOS ${category} import template`, [
     ['How to use', 'Fill one row per record under the headers. Keep header names; extra columns are kept as original values.'],
     ['Dates', 'Use real Excel dates, or text such as 12 Jan 2027, 23-Nov-26 or 2027-01-12.'],
+    [`EOS ${category} Date`, `The EOS date column. A file with the workbook's old header ${OLD_EOS_HEADER[category]} is also accepted.`],
     ['Snapshot columns', 'Rename "per DDMMYY" to the snapshot date, e.g. "Backup Summary Status per 170626" = 17 June 2026.'],
     ['IP addresses', 'Format IP columns as Text so Excel does not convert them into numbers.'],
     ...(category === 'OS'
@@ -345,7 +354,7 @@ importsRouter.get('/:id', view, async (req, res) => {
   res.json({
     ...rest,
     importedBy: batch.importedBy.fullName,
-    columnMappings: batch.columnMappings.map((m) => ({ ...m, targetLabel: m.targetField ? (m.targetField === SNAPSHOT_TARGET ? 'Dated snapshot' : (FIELD_BY_KEY.get(m.targetField)?.label ?? m.targetField)) : 'Preserved only' })),
+    columnMappings: batch.columnMappings.map((m) => ({ ...m, targetLabel: m.targetField ? (m.targetField === SNAPSHOT_TARGET ? 'Dated snapshot' : fieldLabel(m.targetField, batch.category)) : 'Preserved only' })),
     logLevels: Object.fromEntries(levels.map((l) => [l.level, l._count])),
     outcomes: Object.fromEntries(outcomes.map((o) => [o.outcome, o._count])),
     messageCodes: codes.map((c) => ({ code: c.code, level: c.level, count: c._count })),

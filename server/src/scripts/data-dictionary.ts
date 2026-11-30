@@ -83,7 +83,7 @@ lines.push('| `eos_actions.status` | `source_status` via value mappings | Standa
 lines.push('| `eos_recommendations.*` | record + primary action + thresholds | Recommendation engine output |');
 lines.push('| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS DB / Hardware records by IP |');
 lines.push('| `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |');
-lines.push('| `inventory_items.eos_os_date_raw` | EOS_EOES_OS cell text | Keeps a value that is not a valid date |');
+lines.push('| `inventory_items.eos_os_date_raw` | EOS OS Date cell text | Keeps a value that is not a valid date |');
 lines.push('| `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |');
 lines.push('| `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |');
 lines.push('| `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |');

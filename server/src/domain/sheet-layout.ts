@@ -52,7 +52,7 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     // OS_Normalized split into OS + OS Version (decided 2026-11-25).
     col('OS', 'osName', 'text', 'osName'),
     col('OS Version', 'osVersion', 'text', 'osVersion'),
-    col('EOS_EOES_OS', 'eosDate', 'date', 'eosDate'),
+    col('EOS OS Date', 'eosDate', 'date', 'eosDate'), // the workbook's EOS_EOES_OS (renamed 2026-11-30)
     col('Q EOES', 'qEoes', 'text', 'eosDate'),
     col('Q Penyelesaian', 'qPenyelesaian', 'text', 'targetDate'),
     col('Tahun EOS', 'tahunEos', 'text', 'tahunEos'),
@@ -83,7 +83,7 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     col('Support Group', 'supportGroup', 'text', 'supportGroup'),
     col('PIC', 'pic', 'text', 'pic'),
     col('DB Name', 'dbName', 'text', 'dbName'),
-    col('EOES of DB', 'eosDate', 'date', 'eosDate'),
+    col('EOS DB Date', 'eosDate', 'date', 'eosDate'), // the workbook's EOES of DB (renamed 2026-11-30)
     col(TINDAK_LANJUT, 'tindakLanjut', 'text', 'mitigationType'),
     col('Timeline', 'timeline', 'date', 'targetDate'),
     col('Remark', 'remark', 'longtext'),
@@ -102,8 +102,8 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     col('SerialNumber', 'serialNumber', 'text', 'serialNumber'),
     col('Hardware Vendor', 'hardwareVendor', 'text', 'hardwareVendor'),
     col('Model', 'hardwareModel', 'text', 'hardwareModel'),
-    // Column N; header confirmed 2026-11-25 (EOSEOES_WIB, the earlier guess, is still recognised).
-    col('EOS_EOES_HW', 'eosDate', 'date', 'eosDate'),
+    // Column N, the workbook's EOS_EOES_HW (renamed 2026-11-30; EOS_EOES_HW and EOSEOES_WIB are still recognised).
+    col('EOS HW Date', 'eosDate', 'date', 'eosDate'),
     col('Tahun EOS', 'tahunEos', 'text', 'tahunEos'),
     col(KATEGORI, 'kategoriNotaTahun', 'text', 'kategoriNotaTahun'),
     col(NEAR, 'eosNearStatus', 'text', 'eosNearStatus'),
@@ -122,7 +122,7 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
  * Columns the app works out itself, so the importer leaves them unmapped (their cells are
  * still kept as original values):
  *   hostname       the Name up to its first dot
- *   qEoes          Q EOES, the quarter of EOS_EOES_OS ("27-Q1"), a workbook formula (decided 2026-11-25)
+ *   qEoes          Q EOES, the quarter of EOS OS Date ("27-Q1"), a workbook formula (decided 2026-11-25)
  *   qPenyelesaian  Q Penyelesaian, the quarter of Timeline, a workbook formula (decided 2026-11-25)
  */
 export const COMPUTED_SHEET_FIELDS: readonly string[] = ['hostname', 'qEoes', 'qPenyelesaian'];

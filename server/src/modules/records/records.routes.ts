@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { canSeeRecommendations, currentUser, requirePermission, withoutKeys } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
-import { FIELDS, fieldsForCategory, sourceHeaderFor, type FieldDef } from '../../domain/fields';
+import { FIELDS, fieldsForCategory, labelFor, sourceHeaderFor, type FieldDef } from '../../domain/fields';
 import { getValueMaps } from '../../domain/mappings';
 import { computeRecommendation } from '../../domain/recommendation/engine';
 import { assessRisk } from '../../domain/recommendation/risk';
@@ -144,7 +144,7 @@ const idParam = z.object({ id: z.coerce.number().int().positive() });
 
 function fieldMeta(category: EosCategory) {
   return fieldsForCategory(category).filter((f) => !f.importOnly).map((f) => ({
-    key: f.key, label: f.label, sourceHeader: sourceHeaderFor(f, category), group: f.group, type: f.type, store: f.store,
+    key: f.key, label: labelFor(f, category), sourceHeader: sourceHeaderFor(f, category), group: f.group, type: f.type, store: f.store,
     description: f.description ?? null, maxLength: f.maxLength ?? null,
   }));
 }
@@ -251,7 +251,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
       ? {
           ...record.osDetail,
           eosActionTargetDate: record.osDetail.eosActionTargetDate?.toISOString().replace('T', ' ').slice(0, 16) ?? null,
-          // Workbook formulas (decided 2026-11-25): the quarter of EOS_EOES_OS and of the primary Timeline.
+          // Workbook formulas (decided 2026-11-25): the quarter of EOS OS Date and of the primary Timeline.
           qEoes: quarterLabelOf(record.eosDate),
           qPenyelesaian: quarterLabelOf(primary[0]?.targetDate),
         }

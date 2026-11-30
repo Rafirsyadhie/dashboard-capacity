@@ -201,7 +201,7 @@ const hostKey = (v: { ipAddressNormalized?: unknown; ipAddress?: unknown; hostna
 export async function buildPreview(args: { file: ParsedFile; fileName: string; userId: number; sheetName?: string; options: ImportOptions }): Promise<InventoryPreview | { error: string }> {
   const picked = pickSheet(args.file, args.sheetName);
   if (!picked || picked.recognised === 0) {
-    return { error: 'No inventory columns were recognised. The header row must contain columns such as Fullname, IP_Address, OperatingSystem and EOS_EOES_OS (download the template).' };
+    return { error: 'No inventory columns were recognised. The header row must contain columns such as Fullname, IP_Address, OperatingSystem and EOS OS Date (download the template).' };
   }
   const { sheet, headerRow } = picked;
   const mapped = mapInventoryHeaders(headersOf(sheet, headerRow));

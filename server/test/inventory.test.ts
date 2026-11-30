@@ -10,9 +10,10 @@ const TEAM_HEADERS = [
 ];
 /**
  * As the app shows, exports and templates them: Fullname, the derived Hostname, then the rest,
- * with OperatingSystem split into OS and OS Version (decided 2026-11-25).
+ * with OperatingSystem split into OS and OS Version (decided 2026-11-25) and EOS_EOES_OS shown
+ * as EOS OS Date (renamed 2026-11-30).
  */
-const SHEET_HEADERS = ['Fullname', 'Hostname', 'IP_Address', ...TEAM_HEADERS.slice(2).flatMap((h) => (h === 'OperatingSystem' ? ['OS', 'OS Version'] : [h]))];
+const SHEET_HEADERS = ['Fullname', 'Hostname', 'IP_Address', ...TEAM_HEADERS.slice(2).flatMap((h) => (h === 'OperatingSystem' ? ['OS', 'OS Version'] : h === 'EOS_EOES_OS' ? ['EOS OS Date'] : [h]))];
 
 describe('inventory sheet layout', () => {
   it('shows Fullname and the derived Hostname first, then the other sheet columns', () => {
@@ -28,6 +29,11 @@ describe('inventory sheet layout', () => {
     const mapped = mapInventoryHeaders(TEAM_HEADERS.map((header, i) => ({ columnIndex: i + 1, header })));
     expect(mapped.slice(0, 2).map((m) => m.key)).toEqual(['ipAddress', 'hostname']);
     expect(mapped.every((m) => m.key)).toBe(true);
+  });
+  it('reads EOS OS Date and the old EOS_EOES_OS header into the same field', () => {
+    for (const header of ['EOS OS Date', 'EOS_EOES_OS', 'eos os date', 'EOS EOES OS']) {
+      expect(mapInventoryHeaders([{ columnIndex: 1, header }])[0].key, header).toBe('eosOsDate');
+    }
   });
   it('lets Fullname win over Hostname whatever the column order', () => {
     const mapped = mapInventoryHeaders([

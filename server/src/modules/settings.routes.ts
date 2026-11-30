@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../auth/middleware';
 import { PERMISSIONS, ROLE_CODES, VIEWER_CONFIGURABLE, VIEWER_ROLES } from '../auth/permissions';
 import { DEFAULT_THRESHOLDS, SETTING_KEYS } from '../domain/defaults';
-import { FIELD_BY_KEY, SNAPSHOT_TARGET } from '../domain/fields';
+import { FIELD_BY_KEY, labelFor, SNAPSHOT_TARGET } from '../domain/fields';
 import { getValueMaps, invalidateValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings';
 import { DEFAULT_PATCHING_SCORING, loadPatchingScoring, PATCHING_SCORING_KEY, refreshPatchingScoring } from '../domain/patching-scoring';
 import { FROM_SQL as PATCHING_FROM_SQL, prioritySql as patchingPrioritySql } from './patching/query';
@@ -322,7 +322,7 @@ settingsRouter.delete('/value-mappings/:id', manage, async (req, res) => {
 settingsRouter.get('/column-mappings', view, async (req, res) => {
   const category = (['OS', 'DB', 'HW'] as const).find((c) => c === req.query.category);
   const rows = await prisma.sourceColumnMapping.findMany({ where: category ? { category } : undefined, orderBy: [{ category: 'asc' }, { sourceHeader: 'asc' }] });
-  res.json(rows.map((r) => ({ ...r, targetLabel: r.targetField === '' ? 'Preserve only' : r.targetField === SNAPSHOT_TARGET ? 'Dated snapshot' : (FIELD_BY_KEY.get(r.targetField)?.label ?? r.targetField) })));
+  res.json(rows.map((r) => ({ ...r, targetLabel: r.targetField === '' ? 'Preserve only' : r.targetField === SNAPSHOT_TARGET ? 'Dated snapshot' : (FIELD_BY_KEY.has(r.targetField) ? labelFor(FIELD_BY_KEY.get(r.targetField)!, r.category) : r.targetField) })));
 });
 
 settingsRouter.delete('/column-mappings/:id', manage, async (req, res) => {

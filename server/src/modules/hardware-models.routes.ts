@@ -250,7 +250,7 @@ hardwareModelsRouter.get('/export', view, exportPerm, async (_req, res) => {
       { header: 'Vendor', value: (r) => r.vendor, width: 18 },
       { header: 'Model', value: (r) => r.model, width: 32 },
       { header: 'Category', value: (r) => r.category, width: 16 },
-      { header: 'EOS date', value: (r) => (r.eosDate ? new Date(`${r.eosDate}T00:00:00.000Z`) : null), numFmt: 'd mmm yyyy', width: 14 },
+      { header: 'EOS HW Date', value: (r) => (r.eosDate ? new Date(`${r.eosDate}T00:00:00.000Z`) : null), numFmt: 'd mmm yyyy', width: 14 },
       { header: 'EOS Hardware records', value: (r) => r.recordCount, width: 12 },
       { header: 'Notes', value: (r) => r.notes, width: 48 },
     ],
@@ -262,13 +262,13 @@ hardwareModelsRouter.get('/export', view, exportPerm, async (_req, res) => {
       { header: 'Vendor', value: (r) => r.vendor, width: 18 },
       { header: 'Model', value: (r) => r.model, width: 32 },
       { header: 'EOS Hardware records', value: (r) => r.recordCount, width: 12 },
-      { header: 'EOS dates on the records', value: (r) => r.sheetDates.join(', '), width: 36 },
+      { header: 'EOS HW Date on the records', value: (r) => r.sheetDates.join(', '), width: 36 },
     ],
     rows: unmatched,
   });
   addInfoSheet(wb, 'Hardware model reference', [
     ['Generated', new Date().toISOString().replace('T', ' ').slice(0, 16)],
-    ['Rule', 'The EOS date of an EOS Hardware record follows its model. Records whose model is not in the reference keep the date from the sheet.'],
+    ['Rule', 'The EOS HW Date of an EOS Hardware record follows its model. Records whose model is not in the reference keep the date from the sheet.'],
     ['Models in the reference', String(items.length)],
     ['Models without reference', String(unmatched.length)],
   ]);

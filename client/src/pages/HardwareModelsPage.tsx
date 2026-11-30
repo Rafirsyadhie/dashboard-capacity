@@ -147,7 +147,7 @@ function ModelDialog({ draft, categories, onClose }: { draft: Draft; categories:
         <DialogHeader>
           <DialogTitle>{draft.id ? `Edit ${draft.model}` : 'Add hardware model'}</DialogTitle>
           <DialogDescription>
-            Model and EOS date are required (marked *). Every EOS Hardware record with this model takes this EOS date. The model is matched without regard to upper/lower case or extra spaces; the vendor is for information only.
+            Model and EOS HW Date are required (marked *). Every EOS Hardware record with this model takes this EOS HW Date. The model is matched without regard to upper/lower case or extra spaces; the vendor is for information only.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -158,7 +158,7 @@ function ModelDialog({ draft, categories, onClose }: { draft: Draft; categories:
             e.preventDefault();
             const missing: Record<string, string> = {};
             if (!form.model.trim()) missing.model = 'Model is required';
-            if (!form.eosDate) missing.eosDate = 'EOS date is required';
+            if (!form.eosDate) missing.eosDate = 'EOS HW Date is required';
             setErrors(missing);
             if (Object.keys(missing).length) return;
             save.mutate();
@@ -184,7 +184,7 @@ function ModelDialog({ draft, categories, onClose }: { draft: Draft; categories:
           </div>
           <div className="space-y-1">
             <Label htmlFor="hm-eos" required>
-              EOS date
+              EOS HW Date
             </Label>
             <Input id="hm-eos" type="date" value={form.eosDate} onChange={(e) => set('eosDate', e.target.value)} className="w-48" aria-invalid={!!errors.eosDate || undefined} />
             {errors.eosDate && <p className="text-xs text-sev-critical">{errors.eosDate}</p>}
@@ -325,7 +325,7 @@ export function HardwareModelsPage() {
                 ),
               },
               { key: 'category', header: 'Category', cell: (m) => (m.category ? <span>{m.category}</span> : <span className="text-muted-foreground">—</span>) },
-              { key: 'eos', header: 'EOS date', cell: (m) => <EosCell iso={m.eosDate} /> },
+              { key: 'eos', header: 'EOS HW Date', cell: (m) => <EosCell iso={m.eosDate} /> },
               {
                 key: 'records',
                 header: 'EOS Hardware records',
@@ -458,7 +458,7 @@ export function HardwareModelsPage() {
                 },
                 {
                   key: 'dates',
-                  header: 'EOS date on the records',
+                  header: 'EOS HW Date on the records',
                   cell: (u) => (
                     <div className="text-xs">
                       {u.sheetDates.length === 0 ? (

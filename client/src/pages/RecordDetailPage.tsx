@@ -66,7 +66,7 @@ function Timeline({ detail }: { detail: RecordDetail }) {
   const points: TimelinePoint[] = [];
   if (rec.suggestedStartDate) points.push({ date: rec.suggestedStartDate, label: 'Suggested start', tone: 'bg-muted-foreground' });
   for (const a of detail.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Timeline' : (a.title ?? 'Action target'), tone: 'bg-st-progress' });
-  if (eos) points.push({ date: eos, label: 'EOS date', tone: 'bg-sev-critical' });
+  if (eos) points.push({ date: eos, label: `EOS ${detail.category} Date`, tone: 'bg-sev-critical' });
   points.push({ date: today, label: 'Today', tone: 'bg-primary', square: true });
   if (points.length < 2) return null;
   return (
@@ -346,7 +346,7 @@ export function RecordDetailPage() {
       </div>
 
       <div className="mb-5 grid grid-cols-2 divide-x divide-y rounded-lg border bg-card sm:grid-cols-3 sm:divide-y-0 xl:grid-cols-6 [&>*]:border-border">
-        <SummaryCell label={<Term term="EOS">EOS date</Term>}>
+        <SummaryCell label={<Term term="EOS">{`EOS ${d.category} Date`}</Term>}>
           <div className="num text-[17px] font-semibold">{formatDate(r.eosDate as string | null)}</div>
           <div className={cn('num text-xs', rec.daysToEos !== null && rec.daysToEos < 0 ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(rec.daysToEos)}</div>
           {d.hwModelRef && (
@@ -515,7 +515,7 @@ export function RecordDetailPage() {
           <Panel title="EOS information">
             <DefinitionList
               items={[
-                { label: 'EOS date', value: formatDate(r.eosDate as string | null), hint: hint('eosDate') },
+                { label: `EOS ${d.category} Date`, value: formatDate(r.eosDate as string | null), hint: hint('eosDate') },
                 ...(d.hwModelRef
                   ? [
                       {

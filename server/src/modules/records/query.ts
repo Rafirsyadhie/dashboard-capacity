@@ -281,7 +281,7 @@ function sheetValues(r: Row): Record<string, string | null> {
     osName: str(r.os_name),
     osVersion: str(r.os_version),
     eosDate: date(r.eos_date),
-    // Workbook formulas (decided 2026-11-25): the quarter of EOS_EOES_OS and of Timeline.
+    // Workbook formulas (decided 2026-11-25): the quarter of EOS OS Date and of Timeline.
     qEoes: quarterLabelOf(r.eos_date instanceof Date ? r.eos_date : null),
     qPenyelesaian: quarterLabelOf(r.target_date instanceof Date ? r.target_date : null),
     tahunEos: str(r.tahun_eos),

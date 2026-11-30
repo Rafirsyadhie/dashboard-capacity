@@ -101,7 +101,7 @@ erDiagram
         varchar hostname
         varchar server_function "Function"
         varchar operating_system
-        date eos_os_date "EOS_EOES_OS"
+        date eos_os_date "EOS OS Date"
         varchar is_virtual "Virtual | Physic"
         varchar database_type
         varchar database_version "Version"

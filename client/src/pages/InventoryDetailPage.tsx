@@ -147,7 +147,7 @@ export function InventoryDetailPage() {
               {d.eosOsDiffers && <span className="block text-muted-foreground" title="The OS sheet date is used (decided 2026-11-25)">Inventory says {formatDate(d.eosOsDate)}</span>}
             </>
           ) : d.eosOs ? (
-            <span className="text-muted-foreground">Not in the OS sheet: the inventory EOS_EOES_OS is used</span>
+            <span className="text-muted-foreground">Not in the OS sheet: the inventory EOS OS Date is used</span>
           ) : (
             <span className="text-muted-foreground">No EOS OS record for this IP</span>
           )}

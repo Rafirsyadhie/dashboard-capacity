@@ -45,7 +45,7 @@ export interface InventoryRow {
   databaseVersion: string | null;
   origin: 'IMPORT' | 'MANUAL' | 'SEED';
   updatedAt: string | null;
-  /** The OS sheet's EOS_EOES_OS (recordId set), else the inventory's own; null when neither has a date. */
+  /** The OS sheet's EOS OS Date (recordId set), else the inventory's own; null when neither has a date. */
   eosOs: { recordId: number | null; date: string | null; label: string | null; source: 'os-sheet' | 'inventory' } | null;
   /** The OS sheet and the inventory both have a date for this server, and they differ. */
   eosOsDiffers: boolean;
@@ -95,7 +95,7 @@ export const INVENTORY_FIELDS: InventoryField[] = [
   { key: 'pic', header: 'PIC', type: 'text', maxLength: 150 },
   { key: 'osName', header: 'OS', type: 'text', maxLength: 100 },
   { key: 'osVersion', header: 'OS Version', type: 'text', maxLength: 100 },
-  { key: 'eosOsDate', header: 'EOS_EOES_OS', type: 'date' },
+  { key: 'eosOsDate', header: 'EOS OS Date', type: 'date' },
   { key: 'core', header: 'Core', type: 'int' },
   { key: 'ramGb', header: 'RAM (GB)', type: 'number' },
   { key: 'totalDisk', header: 'Total Disk', type: 'number' },

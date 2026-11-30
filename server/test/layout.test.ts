@@ -12,9 +12,9 @@ describe('workbook sheet layout', () => {
     expect(SHEET_LAYOUT.HW.slice(0, 4).map((c) => c.header)).toEqual(['IP_Address', 'Application', 'Critical', 'Support Group']);
     expect(SHEET_LAYOUT.OS.slice(0, 3).map((c) => c.header)).toEqual(['Fullname', 'Hostname', 'IP_Address']);
     expect(SHEET_LAYOUT.OS.at(-1)!.header).toBe('Backup Summary Status per DDMMYY');
-    expect(SHEET_LAYOUT.OS.slice(8, 13).map((c) => c.header)).toEqual(['OS', 'OS Version', 'EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian']);
+    expect(SHEET_LAYOUT.OS.slice(8, 13).map((c) => c.header)).toEqual(['OS', 'OS Version', 'EOS OS Date', 'Q EOES', 'Q Penyelesaian']);
     expect(SHEET_LAYOUT.DB.map((c) => c.header)).toEqual([
-      'IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOES of DB',
+      'IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOS DB Date',
       'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger',
       'Waktu Pelaporan Tindak Lanjut', 'Summary Status',
     ]);

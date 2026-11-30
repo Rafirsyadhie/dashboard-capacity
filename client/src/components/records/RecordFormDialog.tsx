@@ -34,7 +34,7 @@ type Item =
 
 const COMPUTED_HINT: Record<string, string> = {
   hostname: 'Fullname up to its first dot.',
-  qEoes: 'Quarter of the EOS date.',
+  qEoes: 'Quarter of EOS OS Date.',
   qPenyelesaian: 'Quarter of Timeline.',
 };
 

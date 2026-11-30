@@ -54,7 +54,7 @@ function AppHeader({ label }: { label: string }) {
 /** Where the EOS OS date comes from, for the cell tooltip. */
 function eosOsSource(r: InventoryRow): string | null {
   if (!r.eosOs) return null;
-  if (r.eosOs.source === 'inventory') return 'Not in the OS sheet: the inventory EOS_EOES_OS';
+  if (r.eosOs.source === 'inventory') return 'Not in the OS sheet: the inventory EOS OS Date';
   const from = `${r.eosOs.label ?? 'EOS OS record'} (record #${r.eosOs.recordId})`;
   return r.eosOsDiffers ? `${from}; the inventory has a different date` : from;
 }

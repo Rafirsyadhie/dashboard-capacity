@@ -22,7 +22,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
 | Lokasi Server | `serverLocation` | eos_records | `server_location` | text |  |
 | Jenis Jaringan | `networkType` | eos_records | `network_type` | text |  |
-| EOS_EOES_OS | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
+| EOS OS Date | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
@@ -58,7 +58,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
 | Lokasi Server | `serverLocation` | eos_records | `server_location` | text |  |
 | Jenis Jaringan | `networkType` | eos_records | `network_type` | text |  |
-| EOES of DB | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
+| EOS DB Date | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
@@ -89,7 +89,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
 | Lokasi Server | `serverLocation` | eos_records | `server_location` | text |  |
 | Jenis Jaringan | `networkType` | eos_records | `network_type` | text |  |
-| EOS_EOES_HW | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
+| EOS HW Date | `eosDate` | eos_records | `eos_date` | date | Date used for EOS countdowns, year/quarter grouping and recommendations. |
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
@@ -118,7 +118,7 @@ Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is
 | PIC | `pic` | `pic` | text (≤ 150) |  |
 | OS | `osName` | `os_name` | text (≤ 100) | OS Name, OS_Name, OSName |
 | OS Version | `osVersion` | `os_version` | text (≤ 100) | OS_Version, OSVersion |
-| EOS_EOES_OS | `eosOsDate` | `eos_os_date` | date | EOS EOES OS, EOS_OS, EOS OS |
+| EOS OS Date | `eosOsDate` | `eos_os_date` | date | EOS_EOES_OS, EOS EOES OS, EOS_OS_Date, EOS_OS, EOS OS |
 | Core | `core` | `core` | int | Cores, CPU, vCPU |
 | RAM (GB) | `ramGb` | `ram_gb` | number | RAM, RAM GB, RAM(GB) |
 | Total Disk | `totalDisk` | `total_disk` | number | Disk, Total Disk (GB) |
@@ -171,7 +171,7 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | `eos_recommendations.*` | record + primary action + thresholds | Recommendation engine output |
 | `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS DB / Hardware records by IP |
 | `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |
-| `inventory_items.eos_os_date_raw` | EOS_EOES_OS cell text | Keeps a value that is not a valid date |
+| `inventory_items.eos_os_date_raw` | EOS OS Date cell text | Keeps a value that is not a valid date |
 | `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |
 | `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |
 | `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |

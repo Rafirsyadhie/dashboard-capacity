@@ -39,6 +39,18 @@ describe('suggestMapping', () => {
     expect(suggestMapping('OS', h(['Name', 'OS', 'OS Version']), []).map((c) => c.targetField)).toEqual(['assetName', 'osName', 'osVersion']);
   });
 
+  it('reads the EOS date headers EOS OS Date / EOS DB Date / EOS HW Date (renamed 2026-11-30)', () => {
+    expect(suggestMapping('OS', h(['Name', 'EOS OS Date']), [])[1].targetField).toBe('eosDate');
+    expect(suggestMapping('DB', h(['IP_Address', 'EOS DB Date']), [])[1].targetField).toBe('eosDate');
+    expect(suggestMapping('HW', h(['SerialNumber', 'EOS HW Date']), [])[1].targetField).toBe('eosDate');
+  });
+
+  it('still reads the old workbook headers EOS_EOES_OS, EOES of DB and EOS_EOES_HW', () => {
+    expect(suggestMapping('OS', h(['Name', 'EOS_EOES_OS']), [])[1].targetField).toBe('eosDate');
+    expect(suggestMapping('DB', h(['IP_Address', 'EOES of DB']), [])[1].targetField).toBe('eosDate');
+    expect(suggestMapping('HW', h(['SerialNumber', 'EOS_EOES_HW']), [])[1].targetField).toBe('eosDate');
+  });
+
   it('still reads the older OS EOS date header EOS_EOES', () => {
     expect(suggestMapping('OS', h(['Name', 'EOS_EOES']), [])[1].targetField).toBe('eosDate');
   });

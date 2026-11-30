@@ -6,7 +6,7 @@ import type { RecordInput } from './records/writer';
 /**
  * Hardware model reference (decided 2026-11-26): the EOS of a hardware unit is determined by its
  * model. An EOS Hardware record whose Model matches a reference entry takes the entry's EOS date;
- * a record whose model has no entry keeps the date from the sheet (EOS_EOES_HW) or the form.
+ * a record whose model has no entry keeps the date from the sheet (EOS HW Date) or the form.
  * Matching ignores case and extra spaces (normKey), never the vendor.
  */
 export interface HwModelRef {

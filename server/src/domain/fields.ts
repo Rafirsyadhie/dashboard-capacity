@@ -18,6 +18,8 @@ export type FieldGroup = 'identification' | 'specification' | 'eos' | 'classific
 export interface FieldDef {
   key: string;
   label: string;
+  /** Label per category when it differs (the EOS date reads "EOS OS Date" on an OS record). */
+  labelByCategory?: Partial<Record<EosCategory, string>>;
   /** Canonical workbook header (per category when it differs). */
   source: string;
   sourceByCategory?: Partial<Record<EosCategory, string>>;
@@ -75,11 +77,14 @@ export const FIELDS: FieldDef[] = [
     aliases: ['Jenis Jaringan', 'Network Type'] },
 
   // --- EOS information -------------------------------------------------------
-  { key: 'eosDate', label: 'EOS date', source: 'EOS date', sourceByCategory: { OS: 'EOS_EOES_OS', DB: 'EOES of DB', HW: 'EOS_EOES_HW' }, categories: ALL, store: 'record', column: 'eosDate', type: 'date', group: 'eos',
+  // Renamed 2026-11-30 from the workbook's EOS_EOES_OS / EOES of DB / EOS_EOES_HW; the old
+  // headers are still recognised on import.
+  { key: 'eosDate', label: 'EOS date', labelByCategory: { OS: 'EOS OS Date', DB: 'EOS DB Date', HW: 'EOS HW Date' },
+    source: 'EOS date', sourceByCategory: { OS: 'EOS OS Date', DB: 'EOS DB Date', HW: 'EOS HW Date' }, categories: ALL, store: 'record', column: 'eosDate', type: 'date', group: 'eos',
     aliasesByCategory: {
-      OS: ['EOS_EOES_OS', 'EOS EOES OS', 'EOS_EOES', 'EOS EOES'],
-      DB: ['EOS of DB', 'EOES of DB', 'EOS DB', 'EOS_DB'],
-      HW: ['EOS_EOES_HW', 'EOS EOES HW', 'EOS Date', 'EOS_Date', 'EOSEOES_WIB', 'EOSEOES'],
+      OS: ['EOS_EOES_OS', 'EOS EOES OS', 'EOS_EOES', 'EOS EOES', 'EOS_OS_Date', 'EOS OS'],
+      DB: ['EOES of DB', 'EOS of DB', 'EOS DB', 'EOS_DB', 'EOS_DB_Date'],
+      HW: ['EOS_EOES_HW', 'EOS EOES HW', 'EOS Date', 'EOS_Date', 'EOSEOES_WIB', 'EOSEOES', 'EOS_HW_Date', 'EOS HW'],
     },
     description: 'Date used for EOS countdowns, year/quarter grouping and recommendations.' },
   { key: 'tahunEos', label: 'Tahun EOS', source: 'Tahun EOS', categories: ALL, store: 'record', column: 'tahunEos', type: 'text', maxLength: 50, group: 'classification',
@@ -103,7 +108,7 @@ export const FIELDS: FieldDef[] = [
     aliases: ['OS_Normalized', 'OS Normalized', 'Operating System'], importOnly: true,
     description: 'The workbook\'s combined column, e.g. "Red Hat Enterprise Linux 7.9": split into OS and OS Version on import. Ignored when the file also has OS and OS Version.' },
   // Q EOES and Q Penyelesaian are workbook formulas (decided 2026-11-25): the quarter of
-  // EOS_EOES_OS and of Timeline. The app computes them (sheet-layout.ts) and does not import them.
+  // EOS OS Date and of Timeline. The app computes them (sheet-layout.ts) and does not import them.
   { key: 'eosAction', label: 'EOS_Action', source: 'EOS_Action', categories: ['OS'], store: 'os', column: 'eosAction', type: 'text', maxLength: 100, group: 'os',
     aliases: ['EOS_Action', 'EOS Action'] },
   { key: 'eosActionTargetDate', label: 'EOS action target date', source: 'EOSActionTargetDate', categories: ['OS'], store: 'os', column: 'eosActionTargetDate', type: 'datetime', group: 'os',
@@ -140,6 +145,10 @@ export function fieldsForCategory(category: EosCategory): FieldDef[] {
 
 export function sourceHeaderFor(field: FieldDef, category: EosCategory): string {
   return field.sourceByCategory?.[category] ?? field.source;
+}
+
+export function labelFor(field: FieldDef, category: EosCategory): string {
+  return field.labelByCategory?.[category] ?? field.label;
 }
 
 /**

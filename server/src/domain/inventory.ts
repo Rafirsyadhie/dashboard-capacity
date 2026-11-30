@@ -9,7 +9,7 @@ import { clean, normKey } from '../lib/text';
  *
  * Views (decided with the project owner, 2026-11-21):
  *   all       every row, all sheet columns (+ EOS DB, EOS Hardware, nearest EOS)
- *   server    every host (each row runs an OS) – EOS OS: the OS sheet's EOS_EOES_OS, else the row's own
+ *   server    every host (each row runs an OS) – EOS OS: the OS sheet's EOS OS Date, else the row's own
  *   db        Function = Database, or Database Type filled – EOS from the EOS DB records
  *   hardware  IsVirtual = Physic – EOS from the EOS Hardware records
  * EOS DB / EOS Hardware dates are looked up from the EOS records by IP address, plus host
@@ -41,7 +41,8 @@ export const INVENTORY_COLUMNS: InventoryColumn[] = [
   // accepted on import and split automatically (INVENTORY_OS_COMBINED).
   { key: 'osName', header: 'OS', type: 'text', maxLength: 100, aliases: ['OS Name', 'OS_Name', 'OSName'] },
   { key: 'osVersion', header: 'OS Version', type: 'text', maxLength: 100, aliases: ['OS_Version', 'OSVersion'] },
-  { key: 'eosOsDate', header: 'EOS_EOES_OS', type: 'date', aliases: ['EOS EOES OS', 'EOS_OS', 'EOS OS'] },
+  // The sheet's EOS_EOES_OS, renamed 2026-11-30 (the old header still imports).
+  { key: 'eosOsDate', header: 'EOS OS Date', type: 'date', aliases: ['EOS_EOES_OS', 'EOS EOES OS', 'EOS_OS_Date', 'EOS_OS', 'EOS OS'] },
   { key: 'core', header: 'Core', type: 'int', aliases: ['Cores', 'CPU', 'vCPU'] },
   { key: 'ramGb', header: 'RAM (GB)', type: 'number', aliases: ['RAM', 'RAM GB', 'RAM(GB)'] },
   { key: 'totalDisk', header: 'Total Disk', type: 'number', aliases: ['Disk', 'Total Disk (GB)'] },

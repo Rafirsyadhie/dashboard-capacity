@@ -179,7 +179,7 @@ export function quarterOf(d: Date): number {
 
 /**
  * Workbook quarter label "27-Q1" (two-digit year, quarter), as the OS sheet's Q EOES and
- * Q Penyelesaian columns derive it from EOS_EOES_OS and Timeline (decided 2026-11-25).
+ * Q Penyelesaian columns derive it from EOS OS Date and Timeline (decided 2026-11-25).
  */
 export function quarterLabelOf(d: Date | null | undefined): string | null {
   return d ? `${String(d.getUTCFullYear()).slice(2)}-Q${quarterOf(d)}` : null;

@@ -27,7 +27,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| B1 | Input record baru | EOS Operating System → **New record** → isi: Fullname `srv-demo-01`, IP_Address `10.10.10.10`, SerialNumber `SN-OS-DEMO-01`, OS `Windows Server`, OS Version `2016`, EOS_EOES_OS 3 bulan dari hari ini, Critical `Critical`, Application `Demo App` → simpan | Notifikasi sukses, record muncul di tabel dengan Priority otomatis | |
+| B1 | Input record baru | EOS Operating System → **New record** → isi: Fullname `srv-demo-01`, IP_Address `10.10.10.10`, SerialNumber `SN-OS-DEMO-01`, OS `Windows Server`, OS Version `2016`, EOS OS Date 3 bulan dari hari ini, Critical `Critical`, Application `Demo App` → simpan | Notifikasi sukses, record muncul di tabel dengan Priority otomatis | |
 | B2 | Field wajib kosong | **New record** → isi Fullname saja, kosongkan IP_Address dan SerialNumber → simpan | Ditolak: muncul "IP_Address is required" dan "SerialNumber is required" di bawah field-nya (field wajib bertanda bintang merah) | |
 | B3 | Cari record | Search `srv-demo-01` | Hanya record B1 yang tampil | |
 | B4 | Edit record | Buka `srv-demo-01` → **Edit record** → ubah OS Version jadi `2019` → simpan | Data berubah di detail dan tabel | |
@@ -43,7 +43,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| C1 | Input record DB | EOS DB → **New record** → IP_Address `10.10.10.20`, Application `Demo App`, DB Name `Oracle 12c`, EOES of DB 6 bulan dari hari ini → simpan | Record muncul di EOS DB | |
+| C1 | Input record DB | EOS DB → **New record** → IP_Address `10.10.10.20`, Application `Demo App`, DB Name `Oracle 12c`, EOS DB Date 6 bulan dari hari ini → simpan | Record muncul di EOS DB | |
 | C2 | Edit & hapus DB | Edit salah satu field → simpan, lalu **Delete** | Berubah, lalu hilang | |
 | C3 | Input record HW | EOS Hardware → **New record** → IP_Address `10.10.10.30`, Hardware Vendor `HPE`, Model `ProLiant DL380 Gen10`, SerialNumber `SN-DEMO-01` → simpan | Record muncul di EOS Hardware | |
 | C4 | Tambah model EOS | **Model EOS reference** → **Add model** → `ProLiant DL380 Gen10`, tanggal EOS → simpan | Model masuk daftar; record HW model itu ikut tanggal EOS-nya | |

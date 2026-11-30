@@ -11,7 +11,7 @@ import { shortHostname } from '../../lib/text';
  *  - same normalised IP address, and
  *  - the same host name when both sides have one ("app01" also matches "app01.example.local").
  * An inventory row without a valid IP gets no EOS record.
- * EOS OS: the OS sheet's EOS_EOES_OS wins over the inventory's own EOS_EOES_OS (decided
+ * EOS OS: the OS sheet's EOS OS Date wins over the inventory's own EOS OS Date (decided
  * 2026-11-25, §5 Q10); the inventory's date is used only when no EOS OS record matches.
  * EOS DB prefers a record whose DB name contains the row's Database Type (then Version),
  * then the earliest EOS date; EOS Hardware takes the earliest EOS date.
@@ -108,7 +108,7 @@ export function viewCondition(view: InventoryView): Prisma.Sql | null {
   }
 }
 
-/** EOS OS: the OS sheet's date when an EOS OS record matches, otherwise the row's own EOS_EOES_OS. */
+/** EOS OS: the OS sheet's date when an EOS OS record matches, otherwise the row's own EOS OS Date. */
 const EOS_OS_SQL = Prisma.sql`COALESCE(eos_os.eos_date, i.eos_os_date)`;
 
 /** Earliest of the OS, DB and Hardware EOS dates (NULL when none is known). */
@@ -252,7 +252,7 @@ export function mapRow(r: Row) {
     databaseVersion: str(r.database_version),
     origin: str(r.origin),
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,
-    // EOS OS: the OS sheet's date (recordId set), else the inventory's own EOS_EOES_OS.
+    // EOS OS: the OS sheet's date (recordId set), else the inventory's own EOS OS Date.
     eosOs:
       r.eos_os_record_id != null
         ? { recordId: Number(r.eos_os_record_id), date: date(r.eos_os_record_date), label: str(r.eos_os_name), source: 'os-sheet' as const }

@@ -259,7 +259,7 @@ describe('data integrity', () => {
       expect(d.byMonth.reduce((sum, m) => sum + m[category], 0), category).toBe(n);
     }
   });
-  it('computes Q EOES and Q Penyelesaian from EOS_EOES_OS and Timeline', async () => {
+  it('computes Q EOES and Q Penyelesaian from EOS OS Date and Timeline', async () => {
     const label = (iso: string | null) => (iso ? `${iso.slice(2, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}` : null);
     const list = await call('GET', '/records?category=OS&pageSize=200', { as: 'viewer.ops' });
     const items = list.json.items as { id: number; sheet: Record<string, string | null> }[];
@@ -272,7 +272,21 @@ describe('data integrity', () => {
     const detail = await call('GET', `/records/${withTimeline.id}`, { as: 'viewer.ops' });
     expect(detail.json.os).toMatchObject({ qEoes: withTimeline.sheet.qEoes, qPenyelesaian: withTimeline.sheet.qPenyelesaian });
     const layout = await call('GET', '/records/layout?category=OS', { as: 'viewer.ops' });
-    expect((layout.json.columns as { header: string }[]).slice(10, 13).map((c) => c.header)).toEqual(['EOS_EOES_OS', 'Q EOES', 'Q Penyelesaian']);
+    expect((layout.json.columns as { header: string }[]).slice(10, 13).map((c) => c.header)).toEqual(['EOS OS Date', 'Q EOES', 'Q Penyelesaian']);
+  });
+
+  it('names the EOS date EOS OS/DB/HW Date in the import templates and the record fields', async () => {
+    for (const category of ['OS', 'DB', 'HW'] as const) {
+      const res = await fetch(`${base}/api/imports/template?category=${category}`, { headers: { Cookie: cookies['cm.rina'] } });
+      expect(res.status, category).toBe(200);
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await res.arrayBuffer());
+      const header = (wb.worksheets[0].getRow(1).values as unknown[]).slice(1);
+      expect(header, category).toContain(`EOS ${category} Date`);
+      expect(header.some((h) => /EOES/.test(String(h)) && h !== 'Q EOES' && h !== 'EOES/Nearly?'), category).toBe(false);
+      const fields = (await call('GET', `/records/fields?category=${category}`, { as: 'viewer.ops' })).json as unknown as { key: string; label: string; sourceHeader: string }[];
+      expect(fields.find((f) => f.key === 'eosDate'), category).toMatchObject({ label: `EOS ${category} Date`, sourceHeader: `EOS ${category} Date` });
+    }
   });
 
   it('every record has exactly one primary follow-up and a recommendation', async () => {
@@ -1010,7 +1024,7 @@ describe('hardware model reference (EOS per hardware model)', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Hardware models', 'Models without reference', 'Report info']);
-    expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, 'Vendor', 'Model', 'Category', 'EOS date', 'EOS Hardware records', 'Notes']);
+    expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, 'Vendor', 'Model', 'Category', 'EOS HW Date', 'EOS Hardware records', 'Notes']);
   });
 
   it('keeps a category per model and offers the categories already in use', async () => {
