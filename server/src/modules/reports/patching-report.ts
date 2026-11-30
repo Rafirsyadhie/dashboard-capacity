@@ -34,7 +34,7 @@ const SLA = [
   { key: 'WITHIN_30', label: 'Due within 30 days', color: '#c2410c' },
   { key: 'LATER', label: 'Due later', color: '#2f6f62' },
   { key: 'NO_DATE', label: 'No SLA date', color: '#9aa5b4' },
-  { key: 'RESOLVED', label: 'Resolved', color: '#1d7a4b' },
+  { key: 'RESOLVED', label: 'Completed', color: '#1d7a4b' },
 ];
 const ACTION = [
   { key: 'SLA_OVERDUE', label: 'SLA overdue', color: '#b42318' },
@@ -75,12 +75,12 @@ function summaryContent(data: PatchingDashboardData): Content[] {
   const k = data.kpis;
   const tiles: [string, number, string][] = [
     ['Patching findings', k.total, `on ${k.hosts.toLocaleString('en-US')} ${k.hosts === 1 ? 'host' : 'hosts'}`],
-    ['SLA overdue', k.slaPassed, 'SLA due date has passed, not resolved'],
+    ['SLA overdue', k.slaPassed, 'SLA due date has passed, not completed'],
     ['SLA due within 30 days', k.dueSoon, 'SLA falls due in the next 30 days'],
-    ['Need immediate attention', k.immediate, 'Critical or High priority, not resolved'],
+    ['Need immediate attention', k.immediate, 'Critical or High priority, not completed'],
     ['Timeline missed', k.overdue, 'Timeline passed, Status not Done'],
     ['Not started', k.notStarted, 'No Status yet, Timeline not passed'],
-    ['Resolved', k.resolved, 'Status Done'],
+    ['Completed', k.resolved, 'Status Done'],
   ];
   const tileRow: Content = {
     table: {
@@ -109,7 +109,7 @@ function summaryContent(data: PatchingDashboardData): Content[] {
     columns: [
       panel('SLA status', 'Every finding has one SLA status', bars(SLA, data.sla)),
       panel('Action status', 'Completed = Status Done', bars(ACTION, data.actionStatus)),
-      panel('Priority', 'Priority (app) of open findings (not yet resolved)', bars(PRIORITY, data.priority)),
+      panel('Priority', 'Priority (app) of open findings (not yet completed)', bars(PRIORITY, data.priority)),
     ],
     columnGap: 25,
     margin: [0, 0, 0, 14],
@@ -129,10 +129,10 @@ function summaryContent(data: PatchingDashboardData): Content[] {
 
   const top = (title: string, rows: PatchingDashboardData['byApplication']): Content => ({
     stack: [
-      sectionTitle(title, 'Top 5 by open findings; open and resolved.'),
+      sectionTitle(title, 'Top 5 by open findings; open and completed.'),
       legend([
         { label: 'Open', color: OPEN_RESOLVED.open },
-        { label: 'Resolved', color: OPEN_RESOLVED.resolved },
+        { label: 'Completed', color: OPEN_RESOLVED.resolved },
       ]),
       rows.length
         ? { svg: stackedBarsHSvg(rows.map((r) => ({ label: r.label, values: { open: r.open, resolved: r.resolved } })), ['open', 'resolved'], 380, 18, 128, OPEN_RESOLVED), width: 380 }
@@ -201,7 +201,7 @@ export async function patchingReport(req: Request, res: Response) {
         ['Need immediate attention', k.immediate],
         ['Timeline missed', k.overdue],
         ['Not started', k.notStarted],
-        ['Resolved', k.resolved],
+        ['Completed', k.resolved],
       ]);
       block(['SLA status', 'Findings'], SLA.map((d) => [d.label, data.sla[d.key as keyof typeof data.sla] ?? 0]));
       block(['Action status', 'Findings'], ACTION.map((d) => [d.label, data.actionStatus[d.key] ?? 0]));
@@ -214,8 +214,8 @@ export async function patchingReport(req: Request, res: Response) {
           return [monthLabel(m.month), ...counts, counts.reduce((a, b) => a + b, 0)];
         }),
       );
-      block(['Top 5 applications', 'Open', 'Resolved'], top5(data.byApplication).map((r) => [r.label, r.open, r.resolved]));
-      block(['Top 5 departments', 'Open', 'Resolved'], top5(data.byDepartment).map((r) => [r.label, r.open, r.resolved]));
+      block(['Top 5 applications', 'Open', 'Completed'], top5(data.byApplication).map((r) => [r.label, r.open, r.resolved]));
+      block(['Top 5 departments', 'Open', 'Completed'], top5(data.byDepartment).map((r) => [r.label, r.open, r.resolved]));
       addTableSheet(wb, { name: 'Findings', columns, rows });
       addInfoSheet(wb, 'About this report', [
         ['Source', 'MySQL database of the EOS Monitoring System.'],

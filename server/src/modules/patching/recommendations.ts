@@ -121,7 +121,7 @@ const daysBetween = (later: string, earlier: string) => Math.round((Date.parse(l
 
 /** Written next steps for a host, most urgent first. */
 function nextSteps(open: PatchingRow[], c: HostCounts, today: string): string[] {
-  if (c.open === 0) return ['All findings on this host are resolved (Status Done).'];
+  if (c.open === 0) return ['All findings on this host are completed (Status Done).'];
   const steps: string[] = [];
   const passed = open.filter((r) => r.slaStatus === 'PASSED');
   if (passed.length) steps.push(`Patch the ${findingsOf(passed.length)} with SLA overdue first (SLA due since ${show(minDate(passed.map((r) => r.slaDue)))}).`);
@@ -158,7 +158,7 @@ export interface FindingRecommendation {
  */
 export function recommendFinding(r: PatchingRow, today: string): FindingRecommendation {
   const reasons = findingReasons(r, today);
-  if (r.slaStatus === 'RESOLVED') return { nextSteps: ['Resolved: Status is Done. Nothing more to do.'], reasons };
+  if (r.slaStatus === 'RESOLVED') return { nextSteps: ['Completed: Status is Done. Nothing more to do.'], reasons };
   const steps: string[] = [];
   const status = baseStatus(r.status);
   if (r.slaStatus === 'PASSED') steps.push(`Patch this finding now: its SLA is overdue (due ${show(r.slaDue)}).`);

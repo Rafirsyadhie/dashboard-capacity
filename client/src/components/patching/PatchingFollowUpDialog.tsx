@@ -140,7 +140,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
             <div className="space-y-1">
               <Label htmlFor="pf-vulnStatus">vuln_status</Label>
               {text('vulnStatus', 50, 'e.g. CLOSED')}
-              <p className="text-xs text-muted-foreground">Kept as written. Only Status decides Completed: Status Done counts the finding as Resolved for the SLA.</p>
+              <p className="text-xs text-muted-foreground">Kept as written. Only Status decides Completed: Status Done counts the finding as Completed, also for the SLA.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="pf-dac">DAC</Label>

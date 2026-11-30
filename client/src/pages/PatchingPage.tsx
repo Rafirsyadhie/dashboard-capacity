@@ -205,7 +205,7 @@ function compactColumns(from: string, canUpdate: boolean, onUpdate: (r: Patching
         r.slaDue ? (
           <div className="whitespace-nowrap">
             <SlaDate date={r.slaDue} status={r.slaStatus} />
-            <div className={cn('num text-xs', r.slaStatus === 'PASSED' ? 'text-sev-critical' : 'text-muted-foreground')}>{r.slaStatus === 'RESOLVED' ? 'Resolved' : formatRelativeDays(daysUntil(r.slaDue))}</div>
+            <div className={cn('num text-xs', r.slaStatus === 'PASSED' ? 'text-sev-critical' : 'text-muted-foreground')}>{r.slaStatus === 'RESOLVED' ? 'Completed' : formatRelativeDays(daysUntil(r.slaDue))}</div>
           </div>
         ) : (
           dash

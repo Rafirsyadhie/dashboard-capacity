@@ -100,7 +100,7 @@ describe('patching recommendations', () => {
     expect(h.priority).toBe('LOW');
     expect(h.slaDue).toBeNull();
     expect(h.slaStatus).toBe('RESOLVED');
-    expect(h.nextSteps).toEqual(['All findings on this host are resolved (Status Done).']);
+    expect(h.nextSteps).toEqual(['All findings on this host are completed (Status Done).']);
   });
 
   it('puts findings without an ip in one group', () => {
@@ -120,7 +120,7 @@ describe('patching recommendations', () => {
     expect(recommendFinding(finding({}), TODAY).nextSteps).toEqual(['On track: finish by 29 Dec 2026 (SLA due 28 Jan 2027).']);
     // Status Done is enough (2026-11-27), even with vuln_status still OPEN.
     expect(recommendFinding(finding({ status: 'Done', vulnStatus: 'OPEN', slaStatus: 'RESOLVED', actionStatus: 'COMPLETED' }), TODAY)).toEqual({
-      nextSteps: ['Resolved: Status is Done. Nothing more to do.'],
+      nextSteps: ['Completed: Status is Done. Nothing more to do.'],
       reasons: [],
     });
   });

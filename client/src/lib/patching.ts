@@ -129,14 +129,14 @@ export const SLA_STATUS_LABEL: Record<SlaStatus, string> = {
   WITHIN_30: 'Due within 30 days',
   LATER: 'Due later',
   NO_DATE: 'No SLA date',
-  RESOLVED: 'Resolved',
+  RESOLVED: 'Completed',
 };
 /** What each SLA status means (tooltips). */
 export const SLA_STATUS_HINT: Record<SlaStatus, string> = {
   PASSED: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.',
-  WITHIN_30: 'SLA due falls in the next 30 days and the finding is not resolved.',
-  LATER: 'SLA due is more than 30 days away and the finding is not resolved.',
-  NO_DATE: 'First Seen or sla_cisa is empty and the finding is not resolved.',
+  WITHIN_30: 'SLA due falls in the next 30 days and the finding is not completed.',
+  LATER: 'SLA due is more than 30 days away and the finding is not completed.',
+  NO_DATE: 'First Seen or sla_cisa is empty and the finding is not completed.',
   RESOLVED: 'Status is Done.',
 };
 export const SLA_STATUS_TEXT: Record<SlaStatus, string> = {
@@ -159,8 +159,8 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 
 /** How the two app columns are worked out (header tooltips and the detail page). */
 export const APP_COLUMN_HINT: Record<string, string> = {
-  slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column. Shown in grey once the finding is Resolved (Status Done)',
-  priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; a Resolved finding (Status Done) is always Low',
+  slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
+  priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
   progressPercent: 'Progress (%) of the follow-up, filled in Update follow-up; Status Done sets it to 100%',
   actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due has passed, then Timeline missed when the Timeline has passed',
 };
@@ -275,7 +275,7 @@ export const SLA_PHASE_LABEL: Record<PatchingSlaPhase, string> = {
   UPCOMING: 'Upcoming',
   PLANNED: 'Planned',
   NO_DATE: 'No SLA date',
-  RESOLVED: 'Resolved',
+  RESOLVED: 'Completed',
 };
 export const SLA_PHASE_TONE: Record<PatchingSlaPhase, string> = {
   PASSED: 'text-sev-critical',

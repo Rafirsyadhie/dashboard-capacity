@@ -18,7 +18,7 @@ const SLA_ORDER: { key: SlaStatus; bar: string; label: string }[] = [
   { key: 'WITHIN_30', bar: 'bg-sev-high', label: 'Within 30 days' },
   { key: 'LATER', bar: 'bg-sev-low', label: 'Later' },
   { key: 'NO_DATE', bar: 'bg-muted-foreground/40', label: 'No SLA date' },
-  { key: 'RESOLVED', bar: 'bg-st-completed', label: 'Resolved' },
+  { key: 'RESOLVED', bar: 'bg-st-completed', label: 'Completed' },
 ];
 
 function Row({ label, value, max, total, bar, active, title, onClick }: { label: string; value: number; max: number; total?: number; bar: string; active: boolean; title?: string; onClick: () => void }) {

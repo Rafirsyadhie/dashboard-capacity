@@ -251,7 +251,7 @@ export function PatchingScoringTab() {
 
       <Panel
         title="Score points"
-        description="Points added to a finding’s priority score when the condition applies. The total is capped at 100; a Resolved finding (Status Done) always scores 0."
+        description="Points added to a finding’s priority score when the condition applies. The total is capped at 100; a Completed finding (Status Done) always scores 0."
         actions={resetButton(['points', 'cutoffs'])}
       >
         <div className="grid gap-5 lg:grid-cols-3">

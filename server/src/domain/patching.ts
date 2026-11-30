@@ -118,7 +118,7 @@ export const PATCHING_SLA_PHASE_LABEL: Record<PatchingSlaPhase, string> = {
   UPCOMING: 'Upcoming',
   PLANNED: 'Planned',
   NO_DATE: 'No SLA date',
-  RESOLVED: 'Resolved',
+  RESOLVED: 'Completed',
 };
 export interface PatchingPhases {
   upcomingFromMonths: number;

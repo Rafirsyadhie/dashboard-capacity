@@ -62,13 +62,13 @@ const PRIORITY_ROWS: { key: Priority; color: string }[] = [
   { key: 'MEDIUM', color: '#a16207' },
   { key: 'LOW', color: '#2f6f62' },
 ];
-/** SLA statuses of a finding that is not resolved. */
+/** SLA statuses of a finding that is not completed. */
 const OPEN_SLA: SlaStatus[] = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE'];
 
 const COUNT: Series[] = [{ key: 'count', label: 'Findings', color: '#2f5d9e' }];
 const OPEN_RESOLVED: Series[] = [
   { key: 'open', label: 'Open', color: '#2f5d9e' },
-  { key: 'resolved', label: 'Resolved', color: '#b8c4d4' },
+  { key: 'resolved', label: 'Completed', color: '#b8c4d4' },
 ];
 
 const splitRows = (rows: Split[]): SeriesRow[] => rows.map((r) => ({ key: r.key, label: r.label, values: { open: r.open, resolved: r.resolved } }));
@@ -121,7 +121,7 @@ export function PatchingDashboardPage() {
     <>
       <PageHeader
         title="Patching Dashboard"
-        description={`Vulnerability findings and their SLA (First Seen + sla_cisa days). Resolved = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
+        description={`Vulnerability findings and their SLA (First Seen + sla_cisa days). Completed = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
       />
 
       {!(noData && unfiltered) && (
@@ -194,14 +194,14 @@ export function PatchingDashboardPage() {
               <div className="num mt-1 text-5xl font-semibold leading-none tracking-[-0.02em]">{k.total.toLocaleString('en-US')}</div>
               <div className="mt-1 text-xs text-muted-foreground">on {k.hosts.toLocaleString('en-US')} hosts</div>
               <div className="mt-auto pt-5">
-                <div className="flex h-2 w-full gap-[2px]" role="img" aria-label={`Open: ${k.open}, Resolved: ${k.resolved}`}>
+                <div className="flex h-2 w-full gap-[2px]" role="img" aria-label={`Open: ${k.open}, Completed: ${k.resolved}`}>
                   {k.open > 0 && <span className="h-full rounded-full" style={{ width: `${pct(k.open)}%`, background: OPEN_RESOLVED[0].color }} />}
                   {k.resolved > 0 && <span className="h-full rounded-full" style={{ width: `${100 - pct(k.open)}%`, background: OPEN_RESOLVED[1].color }} />}
                 </div>
                 <ul className="mt-3 space-y-1.5 text-sm">
                   {[
                     { label: 'Open', value: k.open, color: OPEN_RESOLVED[0].color, to: pageLink({ slaStatus: OPEN_SLA }) },
-                    { label: 'Resolved', value: k.resolved, color: OPEN_RESOLVED[1].color, to: pageLink({ slaStatus: 'RESOLVED' }) },
+                    { label: 'Completed', value: k.resolved, color: OPEN_RESOLVED[1].color, to: pageLink({ slaStatus: 'RESOLVED' }) },
                   ].map((x) => (
                     <li key={x.label}>
                       <Link to={x.to} className="flex items-center gap-2 rounded-sm hover:underline">
@@ -214,12 +214,12 @@ export function PatchingDashboardPage() {
                 </ul>
               </div>
             </div>
-            <Tile to={pageLink({ tab: 'slaPassed' })} label="SLA overdue" value={k.slaPassed} sub="SLA due date has passed, not resolved" tone="critical" />
+            <Tile to={pageLink({ tab: 'slaPassed' })} label="SLA overdue" value={k.slaPassed} sub="SLA due date has passed, not completed" tone="critical" />
             <Tile to={pageLink({ tab: 'dueSoon' })} label="SLA due within 30 days" value={k.dueSoon} sub="SLA falls due in the next 30 days" tone="warning" />
-            <Tile to={pageLink({ priority: ['CRITICAL', 'HIGH'] })} label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not resolved" tone="critical" />
+            <Tile to={pageLink({ priority: ['CRITICAL', 'HIGH'] })} label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not completed" tone="critical" />
             <Tile to={pageLink({ tab: 'overdue' })} label="Timeline missed" value={k.overdue} sub="Timeline passed, Status not Done" tone="critical" />
             <Tile to={pageLink({ tab: 'notStarted' })} label="Not started" value={k.notStarted} sub="No Status yet, Timeline not passed" />
-            <Tile to={pageLink({ tab: 'completed' })} label="Resolved" value={k.resolved} sub="Status Done" tone="good" />
+            <Tile to={pageLink({ tab: 'completed' })} label="Completed" value={k.resolved} sub="Status Done" tone="good" />
           </section>
 
           {/* Status breakdowns */}
@@ -253,7 +253,7 @@ export function PatchingDashboardPage() {
                 />
               </div>
             </ChartPanel>
-            <ChartPanel title="Priority" subtitle="Priority (app) of open findings (not yet resolved)." table={seriesTable(valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p]), 'Priority', COUNT)}>
+            <ChartPanel title="Priority" subtitle="Priority (app) of open findings (not yet completed)." table={seriesTable(valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p]), 'Priority', COUNT)}>
               <SeriesBarsH rows={valueRows(PRIORITY_ROWS, d.priority, (p) => PRIORITY_LABEL[p])} series={COUNT} labelWidth={70} onSelect={(r) => open({ priority: r.key, slaStatus: OPEN_SLA })} />
             </ChartPanel>
           </div>
@@ -279,7 +279,7 @@ export function PatchingDashboardPage() {
             <ChartPanel
               className="xl:col-span-2"
               title="New findings per month"
-              subtitle="Findings by First Seen month over the last 12 months, open and resolved."
+              subtitle="Findings by First Seen month over the last 12 months, open and completed."
               legend={<SeriesLegend series={OPEN_RESOLVED} />}
               table={seriesTable(d.firstSeenByMonth.map((m) => ({ key: m.month, label: monthLabel(m.month, true), values: { open: m.open, resolved: m.resolved } })), 'Month', OPEN_RESOLVED)}
             >
@@ -309,7 +309,7 @@ export function PatchingDashboardPage() {
   );
 }
 
-/** Open vs Resolved per value; the tail folded into "Other" is stated in words so it does not distort the scale. */
+/** Open vs Completed per value; the tail folded into "Other" is stated in words so it does not distort the scale. */
 function SplitPanel({ title, subtitle, first, rows, labelWidth, onSelect, noun }: { title: string; subtitle: string; first: string; rows: Split[]; labelWidth: number; onSelect: (r: SeriesRow) => void; noun?: string }) {
   const other = rows.find((r) => r.key === '__OTHER__');
   const shown = rows.filter((r) => r.key !== '__OTHER__');

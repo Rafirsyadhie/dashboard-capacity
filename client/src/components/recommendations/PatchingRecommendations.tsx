@@ -77,7 +77,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
           </table>
           <p className="text-xs text-muted-foreground">
             Action timing: start {t.startMonths} months after First Seen ({Math.max(0, t.startMonths - t.criticalEarlierMonths)} for priority_cisa Critical or High), finish {t.finishBufferDays} days before the SLA due.
-            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A resolved finding (Status Done) scores 0. SLA due = First Seen + sla_cisa days.
+            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A completed finding (Status Done) scores 0. SLA due = First Seen + sla_cisa days.
           </p>
         </section>
         <EditRulesLink type="patching" />

@@ -388,7 +388,7 @@ export function PatchingDetailPage() {
             {rec.reasons.length > 0 ? (
               <ScoreReasons reasons={rec.reasons} score={d.priorityScore} priority={d.priority} />
             ) : (
-              <p className="text-sm text-muted-foreground">Resolved findings (Status Done) score 0.</p>
+              <p className="text-sm text-muted-foreground">Completed findings (Status Done) score 0.</p>
             )}
             {hostIp && (
               <p className="mt-4 text-xs text-muted-foreground">
