@@ -70,8 +70,8 @@ export function assessRisk(input: RecommendationInput, rec: RecommendationOutput
 
   if (!completed) {
     if (input.mitigationType === 'UNDECIDED') facts.push({ severity: 'high', text: 'No mitigation decision has been recorded.' });
-    if (rec.isOverdue) facts.push({ severity: 'high', text: `The recorded target date ${formatDisplayDate(input.targetDate)} is overdue and the follow-up is not completed.` });
-    if (input.targetDate && input.eosDate && input.targetDate > input.eosDate) facts.push({ severity: 'medium', text: 'The recorded target date is after the EOS date, leaving an unsupported gap.' });
+    if (rec.isOverdue) facts.push({ severity: 'high', text: `The Timeline ${formatDisplayDate(input.targetDate)} was missed and the follow-up is not completed.` });
+    if (input.targetDate && input.eosDate && input.targetDate > input.eosDate) facts.push({ severity: 'medium', text: 'The Timeline is after the EOS date, leaving an unsupported gap.' });
     if (input.escalationTrigger) facts.push({ severity: 'info', text: `Escalation trigger recorded: "${input.escalationTrigger}".` });
   } else {
     facts.push({ severity: 'info', text: 'Mitigation is recorded as completed.' });

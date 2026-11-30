@@ -165,7 +165,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Overdue is shown automatically when the target date passes; it is never set by hand.</p>
+              <p className="text-xs text-muted-foreground">Timeline missed is shown automatically when the Timeline passes; it is never set by hand.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="a-progress">Progress (%)</Label>

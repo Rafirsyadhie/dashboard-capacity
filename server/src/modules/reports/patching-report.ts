@@ -37,7 +37,8 @@ const SLA = [
   { key: 'RESOLVED', label: 'Resolved', color: '#1d7a4b' },
 ];
 const ACTION = [
-  { key: 'OVERDUE', label: 'Overdue', color: '#b42318' },
+  { key: 'SLA_OVERDUE', label: 'SLA overdue', color: '#b42318' },
+  { key: 'OVERDUE', label: 'Timeline missed', color: '#c2410c' },
   { key: 'NOT_STARTED', label: 'Not started', color: '#55657a' },
   { key: 'IN_PROGRESS', label: 'In progress', color: '#1d5fa8' },
   { key: 'UNMAPPED', label: 'Unmapped status', color: '#7b5a93' },
@@ -77,7 +78,7 @@ function summaryContent(data: PatchingDashboardData): Content[] {
     ['SLA overdue', k.slaPassed, 'SLA due date has passed, not resolved'],
     ['SLA due within 30 days', k.dueSoon, 'SLA falls due in the next 30 days'],
     ['Need immediate attention', k.immediate, 'Critical or High priority, not resolved'],
-    ['Overdue follow-ups', k.overdue, 'Timeline passed, Status not Done'],
+    ['Timeline missed', k.overdue, 'Timeline passed, Status not Done'],
     ['Not started', k.notStarted, 'No Status yet, Timeline not passed'],
     ['Resolved', k.resolved, 'Status Done'],
   ];
@@ -198,7 +199,7 @@ export async function patchingReport(req: Request, res: Response) {
         ['SLA overdue', k.slaPassed],
         ['SLA due within 30 days', k.dueSoon],
         ['Need immediate attention', k.immediate],
-        ['Overdue follow-ups', k.overdue],
+        ['Timeline missed', k.overdue],
         ['Not started', k.notStarted],
         ['Resolved', k.resolved],
       ]);

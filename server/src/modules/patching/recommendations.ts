@@ -98,8 +98,8 @@ export function findingReasons(r: PatchingRow, today: string): Reason[] {
   const level = cisa.includes('critical') ? 'critical' : cisa.includes('high') ? 'high' : cisa.includes('medium') ? 'medium' : cisa.includes('low') ? 'low' : 'other';
   out.push({ label: isBlank(r.priorityCisa) ? 'priority_cisa blank' : `priority_cisa "${r.priorityCisa}"`, points: pts.cisa[level] });
   if (isBlank(r.tindakLanjut)) out.push({ label: 'Tindak Lanjut blank', points: pts.noTindakLanjut });
-  if (r.timeline && r.timeline < today) out.push({ label: `Timeline overdue (${show(r.timeline)})`, points: pts.timelinePassed });
-  if (startPassed(r, today)) out.push({ label: `Start overdue (suggested start ${show(r.suggestedStart)}), work not started`, points: pts.startPassedNotStarted });
+  if (r.timeline && r.timeline < today) out.push({ label: `Timeline missed (${show(r.timeline)})`, points: pts.timelinePassed });
+  if (startPassed(r, today)) out.push({ label: `Start overdue: the suggested start (${show(r.suggestedStart)}) has passed and work has not started`, points: pts.startPassedNotStarted });
   if (baseStatus(r.status) === 'UNMAPPED') out.push({ label: `Status "${r.status}" not recognised`, points: pts.unmappedStatus });
   return out.filter((x) => x.points > 0);
 }
@@ -125,11 +125,11 @@ function nextSteps(open: PatchingRow[], c: HostCounts, today: string): string[] 
   const steps: string[] = [];
   const passed = open.filter((r) => r.slaStatus === 'PASSED');
   if (passed.length) steps.push(`Patch the ${findingsOf(passed.length)} with SLA overdue first (SLA due since ${show(minDate(passed.map((r) => r.slaDue)))}).`);
-  if (c.overdue) steps.push(`Timeline overdue on ${findingsOf(c.overdue)}: update the Timeline or escalate.`);
+  if (c.overdue) steps.push(`Timeline missed on ${findingsOf(c.overdue)}: update the Timeline or escalate.`);
   if (c.noTindakLanjut) steps.push(`Decide the Tindak Lanjut (Patch, Terminate or Assessment) for ${findingsOf(c.noTindakLanjut)}.`);
   if (c.timelineAfterSla) steps.push(`The Timeline of ${findingsOf(c.timelineAfterSla)} is after its SLA due: bring it forward.`);
   const late = open.filter((r) => startPassed(r, today));
-  if (late.length) steps.push(`Start patching ${findingsOf(late.length)}: the suggested start (from ${show(minDate(late.map((r) => r.suggestedStart)))}) is overdue and work has not started.`);
+  if (late.length) steps.push(`Start patching ${findingsOf(late.length)}: the suggested start (from ${show(minDate(late.map((r) => r.suggestedStart)))}) has passed and work has not started (Start overdue).`);
   const soon = open.filter((r) => r.slaStatus === 'WITHIN_30');
   if (soon.length) {
     const first = show(minDate(soon.map((r) => r.slaDue)));
@@ -162,10 +162,10 @@ export function recommendFinding(r: PatchingRow, today: string): FindingRecommen
   const steps: string[] = [];
   const status = baseStatus(r.status);
   if (r.slaStatus === 'PASSED') steps.push(`Patch this finding now: its SLA is overdue (due ${show(r.slaDue)}).`);
-  if (r.actionStatus === 'OVERDUE') steps.push(`The Timeline (${show(r.timeline)}) is overdue: update it or escalate.`);
+  if (r.timeline && r.timeline < today) steps.push(`The Timeline (${show(r.timeline)}) was missed: update it or escalate.`);
   if (isBlank(r.tindakLanjut)) steps.push('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
   if (r.timeline && r.slaDue && r.timeline > r.slaDue) steps.push(`The Timeline (${show(r.timeline)}) is after the SLA due (${show(r.slaDue)}): bring it forward.`);
-  if (startPassed(r, today)) steps.push(`Start patching: the suggested start (${show(r.suggestedStart)}) is overdue and work has not started.`);
+  if (startPassed(r, today)) steps.push(`Start patching: the suggested start (${show(r.suggestedStart)}) has passed and work has not started (Start overdue).`);
   if (r.slaStatus === 'WITHIN_30') steps.push(`Patch before the SLA due on ${show(r.slaDue)} (${daysBetween(r.slaDue!, today)} days left).`);
   if (status === 'UNMAPPED') steps.push(`Status "${r.status}" is not recognised: correct the Status.`);
   if (r.slaStatus === 'NO_DATE') steps.push('First Seen or sla_cisa is empty: the SLA due cannot be computed.');
@@ -207,7 +207,8 @@ export function recommendHosts(rows: PatchingRow[], today: string): HostRecommen
       dueSoon: open.filter((r) => r.slaStatus === 'WITHIN_30').length,
       noSlaDate: open.filter((r) => r.slaStatus === 'NO_DATE').length,
       noTindakLanjut: open.filter((r) => isBlank(r.tindakLanjut)).length,
-      overdue: open.filter((r) => r.actionStatus === 'OVERDUE').length,
+      // Timeline missed, also on findings whose SLA is overdue (their action status shows SLA overdue).
+      overdue: open.filter((r) => r.timeline && r.timeline < today).length,
       timelineAfterSla: open.filter((r) => r.timeline && r.slaDue && r.timeline > r.slaDue).length,
       unmapped: open.filter((r) => baseStatus(r.status) === 'UNMAPPED').length,
     };

@@ -20,7 +20,7 @@ import { Progress } from '@/components/ui/progress';
 import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useUrlFilters } from '@/lib/filters';
-import { formatDateShort, formatNumber, formatRelativeDays } from '@/lib/format';
+import { formatDateShort, formatNumber, formatRelativeDays, todayIso } from '@/lib/format';
 import { daysUntil } from '@/lib/inventory';
 import {
   APP_COLUMN_HINT,
@@ -123,18 +123,18 @@ function tableColumns(layout: PatchingColumnDef[], from: string): Column<Patchin
 const PLACEHOLDER: Column<PatchingRow>[] = Array.from({ length: 8 }, (_, i) => ({ key: `ph${i}`, header: '', cell: () => null, skeleton: 'w-24' }));
 
 /** Tabs of the Patching page (they replace the summary tiles). */
-const TAB_KEYS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed'] as const;
+const TAB_KEYS = ['all', 'slaPassed', 'overdue', 'dueSoon', 'notStarted', 'completed'] as const;
 const TABS = [
   { key: 'all', label: 'All findings' },
-  { key: 'overdue', label: 'Overdue', alert: true },
   { key: 'slaPassed', label: 'SLA overdue', alert: true },
+  { key: 'overdue', label: 'Timeline missed', alert: true },
   { key: 'dueSoon', label: 'Due in 30 days' },
   { key: 'notStarted', label: 'Not started' },
   { key: 'completed', label: 'Completed' },
 ];
 const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
   all: 'Every finding of the patching sheet.',
-  overdue: 'Timeline passed and Status is not Done. Overdue is derived from the date — Status is never changed automatically.',
+  overdue: 'Timeline passed and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
   slaPassed: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.',
   dueSoon: 'SLA due falls in the next 30 days and Status is not Done.',
   notStarted: 'Status is blank and the Timeline has not passed.',
@@ -220,7 +220,7 @@ function compactColumns(from: string, canUpdate: boolean, onUpdate: (r: Patching
       cell: (r) => (
         <div className="max-w-[130px]">
           <div className="truncate">{r.tindakLanjut ?? <span className="text-muted-foreground">Not decided</span>}</div>
-          <div className={cn('num whitespace-nowrap text-xs', r.actionStatus === 'OVERDUE' ? 'text-st-overdue' : 'text-muted-foreground')}>
+          <div className={cn('num whitespace-nowrap text-xs', r.timeline && r.timeline < todayIso() && r.actionStatus !== 'COMPLETED' ? 'text-st-overdue' : 'text-muted-foreground')}>
             {r.timeline ? `Timeline ${formatDateShort(r.timeline)}` : r.timelineRaw ? `Timeline ${r.timelineRaw}` : 'No Timeline'}
           </div>
         </div>

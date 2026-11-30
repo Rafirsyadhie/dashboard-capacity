@@ -20,7 +20,7 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionCode, string> = {
   'records.view': 'View EOS OS, DB and Hardware records, the inventory, EOS recommendations, risks and follow-up progress',
   'patching.view': 'View Patching findings, the Patching dashboard and Patching recommendations',
   'records.edit': 'Create and edit EOS records and notes',
-  'actions.edit': 'Create and update follow-up actions, statuses, target dates and remarks',
+  'actions.edit': 'Create and update follow-up actions, statuses, Timelines and remarks',
   'import.run': 'Upload and import Excel/CSV data',
   'import.view': 'View import history and validation results',
   'reports.export': 'Generate and download reports and filtered exports',

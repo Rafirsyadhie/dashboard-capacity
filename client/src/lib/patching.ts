@@ -3,8 +3,11 @@ import { PRIORITY_LABEL, STATUS_LABEL, type DisplayStatus, type Priority } from 
 
 /** SLA status (server SLA_STATUSES): RESOLVED = Status Done (Status alone decides, 2026-11-27); otherwise from SLA due. */
 export type SlaStatus = 'PASSED' | 'WITHIN_30' | 'LATER' | 'NO_DATE' | 'RESOLVED';
-/** Action status of a finding (server PATCHING_ACTION_STATUSES): Completed = Status Done, Overdue, or the mapped Status. */
-export type PatchingActionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'OVERDUE' | 'COMPLETED' | 'UNMAPPED';
+/**
+ * Action status of a finding (server PATCHING_ACTION_STATUSES): Completed = Status Done, then SLA
+ * overdue, then Timeline missed (code OVERDUE), else the mapped Status.
+ */
+export type PatchingActionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'SLA_OVERDUE' | 'OVERDUE' | 'COMPLETED' | 'UNMAPPED';
 type FieldType = 'text' | 'longtext' | 'ip' | 'date' | 'datetime' | 'int';
 
 export interface PatchingRow {
@@ -151,7 +154,7 @@ export const SLA_STATUS_DOT: Record<SlaStatus, string> = {
   RESOLVED: 'bg-st-completed',
 };
 
-const ACTION_STATUSES: PatchingActionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'];
+const ACTION_STATUSES: PatchingActionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'SLA_OVERDUE', 'OVERDUE', 'COMPLETED', 'UNMAPPED'];
 export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.map((s) => [s, STATUS_LABEL[s]])) as Record<PatchingActionStatus, string>;
 
 /** How the two app columns are worked out (header tooltips and the detail page). */
@@ -159,7 +162,7 @@ export const APP_COLUMN_HINT: Record<string, string> = {
   slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column. Shown in grey once the finding is Resolved (Status Done)',
   priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; a Resolved finding (Status Done) is always Low',
   progressPercent: 'Progress (%) of the follow-up, filled in Update follow-up; Status Done sets it to 100%',
-  actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise a passed Timeline shows Overdue',
+  actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due has passed, then Timeline missed when the Timeline has passed',
 };
 
 const opts = (rec: Record<string, string>) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));

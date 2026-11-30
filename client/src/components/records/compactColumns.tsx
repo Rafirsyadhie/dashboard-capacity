@@ -160,9 +160,9 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
       },
     },
     {
-      // Target date (Timeline) with how far away it is.
+      // Timeline (the follow-up target date) with how far away it is.
       key: 'target',
-      header: <Term term="Timeline">Target date</Term>,
+      header: <Term term="Timeline">Timeline</Term>,
       sortKey: 'targetDate',
       headClassName: head,
       skeleton: 'w-20',

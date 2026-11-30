@@ -49,7 +49,8 @@ const SLA_ROWS: { key: SlaStatus; color: string }[] = [
   { key: 'RESOLVED', color: '#1d7a4b' },
 ];
 const ACTION_ROWS: { key: PatchingActionStatus; color: string }[] = [
-  { key: 'OVERDUE', color: '#b42318' },
+  { key: 'SLA_OVERDUE', color: '#b42318' },
+  { key: 'OVERDUE', color: '#c2410c' },
   { key: 'NOT_STARTED', color: '#55657a' },
   { key: 'IN_PROGRESS', color: '#1d5fa8' },
   { key: 'UNMAPPED', color: '#7b5a93' },
@@ -216,7 +217,7 @@ export function PatchingDashboardPage() {
             <Tile to={pageLink({ tab: 'slaPassed' })} label="SLA overdue" value={k.slaPassed} sub="SLA due date has passed, not resolved" tone="critical" />
             <Tile to={pageLink({ tab: 'dueSoon' })} label="SLA due within 30 days" value={k.dueSoon} sub="SLA falls due in the next 30 days" tone="warning" />
             <Tile to={pageLink({ priority: ['CRITICAL', 'HIGH'] })} label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not resolved" tone="critical" />
-            <Tile to={pageLink({ tab: 'overdue' })} label="Overdue follow-ups" value={k.overdue} sub="Timeline passed, Status not Done" tone="critical" />
+            <Tile to={pageLink({ tab: 'overdue' })} label="Timeline missed" value={k.overdue} sub="Timeline passed, Status not Done" tone="critical" />
             <Tile to={pageLink({ tab: 'notStarted' })} label="Not started" value={k.notStarted} sub="No Status yet, Timeline not passed" />
             <Tile to={pageLink({ tab: 'completed' })} label="Resolved" value={k.resolved} sub="Status Done" tone="good" />
           </section>

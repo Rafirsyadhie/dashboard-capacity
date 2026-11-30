@@ -7,7 +7,7 @@ import { cached } from '../../lib/cache';
 import { addMonthsUtc, todayUtc, toIsoDate } from '../../lib/dates';
 import { parse } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
-import { actionStatusSql, buildWhere, EMPTY_TOKEN, filterSchema, FROM_SQL, prioritySql, priorityScoreSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, type PatchingFilters } from './query';
+import { actionStatusSql, buildWhere, EMPTY_TOKEN, filterSchema, FROM_SQL, prioritySql, priorityScoreSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, timelineMissedSql, type PatchingFilters } from './query';
 
 /**
  * Patching dashboard (BUSINESS_RULES §7, added 2026-11-26): separate from the EOS dashboard, since
@@ -21,7 +21,7 @@ type Split = { key: string; label: string; open: number; resolved: number; total
 function baseCte(where: Prisma.Sql, today: Date) {
   return Prisma.sql`WITH base AS (
     SELECT p.id, p.ip_address, p.ip_address_normalized, p.app_name, p.plugin_name, p.department, p.tindak_lanjut, p.vuln_status, p.priority_cisa, p.first_seen,
-      ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla, ${actionStatusSql(today)} AS action, ${prioritySql(today)} AS priority,
+      ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla, ${actionStatusSql(today)} AS action, ${timelineMissedSql(today)} AS timeline_missed, ${prioritySql(today)} AS priority,
       ${priorityScoreSql(today)} AS score
     ${FROM_SQL} ${where}
   )`;
@@ -67,7 +67,7 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
         SUM(sla = 'RESOLVED') AS resolved,
         SUM(sla = 'PASSED') AS slaPassed,
         SUM(sla = 'WITHIN_30') AS dueSoon,
-        SUM(action = 'OVERDUE') AS overdue,
+        SUM(timeline_missed) AS overdue,
         SUM(priority IN ('CRITICAL', 'HIGH')) AS immediate,
         SUM(priority = 'CRITICAL') AS critical,
         SUM(action = 'NOT_STARTED') AS notStarted

@@ -50,8 +50,8 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
     ['No SLA date (First Seen or sla_cisa empty)', `+${p.phase.NO_DATE}`],
     ['priority_cisa Critical / High / Medium / Low / other or blank', `+${p.cisa.critical} / +${p.cisa.high} / +${p.cisa.medium} / +${p.cisa.low} / +${p.cisa.other}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
-    ['Timeline overdue', `+${p.timelinePassed}`],
-    ['Start overdue, work not started', `+${p.startPassedNotStarted}`],
+    ['Timeline missed', `+${p.timelinePassed}`],
+    ['Start overdue: the suggested start has passed and work has not started', `+${p.startPassedNotStarted}`],
     ['Status value not recognised', `+${p.unmappedStatus}`],
   ];
   return (
@@ -86,12 +86,22 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
   );
 }
 
-function summaryOf(c: PatchingHostRecommendation['counts']): string {
-  const parts = [c.open === c.total ? `${c.open} open` : `${c.open} open of ${c.total}`];
-  if (c.slaPassed) parts.push(`${c.slaPassed} SLA overdue`);
-  if (c.overdue) parts.push(`${c.overdue} overdue`);
-  if (c.noTindakLanjut) parts.push(`${c.noTindakLanjut} without Tindak Lanjut`);
-  return parts.join(' · ');
+/** "4 open · 1 SLA overdue · 2 Timeline missed · …": each part has its own colour (2026-11-30). */
+function Summary({ c }: { c: PatchingHostRecommendation['counts'] }) {
+  const parts: [string, string][] = [[c.open === c.total ? `${c.open} open` : `${c.open} open of ${c.total}`, 'text-muted-foreground']];
+  if (c.slaPassed) parts.push([`${c.slaPassed} SLA overdue`, 'font-medium text-sev-critical']);
+  if (c.overdue) parts.push([`${c.overdue} Timeline missed`, 'font-medium text-st-overdue']);
+  if (c.noTindakLanjut) parts.push([`${c.noTindakLanjut} without Tindak Lanjut`, 'text-muted-foreground']);
+  return (
+    <>
+      {parts.map(([text, tone], i) => (
+        <span key={text}>
+          {i > 0 && <span className="text-muted-foreground"> · </span>}
+          <span className={tone}>{text}</span>
+        </span>
+      ))}
+    </>
+  );
 }
 
 function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string }) {
@@ -118,7 +128,7 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
             {owner || '—'}
           </div>
           <div className="mt-1.5 text-xs">
-            {row.allResolved ? <StatusBadge status="COMPLETED" /> : <span className={cn(row.counts.slaPassed ? 'text-sev-critical' : 'text-muted-foreground')}>{summaryOf(row.counts)}</span>}
+            {row.allResolved ? <StatusBadge status="COMPLETED" /> : <span><Summary c={row.counts} /></span>}
           </div>
         </div>
         <div className="min-w-0">

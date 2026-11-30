@@ -290,7 +290,7 @@ export function DashboardPage() {
             <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub="EOS date has already passed" b={d.kpis.eosReached} categories={categories} tone="critical" onOpen={(c) => open(c, { eosTo: dayBefore(d.asOf) })} />
             <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" onOpen={(c) => open(c, { eosFrom: d.asOf, eosTo: d.approachingUntil })} />
             <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub="Critical or High priority, not completed" b={d.kpis.immediate} categories={categories} tone="critical" onOpen={(c) => open(c, { priority: ['CRITICAL', 'HIGH'], actionStatus: OPEN_STATUSES })} />
-            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target date passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
+            <Tile label="Timeline missed" value={d.kpis.overdue.total} sub="Timeline passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
             <Tile label="Follow-up ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} onOpen={(c) => open(c, { actionStatus: ['IN_PROGRESS', 'PENDING', 'ON_HOLD'] })} />
             <Tile label="Follow-up completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" onOpen={(c) => open(c, { tab: 'completed' })} />
           </section>
@@ -315,7 +315,7 @@ export function DashboardPage() {
                   ['Completed', d.kpis.completed],
                   ['On track', { OS: d.kpis.ongoing.OS + d.kpis.notStarted.OS, DB: d.kpis.ongoing.DB + d.kpis.notStarted.DB, HW: d.kpis.ongoing.HW + d.kpis.notStarted.HW, total: d.kpis.ongoing.total + d.kpis.notStarted.total }],
                   ['Requires attention', d.kpis.attention],
-                  ['Overdue', d.kpis.overdue],
+                  ['Timeline missed', d.kpis.overdue],
                 ].map(([label, b]) => [label as string, ...categories.map((c) => (b as Breakdown)[c]), ...(categories.length > 1 ? [(b as Breakdown).total] : [])]),
               }}
             >
@@ -349,7 +349,7 @@ export function DashboardPage() {
           {/* Upcoming 12 months: chart beside the nearest items */}
           <ChartPanel
             title="Next 12 months"
-            subtitle="Upcoming EOS dates and follow-up target dates"
+            subtitle="Upcoming EOS dates and follow-up Timelines"
             legend={<CategoryLegend categories={categories} />}
             table={{
               columns: ['Month', ...categories, 'Still open'],
@@ -369,7 +369,7 @@ export function DashboardPage() {
                   <UpcomingList title="Next EOS dates (open records)" items={timeline.data.events} empty="No open records reach EOS in the next 12 months." />
                 </div>
                 <div className="px-2">
-                  <UpcomingList title="Follow-up target dates (next 90 days)" items={timeline.data.deadlines} empty="No follow-up target dates in the next 90 days." />
+                  <UpcomingList title="Follow-up Timelines (next 90 days)" items={timeline.data.deadlines} empty="No follow-up Timeline in the next 90 days." />
                 </div>
               </div>
             ) : (

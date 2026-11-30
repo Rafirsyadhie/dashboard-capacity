@@ -5,11 +5,11 @@ import { cn } from '@/lib/utils';
 
 /**
  * The Action status card lists the page tabs (except All and Due in 30 days), with the tab counts.
- * The groups overlap (a finding can be Overdue and SLA passed), so there is no stacked bar.
+ * The groups overlap (a finding can be SLA overdue and Timeline missed), so there is no stacked bar.
  */
 const TAB_ITEMS: { tab: string; label: string; dot: string; hint: string }[] = [
-  { tab: 'overdue', label: 'Overdue', dot: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
-  { tab: 'slaPassed', label: 'SLA overdue', dot: 'bg-sev-high', hint: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.' },
+  { tab: 'slaPassed', label: 'SLA overdue', dot: 'bg-sev-critical', hint: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.' },
+  { tab: 'overdue', label: 'Timeline missed', dot: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
   { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the Timeline has not passed.' },
   { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'Status is Done.' },
 ];
@@ -45,7 +45,7 @@ function Row({ label, value, max, total, bar, active, title, onClick }: { label:
 /**
  * Short charts above the Patching table, like the EOS pages: action status, priority and SLA due
  * of the findings matching the filters (whatever the tab). Action status lists the page tabs
- * (Overdue, SLA passed, Not started, Completed) with their counts; a row opens its tab (again:
+ * (SLA overdue, Timeline missed, Not started, Completed) with their counts; a row opens its tab (again:
  * back to All). Priority and SLA due rows toggle their filter.
  * On phones only the action status card is shown.
  */

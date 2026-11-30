@@ -163,7 +163,7 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
       bySupportGroup: topN(bySupportGroup, 8),
       byMitigation: toRows(byMitigation, ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'], { UPGRADE: 'Upgrade', MANAGE: 'Extend / Manage', TERMINATE: 'Terminate', UNDECIDED: 'Undecided' }),
       byActionStatus: toRows(byStatus, ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'REQUIRES_ATTENTION', 'OVERDUE', 'COMPLETED'], {
-        NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', REQUIRES_ATTENTION: 'Requires attention', OVERDUE: 'Overdue', COMPLETED: 'Completed',
+        NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', REQUIRES_ATTENTION: 'Requires attention', OVERDUE: 'Timeline missed', COMPLETED: 'Completed',
       }),
       byPriority: toRows(byPriority, ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'], { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }),
       byPhase: toRows(byPhase, ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE'], {

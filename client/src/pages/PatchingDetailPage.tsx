@@ -257,7 +257,7 @@ export function PatchingDetailPage() {
   const timelinePoints: TimelinePoint[] = [
     ...(d.firstSeen ? [{ date: d.firstSeen.slice(0, 10), label: 'First Seen', tone: 'bg-muted-foreground' }] : []),
     ...(d.suggestedStart && d.slaStatus !== 'RESOLVED' ? [{ date: d.suggestedStart, label: 'Suggested start', tone: 'bg-foreground' }] : []),
-    ...(d.timeline ? [{ date: d.timeline, label: 'Target (Timeline)', tone: 'bg-st-progress' }] : []),
+    ...(d.timeline ? [{ date: d.timeline, label: 'Timeline', tone: 'bg-st-progress' }] : []),
     ...(d.recommendedFinish && d.slaStatus !== 'RESOLVED' ? [{ date: d.recommendedFinish, label: 'Finish by', tone: 'bg-blue-600' }] : []),
     ...(d.slaDue ? [{ date: d.slaDue, label: 'SLA due', tone: 'bg-sev-critical' }] : []),
     { date: new Date().toISOString().slice(0, 10), label: 'Today', tone: 'bg-primary', square: true },
@@ -349,7 +349,7 @@ export function PatchingDetailPage() {
               <div>
                 <dt className="text-xs text-muted-foreground">Timeline</dt>
                 <dd className={cn('num mt-1 font-medium', !d.timeline && 'font-normal text-muted-foreground')}>{d.timeline ? formatDate(d.timeline) : 'Not set'}</dd>
-                {d.actionStatus === 'OVERDUE' && <dd className="mt-0.5 text-xs text-st-overdue">Overdue</dd>}
+                {d.timeline && d.timeline < todayIso && d.slaStatus !== 'RESOLVED' && <dd className="mt-0.5 text-xs text-st-overdue">Timeline missed</dd>}
                 {timelineAfterSla && <dd className="mt-0.5 text-xs text-sev-high">After the SLA due</dd>}
               </div>
               <div>
@@ -365,7 +365,7 @@ export function PatchingDetailPage() {
                 <div>
                   <dt className="text-xs text-muted-foreground">Suggested start</dt>
                   <dd className="num mt-1 font-medium">{formatDate(d.suggestedStart)}</dd>
-                  {startPassed && <dd className="mt-0.5 text-xs text-sev-high">Overdue, work not started</dd>}
+                  {startPassed && <dd className="mt-0.5 text-xs text-sev-high">Start overdue: the suggested start has passed and work has not started</dd>}
                 </div>
               )}
               {d.slaStatus !== 'RESOLVED' && d.recommendedFinish && (
@@ -453,8 +453,9 @@ export function PatchingDetailPage() {
         </Panel>
       </div>
 
-      {/* Left: Source, then Monitoring history; right: Remarks and notes (2026-11-27, project owner's layout). */}
+      {/* Left: Remarks and notes; right: Source, then Monitoring history (swapped 2026-11-30, project owner's layout). */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+        <RemarksNotesPanel d={d} canEdit={can('records.edit')} />
         <div className="space-y-4">
           <Panel title="Source">
             <DefinitionList
@@ -483,7 +484,6 @@ export function PatchingDetailPage() {
             )}
           </Panel>
         </div>
-        <RemarksNotesPanel d={d} canEdit={can('records.edit')} />
       </div>
 
       {editing && <PatchingFormDialog open onOpenChange={setEditing} row={d} onSaved={() => void q.refetch()} />}

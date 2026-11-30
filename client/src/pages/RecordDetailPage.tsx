@@ -31,7 +31,7 @@ import type { ActionItem, HistoryEntry, RecordDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const FIELD_LABEL: Record<string, string> = {
-  targetDate: 'Target date (Timeline)',
+  targetDate: 'Timeline',
   timeline: 'Timeline',
   status: 'Status',
   mitigationType: 'Mitigation',
@@ -66,7 +66,7 @@ function Timeline({ detail }: { detail: RecordDetail }) {
   const eos = detail.record.eosDate as string | null;
   const points: TimelinePoint[] = [];
   if (rec.suggestedStartDate) points.push({ date: rec.suggestedStartDate, label: 'Suggested start', tone: 'bg-muted-foreground' });
-  for (const a of detail.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Target (Timeline)' : (a.title ?? 'Action target'), tone: 'bg-st-progress' });
+  for (const a of detail.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Timeline' : (a.title ?? 'Action target'), tone: 'bg-st-progress' });
   if (eos) points.push({ date: eos, label: 'EOS date', tone: 'bg-sev-critical' });
   points.push({ date: today, label: 'Today', tone: 'bg-primary', square: true });
   if (points.length < 2) return null;
@@ -368,9 +368,9 @@ export function RecordDetailPage() {
           <div className="text-sm font-medium">{MITIGATION_LABEL[rec.recommendedAction]}</div>
           <div className="text-xs text-muted-foreground">{rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan'}</div>
         </SummaryCell>
-        <SummaryCell label={<Term term="Timeline">Target date</Term>}>
+        <SummaryCell label={<Term term="Timeline">Timeline</Term>}>
           <div className="num text-sm font-medium">{formatDate(primary?.targetDate)}</div>
-          <div className={cn('text-xs', rec.isOverdue ? 'text-st-overdue' : 'text-muted-foreground')}>{rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded'}</div>
+          <div className={cn('text-xs', rec.isOverdue ? 'text-st-overdue' : 'text-muted-foreground')}>{rec.isOverdue ? 'Timeline missed' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded'}</div>
         </SummaryCell>
       </div>
 
@@ -386,7 +386,7 @@ export function RecordDetailPage() {
               <div>
                 <dt className="text-xs text-muted-foreground">Suggested action start</dt>
                 <dd className="num mt-0.5 font-medium">{formatDate(rec.suggestedStartDate)}</dd>
-                {startPassed && rec.phase !== 'REACHED' && d.displayStatus !== 'COMPLETED' && <dd className="text-xs text-sev-high">Overdue — start now</dd>}
+                {startPassed && rec.phase !== 'REACHED' && d.displayStatus !== 'COMPLETED' && <dd className="text-xs text-sev-high">Start overdue: the suggested start has passed and work has not started</dd>}
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Recommended completion target</dt>

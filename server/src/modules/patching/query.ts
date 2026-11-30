@@ -34,8 +34,9 @@ export const SLA_STATUSES = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE', 'RESOLVE
 export type SlaStatus = (typeof SLA_STATUSES)[number];
 
 /**
- * Tabs of the Patching page. SLA passed and Due in 30 days follow the SLA status, so they leave
- * out Resolved findings (Status Done). Completed = Status Done, the same findings as Resolved.
+ * Tabs of the Patching page. SLA overdue and Due in 30 days follow the SLA status, so they leave
+ * out Resolved findings (Status Done). Timeline missed (key `overdue`) = Timeline passed, Status
+ * not Done. Completed = Status Done, the same findings as Resolved.
  */
 export const PATCHING_TABS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed'] as const;
 export type PatchingTab = (typeof PATCHING_TABS)[number];
@@ -101,6 +102,11 @@ export function slaStatusSql(today: Date): Prisma.Sql {
 
 const timelinePassed = (today: Date) => Prisma.sql`(p.timeline IS NOT NULL AND p.timeline < ${today})`;
 
+/** Timeline missed: the Timeline has passed and Status is not Done, whatever the SLA (the tab and the KPI). */
+export function timelineMissedSql(today: Date): Prisma.Sql {
+  return Prisma.sql`(NOT ${RESOLVED_SQL} AND ${timelinePassed(today)})`;
+}
+
 const MONTH_DAYS = 30.4375;
 const CISA_SQL = Prisma.sql`LOWER(COALESCE(p.priority_cisa, ''))`;
 /** priority_cisa Critical or High: action timing starts earlier. */
@@ -141,12 +147,14 @@ function startPassedSql(today: Date, scoring: PatchingScoring): Prisma.Sql {
 }
 
 /**
- * Action status shown (§7, 2026-11-27): Status Done/Completed = Completed (the same findings as
- * Resolved), never Overdue; otherwise a passed Timeline shows Overdue (as on the EOS records);
- * otherwise the mapped Status.
+ * Action status shown (§7): Status Done/Completed = Completed (the same findings as Resolved);
+ * otherwise SLA overdue when the SLA due has passed; otherwise Timeline missed (code OVERDUE, as on
+ * the EOS records) when the Timeline has passed; otherwise the mapped Status. SLA overdue comes
+ * first because it is the harder deadline (decided 2026-11-30).
  */
 export function actionStatusSql(today: Date): Prisma.Sql {
   return Prisma.sql`(CASE WHEN ${RESOLVED_SQL} THEN 'COMPLETED'
+    WHEN ${SLA_DUE_SQL} IS NOT NULL AND ${SLA_DUE_SQL} < ${today} THEN 'SLA_OVERDUE'
     WHEN ${timelinePassed(today)} THEN 'OVERDUE' ELSE ${BASE_STATUS_SQL} END)`;
 }
 
@@ -180,7 +188,8 @@ export function tabConditionSql(tab: PatchingTab, today: Date): Prisma.Sql | nul
   const action = actionStatusSql(today);
   switch (tab) {
     case 'overdue':
-      return Prisma.sql`${action} = 'OVERDUE'`;
+      // Timeline missed: every finding whose Timeline has passed, also those whose SLA is overdue.
+      return timelineMissedSql(today);
     case 'slaPassed':
       return Prisma.sql`${slaStatusSql(today)} = 'PASSED'`;
     case 'dueSoon':
@@ -247,7 +256,7 @@ export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
   slaDue: () => SLA_DUE_SQL,
   priority: priorityScoreSql,
   // Most urgent first when ascending.
-  actionStatus: (today) => Prisma.sql`FIELD(${actionStatusSql(today)}, 'OVERDUE', 'UNMAPPED', 'NOT_STARTED', 'IN_PROGRESS', 'COMPLETED')`,
+  actionStatus: (today) => Prisma.sql`FIELD(${actionStatusSql(today)}, 'SLA_OVERDUE', 'OVERDUE', 'UNMAPPED', 'NOT_STARTED', 'IN_PROGRESS', 'COMPLETED')`,
   updatedAt: () => Prisma.sql`p.updated_at`,
 };
 

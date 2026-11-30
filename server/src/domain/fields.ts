@@ -118,7 +118,7 @@ export const FIELDS: FieldDef[] = [
   // --- Mitigation / follow-up ------------------------------------------------------
   { key: 'tindakLanjut', label: 'Tindak Lanjut', source: 'Tindak Lanjut (Upgrade, Terminate atau Manage)', categories: ALL, store: 'action', column: 'tindakLanjutRaw', type: 'text', maxLength: 100, group: 'mitigation',
     aliases: ['Tindak Lanjut (Upgrade, Terminate, atau Manage)', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Tindak Lanjut'], prefixAliases: ['tindak lanjut('] },
-  { key: 'timeline', label: 'Timeline (target date)', source: 'Timeline', categories: ALL, store: 'action', column: 'targetDate', type: 'date', group: 'mitigation',
+  { key: 'timeline', label: 'Timeline', source: 'Timeline', categories: ALL, store: 'action', column: 'targetDate', type: 'date', group: 'mitigation',
     aliases: ['Timeline'] },
   { key: 'remark', label: 'Remark', source: 'Remark', categories: ALL, store: 'action', column: 'remark', type: 'longtext', group: 'mitigation',
     aliases: ['Remark', 'Remarks', 'Keterangan'] },

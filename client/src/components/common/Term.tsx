@@ -18,8 +18,10 @@ export const GLOSSARY: Record<string, string> = {
   'Normalized IP': 'IP address cleaned into dotted form. The original value is kept because Excel converted some IPs into numbers.',
   Priority: 'Rule-based priority from the recommendation engine. Open the record to see every rule that contributed.',
   Phase: 'Time window until EOS, using the thresholds configured in Settings.',
-  'Requires attention': 'Open follow-up without a clear plan: no decision, no target date, or an unmapped status.',
-  Overdue: 'The target date has passed and the follow-up is not completed. Derived — never stored.',
+  'Requires attention': 'Open follow-up without a clear plan: no decision, no Timeline, or an unmapped status.',
+  'Timeline missed': 'The Timeline has passed and the follow-up is not completed. Derived from the date — never stored.',
+  'SLA overdue': 'The SLA due date (First Seen + sla_cisa days) has passed and the finding is not Done.',
+  'Start overdue': 'The start date suggested by the app has passed, but the work has not started yet.',
 };
 
 export function Term({ term, children }: { term: keyof typeof GLOSSARY | string; children?: ReactNode }) {

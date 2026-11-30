@@ -11,13 +11,18 @@ export const CATEGORY_PATH: Record<Category, string> = { OS: '/monitoring/os', D
 
 export const PRIORITY_LABEL: Record<Priority, string> = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
 
-export const STATUS_LABEL: Record<DisplayStatus | 'UNMAPPED', string> = {
+/** Statuses a StatusBadge shows: EOS display statuses plus Patching's SLA overdue. */
+export type BadgeStatus = DisplayStatus | 'UNMAPPED' | 'SLA_OVERDUE';
+
+/** OVERDUE = the Timeline has passed, shown as "Timeline missed" in EOS and Patching (2026-11-30). */
+export const STATUS_LABEL: Record<BadgeStatus, string> = {
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
   PENDING: 'Pending',
   ON_HOLD: 'On hold',
   COMPLETED: 'Completed',
-  OVERDUE: 'Overdue',
+  OVERDUE: 'Timeline missed',
+  SLA_OVERDUE: 'SLA overdue',
   REQUIRES_ATTENTION: 'Requires attention',
   UNMAPPED: 'Unmapped status',
 };
@@ -83,4 +88,10 @@ export function formatNumber(n: number | null | undefined): string {
 export function quarterLabel(year: number | null, quarter: number | null): string {
   if (!year || !quarter) return '—';
   return `Q${quarter} ${year}`;
+}
+
+/** Today's local date as YYYY-MM-DD, to compare with ISO dates such as a Timeline. */
+export function todayIso(): string {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
 }

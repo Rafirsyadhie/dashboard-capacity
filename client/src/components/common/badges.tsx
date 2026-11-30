@@ -5,8 +5,8 @@ import {
   PHASE_LABEL,
   PRIORITY_LABEL,
   STATUS_LABEL,
+  type BadgeStatus,
   type Category,
-  type DisplayStatus,
   type Mitigation,
   type Phase,
   type Priority,
@@ -43,18 +43,19 @@ export function PriorityBadge({ priority, className }: { priority: Priority | nu
   );
 }
 
-const STATUS_STYLE: Record<DisplayStatus | 'UNMAPPED', string> = {
+const STATUS_STYLE: Record<BadgeStatus, string> = {
   NOT_STARTED: 'bg-st-notstarted-soft text-st-notstarted',
   IN_PROGRESS: 'bg-st-progress-soft text-st-progress',
   PENDING: 'bg-st-pending-soft text-st-pending',
   ON_HOLD: 'bg-st-hold-soft text-st-hold',
   COMPLETED: 'bg-st-completed-soft text-st-completed',
   OVERDUE: 'bg-st-overdue-soft text-st-overdue',
+  SLA_OVERDUE: 'bg-sev-critical-soft text-sev-critical',
   REQUIRES_ATTENTION: 'bg-st-attention-soft text-st-attention',
   UNMAPPED: 'bg-st-unmapped-soft text-st-unmapped',
 };
 
-export function StatusBadge({ status, className }: { status: DisplayStatus | 'UNMAPPED' | null | undefined; className?: string }) {
+export function StatusBadge({ status, className }: { status: BadgeStatus | null | undefined; className?: string }) {
   if (!status) return <span className="text-muted-foreground">—</span>;
   return (
     <span className={cn(base, STATUS_STYLE[status], className)}>

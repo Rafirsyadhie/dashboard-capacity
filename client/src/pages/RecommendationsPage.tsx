@@ -6,6 +6,7 @@ import { CategoryTag, PhaseLabel, PriorityBadge, StatusBadge } from '@/component
 import { Pagination } from '@/components/common/DataTable';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
+import { Term } from '@/components/common/Term';
 import { EditRulesLink } from '@/components/recommendations/EditRulesLink';
 import { PatchingRecommendations } from '@/components/recommendations/PatchingRecommendations';
 import { RecommendationTabs } from '@/components/recommendations/RecommendationTabs';
@@ -59,9 +60,9 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
     ['Criticality High / Medium / Low / not recorded', `+${p.criticality.HIGH} / +${p.criticality.MEDIUM} / +${p.criticality.LOW} / +${p.criticality.UNKNOWN}`],
     ['Production system environment', `+${p.production}`],
     ['No mitigation decision (near / far from EOS)', `+${p.noDecisionNear} / +${p.noDecisionFar}`],
-    ['Decision recorded but no target date', `+${p.noTargetDate}`],
-    ['Target date overdue', `+${p.overdue}`],
-    ['Target date after the EOS date', `+${p.targetAfterEos}`],
+    ['Decision recorded but no Timeline', `+${p.noTargetDate}`],
+    ['Timeline missed', `+${p.overdue}`],
+    ['Timeline after the EOS date', `+${p.targetAfterEos}`],
     ['Start overdue, work not started', `+${p.startPassedNotStarted}`],
     ['Status value not mapped', `+${p.unmappedStatus}`],
   ];
@@ -103,7 +104,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
               })}
             </tbody>
           </table>
-          <p className="text-xs text-muted-foreground">Suggested start = EOS date minus the lead time. Recommended completion = EOS date minus the completion buffer, or the recorded target date if that is earlier.</p>
+          <p className="text-xs text-muted-foreground">Suggested start = EOS date minus the lead time. Recommended completion = EOS date minus the completion buffer, or the recorded Timeline if that is earlier.</p>
         </section>
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Score points</h3>
@@ -168,7 +169,14 @@ function RecommendationRow({ row, rules, from }: { row: RecordRow; rules: RulesD
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs md:grid-cols-1">
           <div>
             <dt className="text-muted-foreground">Start by</dt>
-            <dd className={cn('num font-medium', startPassed && 'text-sev-high')}>{formatDate(row.suggestedStartDate)}{startPassed ? ' · overdue' : ''}</dd>
+            <dd className={cn('num font-medium', startPassed && 'text-sev-high')}>{formatDate(row.suggestedStartDate)}
+              {startPassed && (
+                <>
+                  {' · '}
+                  <Term term="Start overdue" />
+                </>
+              )}
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Complete by</dt>

@@ -97,11 +97,12 @@ export function isDoneStatus(status: unknown): boolean {
   return typeof status === 'string' && PATCHING_STATUS_MAP.COMPLETED.includes(status.trim().toLowerCase());
 }
 /**
- * Action statuses shown for a finding (§7, 2026-11-27): Completed = Status Done/Completed (Status
- * alone decides; vuln_status plays no part); otherwise Overdue when the Timeline has passed, else
- * the mapped Status.
+ * Action statuses shown for a finding (§7): Completed = Status Done/Completed (Status alone
+ * decides; vuln_status plays no part); otherwise SLA overdue when the SLA due has passed, then
+ * Timeline missed (code OVERDUE) when the Timeline has passed, else the mapped Status. SLA overdue
+ * comes first (decided 2026-11-30).
  */
-export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED', 'UNMAPPED'] as const;
+export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'SLA_OVERDUE', 'OVERDUE', 'COMPLETED', 'UNMAPPED'] as const;
 export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
 
 /**
@@ -173,7 +174,8 @@ export const PATCHING_PRIORITY_LABEL: Record<PatchingPriority, string> = { CRITI
 export const PATCHING_ACTION_STATUS_LABEL: Record<PatchingActionStatus, string> = {
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
-  OVERDUE: 'Overdue',
+  SLA_OVERDUE: 'SLA overdue',
+  OVERDUE: 'Timeline missed',
   COMPLETED: 'Completed',
   UNMAPPED: 'Unmapped status',
 };

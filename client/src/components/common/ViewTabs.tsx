@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 export interface ViewTab {
   key: string;
   label: string;
-  /** Tabs whose count turns red while not selected (e.g. Overdue). */
+  /** Tabs whose count turns red while not selected (e.g. Timeline missed). */
   alert?: boolean;
 }
 
