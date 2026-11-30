@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/common/PasswordInput';
 import { Label } from '@/components/ui/label';
 import { api, errorMessage } from '@/lib/api';
 
@@ -76,14 +76,14 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
             <Label htmlFor="pw-current" required>
               Current password
             </Label>
-            <Input id="pw-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} aria-invalid={(touched && !current) || undefined} autoFocus />
+            <PasswordInput id="pw-current" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} aria-invalid={(touched && !current) || undefined} autoFocus />
             {required(current, 'Current password')}
           </div>
           <div className="space-y-1">
             <Label htmlFor="pw-new" required>
               New password
             </Label>
-            <Input id="pw-new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} aria-invalid={(touched && !next) || ((touched || next.length > 0) && !!policy)} aria-describedby="pw-rules" />
+            <PasswordInput id="pw-new" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} aria-invalid={(touched && !next) || ((touched || next.length > 0) && !!policy)} aria-describedby="pw-rules" />
             <p id="pw-rules" className={(touched && !next) || (policy && (touched || next.length > 0)) ? 'text-xs text-sev-critical' : 'text-xs text-muted-foreground'}>
               {touched && !next ? 'New password is required' : policy && (touched || next.length > 0) ? policy : 'At least 10 characters, upper- and lower-case letters, and a digit or symbol.'}
             </p>
@@ -92,7 +92,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
             <Label htmlFor="pw-confirm" required>
               Confirm new password
             </Label>
-            <Input id="pw-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch || (touched && !confirm)} />
+            <PasswordInput id="pw-confirm" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch || (touched && !confirm)} />
             {required(confirm, 'Confirm new password')}
             {mismatch && <p className="text-xs text-sev-critical">The passwords do not match.</p>}
           </div>
