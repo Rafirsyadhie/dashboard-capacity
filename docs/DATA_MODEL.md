@@ -4,7 +4,7 @@ Database: **MySQL 8.x**, schema `eos_monitoring`, character set `utf8mb4` / coll
 Schema source of truth: [`server/prisma/schema.prisma`](../server/prisma/schema.prisma); SQL migrations in [`server/prisma/migrations`](../server/prisma/migrations); consolidated SQL in [`database/02_schema.sql`](../database/02_schema.sql).
 Column-by-column mapping from the workbook: [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
-> An EOS record describes the support lifecycle of an asset that already exists. The **inventory** (`inventory_items`, added 2026-11-21) is a separate list of servers taken from the inventory sheet; it is linked to EOS records only at query time, by IP address (see [BUSINESS_RULES.md §6](BUSINESS_RULES.md#6-inventory)). **Patching** findings (`patching_items`, added 2026-11-24) are another separate list, from the vulnerability assessment sheet: one row per ip + pluginName, not linked to the inventory or the EOS records (see [BUSINESS_RULES.md §7](BUSINESS_RULES.md#7-patching-vulnerability-assessment)). There are no stock, purchase or transaction tables.
+> An EOS record describes the support lifecycle of an asset that already exists. The **inventory** (`inventory_items`, added 2026-11-21) is a separate list of servers taken from the inventory sheet; it is linked to EOS records only at query time, by IP address (see [BUSINESS_RULES.md §6](BUSINESS_RULES.md#6-inventory)). **Patching** findings (`patching_items`, added 2026-11-24) are another separate list, from the vulnerability assessment sheet: one row per IP + Plugin Name, not linked to the inventory or the EOS records (see [BUSINESS_RULES.md §7](BUSINESS_RULES.md#7-patching-vulnerability-assessment)). There are no stock, purchase or transaction tables.
 
 ## How the workbook was analysed
 
@@ -12,7 +12,7 @@ The source is one workbook with the sheets `OS-Isi Disini`, `DB-Isi Disini` and 
 
 * Headers were taken from the screenshots and the project brief. Where they differ, the import wizard lets the user map the real header, and the choice is saved in `source_column_mappings`.
 * The OS sheet shows columns that are not in the brief: **Lokasi Server**, **Jenis Jaringan** and six Ya/Tidak decision columns between *Timeline* and *Remark* (*Ada ESU/Eksepsi?*, *Terminate?*, *Menunggu Proyek?*, *Upgrade?*, *Manage?*, *Tidak ada kejelasan?*). Those decision columns, *OS Januari '26*, *Cek OS M vs Jan26*, *LKTI OJK* and *XX* are notes for the people filling in the sheet, not data: they are not modelled, and the import skips them (`isWorkbookNoteHeader` in `server/src/domain/fields.ts`).
-* The monitoring tables, filtered exports and import templates show each sheet's **visible columns in the workbook's order and with its header text** (OS 31 columns: A–AO without the note columns, with *Name* shown as Fullname + Hostname and one IP_Address; DB 13, Hardware 19), defined once in [`server/src/domain/sheet-layout.ts`](../server/src/domain/sheet-layout.ts). An exported sheet can be imported again unchanged (covered by `server/test/layout.test.ts`). Two columns computed by the app (Priority, Action status) follow the workbook columns, marked "app".
+* The monitoring tables, filtered exports and import templates show each sheet's **visible columns in the workbook's order and with its header text** (OS 31 columns: A–AO without the note columns, with *Name* shown as Fullname + Hostname and one IP Address; DB 13, Hardware 19), defined once in [`server/src/domain/sheet-layout.ts`](../server/src/domain/sheet-layout.ts). An exported sheet can be imported again unchanged (covered by `server/test/layout.test.ts`). Two columns computed by the app (Priority, Action status) follow the workbook columns, marked "app".
 * Hidden columns that could not be read (e.g. DB columns A–C, K–N, Q–U) are not guessed. Whatever they contain is preserved in `eos_record_source_values` on import and can be mapped later.
 
 ## Entity-relationship diagram
@@ -96,7 +96,7 @@ erDiagram
     }
     inventory_items {
         int id PK
-        varchar ip_address "IP_Address (original)"
+        varchar ip_address "IP Address (original)"
         varchar ip_address_normalized
         varchar hostname
         varchar server_function "Function"
@@ -110,17 +110,17 @@ erDiagram
     }
     patching_items {
         int id PK
-        varchar ip_address "ip (original)"
+        varchar ip_address "IP (original)"
         varchar ip_address_normalized
-        varchar app_name "appname"
-        varchar plugin_name "pluginName"
+        varchar app_name "App Name"
+        varchar plugin_name "Plugin Name"
         datetime first_seen "First Seen"
-        varchar aging_status "agingStatus"
-        int sla_ciso
-        varchar vuln_status
+        varchar aging_status "Aging Status"
+        int SLA CISO
+        varchar Vuln Status
         varchar tindak_lanjut "Tindak Lanjut"
         date timeline
-        varchar identity_key "ip + pluginName"
+        varchar identity_key "IP + Plugin Name"
         enum origin "IMPORT | MANUAL | SEED"
     }
     hardware_model_eos {

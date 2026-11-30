@@ -9,12 +9,12 @@ describe('workbook sheet layout', () => {
     expect(SHEET_LAYOUT.OS).toHaveLength(32); // A–AO without the workbook note columns, OS_Normalized split into OS + OS Version
     expect(SHEET_LAYOUT.DB).toHaveLength(13);
     expect(SHEET_LAYOUT.HW).toHaveLength(20); // the 19 visible columns + Critical (added 2026-11-27)
-    expect(SHEET_LAYOUT.HW.slice(0, 4).map((c) => c.header)).toEqual(['IP_Address', 'Application', 'Critical', 'Support Group']);
-    expect(SHEET_LAYOUT.OS.slice(0, 3).map((c) => c.header)).toEqual(['Fullname', 'Hostname', 'IP_Address']);
+    expect(SHEET_LAYOUT.HW.slice(0, 4).map((c) => c.header)).toEqual(['IP Address', 'Application', 'Critical', 'Support Group']);
+    expect(SHEET_LAYOUT.OS.slice(0, 3).map((c) => c.header)).toEqual(['Fullname', 'Hostname', 'IP Address']);
     expect(SHEET_LAYOUT.OS.at(-1)!.header).toBe('Backup Summary Status per DDMMYY');
     expect(SHEET_LAYOUT.OS.slice(8, 13).map((c) => c.header)).toEqual(['OS', 'OS Version', 'EOS OS Date', 'Q EOES', 'Q Penyelesaian']);
     expect(SHEET_LAYOUT.DB.map((c) => c.header)).toEqual([
-      'IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOS DB Date',
+      'IP Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOS DB Date',
       'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger',
       'Waktu Pelaporan Tindak Lanjut', 'Summary Status',
     ]);

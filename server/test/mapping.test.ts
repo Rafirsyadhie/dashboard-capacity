@@ -45,6 +45,12 @@ describe('suggestMapping', () => {
     expect(suggestMapping('HW', h(['SerialNumber', 'EOS HW Date']), [])[1].targetField).toBe('eosDate');
   });
 
+  it('reads the tidied OS headers (2026-11-30) as well as the workbook ones', () => {
+    const tidied = ['Name', 'IP Address', 'IP Address', 'System Environment', 'Serial Number', 'EOS Action', 'EOS Action Target Date', 'EOS Remarks', 'OS Normalized'];
+    expect(suggestMapping('OS', h(tidied), []).map((c) => c.targetField)).toEqual(
+      ['assetName', 'ipAddress', 'ipAddressNormalized', 'systemEnvironment', 'serialNumber', 'eosAction', 'eosActionTargetDate', 'eosRemarks', 'osNormalized']);
+  });
+
   it('still reads the old workbook headers EOS_EOES_OS, EOES of DB and EOS_EOES_HW', () => {
     expect(suggestMapping('OS', h(['Name', 'EOS_EOES_OS']), [])[1].targetField).toBe('eosDate');
     expect(suggestMapping('DB', h(['IP_Address', 'EOES of DB']), [])[1].targetField).toBe('eosDate');

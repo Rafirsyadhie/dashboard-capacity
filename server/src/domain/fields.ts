@@ -43,14 +43,17 @@ const ALL: EosCategory[] = ['OS', 'DB', 'HW'];
 export const SNAPSHOT_TARGET = 'snapshot';
 
 export const FIELDS: FieldDef[] = [
+  // Headers tidied 2026-11-30 (IP_Address -> IP Address, SystemEnvironment -> System Environment,
+  // SerialNumber -> Serial Number, EOS_Action -> EOS Action, ...); the workbook's own headers stay
+  // in the aliases, so its files still import unchanged.
   // --- Identification -------------------------------------------------------
   { key: 'assetName', label: 'Asset name', source: 'Name', categories: ALL, store: 'asset', column: 'assetName', type: 'text', maxLength: 255, group: 'identification',
     aliases: ['Name', 'Fullname', 'Full Name', 'Server Name', 'Hostname', 'Host Name', 'Nama Server', 'Asset Name'] },
-  { key: 'ipAddress', label: 'IP address (original)', source: 'IP_Address', categories: ALL, store: 'asset', column: 'ipAddress', type: 'text', maxLength: 100, group: 'identification',
+  { key: 'ipAddress', label: 'IP address (original)', source: 'IP Address', categories: ALL, store: 'asset', column: 'ipAddress', type: 'text', maxLength: 100, group: 'identification',
     aliases: ['IP_Address', 'IP Address', 'IP'], description: 'Original value as written in the workbook, kept even when it is not a valid IPv4 address.' },
-  { key: 'ipAddressNormalized', label: 'IP address (normalized)', source: 'IP_Address (Normalized)', categories: ALL, store: 'asset', column: 'ipAddressNormalized', type: 'ip', maxLength: 45, group: 'identification',
+  { key: 'ipAddressNormalized', label: 'IP address (normalized)', source: 'IP Address (Normalized)', categories: ALL, store: 'asset', column: 'ipAddressNormalized', type: 'ip', maxLength: 45, group: 'identification',
     aliases: ['IP_Address (Normalized)', 'IP_Address_Normalized', 'IP Address (Normalized)', 'IP Address Normalized', 'IP Normalized'],
-    description: 'Second "IP_Address" column of the workbook. When absent, derived from the original IP if it can be rebuilt unambiguously.' },
+    description: 'Second "IP Address" column of the workbook (IP_Address in the team\'s sheet). When absent, derived from the original IP if it can be rebuilt unambiguously.' },
   { key: 'application', label: 'Application', source: 'Application', categories: ALL, store: 'application', column: 'applicationId', type: 'text', maxLength: 200, group: 'identification',
     aliases: ['Application', 'Aplikasi', 'App'] },
   { key: 'criticality', label: 'Criticality', source: 'Critical', categories: ALL, store: 'record', column: 'criticality', type: 'text', maxLength: 50, group: 'identification',
@@ -59,11 +62,11 @@ export const FIELDS: FieldDef[] = [
     aliases: ['Support Group', 'SupportGroup'] },
   { key: 'pic', label: 'PIC', source: 'PIC', categories: ALL, store: 'record', column: 'pic', type: 'text', maxLength: 150, group: 'identification',
     aliases: ['PIC', 'Person In Charge'] },
-  { key: 'systemEnvironment', label: 'System environment', source: 'SystemEnvironment', categories: ALL, store: 'record', column: 'systemEnvironment', type: 'text', maxLength: 100, group: 'identification',
+  { key: 'systemEnvironment', label: 'System environment', source: 'System Environment', categories: ALL, store: 'record', column: 'systemEnvironment', type: 'text', maxLength: 100, group: 'identification',
     aliases: ['SystemEnvironment', 'System Environment'] },
 
   // --- Infrastructure specification ----------------------------------------
-  { key: 'serialNumber', label: 'Serial number', source: 'SerialNumber', categories: ALL, store: 'record', column: 'serialNumber', type: 'text', maxLength: 150, group: 'specification',
+  { key: 'serialNumber', label: 'Serial number', source: 'Serial Number', categories: ALL, store: 'record', column: 'serialNumber', type: 'text', maxLength: 150, group: 'specification',
     aliases: ['SerialNumber', 'Serial Number', 'Serial No', 'Serial'] },
   { key: 'environment', label: 'Environment', source: 'Environment', categories: ALL, store: 'record', column: 'environment', type: 'text', maxLength: 50, group: 'specification',
     aliases: ['Environment'] },
@@ -96,24 +99,24 @@ export const FIELDS: FieldDef[] = [
 
   // --- OS-only columns ---------------------------------------------------------
   // OS and its version are separate columns in the app (decided 2026-11-25). The workbook's
-  // OS_Normalized ("Red Hat Enterprise Linux 7.9") is still accepted on import and split
+  // OS Normalized ("Red Hat Enterprise Linux 7.9") is still accepted on import and split
   // automatically (writer.ts prepareOsInput); it is kept as OS + version for search and matching.
   { key: 'osName', label: 'OS', source: 'OS', categories: ['OS'], store: 'os', column: 'osName', type: 'text', maxLength: 100, group: 'os',
     aliases: ['OS', 'OS Name', 'OS_Name', 'OSName'],
-    description: 'Operating system without its version, e.g. "Red Hat Enterprise Linux". Split automatically when a file has only OS_Normalized.' },
+    description: 'Operating system without its version, e.g. "Red Hat Enterprise Linux". Split automatically when a file has only OS Normalized.' },
   { key: 'osVersion', label: 'OS Version', source: 'OS Version', categories: ['OS'], store: 'os', column: 'osVersion', type: 'text', maxLength: 100, group: 'os',
     aliases: ['OS Version', 'OS_Version', 'OSVersion'],
     description: 'Version of the operating system, e.g. "7.9" or "2012 R2".' },
-  { key: 'osNormalized', label: 'OS_Normalized (OS + version)', source: 'OS_Normalized', categories: ['OS'], store: 'os', column: 'osNormalized', type: 'text', maxLength: 150, group: 'os',
+  { key: 'osNormalized', label: 'OS Normalized (OS + version)', source: 'OS Normalized', categories: ['OS'], store: 'os', column: 'osNormalized', type: 'text', maxLength: 150, group: 'os',
     aliases: ['OS_Normalized', 'OS Normalized', 'Operating System'], importOnly: true,
     description: 'The workbook\'s combined column, e.g. "Red Hat Enterprise Linux 7.9": split into OS and OS Version on import. Ignored when the file also has OS and OS Version.' },
   // Q EOES and Q Penyelesaian are workbook formulas (decided 2026-11-25): the quarter of
   // EOS OS Date and of Timeline. The app computes them (sheet-layout.ts) and does not import them.
-  { key: 'eosAction', label: 'EOS_Action', source: 'EOS_Action', categories: ['OS'], store: 'os', column: 'eosAction', type: 'text', maxLength: 100, group: 'os',
+  { key: 'eosAction', label: 'EOS Action', source: 'EOS Action', categories: ['OS'], store: 'os', column: 'eosAction', type: 'text', maxLength: 100, group: 'os',
     aliases: ['EOS_Action', 'EOS Action'] },
-  { key: 'eosActionTargetDate', label: 'EOS action target date', source: 'EOSActionTargetDate', categories: ['OS'], store: 'os', column: 'eosActionTargetDate', type: 'datetime', group: 'os',
+  { key: 'eosActionTargetDate', label: 'EOS Action Target Date', source: 'EOS Action Target Date', categories: ['OS'], store: 'os', column: 'eosActionTargetDate', type: 'datetime', group: 'os',
     aliases: ['EOSActionTargetDate', 'EOS Action Target Date'] },
-  { key: 'eosRemarks', label: 'EOS_Remarks', source: 'EOS_Remarks', categories: ['OS'], store: 'os', column: 'eosRemarks', type: 'longtext', group: 'os',
+  { key: 'eosRemarks', label: 'EOS Remarks', source: 'EOS Remarks', categories: ['OS'], store: 'os', column: 'eosRemarks', type: 'longtext', group: 'os',
     aliases: ['EOS_Remarks', 'EOS Remarks'] },
 
   // --- DB-only columns -----------------------------------------------------------
@@ -223,7 +226,7 @@ export function suggestMapping(category: EosCategory, headers: { columnIndex: nu
     if (isSnapshotHeader(header)) return { columnIndex, header, occurrence, targetField: SNAPSHOT_TARGET, matchedBy: 'snapshot' };
 
     const aliasField = aliasIndex.get(key);
-    // The workbook repeats "IP_Address": the second occurrence is the normalised IP.
+    // The workbook repeats "IP Address": the second occurrence is the normalised IP.
     if (aliasField === 'ipAddress' && occurrence === 2) {
       const r = pick('ipAddressNormalized', 'repeat');
       if (r) return r;

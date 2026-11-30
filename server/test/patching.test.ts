@@ -3,11 +3,16 @@ import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_LAYOUT,
 import { parseDateCell } from '../src/lib/dates';
 import { diffPatching, parsePatchingValue, withDerived } from '../src/modules/patching/patching.service';
 
-/** Headers as the app shows and templates them: the sheet's columns A–R, Dept shown as Department. */
+/** Headers as the app shows and templates them: the sheet's columns A–R, tidied (2026-11-30), Dept shown as Department. */
 const SHEET_HEADERS = [
-  'ip', 'appname', 'pluginName', 'solution', 'First Seen', 'pic', 'Department', 'agingStatus', 'sla_ciso', 'vuln_status',
-  'priority_ciso', 'Tindak Lanjut', 'Timeline', 'Count Days', 'Status', 'DAC', 'Remark', 'Note',
+  'IP', 'App Name', 'Plugin Name', 'Solution', 'First Seen', 'PIC', 'Department', 'Aging Status', 'SLA CISO', 'Vuln Status',
+  'Priority CISO', 'Tindak Lanjut', 'Timeline', 'Count Days', 'Status', 'DAC', 'Remark', 'Note',
 ];
+/** The team's own headers for the same columns (CISO misspelled as cisa). */
+const TEAM_NAME: Record<string, string> = {
+  IP: 'ip', 'App Name': 'appname', 'Plugin Name': 'pluginName', Solution: 'solution', PIC: 'pic', Department: 'Dept',
+  'Aging Status': 'agingStatus', 'SLA CISO': 'sla_cisa', 'Vuln Status': 'vuln_status', 'Priority CISO': 'priority_cisa',
+};
 
 describe('patching sheet layout', () => {
   it('has the 18 sheet columns in order, then the app columns SLA due, Priority and Action status', () => {
@@ -24,10 +29,14 @@ describe('patching sheet layout', () => {
     expect(mapped.map((m) => m.key)).toEqual(PATCHING_COLUMNS.map((c) => c.key));
   });
   it("reads the team's sheet: Dept as Department, sla_cisa / priority_cisa (CISO misspelled) as the CISO columns, Column2 and Column3 not imported", () => {
-    const asInSheet: Record<string, string> = { Department: 'Dept', sla_ciso: 'sla_cisa', priority_ciso: 'priority_cisa' };
-    const team = [...SHEET_HEADERS.map((h) => asInSheet[h] ?? h), 'Column2', 'Column3'];
+    const team = [...SHEET_HEADERS.map((h) => TEAM_NAME[h] ?? h), 'Column2', 'Column3'];
     const mapped = mapPatchingHeaders(team.map((header, i) => ({ columnIndex: i + 1, header })));
     expect(mapped.map((m) => m.key)).toEqual([...PATCHING_COLUMNS.map((c) => c.key), null, null]);
+  });
+  it('still reads the earlier app headers ip, appname, pluginName, sla_ciso, vuln_status, priority_ciso', () => {
+    const old = ['ip', 'appname', 'pluginName', 'solution', 'pic', 'agingStatus', 'sla_ciso', 'vuln_status', 'priority_ciso'];
+    const mapped = mapPatchingHeaders(old.map((header, i) => ({ columnIndex: i + 1, header })));
+    expect(mapped.map((m) => m.key)).toEqual(['ipAddress', 'appName', 'pluginName', 'solution', 'pic', 'agingStatus', 'slaCiso', 'vulnStatus', 'priorityCiso']);
   });
   it('recognises variants, ignores unknown headers and repeated columns', () => {
     const mapped = mapPatchingHeaders([

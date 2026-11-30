@@ -121,7 +121,7 @@ export function PatchingDashboardPage() {
     <>
       <PageHeader
         title="Patching Dashboard"
-        description={`Vulnerability findings and their SLA (First Seen + sla_ciso days). Completed = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
+        description={`Vulnerability findings and their SLA (First Seen + SLA CISO days). Completed = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
       />
 
       {!(noData && unfiltered) && (
@@ -135,7 +135,7 @@ export function PatchingDashboardPage() {
             filters={filters}
             options={options.data}
             optionsLoading={options.isLoading}
-            searchPlaceholder="Search ip, appname, pluginName, pic, remark…"
+            searchPlaceholder="Search IP, App Name, Plugin Name, PIC, Remark…"
           />
         </div>
       )}
@@ -295,13 +295,13 @@ export function PatchingDashboardPage() {
 
           <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
             <SplitPanel title="Department" subtitle="Department responsible for each finding." first="Department" rows={d.byDepartment} labelWidth={96} onSelect={(r) => open({ department: r.key })} noun="departments" />
-            <SplitPanel title="vuln_status" subtitle="Scanner status as written in the sheet." first="vuln_status" rows={d.byVulnStatus} labelWidth={96} onSelect={(r) => open({ vulnStatus: r.key })} />
-            <SplitPanel title="priority_ciso" subtitle="CISO priority as written in the sheet." first="priority_ciso" rows={d.byPriorityCiso} labelWidth={120} onSelect={(r) => open({ priorityCiso: r.key })} />
+            <SplitPanel title="Vuln Status" subtitle="Scanner status as written in the sheet." first="Vuln Status" rows={d.byVulnStatus} labelWidth={96} onSelect={(r) => open({ vulnStatus: r.key })} />
+            <SplitPanel title="Priority CISO" subtitle="CISO priority as written in the sheet." first="Priority CISO" rows={d.byPriorityCiso} labelWidth={120} onSelect={(r) => open({ priorityCiso: r.key })} />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
             <SplitPanel title="Top applications" subtitle="Eight applications with the most open findings." first="Application" rows={d.byApplication} labelWidth={150} onSelect={(r) => open({ appName: r.key })} />
-            <SplitPanel title="Top vulnerabilities" subtitle="Eight vulnerabilities (pluginName) with the most open findings." first="pluginName" rows={d.byPlugin} labelWidth={210} onSelect={(r) => r.key !== '__EMPTY__' && open({ q: r.key })} />
+            <SplitPanel title="Top vulnerabilities" subtitle="Eight vulnerabilities (Plugin Name) with the most open findings." first="Plugin Name" rows={d.byPlugin} labelWidth={210} onSelect={(r) => r.key !== '__EMPTY__' && open({ q: r.key })} />
           </div>
         </div>
       )}

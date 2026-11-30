@@ -39,16 +39,16 @@ export interface PatchingRow {
   progressPercent: number;
   origin: 'IMPORT' | 'MANUAL' | 'SEED';
   updatedAt: string | null;
-  /** First Seen + sla_ciso days, computed by the server. */
+  /** First Seen + SLA CISO days, computed by the server. */
   slaDue: string | null;
   slaStatus: SlaStatus;
   /** Planned / Upcoming / Urgent by the months since First Seen, set in Settings (2026-11-27). */
   slaPhase: PatchingSlaPhase;
-  /** Action timing: First Seen + start months (earlier for priority_ciso Critical or High). Not sent without recommendations.view. */
+  /** Action timing: First Seen + start months (earlier for Priority CISO Critical or High). Not sent without recommendations.view. */
   suggestedStart?: string | null;
   /** Action timing: SLA due − finish buffer. Not sent without recommendations.view. */
   recommendedFinish?: string | null;
-  /** Computed by the server from the SLA phase, priority_ciso, Tindak Lanjut, Timeline, action timing and Status. */
+  /** Computed by the server from the SLA phase, Priority CISO, Tindak Lanjut, Timeline, action timing and Status. */
   priority: Priority;
   priorityScore: number;
   actionStatus: PatchingActionStatus;
@@ -99,17 +99,17 @@ export type PatchingField = { key: keyof PatchingRow; header: string; type: Fiel
 
 /** The 18 columns of the patching sheet (A–R), with the sheet's headers and order (Dept shown as Department). */
 export const PATCHING_FIELDS: PatchingField[] = [
-  { key: 'ipAddress', header: 'ip', type: 'ip', maxLength: 100 },
-  { key: 'appName', header: 'appname', type: 'text', maxLength: 200 },
-  { key: 'pluginName', header: 'pluginName', type: 'text', maxLength: 500 },
-  { key: 'solution', header: 'solution', type: 'longtext', maxLength: 10_000 },
+  { key: 'ipAddress', header: 'IP', type: 'ip', maxLength: 100 },
+  { key: 'appName', header: 'App Name', type: 'text', maxLength: 200 },
+  { key: 'pluginName', header: 'Plugin Name', type: 'text', maxLength: 500 },
+  { key: 'solution', header: 'Solution', type: 'longtext', maxLength: 10_000 },
   { key: 'firstSeen', header: 'First Seen', type: 'datetime' },
-  { key: 'pic', header: 'pic', type: 'text', maxLength: 150 },
+  { key: 'pic', header: 'PIC', type: 'text', maxLength: 150 },
   { key: 'department', header: 'Department', type: 'text', maxLength: 100 },
-  { key: 'agingStatus', header: 'agingStatus', type: 'text', maxLength: 50 },
-  { key: 'slaCiso', header: 'sla_ciso', type: 'int' },
-  { key: 'vulnStatus', header: 'vuln_status', type: 'text', maxLength: 50 },
-  { key: 'priorityCiso', header: 'priority_ciso', type: 'text', maxLength: 100 },
+  { key: 'agingStatus', header: 'Aging Status', type: 'text', maxLength: 50 },
+  { key: 'slaCiso', header: 'SLA CISO', type: 'int' },
+  { key: 'vulnStatus', header: 'Vuln Status', type: 'text', maxLength: 50 },
+  { key: 'priorityCiso', header: 'Priority CISO', type: 'text', maxLength: 100 },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100 },
   { key: 'timeline', header: 'Timeline', type: 'date' },
   { key: 'countDays', header: 'Count Days', type: 'int', computed: true },
@@ -133,10 +133,10 @@ export const SLA_STATUS_LABEL: Record<SlaStatus, string> = {
 };
 /** What each SLA status means (tooltips). */
 export const SLA_STATUS_HINT: Record<SlaStatus, string> = {
-  PASSED: 'SLA due (First Seen + sla_ciso days) has passed and Status is not Done.',
+  PASSED: 'SLA due (First Seen + SLA CISO days) has passed and Status is not Done.',
   WITHIN_30: 'SLA due falls in the next 30 days and the finding is not completed.',
   LATER: 'SLA due is more than 30 days away and the finding is not completed.',
-  NO_DATE: 'First Seen or sla_ciso is empty and the finding is not completed.',
+  NO_DATE: 'First Seen or SLA CISO is empty and the finding is not completed.',
   RESOLVED: 'Status is Done.',
 };
 export const SLA_STATUS_TEXT: Record<SlaStatus, string> = {
@@ -159,29 +159,29 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 
 /** How the two app columns are worked out (header tooltips and the detail page). */
 export const APP_COLUMN_HINT: Record<string, string> = {
-  slaDue: 'Computed by the app: First Seen + sla_ciso days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
-  priority: 'Computed by the app from SLA due, priority_ciso, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
+  slaDue: 'Computed by the app: First Seen + SLA CISO days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
+  priority: 'Computed by the app from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
   actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due has passed, then Timeline missed when the Timeline has passed',
 };
 
 const opts = (rec: Record<string, string>) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));
 
 export const PATCHING_FILTERS: FilterDef[] = [
-  { key: 'agingStatus', label: 'agingStatus', group: 'SLA', allowEmpty: true },
+  { key: 'agingStatus', label: 'Aging Status', group: 'SLA', allowEmpty: true },
   { key: 'slaStatus', label: 'SLA due (app)', group: 'SLA', staticOptions: opts(SLA_STATUS_LABEL) },
-  { key: 'slaCiso', label: 'sla_ciso', group: 'SLA', allowEmpty: true },
+  { key: 'slaCiso', label: 'SLA CISO', group: 'SLA', allowEmpty: true },
   { key: 'firstSeenYear', label: 'First Seen year', group: 'SLA' },
   { key: 'slaDueMonth', label: 'SLA due month', group: 'SLA' },
-  { key: 'vulnStatus', label: 'vuln_status', group: 'Finding', allowEmpty: true },
-  { key: 'priorityCiso', label: 'priority_ciso', group: 'Finding', allowEmpty: true },
+  { key: 'vulnStatus', label: 'Vuln Status', group: 'Finding', allowEmpty: true },
+  { key: 'priorityCiso', label: 'Priority CISO', group: 'Finding', allowEmpty: true },
   { key: 'ip', label: 'ip', group: 'Finding' },
   { key: 'priority', label: 'Priority', group: 'Follow-up', staticOptions: opts(PRIORITY_LABEL) },
   { key: 'actionStatus', label: 'Action status (app)', group: 'Follow-up', staticOptions: opts(PATCHING_ACTION_STATUS_LABEL) },
   { key: 'tindakLanjut', label: 'Tindak Lanjut', group: 'Follow-up', allowEmpty: true },
   { key: 'status', label: 'Status', group: 'Follow-up', allowEmpty: true },
   { key: 'dac', label: 'DAC', group: 'Follow-up', allowEmpty: true },
-  { key: 'appName', label: 'appname', group: 'Ownership', allowEmpty: true },
-  { key: 'pic', label: 'pic', group: 'Ownership', allowEmpty: true },
+  { key: 'appName', label: 'App Name', group: 'Ownership', allowEmpty: true },
+  { key: 'pic', label: 'PIC', group: 'Ownership', allowEmpty: true },
   { key: 'department', label: 'Department', group: 'Ownership', allowEmpty: true },
 ];
 export const PATCHING_FILTER_KEYS = PATCHING_FILTERS.map((f) => f.key);

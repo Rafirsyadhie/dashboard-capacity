@@ -82,15 +82,15 @@ export function validateMapping(category: EosCategory, columns: ColumnChoice[]):
   }
   const mapped = new Set(columns.map((c) => c.targetField));
   if (!mapped.has('assetName') && !mapped.has('ipAddress') && !mapped.has('ipAddressNormalized') && !mapped.has('serialNumber')) {
-    errors.push('Map at least one identifier column: Name, IP_Address or SerialNumber.');
+    errors.push('Map at least one identifier column: Name, IP Address or Serial Number.');
   }
   if (!mapped.has('eosDate')) warnings.push({ level: 'WARNING', code: 'EOS_DATE_NOT_MAPPED', column: null, message: 'No column is mapped to the EOS date. Records will be imported without EOS dates.' });
   // OS and OS Version are separate in the app (decided 2026-11-25); the workbook's combined column is split.
   if (category === 'OS' && mapped.has('osNormalized')) {
     if (mapped.has('osName') || mapped.has('osVersion')) {
-      warnings.push({ level: 'WARNING', code: 'OS_COLUMNS_BOTH', column: null, message: 'The file has both OS_Normalized and OS / OS Version. OS and OS Version are used; OS_Normalized is ignored (its cells are kept as original values).' });
+      warnings.push({ level: 'WARNING', code: 'OS_COLUMNS_BOTH', column: null, message: 'The file has both OS Normalized and OS / OS Version. OS and OS Version are used; OS Normalized is ignored (its cells are kept as original values).' });
     } else {
-      warnings.push({ level: 'INFO', code: 'OS_SPLIT', column: null, message: 'OS_Normalized (e.g. "Red Hat Enterprise Linux 7.9") is split automatically into OS and OS Version. A value equal to the stored one keeps any manual correction.' });
+      warnings.push({ level: 'INFO', code: 'OS_SPLIT', column: null, message: 'OS Normalized (e.g. "Red Hat Enterprise Linux 7.9") is split automatically into OS and OS Version. A value equal to the stored one keeps any manual correction.' });
     }
   }
   if (category === 'DB' && !mapped.has('dbName')) warnings.push({ level: 'WARNING', code: 'DB_NAME_NOT_MAPPED', column: null, message: 'No column is mapped to DB Name; databases on the same server cannot be told apart.' });
@@ -218,10 +218,10 @@ export async function buildPreview(args: {
     const original = typeof values.ipAddress === 'string' ? values.ipAddress : null;
     if (original) {
       const n = normalizeIpv4(original);
-      if (n.method === 'invalid') msgs.push({ level: 'WARNING', code: 'INVALID_IP', column: 'IP_Address', message: `Original IP "${original}" is not a valid IPv4 address (kept as written).`, rawValue: original });
+      if (n.method === 'invalid') msgs.push({ level: 'WARNING', code: 'INVALID_IP', column: 'IP Address', message: `Original IP "${original}" is not a valid IPv4 address (kept as written).`, rawValue: original });
       if (!values.ipAddressNormalized && n.normalized) {
         values.ipAddressNormalized = n.normalized;
-        if (n.method === 'thousands-separated') msgs.push({ level: 'INFO', code: 'IP_DERIVED', column: 'IP_Address', message: `Normalized IP ${n.normalized} derived from the Excel-converted value "${original}".` });
+        if (n.method === 'thousands-separated') msgs.push({ level: 'INFO', code: 'IP_DERIVED', column: 'IP Address', message: `Normalized IP ${n.normalized} derived from the Excel-converted value "${original}".` });
       }
     }
     if (columns.some((c) => c.targetField === 'eosDate') && !values.eosDate && !raws.eosDate) {

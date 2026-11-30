@@ -1,6 +1,6 @@
 /**
  * Writes FICTIONAL sample workbooks to database/samples/ for testing the import
- * wizard. They imitate the structure of the real EOS workbook (duplicate IP_Address
+ * wizard. They imitate the structure of the real EOS workbook (duplicate IP Address
  * header, long Ya/Tidak question headers, "#N/A" formula results, IPs converted to
  * numbers by Excel, a dated snapshot column, a hidden column, an unknown column) and
  * contain deliberate problems so every validation path can be exercised.
@@ -19,9 +19,9 @@ const OUT = path.resolve(__dirname, '../../../database/samples');
 
 /** Positions as in the OS workbook (row values below are keyed by these column numbers). */
 const WORKBOOK_OS_HEADERS = [
-  'Name', 'IP_Address', 'IP_Address', 'SystemEnvironment', 'Application', 'Critical', 'Support Group', 'PIC', 'OS_Normalized',
-  'EOS OS Date', 'Q EOES', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Nearly?', 'SerialNumber', 'Environment',
-  'Hardware Vendor', 'Model', 'Lokasi Server', 'Jenis Jaringan', 'EOS_Action', 'EOSActionTargetDate', 'EOS_Remarks',
+  'Name', 'IP Address', 'IP Address', 'System Environment', 'Application', 'Critical', 'Support Group', 'PIC', 'OS Normalized',
+  'EOS OS Date', 'Q EOES', 'Q Penyelesaian', 'Tahun EOS', 'Kategori Nota tahun', 'EOES/Nearly?', 'Serial Number', 'Environment',
+  'Hardware Vendor', 'Model', 'Lokasi Server', 'Jenis Jaringan', 'EOS Action', 'EOS Action Target Date', 'EOS Remarks',
   'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline',
   'Ada ESU/Eksepsi? Apakah sudah beli ESU atau ada dokumen izin 2 Direktur?Ya/Tidak',
   'Terminate? Apakah akan/sudah terminate?Ya/Tidak',
@@ -78,7 +78,7 @@ async function osSample() {
 
 async function dbCsvSample() {
   const lines = [
-    ['IP_Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOS DB Date', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger', 'Waktu Pelaporan Tindak Lanjut', 'Summary Status'],
+    ['IP Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOS DB Date', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger', 'Waktu Pelaporan Tindak Lanjut', 'Summary Status'],
     ['10.150.20.1', 'Treasury Management', 'Critical', 'DATA', 'Indra Wijaya', 'Oracle 19c', '31/12/2029', 'Upgrade', '30/06/2029', 'Upgrade ke 23ai direncanakan', 'In Progress Completion', 'Laporan Awal tahun 2026', '1. In Progress'],
     ['10.150.20.1', 'Treasury Management', 'Critical', 'DATA', 'Indra Wijaya', 'PostgreSQL 13.16', '13/11/2025', 'Terminate', '01/12/2025', 'Diganti dengan cluster baru; "legacy"', 'Project Dependency', 'Laporan Jun 2026', 'Done Terminate'],
     ['10.150.20.2', 'Regulatory Reporting', 'Moderate', 'DATA', 'Putri Ayu Lestari', 'Microsoft SQL 2016', '14 Jul 2026', 'Manage', '', 'Sedang menyusun dokumen eksepsi', '', 'Laporan Akhir tahun 2026', ''],

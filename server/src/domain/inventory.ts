@@ -11,7 +11,7 @@ import { clean, normKey } from '../lib/text';
  *   all       every row, all sheet columns (+ EOS DB, EOS Hardware, nearest EOS)
  *   server    every host (each row runs an OS) – EOS OS: the OS sheet's EOS OS Date, else the row's own
  *   db        Function = Database, or Database Type filled – EOS from the EOS DB records
- *   hardware  IsVirtual = Physic – EOS from the EOS Hardware records
+ *   hardware  Is Virtual = Physic – EOS from the EOS Hardware records
  * EOS DB / EOS Hardware dates are looked up from the EOS records by IP address, plus host
  * name when both sides have one (modules/inventory/query.ts).
  */
@@ -26,10 +26,12 @@ export interface InventoryColumn {
   aliases?: string[];
 }
 
+// Headers tidied 2026-11-30 (IP_Address -> IP Address, OSVendor -> OS Vendor, IsVirtual -> Is Virtual,
+// Lokasi_Server_ -> Lokasi Server, Lokasi_VM_ -> Lokasi VM); the sheet's own headers still import.
 export const INVENTORY_COLUMNS: InventoryColumn[] = [
   // Stored as `hostname`; the inventory sheet calls this column "Hostname" (still accepted).
   { key: 'hostname', header: 'Fullname', type: 'text', maxLength: 255, aliases: ['Full Name', 'Hostname', 'Host Name', 'Host', 'Server Name', 'Name'] },
-  { key: 'ipAddress', header: 'IP_Address', type: 'ip', maxLength: 100, aliases: ['IP Address', 'IP'] },
+  { key: 'ipAddress', header: 'IP Address', type: 'ip', maxLength: 100, aliases: ['IP_Address', 'IP'] },
   { key: 'klasifikasi', header: 'Klasifikasi', type: 'text', maxLength: 100, aliases: ['Classification'] },
   { key: 'systemEnvironment', header: 'System Environment', type: 'text', maxLength: 100, aliases: ['SystemEnvironment', 'Environment'] },
   { key: 'application', header: 'Application', type: 'text', maxLength: 200, aliases: ['Aplikasi'] },
@@ -37,7 +39,7 @@ export const INVENTORY_COLUMNS: InventoryColumn[] = [
   { key: 'criticality', header: 'Criticality', type: 'text', maxLength: 50, aliases: ['Critical', 'Kritikalitas'] },
   { key: 'groupName', header: 'Group', type: 'text', maxLength: 100, aliases: ['Support Group'] },
   { key: 'pic', header: 'PIC', type: 'text', maxLength: 150 },
-  // OS and its version in two columns (decided 2026-11-25); the sheet's OperatingSystem is still
+  // OS and its version in two columns (decided 2026-11-25); the sheet's Operating System is still
   // accepted on import and split automatically (INVENTORY_OS_COMBINED).
   { key: 'osName', header: 'OS', type: 'text', maxLength: 100, aliases: ['OS Name', 'OS_Name', 'OSName'] },
   { key: 'osVersion', header: 'OS Version', type: 'text', maxLength: 100, aliases: ['OS_Version', 'OSVersion'] },
@@ -48,20 +50,20 @@ export const INVENTORY_COLUMNS: InventoryColumn[] = [
   { key: 'totalDisk', header: 'Total Disk', type: 'number', aliases: ['Disk', 'Total Disk (GB)'] },
   { key: 'hardwareModel', header: 'Model', type: 'text', maxLength: 150, aliases: ['Hardware Model'] },
   { key: 'vendorHardware', header: 'Vendor Hardware', type: 'text', maxLength: 150, aliases: ['Hardware Vendor', 'Vendor'] },
-  { key: 'osVendor', header: 'OSVendor', type: 'text', maxLength: 100, aliases: ['OS Vendor'] },
-  { key: 'isVirtual', header: 'IsVirtual', type: 'text', maxLength: 20, aliases: ['Is Virtual', 'Virtual/Physic'] },
-  { key: 'lokasiServer', header: 'Lokasi_Server_', type: 'text', maxLength: 100, aliases: ['Lokasi_Server', 'Lokasi Server'] },
-  { key: 'lokasiVm', header: 'Lokasi_VM_', type: 'text', maxLength: 100, aliases: ['Lokasi_VM', 'Lokasi VM'] },
+  { key: 'osVendor', header: 'OS Vendor', type: 'text', maxLength: 100, aliases: ['OSVendor'] },
+  { key: 'isVirtual', header: 'Is Virtual', type: 'text', maxLength: 20, aliases: ['IsVirtual', 'Virtual/Physic'] },
+  { key: 'lokasiServer', header: 'Lokasi Server', type: 'text', maxLength: 100, aliases: ['Lokasi_Server_', 'Lokasi_Server'] },
+  { key: 'lokasiVm', header: 'Lokasi VM', type: 'text', maxLength: 100, aliases: ['Lokasi_VM_', 'Lokasi_VM'] },
   { key: 'databaseType', header: 'Database Type', type: 'text', maxLength: 150, aliases: ['DB Type', 'DatabaseType'] },
   { key: 'databaseVersion', header: 'Version', type: 'text', maxLength: 100, aliases: ['Database Version', 'DB Version'] },
 ];
 
 /**
- * The inventory sheet's combined OperatingSystem column ("Red Hat Enterprise Linux 7.9"): read on
+ * The inventory sheet's combined Operating System column ("Red Hat Enterprise Linux 7.9"): read on
  * import only and split into OS + OS Version; ignored when the file also has OS / OS Version.
  * Stored as OS + space + version for search.
  */
-export const INVENTORY_OS_COMBINED: InventoryColumn = { key: 'operatingSystem', header: 'OperatingSystem', type: 'text', maxLength: 150, aliases: ['Operating System', 'OS_Normalized'] };
+export const INVENTORY_OS_COMBINED: InventoryColumn = { key: 'operatingSystem', header: 'Operating System', type: 'text', maxLength: 150, aliases: ['OperatingSystem', 'OS_Normalized', 'OS Normalized'] };
 
 export const INVENTORY_COLUMN = new Map([...INVENTORY_COLUMNS, INVENTORY_OS_COMBINED].map((c) => [c.key, c]));
 
@@ -163,7 +165,7 @@ export function mapInventoryHeaders(headers: { columnIndex: number; header: stri
   const index = new Map<string, string>();
   for (const c of [...INVENTORY_COLUMNS, INVENTORY_OS_COMBINED]) for (const n of [c.header, ...(c.aliases ?? [])]) if (!index.has(normKey(n))) index.set(normKey(n), c.key);
   const candidates = headers.map(({ columnIndex, header }) => ({ columnIndex, header, key: header.trim() ? (index.get(normKey(header)) ?? null) : null }));
-  // A file with OS / OS Version uses them; its combined OperatingSystem is then ignored like a repeated column.
+  // A file with OS / OS Version uses them; its combined Operating System is then ignored like a repeated column.
   if (candidates.some((c) => c.key === 'osName' || c.key === 'osVersion')) {
     for (const c of candidates) if (c.key === INVENTORY_OS_COMBINED.key) Object.assign(c, { key: null, duplicate: true });
   }

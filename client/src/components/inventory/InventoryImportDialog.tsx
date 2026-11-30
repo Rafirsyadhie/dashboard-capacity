@@ -10,9 +10,9 @@ const CONFIG: SheetImportConfig = {
   intro: 'Upload the inventory sheet. Every row is checked first; you see the result before anything is saved.',
   templateTitle: 'Inventory template',
   templateText: 'An Excel file with every inventory column header, ready to fill in.',
-  fileHint: 'Columns are recognised by their headers (Fullname, IP_Address, … Database Type, Version), in any order. A sheet whose Hostname column holds the full name is read as Fullname.',
+  fileHint: 'Columns are recognised by their headers (Fullname, IP Address, … Database Type, Version), in any order. A sheet whose Hostname column holds the full name is read as Fullname.',
   noun: { one: 'server', many: 'servers' },
-  matchHint: 'A server is matched by Fullname + IP_Address + Database Type.',
+  matchHint: 'A server is matched by Fullname + IP Address + Database Type.',
   headerOf: Object.fromEntries(INVENTORY_FIELDS.map((f) => [f.key, f.header])),
 };
 

@@ -376,7 +376,7 @@ export function ImportWizard({ category, onClose }: { category: Category; onClos
                         <td className="num px-3 py-2 text-xs text-muted-foreground">{c.letter}</td>
                         <td className="px-3 py-2">
                           <div className="max-w-72 break-words">{c.header || <span className="italic text-muted-foreground">(no header)</span>}</div>
-                          {c.matchedBy && <div className="text-[11px] text-muted-foreground">{{ alias: 'Recognised header', saved: 'Saved from an earlier import', repeat: 'Second “IP_Address” = normalized IP', prefix: 'Recognised question header', snapshot: 'Dated snapshot header' }[c.matchedBy] ?? ''}</div>}
+                          {c.matchedBy && <div className="text-[11px] text-muted-foreground">{{ alias: 'Recognised header', saved: 'Saved from an earlier import', repeat: 'Second “IP Address” = normalized IP', prefix: 'Recognised question header', snapshot: 'Dated snapshot header' }[c.matchedBy] ?? ''}</div>}
                         </td>
                         <td className="px-3 py-2">
                           <div className="max-w-80 space-y-0.5 font-mono text-xs text-muted-foreground">
@@ -447,7 +447,7 @@ export function ImportWizard({ category, onClose }: { category: Category; onClos
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm">
-              {!hasIdentifier && <span className="text-sev-critical">Map at least one of Name, IP_Address or SerialNumber.</span>}
+              {!hasIdentifier && <span className="text-sev-critical">Map at least one of Name, IP Address or Serial Number.</span>}
               {duplicates.size > 0 && <span className="text-sev-critical">Each field can be used by one column only.</span>}
             </div>
             <div className="flex gap-2">

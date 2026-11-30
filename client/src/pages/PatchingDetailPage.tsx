@@ -309,10 +309,10 @@ export function PatchingDetailPage() {
       </div>
 
       <div className="mb-5 grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x [&>*]:border-border">
-        <Tile label="agingStatus" sub={d.slaCiso !== null ? `sla_ciso ${d.slaCiso} days` : undefined}>
+        <Tile label="Aging Status" sub={d.slaCiso !== null ? `SLA CISO ${d.slaCiso} days` : undefined}>
           {d.agingStatus && <span className={cn(d.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{d.agingStatus}</span>}
         </Tile>
-        <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen or sla_ciso is empty'}>
+        <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen or SLA CISO is empty'}>
           {d.slaDue && <SlaDate date={d.slaDue} status={d.slaStatus} />}
         </Tile>
         <Tile label="Tindak Lanjut" sub={[d.timeline ? `Timeline ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
@@ -428,9 +428,9 @@ export function PatchingDetailPage() {
       </Panel>
 
       <div className="mt-4">
-        <Panel title="Other findings on this host" description={d.ipAddressNormalized ? `Same ip (${d.ipAddressNormalized}).` : undefined} bodyClassName="p-0">
+        <Panel title="Other findings on this host" description={d.ipAddressNormalized ? `Same IP (${d.ipAddressNormalized}).` : undefined} bodyClassName="p-0">
           {!d.ipAddressNormalized ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground">This finding has no valid ip, so other findings cannot be looked up.</p>
+            <p className="px-4 py-6 text-sm text-muted-foreground">This finding has no valid IP, so other findings cannot be looked up.</p>
           ) : d.sameHost.length === 0 ? (
             <p className="px-4 py-6 text-sm text-muted-foreground">No other finding on this host.</p>
           ) : (

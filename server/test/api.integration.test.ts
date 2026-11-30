@@ -327,14 +327,14 @@ describe('deleting an EOS record', () => {
     // Every identifier column of the sheet is required (2026-11-30): OS needs Fullname, IP_Address and SerialNumber.
     const partial = await call('POST', '/records', { as: 'cm.rina', body: { category: 'OS', values: { assetName: name, ipAddress: '10.251.1.1' } } });
     expect(partial.status).toBe(400);
-    expect(partial.json.details).toEqual([{ path: 'serialNumber', message: 'SerialNumber is required' }]);
+    expect(partial.json.details).toEqual([{ path: 'serialNumber', message: 'Serial Number is required' }]);
     const created = await call('POST', '/records', { as: 'cm.rina', body: { category: 'OS', values: { assetName: name, ipAddress: '10.251.1.1', serialNumber: 'ZZDELTEST1', osNormalized: 'Windows Server 2016', eosDate: '2027-01-12' } } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
     try {
       const cleared = await call('PATCH', `/records/${id}`, { as: 'cm.rina', body: { values: { ipAddress: null } } });
       expect(cleared.status).toBe(400);
-      expect(cleared.json.details).toEqual([{ path: 'ipAddress', message: 'IP_Address is required' }]);
+      expect(cleared.json.details).toEqual([{ path: 'ipAddress', message: 'IP Address is required' }]);
       // OS_Normalized is split into OS and OS Version.
       const detail = await call('GET', `/records/${id}`, { as: 'viewer.ops' });
       expect(detail.json.os).toMatchObject({ osName: 'Windows Server', osVersion: '2016', osNormalized: 'Windows Server 2016' });
@@ -514,7 +514,7 @@ describe('inventory', () => {
     // Fullname and IP_Address are both required (2026-11-30).
     const noIp = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST } } });
     expect(noIp.status).toBe(400);
-    expect(noIp.json.details).toEqual([{ path: 'ipAddress', message: 'IP_Address is required' }]);
+    expect(noIp.json.details).toEqual([{ path: 'ipAddress', message: 'IP Address is required' }]);
     const created = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: HOST, ipAddress: '10.250.1.1', operatingSystem: 'Red Hat Enterprise Linux 8.10', eosOsDate: '2029-05-31', core: '8', ramGb: '16' } } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
@@ -699,7 +699,7 @@ describe('patching', () => {
     // ip and pluginName are both required (2026-11-30).
     const noPlugin = await call('POST', '/patching', { as: 'cm.rina', body: { values: { ...values, pluginName: null } } });
     expect(noPlugin.status).toBe(400);
-    expect(noPlugin.json.details).toEqual([{ path: 'pluginName', message: 'pluginName is required' }]);
+    expect(noPlugin.json.details).toEqual([{ path: 'pluginName', message: 'Plugin Name is required' }]);
     const created = await call('POST', '/patching', { as: 'cm.rina', body: { values } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
@@ -798,8 +798,9 @@ describe('patching', () => {
   });
 
   it('imports a sheet: preview first, then commit; a re-import updates by ip + pluginName', async () => {
-    // The original sheet misspells the CISO columns as sla_cisa / priority_cisa; the app's own files say ciso.
-    const ORIGINAL_SPELLING: Record<string, string> = { sla_ciso: 'sla_cisa', priority_ciso: 'priority_cisa' };
+    // The original sheet's own headers (ip, appname, ..., CISO misspelled as sla_cisa / priority_cisa);
+    // the app's own files use the tidied headers (2026-11-30).
+    const ORIGINAL_SPELLING: Record<string, string> = { IP: 'ip', 'App Name': 'appname', 'Plugin Name': 'pluginName', 'SLA CISO': 'sla_cisa', 'Priority CISO': 'priority_cisa' };
     const sheet = async (rows: unknown[][], original = false) => {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('Patching');
@@ -855,7 +856,7 @@ describe('patching', () => {
     const res = await fetch(`${base}/api/patching/export?format=csv`, { headers: { Cookie: cookies['cm.rina'] } });
     expect(res.status).toBe(200);
     const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
-    expect(header.startsWith('ip,appname,pluginName,solution,First Seen')).toBe(true);
+    expect(header.startsWith('IP,App Name,Plugin Name,Solution,First Seen')).toBe(true);
     expect(header.endsWith('SLA due (app),Priority (app),Action status (app)')).toBe(true);
     const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies[PATCH_VIEWER] } });
     const wb = new ExcelJS.Workbook();

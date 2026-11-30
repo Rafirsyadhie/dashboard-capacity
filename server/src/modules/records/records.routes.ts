@@ -357,7 +357,7 @@ function toRecordInput(category: EosCategory, raw: Record<string, unknown>, orig
 
 /**
  * Identifier columns are all required (decided 2026-11-30): every one the category's sheet
- * shows — OS: Fullname, IP_Address, SerialNumber; HW: IP_Address, SerialNumber; DB: IP_Address.
+ * shows — OS: Fullname, IP Address, Serial Number; HW: IP Address, Serial Number; DB: IP Address.
  */
 const IDENTIFIER_FIELDS = ['assetName', 'ipAddress', 'serialNumber'];
 function requiredIdentifiers(category: EosCategory): { key: string; header: string }[] {

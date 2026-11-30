@@ -194,7 +194,7 @@ function NotesPanel({ detail, canEdit }: { detail: RecordDetail; canEdit: boolea
           </div>
           {detail.os && (
             <div>
-              <div className="mb-1 text-xs text-muted-foreground">EOS_Remarks (workbook)</div>
+              <div className="mb-1 text-xs text-muted-foreground">EOS Remarks (workbook)</div>
               <p className="whitespace-pre-line text-sm">{detail.os.eosRemarks ?? <span className="text-muted-foreground">No EOS remark recorded.</span>}</p>
             </div>
           )}
@@ -289,7 +289,7 @@ export function RecordDetailPage() {
 
   const initialForm: Record<string, string | null> = {
     assetName: d.asset.assetName,
-    // One IP_Address column, as in the sheet: the normalised IP, else the original.
+    // One IP Address column, as in the sheet: the normalised IP, else the original.
     ipAddress: d.asset.ipAddressNormalized ?? d.asset.ipAddress,
     application: d.application?.name ?? null,
     ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === null ? null : String(v)])),
@@ -475,13 +475,13 @@ export function RecordDetailPage() {
             <DefinitionList
               items={[
                 { label: 'Asset name', value: d.asset.assetName, hint: hint('assetName') },
-                { label: 'IP address', value: d.asset.ipAddress && <span className="font-mono">{d.asset.ipAddress}</span>, hint: 'IP_Address (original)' },
+                { label: 'IP address', value: d.asset.ipAddress && <span className="font-mono">{d.asset.ipAddress}</span>, hint: 'IP Address (original)' },
                 { label: <Term term="Normalized IP">Normalized IP</Term>, value: d.asset.ipAddressNormalized && <span className="font-mono">{d.asset.ipAddressNormalized}</span> },
                 { label: 'Application', value: d.application?.name },
                 { label: 'Criticality', value: r.criticality, hint: 'Critical' },
                 { label: 'PIC', value: r.pic },
                 { label: 'Support group', value: r.supportGroup },
-                { label: 'System environment', value: r.systemEnvironment, hint: 'SystemEnvironment' },
+                { label: 'System environment', value: r.systemEnvironment, hint: 'System Environment' },
               ]}
             />
           </Panel>
@@ -534,8 +534,8 @@ export function RecordDetailPage() {
                   ? [
                       { label: <Term term="Q EOES" />, value: d.os.qEoes },
                       { label: <Term term="Q Penyelesaian" />, value: d.os.qPenyelesaian },
-                      { label: 'EOS_Action', value: d.os.eosAction },
-                      { label: 'EOS action target', value: d.os.eosActionTargetDate, hint: 'EOSActionTargetDate' },
+                      { label: 'EOS Action', value: d.os.eosAction },
+                      { label: 'EOS action target', value: d.os.eosActionTargetDate, hint: 'EOS Action Target Date' },
                     ]
                   : [{ label: 'EOS quarter', value: quarterLabel(r.eosYear as number | null, r.eosQuarter as number | null) }]),
               ]}

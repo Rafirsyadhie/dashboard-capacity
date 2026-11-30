@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 
 /*
  * The form follows the EOS sheet (GET /records/layout): the same columns, in the same order,
- * labelled with the sheet's headers (decided 2026-11-26). One IP_Address input: the server keeps
+ * labelled with the sheet's headers (decided 2026-11-26). One IP Address input: the server keeps
  * it as the original IP and derives the normalised one from it. Hostname, Q EOES and
  * Q Penyelesaian are computed; the follow-up columns are changed from the follow-up panel.
  */

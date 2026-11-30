@@ -20,7 +20,7 @@ import { monthHeatmapSvg, stackedBarsHSvg, stateBarsSvg } from './svg';
  * page with its filters and tab, like the reports of the EOS pages. The PDF opens with the Patching
  * dashboard's important parts: the key figures; SLA status, action status and priority; the open
  * findings per SLA due month and priority over the 6-month patching report (§8); the top 5
- * applications (appname) and departments; then every matching finding. Every figure comes from the
+ * applications (App Name) and departments; then every matching finding. Every figure comes from the
  * Patching dashboard's own queries (patching-dashboard.routes.ts).
  */
 
@@ -219,8 +219,8 @@ export async function patchingReport(req: Request, res: Response) {
       addTableSheet(wb, { name: 'Findings', columns, rows });
       addInfoSheet(wb, 'About this report', [
         ['Source', 'MySQL database of the EOS Monitoring System.'],
-        ['Computed values', 'SLA due (First Seen + sla_ciso days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
-        ['Original values', 'The sheet columns (ip … Note) are exported as written.'],
+        ['Computed values', 'SLA due (First Seen + SLA CISO days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
+        ['Original values', 'The sheet columns (IP … Note) are exported as written.'],
       ]);
       res.setHeader('Content-Disposition', `attachment; filename="${base}.xlsx"`);
       res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -228,7 +228,7 @@ export async function patchingReport(req: Request, res: Response) {
       res.end();
     } else {
       const table = pdfTable(
-        ['ip', 'appname', 'pluginName', 'First Seen', 'SLA due', 'Priority', 'Action status', 'Tindak Lanjut', 'Timeline', 'Status', 'pic'],
+        ['IP', 'App Name', 'Plugin Name', 'First Seen', 'SLA due', 'Priority', 'Action status', 'Tindak Lanjut', 'Timeline', 'Status', 'PIC'],
         rows.slice(0, PDF_ROW_LIMIT).map((r) => [
           r.ipAddressNormalized ?? r.ipAddress,
           r.appName,

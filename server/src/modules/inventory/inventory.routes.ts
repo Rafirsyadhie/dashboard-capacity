@@ -89,7 +89,7 @@ inventoryRouter.get('/filter-options', view, async (req, res) => {
 const TEMPLATE_HINTS: Record<string, string> = {
   hostname: 'Full server name, e.g. srv01.corp.example.local',
   shortHostname: 'Filled by the app from Fullname (the part before the first dot); ignored on import',
-  osName: 'Operating system without its version, e.g. Red Hat Enterprise Linux. A file with the sheet\'s single OperatingSystem column (e.g. Red Hat Enterprise Linux 7.9) is also accepted and split automatically',
+  osName: 'Operating system without its version, e.g. Red Hat Enterprise Linux. A file with the sheet\'s single Operating System column (e.g. Red Hat Enterprise Linux 7.9) is also accepted and split automatically',
   osVersion: 'Version of the operating system, e.g. 7.9 or 2012 R2',
   systemEnvironment: 'Production / To be Production / Non Production',
   serverFunction: 'Database / Application / Web',
@@ -115,7 +115,7 @@ inventoryRouter.get('/template', view, async (_req, res) => {
   styleHeader(notes.getRow(1));
   for (const c of INVENTORY_SHEET) notes.addRow([c.header, TEMPLATE_HINTS[c.key] ?? 'Text']);
   notes.addRow([]);
-  notes.addRow(['Rows', 'One row per server. A row needs a Fullname or an IP_Address. A server with several databases has one row per Database Type.']);
+  notes.addRow(['Rows', 'One row per server. A row needs a Fullname or an IP Address. A server with several databases has one row per Database Type.']);
   res.setHeader('Content-Disposition', 'attachment; filename="Inventory-template.xlsx"');
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   await wb.xlsx.write(res);
@@ -342,16 +342,16 @@ function formValues(raw: Record<string, unknown>): InventoryValues {
 
 async function ensureUnique(identityKey: string, exceptId?: number) {
   const dup = await prisma.inventoryItem.findFirst({ where: { identityKey, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
-  if (dup) throw conflict(`An inventory row with the same Fullname, IP_Address and Database Type already exists (#${dup.id}).`, { existingId: dup.id });
+  if (dup) throw conflict(`An inventory row with the same Fullname, IP Address and Database Type already exists (#${dup.id}).`, { existingId: dup.id });
 }
 
 const bodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
 
-/** Fullname and IP_Address identify a server, so both are required (decided 2026-11-30). */
+/** Fullname and IP Address identify a server, so both are required (decided 2026-11-30). */
 function assertIdentifiers(v: { hostname?: unknown; ipAddress?: unknown }) {
   const missing = [
     ['hostname', 'Fullname'],
-    ['ipAddress', 'IP_Address'],
+    ['ipAddress', 'IP Address'],
   ].filter(([key]) => !v[key as keyof typeof v]);
   if (missing.length) throw badRequest('Validation failed', missing.map(([path, header]) => ({ path, message: `${header} is required` })));
 }

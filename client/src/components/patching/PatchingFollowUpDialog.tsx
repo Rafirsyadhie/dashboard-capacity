@@ -102,7 +102,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>Update follow-up</DialogTitle>
-          <DialogDescription>This is the follow-up from the patching sheet (Tindak Lanjut, Timeline, Status, vuln_status, DAC, Remark, Note). Every change is recorded in the history.</DialogDescription>
+          <DialogDescription>This is the follow-up from the patching sheet (Tindak Lanjut, Timeline, Status, Vuln Status, DAC, Remark, Note). Every change is recorded in the history.</DialogDescription>
         </DialogHeader>
         <form id="patching-follow-up-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -121,7 +121,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
               {text('status', 100, 'e.g. Not Done')}
             </div>
             <div className="space-y-1">
-              <Label htmlFor="pf-vulnStatus">vuln_status</Label>
+              <Label htmlFor="pf-vulnStatus">Vuln Status</Label>
               {text('vulnStatus', 50, 'e.g. CLOSED')}
               <p className="text-xs text-muted-foreground">Kept as written. Only Status decides Completed: Status Done counts the finding as Completed, also for the SLA.</p>
             </div>
@@ -130,7 +130,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
               {text('dac', 100)}
             </div>
             <div className="space-y-1">
-              <Label htmlFor="pf-pic">Responsible PIC (pic)</Label>
+              <Label htmlFor="pf-pic">Responsible PIC</Label>
               {text('pic', 150)}
             </div>
           </div>

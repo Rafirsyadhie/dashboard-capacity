@@ -15,7 +15,7 @@ import { addDaysUtc, toIsoDate } from '../../lib/dates';
 /**
  * Patching list queries. Filters are bound parameters (Prisma.sql), never concatenated.
  * Computed on the day: Count Days = |Timeline − today| (the sheet formula) and the SLA due
- * date = First Seen (calendar date) + sla_ciso days, and the finding's action status and priority
+ * date = First Seen (calendar date) + SLA CISO days, and the finding's action status and priority
  * (BUSINESS_RULES §7).
  */
 
@@ -28,7 +28,7 @@ const text = z.string().trim().max(200).optional();
 export const EMPTY_TOKEN = '__EMPTY__';
 /**
  * SLA status of a finding (BUSINESS_RULES §7): RESOLVED when Status is Done/Completed (Status alone
- * decides, 2026-11-27; vuln_status plays no part); otherwise from its SLA due date. One status per finding.
+ * decides, 2026-11-27; Vuln Status plays no part); otherwise from its SLA due date. One status per finding.
  */
 export const SLA_STATUSES = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE', 'RESOLVED'] as const;
 export type SlaStatus = (typeof SLA_STATUSES)[number];
@@ -88,7 +88,7 @@ export const BASE_STATUS_SQL = Prisma.sql`(CASE
     WHEN LOWER(TRIM(p.status)) IN (${Prisma.join(PATCHING_STATUS_MAP.IN_PROGRESS)}) THEN 'IN_PROGRESS'
     ELSE 'UNMAPPED' END)`;
 
-/** Resolved: Status Done/Completed. Only Status decides (2026-11-27); vuln_status is kept as written and not used. */
+/** Resolved: Status Done/Completed. Only Status decides (2026-11-27); Vuln Status is kept as written and not used. */
 export const RESOLVED_SQL = Prisma.sql`(${BASE_STATUS_SQL} = 'COMPLETED')`;
 
 export function slaStatusSql(today: Date): Prisma.Sql {
@@ -109,7 +109,7 @@ export function timelineMissedSql(today: Date): Prisma.Sql {
 
 const MONTH_DAYS = 30.4375;
 const CISO_SQL = Prisma.sql`LOWER(COALESCE(p.priority_ciso, ''))`;
-/** priority_ciso Critical or High: action timing starts earlier. */
+/** Priority CISO Critical or High: action timing starts earlier. */
 const CISO_CRITICAL_SQL = Prisma.sql`(${CISO_SQL} LIKE '%critical%' OR ${CISO_SQL} LIKE '%high%')`;
 
 /**
@@ -128,7 +128,7 @@ export function slaPhaseSql(today: Date, scoring: PatchingScoring = patchingScor
     ELSE 'PLANNED' END)`;
 }
 
-/** Suggested start (action timing): First Seen + start months, earlier for priority_ciso Critical or High. */
+/** Suggested start (action timing): First Seen + start months, earlier for Priority CISO Critical or High. */
 export function suggestedStartSql(scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
   const t = scoring.timing;
   const early = Math.max(0, t.startMonths - t.criticalEarlierMonths);

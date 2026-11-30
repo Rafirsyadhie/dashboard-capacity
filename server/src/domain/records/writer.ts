@@ -27,8 +27,8 @@ export interface RecordInput {
 /**
  * OS and OS Version are separate fields (decided 2026-11-25):
  *   - OS / OS Version given (app form, files in the app's layout): used as they are; the
- *     combined OS_Normalized is rebuilt from them (OS + space + version).
- *   - only OS_Normalized given (the team's workbook): split automatically into OS + version,
+ *     combined OS Normalized is rebuilt from them (OS + space + version).
+ *   - only OS Normalized given (the team's workbook): split automatically into OS + version,
  *     unless it equals the stored combined value, so a manual correction survives re-imports.
  * Idempotent: preparing an input twice gives the same result.
  */

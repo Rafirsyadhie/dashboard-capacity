@@ -67,7 +67,7 @@ export function parseInventoryValue(col: InventoryColumn, input: unknown, text?:
 }
 
 /**
- * OS: a combined OperatingSystem value (the inventory sheet, or an old form) is split into
+ * OS: a combined Operating System value (the inventory sheet, or an old form) is split into
  * OS + OS Version; when OS / OS Version are given, the combined value is rebuilt from them.
  */
 function deriveOs(out: InventoryValues, values: InventoryValues, base?: Partial<InventoryItem>) {
@@ -201,12 +201,12 @@ const hostKey = (v: { ipAddressNormalized?: unknown; ipAddress?: unknown; hostna
 export async function buildPreview(args: { file: ParsedFile; fileName: string; userId: number; sheetName?: string; options: ImportOptions }): Promise<InventoryPreview | { error: string }> {
   const picked = pickSheet(args.file, args.sheetName);
   if (!picked || picked.recognised === 0) {
-    return { error: 'No inventory columns were recognised. The header row must contain columns such as Fullname, IP_Address, OperatingSystem and EOS OS Date (download the template).' };
+    return { error: 'No inventory columns were recognised. The header row must contain columns such as Fullname, IP Address, Operating System and EOS OS Date (download the template).' };
   }
   const { sheet, headerRow } = picked;
   const mapped = mapInventoryHeaders(headersOf(sheet, headerRow));
   if (!mapped.some((m) => m.key === 'ipAddress' || m.key === 'hostname')) {
-    return { error: 'The sheet needs a Fullname (or Hostname) or an IP_Address column to identify each server.' };
+    return { error: 'The sheet needs a Fullname (or Hostname) or an IP Address column to identify each server.' };
   }
 
   const existing: Existing[] = await prisma.inventoryItem.findMany({ orderBy: { id: 'asc' } });
@@ -241,7 +241,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
       if (m.key === 'eosOsDate') values.eosOsDateRaw = p.raw ?? null;
       if (blank) values[`__blank_${m.key}`] = 1;
     }
-    // The sheet's combined OperatingSystem: split into OS + OS Version (a blank cell keeps both).
+    // The sheet's combined Operating System: split into OS + OS Version (a blank cell keeps both).
     if ('operatingSystem' in values) {
       const combined = values.operatingSystem as string | null;
       const blank = !!values.__blank_operatingSystem;
@@ -261,7 +261,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     const row: PreviewRow = { rowNumber: r, outcome: 'NEW', label: labelOf(values), existingId: null, values: derived, sourceValues, changes: [], messages };
     if (!values.ipAddress && !values.hostname) {
       row.outcome = 'FAILED';
-      row.messages.unshift({ level: 'error', text: 'Missing Fullname and IP_Address: the row cannot be identified and was not imported.' });
+      row.messages.unshift({ level: 'error', text: 'Missing Fullname and IP Address: the row cannot be identified and was not imported.' });
     }
     parsedRows.push(row);
   }
@@ -279,7 +279,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     const first = seen.get(key);
     if (first !== undefined) {
       row.outcome = 'DUPLICATE';
-      row.messages.unshift({ level: 'warning', text: `Same Fullname, IP_Address and Database Type as row ${first}; only the first occurrence is imported.` });
+      row.messages.unshift({ level: 'warning', text: `Same Fullname, IP Address and Database Type as row ${first}; only the first occurrence is imported.` });
       continue;
     }
     seen.set(key, row.rowNumber);
@@ -312,7 +312,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
       delete row.values[field];
       if (field === 'eosOsDate') delete row.values.eosOsDateRaw;
     }
-    // Same OperatingSystem as stored: keep OS / OS Version as they are (a manual correction survives).
+    // Same Operating System as stored: keep OS / OS Version as they are (a manual correction survives).
     const combined = row.values[OS_COMBINED_MARK] as string | null | undefined;
     if (combined !== undefined && normKey(target.operatingSystem ?? '') === normKey(combined ?? '')) {
       delete row.values.osName;
@@ -343,7 +343,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
   return preview;
 }
 
-/** Marker of the original combined OperatingSystem of an imported row (compared with the stored one). */
+/** Marker of the original combined Operating System of an imported row (compared with the stored one). */
 const OS_COMBINED_MARK = '__os_combined';
 
 function stripBlankMarkers(values: InventoryValues) {

@@ -43,13 +43,13 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     // The workbook's "Name" (an FQDN), its short host name, and one IP column.
     col('Fullname', 'assetName', 'text', 'assetName'),
     col('Hostname', 'hostname', 'text', 'assetName'),
-    col('IP_Address', 'ipDisplay', 'text', 'ipAddress'),
-    col('SystemEnvironment', 'systemEnvironment', 'text', 'systemEnvironment'),
+    col('IP Address', 'ipDisplay', 'text', 'ipAddress'),
+    col('System Environment', 'systemEnvironment', 'text', 'systemEnvironment'),
     col('Application', 'application', 'text', 'application'),
     col('Critical', 'criticality', 'text', 'criticality'),
     col('Support Group', 'supportGroup', 'text', 'supportGroup'),
     col('PIC', 'pic', 'text', 'pic'),
-    // OS_Normalized split into OS + OS Version (decided 2026-11-25).
+    // OS Normalized split into OS + OS Version (decided 2026-11-25).
     col('OS', 'osName', 'text', 'osName'),
     col('OS Version', 'osVersion', 'text', 'osVersion'),
     col('EOS OS Date', 'eosDate', 'date', 'eosDate'), // the workbook's EOS_EOES_OS (renamed 2026-11-30)
@@ -58,15 +58,15 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
     col('Tahun EOS', 'tahunEos', 'text', 'tahunEos'),
     col(KATEGORI, 'kategoriNotaTahun', 'text', 'kategoriNotaTahun'),
     col(NEAR, 'eosNearStatus', 'text', 'eosNearStatus'),
-    col('SerialNumber', 'serialNumber', 'text', 'serialNumber'),
+    col('Serial Number', 'serialNumber', 'text', 'serialNumber'),
     col('Environment', 'environment', 'text', 'environment'),
     col('Hardware Vendor', 'hardwareVendor', 'text', 'hardwareVendor'),
     col('Model', 'hardwareModel', 'text', 'hardwareModel'),
     col('Lokasi Server', 'serverLocation', 'text', 'serverLocation'),
     col('Jenis Jaringan', 'networkType', 'text', 'networkType'),
-    col('EOS_Action', 'eosAction', 'text', 'eosAction'),
-    col('EOSActionTargetDate', 'eosActionTargetDate', 'datetime'),
-    col('EOS_Remarks', 'eosRemarks', 'longtext'),
+    col('EOS Action', 'eosAction', 'text', 'eosAction'),
+    col('EOS Action Target Date', 'eosActionTargetDate', 'datetime'),
+    col('EOS Remarks', 'eosRemarks', 'longtext'),
     col(TINDAK_LANJUT, 'tindakLanjut', 'text', 'mitigationType'),
     col('Timeline', 'timeline', 'date-short', 'targetDate'),
     col('Remark', 'remark', 'longtext'),
@@ -77,7 +77,7 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
   ],
   // DB-Isi Disini, visible columns D–AI
   DB: [
-    col('IP_Address', 'ipDisplay', 'text', 'ipAddress'),
+    col('IP Address', 'ipDisplay', 'text', 'ipAddress'),
     col('Application', 'application', 'text', 'application'),
     col('Critical', 'criticality', 'text', 'criticality'),
     col('Support Group', 'supportGroup', 'text', 'supportGroup'),
@@ -93,13 +93,13 @@ export const SHEET_LAYOUT: Record<EosCategory, SheetColumn[]> = {
   ],
   // HW-Isi Disini, visible columns C–AI
   HW: [
-    col('IP_Address', 'ipDisplay', 'text', 'ipAddress'),
+    col('IP Address', 'ipDisplay', 'text', 'ipAddress'),
     col('Application', 'application', 'text', 'application'),
     // Not in the team's HW sheet; added 2026-11-27 so Hardware has a criticality like OS and DB.
     col('Critical', 'criticality', 'text', 'criticality'),
     col('Support Group', 'supportGroup', 'text', 'supportGroup'),
     col('PIC', 'pic', 'text', 'pic'),
-    col('SerialNumber', 'serialNumber', 'text', 'serialNumber'),
+    col('Serial Number', 'serialNumber', 'text', 'serialNumber'),
     col('Hardware Vendor', 'hardwareVendor', 'text', 'hardwareVendor'),
     col('Model', 'hardwareModel', 'text', 'hardwareModel'),
     // Column N, the workbook's EOS_EOES_HW (renamed 2026-11-30; EOS_EOES_HW and EOSEOES_WIB are still recognised).

@@ -10,10 +10,14 @@ const TEAM_HEADERS = [
 ];
 /**
  * As the app shows, exports and templates them: Fullname, the derived Hostname, then the rest,
- * with OperatingSystem split into OS and OS Version (decided 2026-11-25) and EOS_EOES_OS shown
- * as EOS OS Date (renamed 2026-11-30).
+ * with OperatingSystem split into OS and OS Version (decided 2026-11-25) and the headers tidied
+ * (EOS_EOES_OS -> EOS OS Date, IP_Address -> IP Address, OSVendor -> OS Vendor, ...; 2026-11-30).
  */
-const SHEET_HEADERS = ['Fullname', 'Hostname', 'IP_Address', ...TEAM_HEADERS.slice(2).flatMap((h) => (h === 'OperatingSystem' ? ['OS', 'OS Version'] : h === 'EOS_EOES_OS' ? ['EOS OS Date'] : [h]))];
+const APP_NAME: Record<string, string[]> = {
+  OperatingSystem: ['OS', 'OS Version'], EOS_EOES_OS: ['EOS OS Date'], OSVendor: ['OS Vendor'], IsVirtual: ['Is Virtual'],
+  Lokasi_Server_: ['Lokasi Server'], Lokasi_VM_: ['Lokasi VM'],
+};
+const SHEET_HEADERS = ['Fullname', 'Hostname', 'IP Address', ...TEAM_HEADERS.slice(2).flatMap((h) => APP_NAME[h] ?? [h])];
 
 describe('inventory sheet layout', () => {
   it('shows Fullname and the derived Hostname first, then the other sheet columns', () => {

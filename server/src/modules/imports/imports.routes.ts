@@ -328,7 +328,7 @@ importsRouter.get('/template', view, async (req, res) => {
     ...(category === 'OS'
       ? ([
           ['Hostname', 'Filled by the app from Fullname (the part before the first dot); it is ignored on import.'],
-          ['OS / OS Version', 'The operating system and its version in two columns, e.g. "Red Hat Enterprise Linux" and "7.9". A file with the workbook\'s single OS_Normalized column ("Red Hat Enterprise Linux 7.9") is also accepted: it is split automatically.'],
+          ['OS / OS Version', 'The operating system and its version in two columns, e.g. "Red Hat Enterprise Linux" and "7.9". A file with the workbook\'s single OS Normalized column ("Red Hat Enterprise Linux 7.9") is also accepted: it is split automatically.'],
         ] as [string, string][])
       : []),
   ]);

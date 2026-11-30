@@ -25,7 +25,7 @@ interface Props {
   row?: InventoryRow;
   /**
    * When adding: values filled in when the form opens, so the new server shows in the view it was
-   * added from (DB: Function = Database, Hardware: IsVirtual = Physic; decided 2026-11-26).
+   * added from (DB: Function = Database, Hardware: Is Virtual = Physic; decided 2026-11-26).
    */
   defaults?: Partial<Record<keyof InventoryRow, string>>;
   /** Name of the view the form was opened from, for the note under a pre-filled field. */
@@ -99,7 +99,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit server' : 'Add to inventory'}</DialogTitle>
-          <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname (column B) is filled from Fullname. Fullname and IP_Address are required (marked *).</DialogDescription>
+          <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname (column B) is filled from Fullname. Fullname and IP Address are required (marked *).</DialogDescription>
         </DialogHeader>
         <form id="inventory-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">

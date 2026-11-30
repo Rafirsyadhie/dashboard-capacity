@@ -39,7 +39,7 @@ All endpoints are under `/api`, require a session (except `auth/login` and `heal
 | `POST /inventory`, `PATCH /inventory/:id`, `DELETE /inventory/:id` | records.edit | Add / edit / delete a server (audited) |
 | `POST /inventory/import/preview` (multipart), `POST /inventory/import/commit` | import.run | Inventory import: check every row, then save in one transaction |
 | `GET /inventory/export` | reports.export | Export of the current inventory view (xlsx/csv) |
-| `GET /patching` (filters, paging, sort), `GET /patching/layout`, `GET /patching/filter-options`, `GET /patching/:id`, `GET /patching/template` | patching.view | Patching findings with summary (agingStatus, vuln_status, SLA status), columns, filter values, detail with other findings of the same ip and history |
+| `GET /patching` (filters, paging, sort), `GET /patching/layout`, `GET /patching/filter-options`, `GET /patching/:id`, `GET /patching/template` | patching.view | Patching findings with summary (Aging Status, Vuln Status, SLA status), columns, filter values, detail with other findings of the same IP and history |
 | `POST /patching`, `PATCH /patching/:id`, `DELETE /patching/:id` | records.edit | Add / edit / delete a finding (audited) |
 | `POST /patching/import/preview` (multipart), `POST /patching/import/commit` | import.run | Patching import: check every row, then save in one transaction |
 | `GET /patching/export` | reports.export | Export of the filtered findings (xlsx/csv) |

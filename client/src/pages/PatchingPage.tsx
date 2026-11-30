@@ -123,7 +123,7 @@ const TABS = [
 const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
   all: 'Every finding of the patching sheet.',
   overdue: 'Timeline passed and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
-  slaPassed: 'SLA due (First Seen + sla_ciso days) has passed and Status is not Done.',
+  slaPassed: 'SLA due (First Seen + SLA CISO days) has passed and Status is not Done.',
   dueSoon: 'SLA due falls in the next 30 days and Status is not Done.',
   notStarted: 'Status is blank and the Timeline has not passed.',
   completed: 'Status is Done.',
@@ -320,7 +320,7 @@ export function PatchingPage() {
       <EmptyState
         icon={ShieldCheck}
         title="No patching findings yet"
-        description={can('import.run') ? 'Import the patching sheet (ip … Note). Every row is checked before anything is saved.' : 'The Capacity Management team has not imported the patching sheet yet.'}
+        description={can('import.run') ? 'Import the patching sheet (IP … Note). Every row is checked before anything is saved.' : 'The Capacity Management team has not imported the patching sheet yet.'}
         action={
           can('import.run') ? (
             <Button onClick={() => setImporting(true)}>
@@ -339,7 +339,7 @@ export function PatchingPage() {
       <PageHeader
         eyebrow="Monitoring · Vulnerability assessment"
         title="Patching"
-        description="Vulnerability findings per host. The app adds SLA due (First Seen + sla_ciso days), Priority and Action status."
+        description="Vulnerability findings per host. The app adds SLA due (First Seen + SLA CISO days), Priority and Action status."
         actions={
           <>
             {can('import.run') && (
@@ -371,7 +371,7 @@ export function PatchingPage() {
             filters={filters}
             options={options.data}
             optionsLoading={options.isLoading}
-            searchPlaceholder="Search ip, appname, pluginName, pic, remark…"
+            searchPlaceholder="Search IP, App Name, Plugin Name, PIC, Remark…"
             total={list.data?.total}
             actions={
               <>

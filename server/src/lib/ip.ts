@@ -1,7 +1,7 @@
 /**
  * IPv4 helpers.
  *
- * The workbook keeps two IP columns: the original "IP_Address" and a normalised one.
+ * The workbook keeps two IP columns: the original "IP Address" and a normalised one.
  * Some original cells were converted by Excel into numbers with thousands separators
  * ("10,120,160,137" stored as 10120160137). Such values can be rebuilt unambiguously
  * because Excel only performs that conversion when every group after the first has

@@ -85,7 +85,7 @@ type InventoryField = { key: keyof InventoryRow; header: string; type: 'text' | 
 /** The 22 stored columns of the inventory sheet; the Hostname column of the team sheet is shown as Fullname. */
 export const INVENTORY_FIELDS: InventoryField[] = [
   { key: 'hostname', header: 'Fullname', type: 'text', maxLength: 255 },
-  { key: 'ipAddress', header: 'IP_Address', type: 'ip', maxLength: 100 },
+  { key: 'ipAddress', header: 'IP Address', type: 'ip', maxLength: 100 },
   { key: 'klasifikasi', header: 'Klasifikasi', type: 'text', maxLength: 100 },
   { key: 'systemEnvironment', header: 'System Environment', type: 'text', maxLength: 100 },
   { key: 'application', header: 'Application', type: 'text', maxLength: 200 },
@@ -101,10 +101,10 @@ export const INVENTORY_FIELDS: InventoryField[] = [
   { key: 'totalDisk', header: 'Total Disk', type: 'number' },
   { key: 'hardwareModel', header: 'Model', type: 'text', maxLength: 150 },
   { key: 'vendorHardware', header: 'Vendor Hardware', type: 'text', maxLength: 150 },
-  { key: 'osVendor', header: 'OSVendor', type: 'text', maxLength: 100 },
-  { key: 'isVirtual', header: 'IsVirtual', type: 'text', maxLength: 20 },
-  { key: 'lokasiServer', header: 'Lokasi_Server_', type: 'text', maxLength: 100 },
-  { key: 'lokasiVm', header: 'Lokasi_VM_', type: 'text', maxLength: 100 },
+  { key: 'osVendor', header: 'OS Vendor', type: 'text', maxLength: 100 },
+  { key: 'isVirtual', header: 'Is Virtual', type: 'text', maxLength: 20 },
+  { key: 'lokasiServer', header: 'Lokasi Server', type: 'text', maxLength: 100 },
+  { key: 'lokasiVm', header: 'Lokasi VM', type: 'text', maxLength: 100 },
   { key: 'databaseType', header: 'Database Type', type: 'text', maxLength: 150 },
   { key: 'databaseVersion', header: 'Version', type: 'text', maxLength: 100 },
 ];
@@ -133,7 +133,7 @@ export const VIEW_NAV: Record<InventoryView, string> = { server: 'Operating Syst
 export const VIEW_DESCRIPTION: Record<InventoryView, string> = {
   server: 'Operating system (every server), with the EOS date of the operating system.',
   db: 'Database (Function = Database, or a Database Type is filled), with the EOS date of the database.',
-  hardware: 'Hardware (IsVirtual = Physic), with the EOS date of the hardware.',
+  hardware: 'Hardware (Is Virtual = Physic), with the EOS date of the hardware.',
 };
 /** Which EOS date the view is about, and how to say it. */
 export const VIEW_EOS: Record<InventoryView, { column: EosColumn; label: string }> = {
@@ -180,12 +180,12 @@ export const INVENTORY_FILTERS: FilterDef[] = [
   { key: 'systemEnvironment', label: 'System Environment', group: 'Server', allowEmpty: true },
   { key: 'klasifikasi', label: 'Klasifikasi', group: 'Server', allowEmpty: true },
   { key: 'serverFunction', label: 'Function', group: 'Server', allowEmpty: true },
-  { key: 'isVirtual', label: 'IsVirtual', group: 'Server', allowEmpty: true },
-  { key: 'lokasiServer', label: 'Lokasi_Server_', group: 'Server', allowEmpty: true },
-  { key: 'lokasiVm', label: 'Lokasi_VM_', group: 'Server', allowEmpty: true },
+  { key: 'isVirtual', label: 'Is Virtual', group: 'Server', allowEmpty: true },
+  { key: 'lokasiServer', label: 'Lokasi Server', group: 'Server', allowEmpty: true },
+  { key: 'lokasiVm', label: 'Lokasi VM', group: 'Server', allowEmpty: true },
   { key: 'osName', label: 'OS', group: 'Operating system', allowEmpty: true },
   { key: 'osVersion', label: 'OS Version', group: 'Operating system', allowEmpty: true },
-  { key: 'osVendor', label: 'OSVendor', group: 'Operating system', allowEmpty: true },
+  { key: 'osVendor', label: 'OS Vendor', group: 'Operating system', allowEmpty: true },
   { key: 'vendorHardware', label: 'Vendor Hardware', group: 'Hardware', allowEmpty: true },
   { key: 'hardwareModel', label: 'Model', group: 'Hardware', allowEmpty: true },
   { key: 'databaseType', label: 'Database Type', group: 'Database', allowEmpty: true },

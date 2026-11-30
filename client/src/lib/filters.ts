@@ -41,7 +41,7 @@ export const FILTERS: FilterDef[] = [
   { key: 'hardwareModel', label: 'Hardware model', group: 'Infrastructure', categories: ['OS', 'HW'], allowEmpty: true },
   { key: 'osName', label: 'OS', group: 'Operating system', categories: ['OS'] },
   { key: 'osVersion', label: 'OS Version', group: 'Operating system', categories: ['OS'] },
-  { key: 'eosAction', label: 'EOS_Action', group: 'Operating system', categories: ['OS'], allowEmpty: true },
+  { key: 'eosAction', label: 'EOS Action', group: 'Operating system', categories: ['OS'], allowEmpty: true },
   { key: 'dbTechnology', label: 'DB technology', group: 'Database', categories: ['DB'] },
   { key: 'dbVersion', label: 'DB version', group: 'Database', categories: ['DB'] },
 ];

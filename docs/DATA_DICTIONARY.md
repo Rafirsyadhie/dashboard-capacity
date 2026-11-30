@@ -9,14 +9,14 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Workbook header | Field | Stored in | Column | Type | Notes |
 |---|---|---|---|---|---|
 | Name | `assetName` | infrastructure_assets | `asset_name` | text |  |
-| IP_Address | `ipAddress` | infrastructure_assets | `ip_address` | text | Original value as written in the workbook, kept even when it is not a valid IPv4 address. |
-| IP_Address (Normalized) | `ipAddressNormalized` | infrastructure_assets | `ip_address_normalized` | ip | Second "IP_Address" column of the workbook. When absent, derived from the original IP if it can be rebuilt unambiguously. Also matched as the 2nd occurrence of "IP_Address". |
+| IP Address | `ipAddress` | infrastructure_assets | `ip_address` | text | Original value as written in the workbook, kept even when it is not a valid IPv4 address. |
+| IP Address (Normalized) | `ipAddressNormalized` | infrastructure_assets | `ip_address_normalized` | ip | Second "IP Address" column of the workbook (IP_Address in the team's sheet). When absent, derived from the original IP if it can be rebuilt unambiguously. Also matched as the 2nd occurrence of "IP Address". |
 | Application | `application` | applications (via eos_records.application_id) | `applications.name` | text |  |
 | Critical | `criticality` | eos_records | `criticality` | text |  |
 | Support Group | `supportGroup` | eos_records | `support_group` | text |  |
 | PIC | `pic` | eos_records | `pic` | text |  |
-| SystemEnvironment | `systemEnvironment` | eos_records | `system_environment` | text |  |
-| SerialNumber | `serialNumber` | eos_records | `serial_number` | text |  |
+| System Environment | `systemEnvironment` | eos_records | `system_environment` | text |  |
+| Serial Number | `serialNumber` | eos_records | `serial_number` | text |  |
 | Environment | `environment` | eos_records | `environment` | text |  |
 | Hardware Vendor | `hardwareVendor` | eos_records | `hardware_vendor` | text |  |
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
@@ -26,12 +26,12 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
-| OS | `osName` | os_details | `os_name` | text | Operating system without its version, e.g. "Red Hat Enterprise Linux". Split automatically when a file has only OS_Normalized. |
+| OS | `osName` | os_details | `os_name` | text | Operating system without its version, e.g. "Red Hat Enterprise Linux". Split automatically when a file has only OS Normalized. |
 | OS Version | `osVersion` | os_details | `os_version` | text | Version of the operating system, e.g. "7.9" or "2012 R2". |
-| OS_Normalized | `osNormalized` | os_details | `os_normalized` | text | The workbook's combined column, e.g. "Red Hat Enterprise Linux 7.9": split into OS and OS Version on import. Ignored when the file also has OS and OS Version. |
-| EOS_Action | `eosAction` | os_details | `eos_action` | text |  |
-| EOSActionTargetDate | `eosActionTargetDate` | os_details | `eos_action_target_date` | datetime |  |
-| EOS_Remarks | `eosRemarks` | os_details | `eos_remarks` | longtext |  |
+| OS Normalized | `osNormalized` | os_details | `os_normalized` | text | The workbook's combined column, e.g. "Red Hat Enterprise Linux 7.9": split into OS and OS Version on import. Ignored when the file also has OS and OS Version. |
+| EOS Action | `eosAction` | os_details | `eos_action` | text |  |
+| EOS Action Target Date | `eosActionTargetDate` | os_details | `eos_action_target_date` | datetime |  |
+| EOS Remarks | `eosRemarks` | os_details | `eos_remarks` | longtext |  |
 | Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
@@ -45,14 +45,14 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Workbook header | Field | Stored in | Column | Type | Notes |
 |---|---|---|---|---|---|
 | Name | `assetName` | infrastructure_assets | `asset_name` | text |  |
-| IP_Address | `ipAddress` | infrastructure_assets | `ip_address` | text | Original value as written in the workbook, kept even when it is not a valid IPv4 address. |
-| IP_Address (Normalized) | `ipAddressNormalized` | infrastructure_assets | `ip_address_normalized` | ip | Second "IP_Address" column of the workbook. When absent, derived from the original IP if it can be rebuilt unambiguously. Also matched as the 2nd occurrence of "IP_Address". |
+| IP Address | `ipAddress` | infrastructure_assets | `ip_address` | text | Original value as written in the workbook, kept even when it is not a valid IPv4 address. |
+| IP Address (Normalized) | `ipAddressNormalized` | infrastructure_assets | `ip_address_normalized` | ip | Second "IP Address" column of the workbook (IP_Address in the team's sheet). When absent, derived from the original IP if it can be rebuilt unambiguously. Also matched as the 2nd occurrence of "IP Address". |
 | Application | `application` | applications (via eos_records.application_id) | `applications.name` | text |  |
 | Critical | `criticality` | eos_records | `criticality` | text |  |
 | Support Group | `supportGroup` | eos_records | `support_group` | text |  |
 | PIC | `pic` | eos_records | `pic` | text |  |
-| SystemEnvironment | `systemEnvironment` | eos_records | `system_environment` | text |  |
-| SerialNumber | `serialNumber` | eos_records | `serial_number` | text |  |
+| System Environment | `systemEnvironment` | eos_records | `system_environment` | text |  |
+| Serial Number | `serialNumber` | eos_records | `serial_number` | text |  |
 | Environment | `environment` | eos_records | `environment` | text |  |
 | Hardware Vendor | `hardwareVendor` | eos_records | `hardware_vendor` | text |  |
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
@@ -76,14 +76,14 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Workbook header | Field | Stored in | Column | Type | Notes |
 |---|---|---|---|---|---|
 | Name | `assetName` | infrastructure_assets | `asset_name` | text |  |
-| IP_Address | `ipAddress` | infrastructure_assets | `ip_address` | text | Original value as written in the workbook, kept even when it is not a valid IPv4 address. |
-| IP_Address (Normalized) | `ipAddressNormalized` | infrastructure_assets | `ip_address_normalized` | ip | Second "IP_Address" column of the workbook. When absent, derived from the original IP if it can be rebuilt unambiguously. Also matched as the 2nd occurrence of "IP_Address". |
+| IP Address | `ipAddress` | infrastructure_assets | `ip_address` | text | Original value as written in the workbook, kept even when it is not a valid IPv4 address. |
+| IP Address (Normalized) | `ipAddressNormalized` | infrastructure_assets | `ip_address_normalized` | ip | Second "IP Address" column of the workbook (IP_Address in the team's sheet). When absent, derived from the original IP if it can be rebuilt unambiguously. Also matched as the 2nd occurrence of "IP Address". |
 | Application | `application` | applications (via eos_records.application_id) | `applications.name` | text |  |
 | Critical | `criticality` | eos_records | `criticality` | text |  |
 | Support Group | `supportGroup` | eos_records | `support_group` | text |  |
 | PIC | `pic` | eos_records | `pic` | text |  |
-| SystemEnvironment | `systemEnvironment` | eos_records | `system_environment` | text |  |
-| SerialNumber | `serialNumber` | eos_records | `serial_number` | text |  |
+| System Environment | `systemEnvironment` | eos_records | `system_environment` | text |  |
+| Serial Number | `serialNumber` | eos_records | `serial_number` | text |  |
 | Environment | `environment` | eos_records | `environment` | text |  |
 | Hardware Vendor | `hardwareVendor` | eos_records | `hardware_vendor` | text |  |
 | Model | `hardwareModel` | eos_records | `hardware_model` | text |  |
@@ -108,7 +108,7 @@ Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is
 | Sheet header | Field | Column | Type | Also accepted |
 |---|---|---|---|---|
 | Fullname | `hostname` | `hostname` | text (≤ 255) | Full Name, Hostname, Host Name, Host, Server Name, Name |
-| IP_Address | `ipAddress` | `ip_address` | ip (≤ 100) | IP Address, IP |
+| IP Address | `ipAddress` | `ip_address` | ip (≤ 100) | IP_Address, IP |
 | Klasifikasi | `klasifikasi` | `klasifikasi` | text (≤ 100) | Classification |
 | System Environment | `systemEnvironment` | `system_environment` | text (≤ 100) | SystemEnvironment, Environment |
 | Application | `application` | `application` | text (≤ 200) | Aplikasi |
@@ -124,30 +124,30 @@ Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is
 | Total Disk | `totalDisk` | `total_disk` | number | Disk, Total Disk (GB) |
 | Model | `hardwareModel` | `hardware_model` | text (≤ 150) | Hardware Model |
 | Vendor Hardware | `vendorHardware` | `vendor_hardware` | text (≤ 150) | Hardware Vendor, Vendor |
-| OSVendor | `osVendor` | `os_vendor` | text (≤ 100) | OS Vendor |
-| IsVirtual | `isVirtual` | `is_virtual` | text (≤ 20) | Is Virtual, Virtual/Physic |
-| Lokasi_Server_ | `lokasiServer` | `lokasi_server` | text (≤ 100) | Lokasi_Server, Lokasi Server |
-| Lokasi_VM_ | `lokasiVm` | `lokasi_vm` | text (≤ 100) | Lokasi_VM, Lokasi VM |
+| OS Vendor | `osVendor` | `os_vendor` | text (≤ 100) | OSVendor |
+| Is Virtual | `isVirtual` | `is_virtual` | text (≤ 20) | IsVirtual, Virtual/Physic |
+| Lokasi Server | `lokasiServer` | `lokasi_server` | text (≤ 100) | Lokasi_Server_, Lokasi_Server |
+| Lokasi VM | `lokasiVm` | `lokasi_vm` | text (≤ 100) | Lokasi_VM_, Lokasi_VM |
 | Database Type | `databaseType` | `database_type` | text (≤ 150) | DB Type, DatabaseType |
 | Version | `databaseVersion` | `database_version` | text (≤ 100) | Database Version, DB Version |
 
 ## Patching
 
-Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginName on an ip; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.
+Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin Name on an IP; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.
 
 | Sheet header | Field | Column | Type | Also accepted |
 |---|---|---|---|---|
-| ip | `ipAddress` | `ip_address` | ip (≤ 100) | IP Address, IP_Address, Host IP |
-| appname | `appName` | `app_name` | text (≤ 200) | App Name, app_name, Application, Aplikasi |
-| pluginName | `pluginName` | `plugin_name` | text (≤ 500) | Plugin Name, plugin_name, Plugin, Vulnerability |
-| solution | `solution` | `solution` | longtext (≤ 10000) | Solusi |
+| IP | `ipAddress` | `ip_address` | ip (≤ 100) | ip, IP Address, IP_Address, Host IP |
+| App Name | `appName` | `app_name` | text (≤ 200) | appname, app_name, Application, Aplikasi |
+| Plugin Name | `pluginName` | `plugin_name` | text (≤ 500) | pluginName, plugin_name, Plugin, Vulnerability |
+| Solution | `solution` | `solution` | longtext (≤ 10000) | solution, Solusi |
 | First Seen | `firstSeen` | `first_seen` | datetime | FirstSeen, first_seen |
-| pic | `pic` | `pic` | text (≤ 150) | PIC Email |
+| PIC | `pic` | `pic` | text (≤ 150) | pic, PIC Email |
 | Department | `department` | `department` | text (≤ 100) | Dept, Dep, Departemen |
-| agingStatus | `agingStatus` | `aging_status` | text (≤ 50) | Aging Status, aging_status, Aging |
-| sla_ciso | `slaCiso` | `sla_ciso` | int | SLA CISO, slaCiso, SLA, sla_cisa, SLA CISA, slaCisa |
-| vuln_status | `vulnStatus` | `vuln_status` | text (≤ 50) | Vuln Status, vulnStatus, Vulnerability Status |
-| priority_ciso | `priorityCiso` | `priority_ciso` | text (≤ 100) | Priority CISO, priorityCiso, Priority, priority_cisa, Priority CISA, priorityCisa |
+| Aging Status | `agingStatus` | `aging_status` | text (≤ 50) | agingStatus, aging_status, Aging |
+| SLA CISO | `slaCiso` | `sla_ciso` | int | sla_ciso, slaCiso, SLA, sla_cisa, SLA CISA, slaCisa |
+| Vuln Status | `vulnStatus` | `vuln_status` | text (≤ 50) | vuln_status, vulnStatus, Vulnerability Status |
+| Priority CISO | `priorityCiso` | `priority_ciso` | text (≤ 100) | priority_ciso, priorityCiso, Priority, priority_cisa, Priority CISA, priorityCisa |
 | Tindak Lanjut | `tindakLanjut` | `tindak_lanjut` | text (≤ 100) | TindakLanjut, Follow Up, Follow-up |
 | Timeline | `timeline` | `timeline` | date | Target Date |
 | Count Days | `countDays` | — (computed, not stored) | int | CountDays, count_days |
@@ -163,8 +163,8 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | `eos_records.eos_year`, `eos_quarter` | `eos_date` | Year / quarter grouping and filters |
 | `eos_records.record_key` | name + IP (+ DB name / serial) | Duplicate detection during import |
 | `infrastructure_assets.identity_key` | name + IP, or serial + IP | Linking records of one asset |
-| `os_details.os_name`, `os_version` | split from OS_Normalized on import, or typed (then `os_normalized` = OS + version) | OS and OS Version columns, filters |
-| `inventory_items.os_name`, `os_version` | split from OperatingSystem on import, or typed (then `operating_system` = OS + version) | OS and OS Version columns, filters |
+| `os_details.os_name`, `os_version` | split from OS Normalized on import, or typed (then `os_normalized` = OS + version) | OS and OS Version columns, filters |
+| `inventory_items.os_name`, `os_version` | split from Operating System on import, or typed (then `operating_system` = OS + version) | OS and OS Version columns, filters |
 | `database_details.db_technology`, `db_version` | `db_name` | DB technology / version filters |
 | `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |
 | `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |
@@ -173,12 +173,12 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |
 | `inventory_items.eos_os_date_raw` | EOS OS Date cell text | Keeps a value that is not a valid date |
 | `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |
-| `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |
+| `patching_items.identity_key` | IP + Plugin Name | Duplicate detection during patching import |
 | `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |
 | Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |
 | Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |
 | Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
-| SLA due (not stored) | First Seen + sla_ciso days | SLA column, filter and summary on the Patching page |
-| Priority (not stored) | Score from SLA due, priority_ciso, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
+| SLA due (not stored) | First Seen + SLA CISO days | SLA column, filter and summary on the Patching page |
+| Priority (not stored) | Score from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
 | Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due has passed, else Timeline missed when Timeline has passed | Action status column and filter on the Patching page, detail page, exports |
 | Progress (`progress_percent`, stored) | 0–100; Status becoming Done sets 100 (BUSINESS_RULES §7) | Not shown since 2026-11-30 (kept in the database) |

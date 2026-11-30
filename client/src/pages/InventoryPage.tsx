@@ -202,11 +202,11 @@ export function InventoryPage({ view }: { view: InventoryView }) {
         description={
           view === 'server'
             ? can('import.run')
-              ? 'Import the inventory sheet (IP_Address … Version). Every row is checked before anything is saved.'
+              ? 'Import the inventory sheet (IP Address … Version). Every row is checked before anything is saved.'
               : 'The Capacity Management team has not imported the inventory yet.'
             : view === 'db'
               ? 'A server appears here when its Function is "Database" or its Database Type is filled.'
-              : 'A server appears here when IsVirtual is "Physic".'
+              : 'A server appears here when Is Virtual is "Physic".'
         }
         action={
           view === 'server' && can('import.run') ? (

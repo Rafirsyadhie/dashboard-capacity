@@ -41,7 +41,7 @@ for (const cat of categories) {
   lines.push('|---|---|---|---|---|---|');
   for (const f of FIELDS.filter((x) => x.categories.includes(cat))) {
     const header = sourceHeaderFor(f, cat).replace(/\|/g, '\\|');
-    const notes = [f.description, f.key === 'ipAddressNormalized' ? 'Also matched as the 2nd occurrence of "IP_Address".' : null].filter(Boolean).join(' ');
+    const notes = [f.description, f.key === 'ipAddressNormalized' ? 'Also matched as the 2nd occurrence of "IP Address".' : null].filter(Boolean).join(' ');
     lines.push(`| ${header} | \`${f.key}\` | ${TABLE[f.store]} | \`${column(f)}\` | ${f.type} | ${notes.replace(/\|/g, '\\|')} |`);
   }
   lines.push(`| Backup Summary Status per DDMMYY | snapshot | eos_status_snapshots | \`status_value\`, \`snapshot_date\` | text + date | One row per snapshot column. |`);
@@ -59,7 +59,7 @@ for (const c of INVENTORY_COLUMNS) {
 lines.push('');
 lines.push('## Patching');
 lines.push('');
-lines.push('Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginName on an ip; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.');
+lines.push('Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin Name on an IP; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.');
 lines.push('');
 lines.push('| Sheet header | Field | Column | Type | Also accepted |');
 lines.push('|---|---|---|---|---|');
@@ -75,8 +75,8 @@ lines.push('|---|---|---|');
 lines.push('| `eos_records.eos_year`, `eos_quarter` | `eos_date` | Year / quarter grouping and filters |');
 lines.push('| `eos_records.record_key` | name + IP (+ DB name / serial) | Duplicate detection during import |');
 lines.push('| `infrastructure_assets.identity_key` | name + IP, or serial + IP | Linking records of one asset |');
-lines.push('| `os_details.os_name`, `os_version` | split from OS_Normalized on import, or typed (then `os_normalized` = OS + version) | OS and OS Version columns, filters |');
-lines.push('| `inventory_items.os_name`, `os_version` | split from OperatingSystem on import, or typed (then `operating_system` = OS + version) | OS and OS Version columns, filters |');
+lines.push('| `os_details.os_name`, `os_version` | split from OS Normalized on import, or typed (then `os_normalized` = OS + version) | OS and OS Version columns, filters |');
+lines.push('| `inventory_items.os_name`, `os_version` | split from Operating System on import, or typed (then `operating_system` = OS + version) | OS and OS Version columns, filters |');
 lines.push('| `database_details.db_technology`, `db_version` | `db_name` | DB technology / version filters |');
 lines.push('| `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |');
 lines.push('| `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |');
@@ -85,13 +85,13 @@ lines.push('| `inventory_items.ip_address_normalized` | `ip_address` | Matching 
 lines.push('| `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |');
 lines.push('| `inventory_items.eos_os_date_raw` | EOS OS Date cell text | Keeps a value that is not a valid date |');
 lines.push('| `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |');
-lines.push('| `patching_items.identity_key` | ip + pluginName | Duplicate detection during patching import |');
+lines.push('| `patching_items.identity_key` | IP + Plugin Name | Duplicate detection during patching import |');
 lines.push('| `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |');
 lines.push('| Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |');
 lines.push('| Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |');
 lines.push('| Count Days (not stored) | \\|Timeline − today\\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |');
-lines.push('| SLA due (not stored) | First Seen + sla_ciso days | SLA column, filter and summary on the Patching page |');
-lines.push('| Priority (not stored) | Score from SLA due, priority_ciso, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |');
+lines.push('| SLA due (not stored) | First Seen + SLA CISO days | SLA column, filter and summary on the Patching page |');
+lines.push('| Priority (not stored) | Score from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |');
 lines.push('| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due has passed, else Timeline missed when Timeline has passed | Action status column and filter on the Patching page, detail page, exports |');
 lines.push('| Progress (`progress_percent`, stored) | 0–100; Status becoming Done sets 100 (BUSINESS_RULES §7) | Not shown since 2026-11-30 (kept in the database) |');
 lines.push('');

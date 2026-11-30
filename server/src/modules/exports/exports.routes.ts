@@ -34,12 +34,12 @@ export function recordColumns(categories: string[], recommendations = true): Tab
     { header: 'Record ID', value: (r) => r.id, width: 10 },
     { header: 'Category', value: (r) => r.category, width: 10 },
     { header: 'Name', value: (r) => r.assetName, width: 34 },
-    { header: 'IP_Address', value: (r) => r.ipAddress, width: 18 },
-    { header: 'IP_Address (Normalized)', value: (r) => r.ipAddressNormalized, width: 18 },
+    { header: 'IP Address', value: (r) => r.ipAddress, width: 18 },
+    { header: 'IP Address (Normalized)', value: (r) => r.ipAddressNormalized, width: 18 },
   ];
   if (!only || only === 'OS') cols.push({ header: 'OS', value: (r) => r.osName, width: 26 }, { header: 'OS Version', value: (r) => r.osVersion, width: 12 });
   if (!only || only === 'DB') cols.push({ header: 'DB Name', value: (r) => r.dbName, width: 26 }, { header: 'DB technology (derived)', value: (r) => r.dbTechnology, width: 20 });
-  if (!only || only !== 'DB') cols.push({ header: 'Hardware Vendor', value: (r) => r.hardwareVendor, width: 18 }, { header: 'Model', value: (r) => r.hardwareModel, width: 22 }, { header: 'SerialNumber', value: (r) => r.serialNumber, width: 22 });
+  if (!only || only !== 'DB') cols.push({ header: 'Hardware Vendor', value: (r) => r.hardwareVendor, width: 18 }, { header: 'Model', value: (r) => r.hardwareModel, width: 22 }, { header: 'Serial Number', value: (r) => r.serialNumber, width: 22 });
   cols.push(
     { header: 'Application', value: (r) => r.application, width: 28 },
     { header: 'Critical', value: (r) => r.criticality, width: 12 },

@@ -69,7 +69,7 @@ export const DEFAULT_VALUE_MAPPINGS: { mappingType: MappingType; sourceValue: st
       ['Not Started', 'NOT_STARTED'],
     ] as [string, ActionStatus][]
   ).map(([sourceValue, standardValue]) => ({ mappingType: 'ACTION_STATUS' as MappingType, sourceValue, standardValue })),
-  // Tindak Lanjut / EOS_Action values
+  // Tindak Lanjut / EOS Action values
   ...(
     [
       ['Upgrade', 'UPGRADE'],

@@ -27,8 +27,8 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| B1 | Input record baru | EOS Operating System → **New record** → isi: Fullname `srv-demo-01`, IP_Address `10.10.10.10`, SerialNumber `SN-OS-DEMO-01`, OS `Windows Server`, OS Version `2016`, EOS OS Date 3 bulan dari hari ini, Critical `Critical`, Application `Demo App` → simpan | Notifikasi sukses, record muncul di tabel dengan Priority otomatis | |
-| B2 | Field wajib kosong | **New record** → isi Fullname saja, kosongkan IP_Address dan SerialNumber → simpan | Ditolak: muncul "IP_Address is required" dan "SerialNumber is required" di bawah field-nya (field wajib bertanda bintang merah) | |
+| B1 | Input record baru | EOS Operating System → **New record** → isi: Fullname `srv-demo-01`, IP Address `10.10.10.10`, Serial Number `SN-OS-DEMO-01`, OS `Windows Server`, OS Version `2016`, EOS OS Date 3 bulan dari hari ini, Critical `Critical`, Application `Demo App` → simpan | Notifikasi sukses, record muncul di tabel dengan Priority otomatis | |
+| B2 | Field wajib kosong | **New record** → isi Fullname saja, kosongkan IP Address dan Serial Number → simpan | Ditolak: muncul "IP Address is required" dan "Serial Number is required" di bawah field-nya (field wajib bertanda bintang merah) | |
 | B3 | Cari record | Search `srv-demo-01` | Hanya record B1 yang tampil | |
 | B4 | Edit record | Buka `srv-demo-01` → **Edit record** → ubah OS Version jadi `2019` → simpan | Data berubah di detail dan tabel | |
 | B5 | Update follow-up | **Update** → Status `In Progress`, Timeline bulan depan, PIC, progress `40`, remarks → simpan | Status, Timeline, progress berubah | |
@@ -43,9 +43,9 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| C1 | Input record DB | EOS DB → **New record** → IP_Address `10.10.10.20`, Application `Demo App`, DB Name `Oracle 12c`, EOS DB Date 6 bulan dari hari ini → simpan | Record muncul di EOS DB | |
+| C1 | Input record DB | EOS DB → **New record** → IP Address `10.10.10.20`, Application `Demo App`, DB Name `Oracle 12c`, EOS DB Date 6 bulan dari hari ini → simpan | Record muncul di EOS DB | |
 | C2 | Edit & hapus DB | Edit salah satu field → simpan, lalu **Delete** | Berubah, lalu hilang | |
-| C3 | Input record HW | EOS Hardware → **New record** → IP_Address `10.10.10.30`, Hardware Vendor `HPE`, Model `ProLiant DL380 Gen10`, SerialNumber `SN-DEMO-01` → simpan | Record muncul di EOS Hardware | |
+| C3 | Input record HW | EOS Hardware → **New record** → IP Address `10.10.10.30`, Hardware Vendor `HPE`, Model `ProLiant DL380 Gen10`, Serial Number `SN-DEMO-01` → simpan | Record muncul di EOS Hardware | |
 | C4 | Tambah model EOS | **Model EOS reference** → **Add model** → `ProLiant DL380 Gen10`, tanggal EOS → simpan | Model masuk daftar; record HW model itu ikut tanggal EOS-nya | |
 | C5 | Model duplikat | **Add model** → `ProLiant DL380 Gen10` lagi | Ditolak: model sudah ada | |
 | C6 | Edit tanggal model | **Edit** model → ganti tanggal EOS | Tanggal EOS record HW model itu ikut berubah | |
@@ -56,9 +56,9 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
 | D1 | Input server | Inventory → Operating System → **Add to inventory** → Fullname `srv-inv-01`, IP `10.10.10.40`, OS, Function → simpan | Server muncul di tabel | |
-| D1b | Field wajib kosong | **Add to inventory** → isi Fullname saja, IP_Address kosong → simpan | Ditolak: "IP_Address is required" | |
+| D1b | Field wajib kosong | **Add to inventory** → isi Fullname saja, IP Address kosong → simpan | Ditolak: "IP Address is required" | |
 | D2 | Input duplikat | **Add to inventory** dengan Fullname, IP, dan Database Type yang sama dengan D1 | Ditolak: baris yang sama sudah ada | |
-| D3 | Cek di view lain | Function `Database` → cek menu Inventory → DB; IsVirtual `Physic` → cek Inventory → Hardware | Server muncul di view yang sesuai | |
+| D3 | Cek di view lain | Function `Database` → cek menu Inventory → DB; Is Virtual `Physic` → cek Inventory → Hardware | Server muncul di view yang sesuai | |
 | D4 | Edit server | Buka `srv-inv-01` → **Edit** → ubah field → simpan | Data berubah + tercatat di history | |
 | D5 | Hapus server | **Delete** → konfirmasi | Server hilang dari tabel | |
 
@@ -66,9 +66,9 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| E1 | Input finding | Patching → **Add finding** → ip `10.10.10.50`, pluginName `Demo Vulnerability`, First Seen hari ini, sla_ciso `180`, priority_ciso → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
-| E2 | Input duplikat | **Add finding** dengan ip + pluginName sama seperti E1 | Ditolak: finding sudah ada | |
-| E3 | Field wajib kosong | **Add finding** → isi ip saja, pluginName kosong → simpan | Ditolak: "pluginName is required" | |
+| E1 | Input finding | Patching → **Add finding** → IP `10.10.10.50`, Plugin Name `Demo Vulnerability`, First Seen hari ini, SLA CISO `180`, Priority CISO → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
+| E2 | Input duplikat | **Add finding** dengan IP + Plugin Name sama seperti E1 | Ditolak: finding sudah ada | |
+| E3 | Field wajib kosong | **Add finding** → isi IP saja, Plugin Name kosong → simpan | Ditolak: "Plugin Name is required" | |
 | E4 | Edit finding | Buka finding → **Edit finding** → ubah field → simpan | Data berubah | |
 | E5 | Update follow-up | **Update** → Status `DONE` → simpan | Pindah ke tab **Completed** | |
 | E6 | Tambah catatan | **Add note** → simpan | Catatan muncul | |

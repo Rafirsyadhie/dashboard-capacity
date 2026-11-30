@@ -47,8 +47,8 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
     [`Urgent: ${ph.urgentFromMonths}+ months since First Seen`, `+${p.phase.URGENT}`],
     [`Upcoming: ${ph.upcomingFromMonths}–${ph.urgentFromMonths} months since First Seen`, `+${p.phase.UPCOMING}`],
     [`Planned: under ${ph.upcomingFromMonths} months since First Seen`, `+${p.phase.PLANNED}`],
-    ['No SLA date (First Seen or sla_ciso empty)', `+${p.phase.NO_DATE}`],
-    ['priority_ciso Critical / High / Medium / Low / other or blank', `+${p.ciso.critical} / +${p.ciso.high} / +${p.ciso.medium} / +${p.ciso.low} / +${p.ciso.other}`],
+    ['No SLA date (First Seen or SLA CISO empty)', `+${p.phase.NO_DATE}`],
+    ['Priority CISO Critical / High / Medium / Low / other or blank', `+${p.ciso.critical} / +${p.ciso.high} / +${p.ciso.medium} / +${p.ciso.low} / +${p.ciso.other}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
     ['Timeline missed', `+${p.timelinePassed}`],
     ['Start overdue: the suggested start has passed and work has not started', `+${p.startPassedNotStarted}`],
@@ -76,8 +76,8 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
             </tbody>
           </table>
           <p className="text-xs text-muted-foreground">
-            Action timing: start {t.startMonths} months after First Seen ({Math.max(0, t.startMonths - t.criticalEarlierMonths)} for priority_ciso Critical or High), finish {t.finishBufferDays} days before the SLA due.
-            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A completed finding (Status Done) scores 0. SLA due = First Seen + sla_ciso days.
+            Action timing: start {t.startMonths} months after First Seen ({Math.max(0, t.startMonths - t.criticalEarlierMonths)} for Priority CISO Critical or High), finish {t.finishBufferDays} days before the SLA due.
+            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A completed finding (Status Done) scores 0. SLA due = First Seen + SLA CISO days.
           </p>
         </section>
         <EditRulesLink type="patching" />
@@ -122,7 +122,7 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
               {row.host}
             </Link>
           ) : (
-            <span className="font-medium text-muted-foreground">No ip</span>
+            <span className="font-medium text-muted-foreground">No IP</span>
           )}
           <div className="mt-0.5 truncate text-xs text-muted-foreground" title={owner}>
             {owner || '—'}
@@ -254,7 +254,7 @@ export function PatchingRecommendations() {
     <>
       <PageHeader
         title="Recommendations"
-        description="What to patch first on each host, by when, and why: one recommendation per ip, from the findings' own columns."
+        description="What to patch first on each host, by when, and why: one recommendation per IP, from the findings' own columns."
         actions={
           <Button variant="outline" size="sm" onClick={() => setRulesOpen(true)}>
             <Info />
@@ -299,7 +299,7 @@ export function PatchingRecommendations() {
             filters={filters}
             options={options.data}
             optionsLoading={options.isLoading}
-            searchPlaceholder="Search ip, appname, pluginName, pic, remark…"
+            searchPlaceholder="Search IP, App Name, Plugin Name, PIC, Remark…"
             total={list.data?.total}
             actions={
               <label className="flex items-center gap-2 text-xs text-muted-foreground">

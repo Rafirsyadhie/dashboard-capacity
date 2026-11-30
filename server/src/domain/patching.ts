@@ -11,10 +11,10 @@ import { normKey } from '../lib/text';
  * Computed on the day and never stored:
  *   Count Days  the sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (decided
  *               2026-11-25, §5 Q13); stays in its sheet position (column N).
- *   SLA due     First Seen + sla_ciso days (shown at the far right, marked "app").
+ *   SLA due     First Seen + SLA CISO days (shown at the far right, marked "app").
  *   Priority and Action status (far right, marked "app"), see PATCHING_STATUS_MAP and
  *               PATCHING_PRIORITY_POINTS below.
- * agingStatus and the other sheet values are kept as written.
+ * Aging Status and the other sheet values are kept as written.
  */
 
 export type PatchingFieldType = 'text' | 'longtext' | 'ip' | 'date' | 'datetime' | 'int';
@@ -31,19 +31,21 @@ export interface PatchingColumn {
 
 const LONG = 10_000;
 
+// Headers tidied 2026-11-30 (ip -> IP, appname -> App Name, sla_ciso -> SLA CISO, ...); the
+// patching sheet's own headers are kept as aliases, so its files still import unchanged.
 export const PATCHING_COLUMNS: PatchingColumn[] = [
-  { key: 'ipAddress', header: 'ip', type: 'ip', maxLength: 100, aliases: ['IP Address', 'IP_Address', 'Host IP'] },
-  { key: 'appName', header: 'appname', type: 'text', maxLength: 200, aliases: ['App Name', 'app_name', 'Application', 'Aplikasi'] },
-  { key: 'pluginName', header: 'pluginName', type: 'text', maxLength: 500, aliases: ['Plugin Name', 'plugin_name', 'Plugin', 'Vulnerability'] },
-  { key: 'solution', header: 'solution', type: 'longtext', maxLength: LONG, aliases: ['Solusi'] },
+  { key: 'ipAddress', header: 'IP', type: 'ip', maxLength: 100, aliases: ['ip', 'IP Address', 'IP_Address', 'Host IP'] },
+  { key: 'appName', header: 'App Name', type: 'text', maxLength: 200, aliases: ['appname', 'app_name', 'Application', 'Aplikasi'] },
+  { key: 'pluginName', header: 'Plugin Name', type: 'text', maxLength: 500, aliases: ['pluginName', 'plugin_name', 'Plugin', 'Vulnerability'] },
+  { key: 'solution', header: 'Solution', type: 'longtext', maxLength: LONG, aliases: ['solution', 'Solusi'] },
   { key: 'firstSeen', header: 'First Seen', type: 'datetime', aliases: ['FirstSeen', 'first_seen'] },
-  { key: 'pic', header: 'pic', type: 'text', maxLength: 150, aliases: ['PIC Email'] },
+  { key: 'pic', header: 'PIC', type: 'text', maxLength: 150, aliases: ['pic', 'PIC Email'] },
   { key: 'department', header: 'Department', type: 'text', maxLength: 100, aliases: ['Dept', 'Dep', 'Departemen'] },
-  { key: 'agingStatus', header: 'agingStatus', type: 'text', maxLength: 50, aliases: ['Aging Status', 'aging_status', 'Aging'] },
+  { key: 'agingStatus', header: 'Aging Status', type: 'text', maxLength: 50, aliases: ['agingStatus', 'aging_status', 'Aging'] },
   // The original patching sheet misspells CISO as "cisa" (sla_cisa, priority_cisa); those headers still import.
-  { key: 'slaCiso', header: 'sla_ciso', type: 'int', aliases: ['SLA CISO', 'slaCiso', 'SLA', 'sla_cisa', 'SLA CISA', 'slaCisa'] },
-  { key: 'vulnStatus', header: 'vuln_status', type: 'text', maxLength: 50, aliases: ['Vuln Status', 'vulnStatus', 'Vulnerability Status'] },
-  { key: 'priorityCiso', header: 'priority_ciso', type: 'text', maxLength: 100, aliases: ['Priority CISO', 'priorityCiso', 'Priority', 'priority_cisa', 'Priority CISA', 'priorityCisa'] },
+  { key: 'slaCiso', header: 'SLA CISO', type: 'int', aliases: ['sla_ciso', 'slaCiso', 'SLA', 'sla_cisa', 'SLA CISA', 'slaCisa'] },
+  { key: 'vulnStatus', header: 'Vuln Status', type: 'text', maxLength: 50, aliases: ['vuln_status', 'vulnStatus', 'Vulnerability Status'] },
+  { key: 'priorityCiso', header: 'Priority CISO', type: 'text', maxLength: 100, aliases: ['priority_ciso', 'priorityCiso', 'Priority', 'priority_cisa', 'Priority CISA', 'priorityCisa'] },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100, aliases: ['TindakLanjut', 'Follow Up', 'Follow-up'] },
   { key: 'timeline', header: 'Timeline', type: 'date', aliases: ['Target Date'] },
   { key: 'countDays', header: 'Count Days', type: 'int', aliases: ['CountDays', 'count_days'], computed: true },
@@ -58,7 +60,7 @@ export const PATCHING_COLUMN = new Map(PATCHING_COLUMNS.map((c) => [c.key, c]));
 export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.computed);
 
 /**
- * Columns the "Update follow-up" dialog may change. vuln_status is the one scanner column in it
+ * Columns the "Update follow-up" dialog may change. Vuln Status is the one scanner column in it
  * (added 2026-11-26; kept as written, it does not decide Completed); the other scanner columns and Department
  * are left to the full Edit form; Count Days is computed.
  */
@@ -100,7 +102,7 @@ export function isDoneStatus(status: unknown): boolean {
 }
 /**
  * Action statuses shown for a finding (§7): Completed = Status Done/Completed (Status alone
- * decides; vuln_status plays no part); otherwise SLA overdue when the SLA due has passed, then
+ * decides; Vuln Status plays no part); otherwise SLA overdue when the SLA due has passed, then
  * Timeline missed (code OVERDUE) when the Timeline has passed, else the mapped Status. SLA overdue
  * comes first (decided 2026-11-30).
  */
@@ -108,7 +110,7 @@ export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'SLA_OVER
 export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
 
 /**
- * SLA phase of an open finding by the months since First Seen (decided 2026-11-27; sla_ciso is always
+ * SLA phase of an open finding by the months since First Seen (decided 2026-11-27; SLA CISO is always
  * 180 days, so the SLA due is about 6 months after First Seen): Planned, then Upcoming from
  * `upcomingFromMonths`, then Urgent from `urgentFromMonths`, then SLA passed after the SLA due.
  */
@@ -128,7 +130,7 @@ export interface PatchingPhases {
 }
 /**
  * Action timing (like the EOS one, 2026-11-27): start patching `startMonths` after First Seen
- * (`criticalEarlierMonths` earlier when priority_ciso is Critical or High) and finish
+ * (`criticalEarlierMonths` earlier when Priority CISO is Critical or High) and finish
  * `finishBufferDays` before the SLA due.
  */
 export interface PatchingTiming {
@@ -138,7 +140,7 @@ export interface PatchingTiming {
 }
 export interface PatchingPoints {
   phase: { PASSED: number; URGENT: number; UPCOMING: number; PLANNED: number; NO_DATE: number };
-  /** priority_ciso, by the level written in it ("Priority 1 (High)" -> high). */
+  /** Priority CISO, by the level written in it ("Priority 1 (High)" -> high). */
   ciso: { critical: number; high: number; medium: number; low: number; other: number };
   noTindakLanjut: number;
   timelinePassed: number;
@@ -151,7 +153,7 @@ export interface PatchingCutoffs {
   medium: number;
 }
 
-/** Length of the SLA in months (sla_ciso 180 days); the phases must start before it ends. */
+/** Length of the SLA in months (SLA CISO 180 days); the phases must start before it ends. */
 export const PATCHING_SLA_MONTHS = 180 / 30.4375;
 
 /**

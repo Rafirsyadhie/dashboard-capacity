@@ -19,7 +19,7 @@ interface Preview {
   priorityMoves: { from: Priority; to: Priority; count: number }[];
 }
 
-// sla_ciso is always 180 days (decided 2026-11-27): the SLA due is ~5.9 months after First Seen.
+// SLA CISO is always 180 days (decided 2026-11-27): the SLA due is ~5.9 months after First Seen.
 const MONTH_DAYS = 30.4375;
 const SLA_DAYS = 180;
 const SLA_MONTHS = SLA_DAYS / MONTH_DAYS;
@@ -44,11 +44,11 @@ const POINT_GROUPS: { title: string; rows: { path: string; label: string; note?:
       { path: 'points.phase.URGENT', label: 'Urgent' },
       { path: 'points.phase.UPCOMING', label: 'Upcoming' },
       { path: 'points.phase.PLANNED', label: 'Planned' },
-      { path: 'points.phase.NO_DATE', label: 'No SLA date', note: 'First Seen or sla_ciso empty' },
+      { path: 'points.phase.NO_DATE', label: 'No SLA date', note: 'First Seen or SLA CISO empty' },
     ],
   },
   {
-    title: 'priority_ciso',
+    title: 'Priority CISO',
     rows: [
       { path: 'points.ciso.critical', label: 'Critical' },
       { path: 'points.ciso.high', label: 'High' },
@@ -187,7 +187,7 @@ export function PatchingScoringTab() {
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">
-        How a Patching finding’s priority and timing are worked out, counted from its First Seen (sla_ciso is always 180 days, so the SLA due is about 6 months later). Separate from the EOS rules. Changes apply to every finding as soon as they are saved and are recorded in the audit log.
+        How a Patching finding’s priority and timing are worked out, counted from its First Seen (SLA CISO is always 180 days, so the SLA due is about 6 months later). Separate from the EOS rules. Changes apply to every finding as soon as they are saved and are recorded in the audit log.
       </p>
 
       <Panel title="SLA phases and action timing" actions={resetButton(['phases', 'timing'])}>
@@ -230,7 +230,7 @@ export function PatchingScoringTab() {
                 <li className="flex gap-2">
                   <Marker className="border-t-sev-critical" />
                   <div className="leading-8">
-                    {field('timing.criticalEarlierMonths', 'Months earlier when priority_ciso is Critical or High', !!tErr)} months earlier when priority_ciso is Critical or High
+                    {field('timing.criticalEarlierMonths', 'Months earlier when Priority CISO is Critical or High', !!tErr)} months earlier when Priority CISO is Critical or High
                     {hint('timing.criticalEarlierMonths')}
                     <span className="block text-xs leading-5 text-muted-foreground">= month {Number.isFinite(earlyStart) ? earlyStart : '—'} after First Seen</span>
                   </div>
@@ -362,7 +362,7 @@ function PhaseBar({ rules, bad }: { rules: Rules; bad: boolean }) {
     { key: 'PASSED', from: SLA_MONTHS, to: span },
   ];
   const markers = [
-    { at: Math.max(0, (t.startMonths || 0) - (t.criticalEarlierMonths || 0)), label: 'Start, priority_ciso Critical or High', className: 'border-t-sev-critical' },
+    { at: Math.max(0, (t.startMonths || 0) - (t.criticalEarlierMonths || 0)), label: 'Start, Priority CISO Critical or High', className: 'border-t-sev-critical' },
     { at: t.startMonths || 0, label: 'Start', className: 'border-t-foreground' },
     { at: SLA_MONTHS - (t.finishBufferDays || 0) / MONTH_DAYS, label: 'Finish', className: 'border-t-blue-600' },
   ];
