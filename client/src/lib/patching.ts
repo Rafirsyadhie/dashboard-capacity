@@ -23,9 +23,9 @@ export interface PatchingRow {
   pic: string | null;
   department: string | null;
   agingStatus: string | null;
-  slaCisa: number | null;
+  slaCiso: number | null;
   vulnStatus: string | null;
-  priorityCisa: string | null;
+  priorityCiso: string | null;
   tindakLanjut: string | null;
   timeline: string | null;
   timelineRaw: string | null;
@@ -39,16 +39,16 @@ export interface PatchingRow {
   progressPercent: number;
   origin: 'IMPORT' | 'MANUAL' | 'SEED';
   updatedAt: string | null;
-  /** First Seen + sla_cisa days, computed by the server. */
+  /** First Seen + sla_ciso days, computed by the server. */
   slaDue: string | null;
   slaStatus: SlaStatus;
   /** Planned / Upcoming / Urgent by the months since First Seen, set in Settings (2026-11-27). */
   slaPhase: PatchingSlaPhase;
-  /** Action timing: First Seen + start months (earlier for priority_cisa Critical or High). */
+  /** Action timing: First Seen + start months (earlier for priority_ciso Critical or High). */
   suggestedStart: string | null;
   /** Action timing: SLA due − finish buffer. */
   recommendedFinish: string | null;
-  /** Computed by the server from the SLA phase, priority_cisa, Tindak Lanjut, Timeline, action timing and Status. */
+  /** Computed by the server from the SLA phase, priority_ciso, Tindak Lanjut, Timeline, action timing and Status. */
   priority: Priority;
   priorityScore: number;
   actionStatus: PatchingActionStatus;
@@ -107,9 +107,9 @@ export const PATCHING_FIELDS: PatchingField[] = [
   { key: 'pic', header: 'pic', type: 'text', maxLength: 150 },
   { key: 'department', header: 'Department', type: 'text', maxLength: 100 },
   { key: 'agingStatus', header: 'agingStatus', type: 'text', maxLength: 50 },
-  { key: 'slaCisa', header: 'sla_cisa', type: 'int' },
+  { key: 'slaCiso', header: 'sla_ciso', type: 'int' },
   { key: 'vulnStatus', header: 'vuln_status', type: 'text', maxLength: 50 },
-  { key: 'priorityCisa', header: 'priority_cisa', type: 'text', maxLength: 100 },
+  { key: 'priorityCiso', header: 'priority_ciso', type: 'text', maxLength: 100 },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100 },
   { key: 'timeline', header: 'Timeline', type: 'date' },
   { key: 'countDays', header: 'Count Days', type: 'int', computed: true },
@@ -133,10 +133,10 @@ export const SLA_STATUS_LABEL: Record<SlaStatus, string> = {
 };
 /** What each SLA status means (tooltips). */
 export const SLA_STATUS_HINT: Record<SlaStatus, string> = {
-  PASSED: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.',
+  PASSED: 'SLA due (First Seen + sla_ciso days) has passed and Status is not Done.',
   WITHIN_30: 'SLA due falls in the next 30 days and the finding is not completed.',
   LATER: 'SLA due is more than 30 days away and the finding is not completed.',
-  NO_DATE: 'First Seen or sla_cisa is empty and the finding is not completed.',
+  NO_DATE: 'First Seen or sla_ciso is empty and the finding is not completed.',
   RESOLVED: 'Status is Done.',
 };
 export const SLA_STATUS_TEXT: Record<SlaStatus, string> = {
@@ -159,8 +159,8 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 
 /** How the two app columns are worked out (header tooltips and the detail page). */
 export const APP_COLUMN_HINT: Record<string, string> = {
-  slaDue: 'Computed by the app: First Seen + sla_cisa days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
-  priority: 'Computed by the app from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
+  slaDue: 'Computed by the app: First Seen + sla_ciso days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
+  priority: 'Computed by the app from SLA due, priority_ciso, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
   progressPercent: 'Progress (%) of the follow-up, filled in Update follow-up; Status Done sets it to 100%',
   actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due has passed, then Timeline missed when the Timeline has passed',
 };
@@ -170,11 +170,11 @@ const opts = (rec: Record<string, string>) => Object.entries(rec).map(([value, l
 export const PATCHING_FILTERS: FilterDef[] = [
   { key: 'agingStatus', label: 'agingStatus', group: 'SLA', allowEmpty: true },
   { key: 'slaStatus', label: 'SLA due (app)', group: 'SLA', staticOptions: opts(SLA_STATUS_LABEL) },
-  { key: 'slaCisa', label: 'sla_cisa', group: 'SLA', allowEmpty: true },
+  { key: 'slaCiso', label: 'sla_ciso', group: 'SLA', allowEmpty: true },
   { key: 'firstSeenYear', label: 'First Seen year', group: 'SLA' },
   { key: 'slaDueMonth', label: 'SLA due month', group: 'SLA' },
   { key: 'vulnStatus', label: 'vuln_status', group: 'Finding', allowEmpty: true },
-  { key: 'priorityCisa', label: 'priority_cisa', group: 'Finding', allowEmpty: true },
+  { key: 'priorityCiso', label: 'priority_ciso', group: 'Finding', allowEmpty: true },
   { key: 'ip', label: 'ip', group: 'Finding' },
   { key: 'priority', label: 'Priority', group: 'Follow-up', staticOptions: opts(PRIORITY_LABEL) },
   { key: 'actionStatus', label: 'Action status (app)', group: 'Follow-up', staticOptions: opts(PATCHING_ACTION_STATUS_LABEL) },
@@ -292,7 +292,7 @@ export type PatchingPriorityRules = {
   timing: { startMonths: number; criticalEarlierMonths: number; finishBufferDays: number };
   points: {
     phase: Record<'PASSED' | 'URGENT' | 'UPCOMING' | 'PLANNED' | 'NO_DATE', number>;
-    cisa: Record<'critical' | 'high' | 'medium' | 'low' | 'other', number>;
+    ciso: Record<'critical' | 'high' | 'medium' | 'low' | 'other', number>;
     noTindakLanjut: number;
     timelinePassed: number;
     startPassedNotStarted: number;

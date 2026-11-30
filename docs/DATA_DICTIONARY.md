@@ -145,9 +145,9 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | pic | `pic` | `pic` | text (≤ 150) | PIC Email |
 | Department | `department` | `department` | text (≤ 100) | Dept, Dep, Departemen |
 | agingStatus | `agingStatus` | `aging_status` | text (≤ 50) | Aging Status, aging_status, Aging |
-| sla_cisa | `slaCisa` | `sla_cisa` | int | SLA CISA, slaCisa, SLA |
+| sla_ciso | `slaCiso` | `sla_ciso` | int | SLA CISO, slaCiso, SLA, sla_cisa, SLA CISA, slaCisa |
 | vuln_status | `vulnStatus` | `vuln_status` | text (≤ 50) | Vuln Status, vulnStatus, Vulnerability Status |
-| priority_cisa | `priorityCisa` | `priority_cisa` | text (≤ 100) | Priority CISA, priorityCisa, Priority |
+| priority_ciso | `priorityCiso` | `priority_ciso` | text (≤ 100) | Priority CISO, priorityCiso, Priority, priority_cisa, Priority CISA, priorityCisa |
 | Tindak Lanjut | `tindakLanjut` | `tindak_lanjut` | text (≤ 100) | TindakLanjut, Follow Up, Follow-up |
 | Timeline | `timeline` | `timeline` | date | Target Date |
 | Count Days | `countDays` | — (computed, not stored) | int | CountDays, count_days |
@@ -178,7 +178,7 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a pluginNa
 | Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |
 | Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |
 | Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
-| SLA due (not stored) | First Seen + sla_cisa days | SLA column, filter and summary on the Patching page |
-| Priority (not stored) | Score from SLA due, priority_cisa, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
+| SLA due (not stored) | First Seen + sla_ciso days | SLA column, filter and summary on the Patching page |
+| Priority (not stored) | Score from SLA due, priority_ciso, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
 | Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due has passed, else Timeline missed when Timeline has passed | Action status column and filter on the Patching page, detail page, exports |
 | Progress (`progress_percent`, stored) | 0–100, typed in Update follow-up; Status becoming Done sets 100 (BUSINESS_RULES §7) | Progress column on the Patching page, detail page, exports |

@@ -23,7 +23,7 @@ export function slaPassedFindings(today: Date): Prisma.PatchingItemCreateManyInp
     pic: string;
     department: string;
     slaDueDaysAgo: number;
-    priorityCisa: string;
+    priorityCiso: string;
     tindakLanjut: string | null;
     timeline: Date | null;
     status: string | null;
@@ -43,9 +43,9 @@ export function slaPassedFindings(today: Date): Prisma.PatchingItemCreateManyInp
       pic: p.pic,
       department: p.department,
       agingStatus: 'Overdue',
-      slaCisa: sla,
+      slaCiso: sla,
       vulnStatus: 'OPEN',
-      priorityCisa: p.priorityCisa,
+      priorityCiso: p.priorityCiso,
       tindakLanjut: p.tindakLanjut,
       timeline: p.timeline,
       timelineRaw: null,
@@ -67,7 +67,7 @@ export function slaPassedFindings(today: Date): Prisma.PatchingItemCreateManyInp
       pic: 'dewi.anggraini@example.local',
       department: 'APPS',
       slaDueDaysAgo: 12,
-      priorityCisa: 'Priority 1 (High)',
+      priorityCiso: 'Priority 1 (High)',
       tindakLanjut: null,
       timeline: null,
       status: null,
@@ -82,7 +82,7 @@ export function slaPassedFindings(today: Date): Prisma.PatchingItemCreateManyInp
       pic: 'bima.prasetyo@example.local',
       department: 'DATA',
       slaDueDaysAgo: 30,
-      priorityCisa: 'Priority 1 (High)',
+      priorityCiso: 'Priority 1 (High)',
       tindakLanjut: 'Patch',
       timeline: addDaysUtc(today, -20),
       status: 'Not Done',
@@ -97,7 +97,7 @@ export function slaPassedFindings(today: Date): Prisma.PatchingItemCreateManyInp
       pic: 'bima.prasetyo@example.local',
       department: 'DATA',
       slaDueDaysAgo: 55,
-      priorityCisa: 'Priority 2 (Medium)',
+      priorityCiso: 'Priority 2 (Medium)',
       tindakLanjut: 'Patch',
       timeline: addDaysUtc(today, 14),
       status: 'Not Done',

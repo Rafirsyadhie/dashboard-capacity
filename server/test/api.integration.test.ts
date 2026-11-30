@@ -569,15 +569,15 @@ describe('self-service password change and account unlock', () => {
 describe('patching', () => {
   const PLUGIN = `zz-test-patching-${Date.now()}`;
 
-  it('lists findings with the summary and SLA due computed from First Seen + sla_cisa', async () => {
+  it('lists findings with the summary and SLA due computed from First Seen + sla_ciso', async () => {
     const res = await call('GET', '/patching?pageSize=200', { as: PATCH_VIEWER });
     expect(res.status).toBe(200);
     const summary = res.json.summary as { total: number; hosts: number; slaStatus: Record<string, number> };
     expect(summary.total).toBe(res.json.total);
     expect(Object.values(summary.slaStatus).reduce((a, b) => a + b, 0)).toBe(summary.total);
-    for (const r of res.json.items as { firstSeen: string | null; slaCisa: number | null; slaDue: string | null }[]) {
-      if (!r.firstSeen || r.slaCisa === null) expect(r.slaDue).toBeNull();
-      else expect(r.slaDue).toBe(new Date(Date.parse(`${r.firstSeen.slice(0, 10)}T00:00:00Z`) + r.slaCisa * 86_400_000).toISOString().slice(0, 10));
+    for (const r of res.json.items as { firstSeen: string | null; slaCiso: number | null; slaDue: string | null }[]) {
+      if (!r.firstSeen || r.slaCiso === null) expect(r.slaDue).toBeNull();
+      else expect(r.slaDue).toBe(new Date(Date.parse(`${r.firstSeen.slice(0, 10)}T00:00:00Z`) + r.slaCiso * 86_400_000).toISOString().slice(0, 10));
     }
     const layout = await call('GET', '/patching/layout', { as: PATCH_VIEWER });
     expect((layout.json.columns as { header: string }[]).map((c) => c.header)).toEqual([...PATCHING_COLUMNS.map((c) => c.header), 'SLA due', 'Priority', 'Action status', 'Progress']);
@@ -612,7 +612,7 @@ describe('patching', () => {
   });
 
   it('only Capacity Management can add, edit and delete findings', async () => {
-    const values = { ipAddress: '10.251.1.1', pluginName: PLUGIN, firstSeen: 'Oct 29, 2026 @ 05:20:17.000', slaCisa: '180', tindakLanjut: 'Patch', remark: 'Baris 1\nBaris 2' };
+    const values = { ipAddress: '10.251.1.1', pluginName: PLUGIN, firstSeen: 'Oct 29, 2026 @ 05:20:17.000', slaCiso: '180', tindakLanjut: 'Patch', remark: 'Baris 1\nBaris 2' };
     expect((await call('POST', '/patching', { as: PATCH_VIEWER, body: { values } })).status).toBe(403);
     expect((await call('POST', '/patching', { as: 'cm.rina', body: { values: { ...values, timeline: 'minggu depan' } } })).status).toBe(400);
     // ip and pluginName are both required (2026-11-30).
@@ -633,7 +633,7 @@ describe('patching', () => {
       const detail = await call('GET', `/patching/${id}`, { as: PATCH_VIEWER });
       // Count Days is the sheet formula ABS(Timeline - TODAY()), computed on the day.
       const countDays = Math.abs(Math.round((Date.UTC(2026, 9, 22) - todayUtc().getTime()) / 86_400_000));
-      expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaCisa: 180, slaDue: '2027-04-27', timeline: '2026-10-22', countDays, remark: 'Baris 1\nBaris 2', ipAddressNormalized: '10.251.1.1' });
+      expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaCiso: 180, slaDue: '2027-04-27', timeline: '2026-10-22', countDays, remark: 'Baris 1\nBaris 2', ipAddressNormalized: '10.251.1.1' });
       // "Not Done" with a passed Timeline: Timeline missed (code OVERDUE), and the passed Timeline adds 15 points.
       expect(detail.json).toMatchObject({ actionStatus: 'OVERDUE', priorityScore: fresh.priorityScore + 15 });
       const overdueList = await call('GET', `/patching?actionStatus=OVERDUE&priority=${detail.json.priority}&q=${encodeURIComponent(PLUGIN)}`, { as: PATCH_VIEWER });
@@ -717,10 +717,12 @@ describe('patching', () => {
   });
 
   it('imports a sheet: preview first, then commit; a re-import updates by ip + pluginName', async () => {
-    const sheet = async (rows: unknown[][]) => {
+    // The original sheet misspells the CISO columns as sla_cisa / priority_cisa; the app's own files say ciso.
+    const ORIGINAL_SPELLING: Record<string, string> = { sla_ciso: 'sla_cisa', priority_ciso: 'priority_cisa' };
+    const sheet = async (rows: unknown[][], original = false) => {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('Patching');
-      ws.addRow(PATCHING_COLUMNS.map((c) => c.header));
+      ws.addRow(PATCHING_COLUMNS.map((c) => (original ? (ORIGINAL_SPELLING[c.header] ?? c.header) : c.header)));
       for (const r of rows) ws.addRow(r);
       return Buffer.from(await wb.xlsx.writeBuffer());
     };
@@ -735,7 +737,7 @@ describe('patching', () => {
       ['10.251.2.1', 'App A', `${PLUGIN} b`, 'Terminate', 'May 28, 2024 @ 10:53:46.000', 'pic.a@example.local', 'INFRA', 'Overdue', 180, 'OPEN', 'Priority 1 (High)', 'Terminate', null, null, null, null, 'Dokumen security control', null],
       [null, 'No ip and no plugin'],
       ['10.251.2.1', 'App A', `${PLUGIN} a`, 'Duplicate row'],
-    ]);
+    ], true);
     expect((await upload('viewer.ops', first)).status).toBe(403);
     try {
       const preview = await upload('cm.rina', first);
@@ -746,7 +748,9 @@ describe('patching', () => {
       const commit = await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: preview.json.token } });
       expect(commit.json).toMatchObject({ created: 2, updated: 0, failed: 1, duplicate: 1 });
       const a = await prisma.patchingItem.findFirstOrThrow({ where: { pluginName: `${PLUGIN} a` }, include: { sourceValues: true } });
-      expect(a).toMatchObject({ slaCisa: 180, tindakLanjut: 'Patch', note: 'Jadwal diubah', origin: 'IMPORT', sourceRowNumber: 2 });
+      expect(a).toMatchObject({ slaCiso: 180, priorityCiso: 'Priority 1 (High)', tindakLanjut: 'Patch', note: 'Jadwal diubah', origin: 'IMPORT', sourceRowNumber: 2 });
+      // The original header is kept with the original cell.
+      expect(a.sourceValues.find((s) => s.sourceColumn === 'sla_cisa')?.rawValue).toBe('180');
       // Count Days is computed, not imported: the cell is kept only as an original value.
       expect(a).not.toHaveProperty('countDays');
       expect(a.sourceValues.find((s) => s.sourceColumn === 'Count Days')?.rawValue).toBe('29');
@@ -760,7 +764,7 @@ describe('patching', () => {
       expect(again.json.summary).toMatchObject({ UPDATE: 1, NEW: 0 });
       await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: again.json.token } });
       const a2 = await prisma.patchingItem.findUniqueOrThrow({ where: { id: a.id } });
-      expect(a2).toMatchObject({ tindakLanjut: 'Assessment', appName: 'App A', slaCisa: 180 });
+      expect(a2).toMatchObject({ tindakLanjut: 'Assessment', appName: 'App A', slaCiso: 180 });
     } finally {
       await prisma.patchingItem.deleteMany({ where: { pluginName: { startsWith: PLUGIN } } });
     }

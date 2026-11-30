@@ -55,7 +55,7 @@ export function parsePatchingScoring(raw: string | null | undefined): PatchingSc
     timing: group(DEFAULT_PATCHING_TIMING, s.timing),
     points: {
       phase: group(d.phase, p.phase),
-      cisa: group(d.cisa, p.cisa),
+      ciso: group(d.ciso, p.ciso),
       noTindakLanjut: num(p.noTindakLanjut, d.noTindakLanjut),
       timelinePassed: num(p.timelinePassed, d.timelinePassed),
       startPassedNotStarted: num(p.startPassedNotStarted, d.startPassedNotStarted),

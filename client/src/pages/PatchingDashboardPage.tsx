@@ -32,7 +32,7 @@ interface PatchingDashboardData {
   byTindakLanjut: Split[];
   byDepartment: Split[];
   byVulnStatus: Split[];
-  byPriorityCisa: Split[];
+  byPriorityCiso: Split[];
   byApplication: Split[];
   byPlugin: Split[];
 }
@@ -121,7 +121,7 @@ export function PatchingDashboardPage() {
     <>
       <PageHeader
         title="Patching Dashboard"
-        description={`Vulnerability findings and their SLA (First Seen + sla_cisa days). Completed = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
+        description={`Vulnerability findings and their SLA (First Seen + sla_ciso days). Completed = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
       />
 
       {!(noData && unfiltered) && (
@@ -296,7 +296,7 @@ export function PatchingDashboardPage() {
           <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
             <SplitPanel title="Department" subtitle="Department responsible for each finding." first="Department" rows={d.byDepartment} labelWidth={96} onSelect={(r) => open({ department: r.key })} noun="departments" />
             <SplitPanel title="vuln_status" subtitle="Scanner status as written in the sheet." first="vuln_status" rows={d.byVulnStatus} labelWidth={96} onSelect={(r) => open({ vulnStatus: r.key })} />
-            <SplitPanel title="priority_cisa" subtitle="CISA priority as written in the sheet." first="priority_cisa" rows={d.byPriorityCisa} labelWidth={120} onSelect={(r) => open({ priorityCisa: r.key })} />
+            <SplitPanel title="priority_ciso" subtitle="CISO priority as written in the sheet." first="priority_ciso" rows={d.byPriorityCiso} labelWidth={120} onSelect={(r) => open({ priorityCiso: r.key })} />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">

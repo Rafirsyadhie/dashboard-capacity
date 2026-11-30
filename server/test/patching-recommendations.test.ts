@@ -18,9 +18,9 @@ function finding(p: Partial<PatchingRow>): PatchingRow {
     pic: 'pic@example.com',
     department: 'DATA',
     agingStatus: null,
-    slaCisa: 180,
+    slaCiso: 180,
     vulnStatus: 'OPEN',
-    priorityCisa: 'Priority 1 (High)',
+    priorityCiso: 'Priority 1 (High)',
     tindakLanjut: 'Patch',
     timeline: null,
     timelineRaw: null,
@@ -36,7 +36,7 @@ function finding(p: Partial<PatchingRow>): PatchingRow {
     slaStatus: 'LATER',
     // 1 Aug -> 26 Nov is ~3.9 months since First Seen: Upcoming (defaults 3 / 5 months).
     slaPhase: 'UPCOMING',
-    // First Seen + 3 months, 1 earlier for priority_cisa High; SLA due − 30 days.
+    // First Seen + 3 months, 1 earlier for priority_ciso High; SLA due − 30 days.
     suggestedStart: '2026-10-01',
     recommendedFinish: '2026-12-29',
     priority: 'MEDIUM',
@@ -139,7 +139,7 @@ describe('patching recommendations', () => {
 
   it('scores the SLA phase and a passed suggested start (action timing)', () => {
     const points = (p: Partial<PatchingRow>) => findingReasons(finding(p), TODAY).map((x) => x.points);
-    // priority_cisa High (+30) plus the phase.
+    // priority_ciso High (+30) plus the phase.
     expect(points({ slaPhase: 'PLANNED' })).toEqual([5, 30]);
     expect(points({ slaPhase: 'UPCOMING' })).toEqual([10, 30]);
     expect(points({ slaPhase: 'URGENT' })).toEqual([20, 30]);

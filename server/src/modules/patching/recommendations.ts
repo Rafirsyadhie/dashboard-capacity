@@ -93,10 +93,10 @@ export function findingReasons(r: PatchingRow, today: string): Reason[] {
   else if (r.slaPhase === 'URGENT') out.push({ label: `Urgent: ${ph.urgentFromMonths}+ months since First Seen, SLA due ${show(r.slaDue)}`, points: pts.phase.URGENT });
   else if (r.slaPhase === 'UPCOMING') out.push({ label: `Upcoming: ${ph.upcomingFromMonths}–${ph.urgentFromMonths} months since First Seen`, points: pts.phase.UPCOMING });
   else if (r.slaPhase === 'PLANNED') out.push({ label: `Planned: under ${ph.upcomingFromMonths} months since First Seen`, points: pts.phase.PLANNED });
-  else if (r.slaPhase === 'NO_DATE') out.push({ label: 'No SLA date (First Seen or sla_cisa empty)', points: pts.phase.NO_DATE });
-  const cisa = (r.priorityCisa ?? '').toLowerCase();
-  const level = cisa.includes('critical') ? 'critical' : cisa.includes('high') ? 'high' : cisa.includes('medium') ? 'medium' : cisa.includes('low') ? 'low' : 'other';
-  out.push({ label: isBlank(r.priorityCisa) ? 'priority_cisa blank' : `priority_cisa "${r.priorityCisa}"`, points: pts.cisa[level] });
+  else if (r.slaPhase === 'NO_DATE') out.push({ label: 'No SLA date (First Seen or sla_ciso empty)', points: pts.phase.NO_DATE });
+  const ciso = (r.priorityCiso ?? '').toLowerCase();
+  const level = ciso.includes('critical') ? 'critical' : ciso.includes('high') ? 'high' : ciso.includes('medium') ? 'medium' : ciso.includes('low') ? 'low' : 'other';
+  out.push({ label: isBlank(r.priorityCiso) ? 'priority_ciso blank' : `priority_ciso "${r.priorityCiso}"`, points: pts.ciso[level] });
   if (isBlank(r.tindakLanjut)) out.push({ label: 'Tindak Lanjut blank', points: pts.noTindakLanjut });
   if (r.timeline && r.timeline < today) out.push({ label: `Timeline missed (${show(r.timeline)})`, points: pts.timelinePassed });
   if (startPassed(r, today)) out.push({ label: `Start overdue: the suggested start (${show(r.suggestedStart)}) has passed and work has not started`, points: pts.startPassedNotStarted });
@@ -136,7 +136,7 @@ function nextSteps(open: PatchingRow[], c: HostCounts, today: string): string[] 
     steps.push(soon.length === 1 ? `1 finding reaches its SLA within 30 days (on ${first}).` : `${soon.length} findings reach their SLA within 30 days (the first on ${first}).`);
   }
   if (c.unmapped) steps.push(`Status value not recognised on ${findingsOf(c.unmapped)}: correct the Status.`);
-  if (c.noSlaDate) steps.push(`First Seen or sla_cisa is empty on ${findingsOf(c.noSlaDate)}: the SLA due cannot be computed.`);
+  if (c.noSlaDate) steps.push(`First Seen or sla_ciso is empty on ${findingsOf(c.noSlaDate)}: the SLA due cannot be computed.`);
   const oldest = minDate(open.map((r) => r.firstSeen?.slice(0, 10) ?? null));
   if (oldest && daysBetween(today, oldest) > 365) {
     steps.push(`The oldest open finding was first seen on ${show(oldest)} (${daysBetween(today, oldest)} days ago): this host may have missed several patch cycles.`);
@@ -168,7 +168,7 @@ export function recommendFinding(r: PatchingRow, today: string): FindingRecommen
   if (startPassed(r, today)) steps.push(`Start patching: the suggested start (${show(r.suggestedStart)}) has passed and work has not started (Start overdue).`);
   if (r.slaStatus === 'WITHIN_30') steps.push(`Patch before the SLA due on ${show(r.slaDue)} (${daysBetween(r.slaDue!, today)} days left).`);
   if (status === 'UNMAPPED') steps.push(`Status "${r.status}" is not recognised: correct the Status.`);
-  if (r.slaStatus === 'NO_DATE') steps.push('First Seen or sla_cisa is empty: the SLA due cannot be computed.');
+  if (r.slaStatus === 'NO_DATE') steps.push('First Seen or sla_ciso is empty: the SLA due cannot be computed.');
   const firstSeen = r.firstSeen?.slice(0, 10) ?? null;
   if (firstSeen && daysBetween(today, firstSeen) > 365) steps.push(`First seen on ${show(firstSeen)} (${daysBetween(today, firstSeen)} days ago).`);
   if (steps.length === 0) {

@@ -135,7 +135,7 @@ const TABS = [
 const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
   all: 'Every finding of the patching sheet.',
   overdue: 'Timeline passed and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
-  slaPassed: 'SLA due (First Seen + sla_cisa days) has passed and Status is not Done.',
+  slaPassed: 'SLA due (First Seen + sla_ciso days) has passed and Status is not Done.',
   dueSoon: 'SLA due falls in the next 30 days and Status is not Done.',
   notStarted: 'Status is blank and the Timeline has not passed.',
   completed: 'Status is Done.',
@@ -359,7 +359,7 @@ export function PatchingPage() {
       <PageHeader
         eyebrow="Monitoring · Vulnerability assessment"
         title="Patching"
-        description="Vulnerability findings per host. The app adds SLA due (First Seen + sla_cisa days), Priority and Action status."
+        description="Vulnerability findings per host. The app adds SLA due (First Seen + sla_ciso days), Priority and Action status."
         actions={
           <>
             {can('import.run') && (

@@ -116,7 +116,7 @@ erDiagram
         varchar plugin_name "pluginName"
         datetime first_seen "First Seen"
         varchar aging_status "agingStatus"
-        int sla_cisa
+        int sla_ciso
         varchar vuln_status
         varchar tindak_lanjut "Tindak Lanjut"
         date timeline

@@ -13,7 +13,7 @@ describe('parsePatchingScoring', () => {
     expect(s.phases).toEqual({ ...DEFAULT_PATCHING_SCORING.phases, urgentFromMonths: 4 });
     expect(s.timing).toEqual(DEFAULT_PATCHING_SCORING.timing);
     expect(s.points.noTindakLanjut).toBe(DEFAULT_PATCHING_SCORING.points.noTindakLanjut);
-    expect(s.points.cisa).toEqual(DEFAULT_PATCHING_SCORING.points.cisa);
+    expect(s.points.ciso).toEqual(DEFAULT_PATCHING_SCORING.points.ciso);
     expect(s.cutoffs).toEqual({ ...DEFAULT_PATCHING_SCORING.cutoffs, critical: 80 });
   });
 });

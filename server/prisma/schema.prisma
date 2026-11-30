@@ -818,7 +818,7 @@ model InventorySourceValue {
 
 /// One finding of the patching sheet (columns ip … Note): a vulnerability (pluginName)
 /// found on a host (ip). Values are kept as written in the sheet; the only value the app
-/// computes is the SLA due date (First Seen + sla_cisa days), at query time.
+/// computes is the SLA due date (First Seen + sla_ciso days), at query time.
 model PatchingItem {
   id                  Int         @id @default(autoincrement())
   ipAddress           String?     @map("ip_address") @db.VarChar(100)
@@ -834,10 +834,10 @@ model PatchingItem {
   /// Sheet column "Dept", shown as "Department".
   department          String?     @db.VarChar(100)
   agingStatus         String?     @map("aging_status") @db.VarChar(50)
-  /// Sheet column "sla_cisa" (days).
-  slaCisa             Int?        @map("sla_cisa")
+  /// Sheet column "sla_ciso" (days).
+  slaCiso             Int?        @map("sla_ciso")
   vulnStatus          String?     @map("vuln_status") @db.VarChar(50)
-  priorityCisa        String?     @map("priority_cisa") @db.VarChar(100)
+  priorityCiso        String?     @map("priority_ciso") @db.VarChar(100)
   tindakLanjut        String?     @map("tindak_lanjut") @db.VarChar(100)
   timeline            DateTime?   @db.Date
   timelineRaw         String?     @map("timeline_raw") @db.VarChar(100)
@@ -866,7 +866,7 @@ model PatchingItem {
   @@index([appName])
   @@index([agingStatus])
   @@index([vulnStatus])
-  @@index([priorityCisa])
+  @@index([priorityCiso])
   @@index([tindakLanjut])
   @@index([firstSeen])
   @@index([timeline])

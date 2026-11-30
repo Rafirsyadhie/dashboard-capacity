@@ -66,7 +66,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| E1 | Input finding | Patching → **Add finding** → ip `10.10.10.50`, pluginName `Demo Vulnerability`, First Seen hari ini, sla_cisa `180`, priority_cisa → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
+| E1 | Input finding | Patching → **Add finding** → ip `10.10.10.50`, pluginName `Demo Vulnerability`, First Seen hari ini, sla_ciso `180`, priority_ciso → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
 | E2 | Input duplikat | **Add finding** dengan ip + pluginName sama seperti E1 | Ditolak: finding sudah ada | |
 | E3 | Field wajib kosong | **Add finding** → isi ip saja, pluginName kosong → simpan | Ditolak: "pluginName is required" | |
 | E4 | Edit finding | Buka finding → **Edit finding** → ubah field → simpan | Data berubah | |

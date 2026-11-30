@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 export function SlaDate({ date, status, className }: { date: string | null; status: SlaStatus; className?: string }) {
   if (!date) {
     return (
-      <span className={cn('text-muted-foreground', className)} title="First Seen or sla_cisa is empty">
+      <span className={cn('text-muted-foreground', className)} title="First Seen or sla_ciso is empty">
         —
       </span>
     );

@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 const SHEET_CHOICES: Partial<Record<keyof PatchingRow, string[]>> = {
   agingStatus: ['On Track', 'Overdue'],
   vulnStatus: ['OPEN'],
-  priorityCisa: ['Priority 1 (High)'],
+  priorityCiso: ['Priority 1 (High)'],
   tindakLanjut: ['Patch', 'Terminate', 'Assessment'],
   status: ['Done', 'Not Done'],
   dac: ['Done'],

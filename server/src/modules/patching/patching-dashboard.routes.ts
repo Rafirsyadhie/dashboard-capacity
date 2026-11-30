@@ -20,7 +20,7 @@ type Split = { key: string; label: string; open: number; resolved: number; total
 
 function baseCte(where: Prisma.Sql, today: Date) {
   return Prisma.sql`WITH base AS (
-    SELECT p.id, p.ip_address, p.ip_address_normalized, p.app_name, p.plugin_name, p.department, p.tindak_lanjut, p.vuln_status, p.priority_cisa, p.first_seen,
+    SELECT p.id, p.ip_address, p.ip_address_normalized, p.app_name, p.plugin_name, p.department, p.tindak_lanjut, p.vuln_status, p.priority_ciso, p.first_seen,
       ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla, ${actionStatusSql(today)} AS action, ${timelineMissedSql(today)} AS timeline_missed, ${prioritySql(today)} AS priority,
       ${priorityScoreSql(today)} AS score
     ${FROM_SQL} ${where}
@@ -60,7 +60,7 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
   const firstSeenFrom = addMonthsUtc(monthStart, -11);
   const listCols = Prisma.sql`id, plugin_name, ip_address, app_name, sla_due, DATEDIFF(sla_due, ${today}) AS days, priority`;
 
-  const [kpiRows, sla, action, priority, slaMonths, firstSeenMonths, pastSla, nextSla, byTindakLanjut, byDepartment, byVulnStatus, byPriorityCisa, byApplication, byPlugin] = await Promise.all([
+  const [kpiRows, sla, action, priority, slaMonths, firstSeenMonths, pastSla, nextSla, byTindakLanjut, byDepartment, byVulnStatus, byPriorityCiso, byApplication, byPlugin] = await Promise.all([
     prisma.$queryRaw<Record<string, unknown>[]>`${cte} SELECT
         COUNT(*) AS total,
         COUNT(DISTINCT COALESCE(ip_address_normalized, ip_address)) AS hosts,
@@ -87,7 +87,7 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
     split('tindak_lanjut'),
     split('department', 10),
     split('vuln_status'),
-    split('priority_cisa'),
+    split('priority_ciso'),
     split('app_name', 8),
     split('plugin_name', 8),
   ]);
@@ -126,7 +126,7 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
     byTindakLanjut,
     byDepartment,
     byVulnStatus,
-    byPriorityCisa,
+    byPriorityCiso,
     byApplication,
     byPlugin,
   };

@@ -15,7 +15,7 @@ import { addDaysUtc, toIsoDate } from '../../lib/dates';
 /**
  * Patching list queries. Filters are bound parameters (Prisma.sql), never concatenated.
  * Computed on the day: Count Days = |Timeline − today| (the sheet formula) and the SLA due
- * date = First Seen (calendar date) + sla_cisa days, and the finding's action status and priority
+ * date = First Seen (calendar date) + sla_ciso days, and the finding's action status and priority
  * (BUSINESS_RULES §7).
  */
 
@@ -47,9 +47,9 @@ export const VALUE_FILTERS = {
   pic: 'p.pic',
   department: 'p.department',
   agingStatus: 'p.aging_status',
-  slaCisa: 'p.sla_cisa',
+  slaCiso: 'p.sla_ciso',
   vulnStatus: 'p.vuln_status',
-  priorityCisa: 'p.priority_cisa',
+  priorityCiso: 'p.priority_ciso',
   tindakLanjut: 'p.tindak_lanjut',
   status: 'p.status',
   dac: 'p.dac',
@@ -72,7 +72,7 @@ export type PatchingFilters = z.infer<typeof filterSchema>;
 
 export const FROM_SQL = Prisma.sql`FROM patching_items p`;
 
-export const SLA_DUE_SQL = Prisma.sql`(CASE WHEN p.first_seen IS NULL OR p.sla_cisa IS NULL THEN NULL ELSE DATE_ADD(DATE(p.first_seen), INTERVAL p.sla_cisa DAY) END)`;
+export const SLA_DUE_SQL = Prisma.sql`(CASE WHEN p.first_seen IS NULL OR p.sla_ciso IS NULL THEN NULL ELSE DATE_ADD(DATE(p.first_seen), INTERVAL p.sla_ciso DAY) END)`;
 
 /** The sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (§5 Q13, decided 2026-11-25). */
 export function countDaysSql(today: Date): Prisma.Sql {
@@ -108,9 +108,9 @@ export function timelineMissedSql(today: Date): Prisma.Sql {
 }
 
 const MONTH_DAYS = 30.4375;
-const CISA_SQL = Prisma.sql`LOWER(COALESCE(p.priority_cisa, ''))`;
-/** priority_cisa Critical or High: action timing starts earlier. */
-const CISA_CRITICAL_SQL = Prisma.sql`(${CISA_SQL} LIKE '%critical%' OR ${CISA_SQL} LIKE '%high%')`;
+const CISO_SQL = Prisma.sql`LOWER(COALESCE(p.priority_ciso, ''))`;
+/** priority_ciso Critical or High: action timing starts earlier. */
+const CISO_CRITICAL_SQL = Prisma.sql`(${CISO_SQL} LIKE '%critical%' OR ${CISO_SQL} LIKE '%high%')`;
 
 /**
  * SLA phase (2026-11-27) by the months since First Seen: Planned, Upcoming, Urgent, then SLA passed
@@ -128,12 +128,12 @@ export function slaPhaseSql(today: Date, scoring: PatchingScoring = patchingScor
     ELSE 'PLANNED' END)`;
 }
 
-/** Suggested start (action timing): First Seen + start months, earlier for priority_cisa Critical or High. */
+/** Suggested start (action timing): First Seen + start months, earlier for priority_ciso Critical or High. */
 export function suggestedStartSql(scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
   const t = scoring.timing;
   const early = Math.max(0, t.startMonths - t.criticalEarlierMonths);
   return Prisma.sql`(CASE WHEN p.first_seen IS NULL THEN NULL
-    ELSE DATE_ADD(DATE(p.first_seen), INTERVAL (CASE WHEN ${CISA_CRITICAL_SQL} THEN ${early} ELSE ${t.startMonths} END) MONTH) END)`;
+    ELSE DATE_ADD(DATE(p.first_seen), INTERVAL (CASE WHEN ${CISO_CRITICAL_SQL} THEN ${early} ELSE ${t.startMonths} END) MONTH) END)`;
 }
 
 /** Recommended finish (action timing): the SLA due minus the finish buffer. */
@@ -162,14 +162,14 @@ export function actionStatusSql(today: Date): Prisma.Sql {
 export function priorityScoreSql(today: Date, scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
   const pts = scoring.points;
   const phase = slaPhaseSql(today, scoring);
-  const cisa = CISA_SQL;
+  const ciso = CISO_SQL;
   return Prisma.sql`(CASE
     WHEN ${RESOLVED_SQL} THEN 0
     ELSE LEAST(100,
       (CASE ${phase} WHEN 'PASSED' THEN ${pts.phase.PASSED} WHEN 'URGENT' THEN ${pts.phase.URGENT} WHEN 'UPCOMING' THEN ${pts.phase.UPCOMING}
               WHEN 'PLANNED' THEN ${pts.phase.PLANNED} WHEN 'NO_DATE' THEN ${pts.phase.NO_DATE} ELSE 0 END)
-      + (CASE WHEN ${cisa} LIKE '%critical%' THEN ${pts.cisa.critical} WHEN ${cisa} LIKE '%high%' THEN ${pts.cisa.high}
-              WHEN ${cisa} LIKE '%medium%' THEN ${pts.cisa.medium} WHEN ${cisa} LIKE '%low%' THEN ${pts.cisa.low} ELSE ${pts.cisa.other} END)
+      + (CASE WHEN ${ciso} LIKE '%critical%' THEN ${pts.ciso.critical} WHEN ${ciso} LIKE '%high%' THEN ${pts.ciso.high}
+              WHEN ${ciso} LIKE '%medium%' THEN ${pts.ciso.medium} WHEN ${ciso} LIKE '%low%' THEN ${pts.ciso.low} ELSE ${pts.ciso.other} END)
       + (CASE WHEN ${blank(Prisma.sql`p.tindak_lanjut`)} THEN ${pts.noTindakLanjut} ELSE 0 END)
       + (CASE WHEN ${timelinePassed(today)} THEN ${pts.timelinePassed} ELSE 0 END)
       + (CASE WHEN ${startPassedSql(today, scoring)} THEN ${pts.startPassedNotStarted} ELSE 0 END)
@@ -309,9 +309,9 @@ export function mapRow(r: Row) {
     pic: str(r.pic),
     department: str(r.department),
     agingStatus: str(r.aging_status),
-    slaCisa: num(r.sla_cisa),
+    slaCiso: num(r.sla_ciso),
     vulnStatus: str(r.vuln_status),
-    priorityCisa: str(r.priority_cisa),
+    priorityCiso: str(r.priority_ciso),
     tindakLanjut: str(r.tindak_lanjut),
     timeline: date(r.timeline),
     timelineRaw: str(r.timeline_raw),

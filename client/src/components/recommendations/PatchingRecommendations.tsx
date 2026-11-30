@@ -47,8 +47,8 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
     [`Urgent: ${ph.urgentFromMonths}+ months since First Seen`, `+${p.phase.URGENT}`],
     [`Upcoming: ${ph.upcomingFromMonths}–${ph.urgentFromMonths} months since First Seen`, `+${p.phase.UPCOMING}`],
     [`Planned: under ${ph.upcomingFromMonths} months since First Seen`, `+${p.phase.PLANNED}`],
-    ['No SLA date (First Seen or sla_cisa empty)', `+${p.phase.NO_DATE}`],
-    ['priority_cisa Critical / High / Medium / Low / other or blank', `+${p.cisa.critical} / +${p.cisa.high} / +${p.cisa.medium} / +${p.cisa.low} / +${p.cisa.other}`],
+    ['No SLA date (First Seen or sla_ciso empty)', `+${p.phase.NO_DATE}`],
+    ['priority_ciso Critical / High / Medium / Low / other or blank', `+${p.ciso.critical} / +${p.ciso.high} / +${p.ciso.medium} / +${p.ciso.low} / +${p.ciso.other}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
     ['Timeline missed', `+${p.timelinePassed}`],
     ['Start overdue: the suggested start has passed and work has not started', `+${p.startPassedNotStarted}`],
@@ -76,8 +76,8 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
             </tbody>
           </table>
           <p className="text-xs text-muted-foreground">
-            Action timing: start {t.startMonths} months after First Seen ({Math.max(0, t.startMonths - t.criticalEarlierMonths)} for priority_cisa Critical or High), finish {t.finishBufferDays} days before the SLA due.
-            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A completed finding (Status Done) scores 0. SLA due = First Seen + sla_cisa days.
+            Action timing: start {t.startMonths} months after First Seen ({Math.max(0, t.startMonths - t.criticalEarlierMonths)} for priority_ciso Critical or High), finish {t.finishBufferDays} days before the SLA due.
+            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A completed finding (Status Done) scores 0. SLA due = First Seen + sla_ciso days.
           </p>
         </section>
         <EditRulesLink type="patching" />

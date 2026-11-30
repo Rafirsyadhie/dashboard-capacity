@@ -219,7 +219,7 @@ export async function patchingReport(req: Request, res: Response) {
       addTableSheet(wb, { name: 'Findings', columns, rows });
       addInfoSheet(wb, 'About this report', [
         ['Source', 'MySQL database of the EOS Monitoring System.'],
-        ['Computed values', 'SLA due (First Seen + sla_cisa days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
+        ['Computed values', 'SLA due (First Seen + sla_ciso days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
         ['Original values', 'The sheet columns (ip … Note) are exported as written.'],
       ]);
       res.setHeader('Content-Disposition', `attachment; filename="${base}.xlsx"`);

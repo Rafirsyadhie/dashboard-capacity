@@ -274,7 +274,7 @@ export function PatchingDetailPage() {
         <div className="min-w-0 max-w-4xl">
           <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>Patching finding</span>
-            {d.priorityCisa && <span>· <span className="text-foreground">{d.priorityCisa}</span></span>}
+            {d.priorityCiso && <span>· <span className="text-foreground">{d.priorityCiso}</span></span>}
             {d.vulnStatus && <span>· {d.vulnStatus}</span>}
           </div>
           <h1 className="break-words text-[22px] font-semibold leading-tight tracking-[-0.01em]">{findingLabel(d)}</h1>
@@ -308,16 +308,16 @@ export function PatchingDetailPage() {
       </div>
 
       <div className="mb-5 grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x [&>*]:border-border">
-        <Tile label="agingStatus" sub={d.slaCisa !== null ? `sla_cisa ${d.slaCisa} days` : undefined}>
+        <Tile label="agingStatus" sub={d.slaCiso !== null ? `sla_ciso ${d.slaCiso} days` : undefined}>
           {d.agingStatus && <span className={cn(d.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{d.agingStatus}</span>}
         </Tile>
-        <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen or sla_cisa is empty'}>
+        <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen or sla_ciso is empty'}>
           {d.slaDue && <SlaDate date={d.slaDue} status={d.slaStatus} />}
         </Tile>
         <Tile label="Tindak Lanjut" sub={[d.timeline ? `Timeline ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
           {d.tindakLanjut}
         </Tile>
-        <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCisa ? ` · ${d.priorityCisa}` : ''}`}>
+        <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCiso ? ` · ${d.priorityCiso}` : ''}`}>
           <PriorityBadge priority={d.priority} />
         </Tile>
         <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'} · Progress ${d.progressPercent}%`}>

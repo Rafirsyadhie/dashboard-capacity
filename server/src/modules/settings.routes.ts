@@ -160,7 +160,7 @@ const patchingScoringSchema = z.object({
     .refine((t) => t.criticalEarlierMonths <= t.startMonths, { message: 'Starting earlier for Critical or High cannot go before First Seen' }),
   points: z.object({
     phase: z.object({ PASSED: pt, URGENT: pt, UPCOMING: pt, PLANNED: pt, NO_DATE: pt }),
-    cisa: z.object({ critical: pt, high: pt, medium: pt, low: pt, other: pt }),
+    ciso: z.object({ critical: pt, high: pt, medium: pt, low: pt, other: pt }),
     noTindakLanjut: pt,
     timelinePassed: pt,
     startPassedNotStarted: pt,

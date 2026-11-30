@@ -11,7 +11,7 @@ import { normKey } from '../lib/text';
  * Computed on the day and never stored:
  *   Count Days  the sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (decided
  *               2026-11-25, §5 Q13); stays in its sheet position (column N).
- *   SLA due     First Seen + sla_cisa days (shown at the far right, marked "app").
+ *   SLA due     First Seen + sla_ciso days (shown at the far right, marked "app").
  *   Priority and Action status (far right, marked "app"), see PATCHING_STATUS_MAP and
  *               PATCHING_PRIORITY_POINTS below.
  * agingStatus and the other sheet values are kept as written.
@@ -40,9 +40,10 @@ export const PATCHING_COLUMNS: PatchingColumn[] = [
   { key: 'pic', header: 'pic', type: 'text', maxLength: 150, aliases: ['PIC Email'] },
   { key: 'department', header: 'Department', type: 'text', maxLength: 100, aliases: ['Dept', 'Dep', 'Departemen'] },
   { key: 'agingStatus', header: 'agingStatus', type: 'text', maxLength: 50, aliases: ['Aging Status', 'aging_status', 'Aging'] },
-  { key: 'slaCisa', header: 'sla_cisa', type: 'int', aliases: ['SLA CISA', 'slaCisa', 'SLA'] },
+  // The original patching sheet misspells CISO as "cisa" (sla_cisa, priority_cisa); those headers still import.
+  { key: 'slaCiso', header: 'sla_ciso', type: 'int', aliases: ['SLA CISO', 'slaCiso', 'SLA', 'sla_cisa', 'SLA CISA', 'slaCisa'] },
   { key: 'vulnStatus', header: 'vuln_status', type: 'text', maxLength: 50, aliases: ['Vuln Status', 'vulnStatus', 'Vulnerability Status'] },
-  { key: 'priorityCisa', header: 'priority_cisa', type: 'text', maxLength: 100, aliases: ['Priority CISA', 'priorityCisa', 'Priority'] },
+  { key: 'priorityCiso', header: 'priority_ciso', type: 'text', maxLength: 100, aliases: ['Priority CISO', 'priorityCiso', 'Priority', 'priority_cisa', 'Priority CISA', 'priorityCisa'] },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100, aliases: ['TindakLanjut', 'Follow Up', 'Follow-up'] },
   { key: 'timeline', header: 'Timeline', type: 'date', aliases: ['Target Date'] },
   { key: 'countDays', header: 'Count Days', type: 'int', aliases: ['CountDays', 'count_days'], computed: true },
@@ -106,7 +107,7 @@ export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'SLA_OVER
 export type PatchingActionStatus = (typeof PATCHING_ACTION_STATUSES)[number];
 
 /**
- * SLA phase of an open finding by the months since First Seen (decided 2026-11-27; sla_cisa is always
+ * SLA phase of an open finding by the months since First Seen (decided 2026-11-27; sla_ciso is always
  * 180 days, so the SLA due is about 6 months after First Seen): Planned, then Upcoming from
  * `upcomingFromMonths`, then Urgent from `urgentFromMonths`, then SLA passed after the SLA due.
  */
@@ -126,7 +127,7 @@ export interface PatchingPhases {
 }
 /**
  * Action timing (like the EOS one, 2026-11-27): start patching `startMonths` after First Seen
- * (`criticalEarlierMonths` earlier when priority_cisa is Critical or High) and finish
+ * (`criticalEarlierMonths` earlier when priority_ciso is Critical or High) and finish
  * `finishBufferDays` before the SLA due.
  */
 export interface PatchingTiming {
@@ -136,8 +137,8 @@ export interface PatchingTiming {
 }
 export interface PatchingPoints {
   phase: { PASSED: number; URGENT: number; UPCOMING: number; PLANNED: number; NO_DATE: number };
-  /** priority_cisa, by the level written in it ("Priority 1 (High)" -> high). */
-  cisa: { critical: number; high: number; medium: number; low: number; other: number };
+  /** priority_ciso, by the level written in it ("Priority 1 (High)" -> high). */
+  ciso: { critical: number; high: number; medium: number; low: number; other: number };
   noTindakLanjut: number;
   timelinePassed: number;
   startPassedNotStarted: number;
@@ -149,7 +150,7 @@ export interface PatchingCutoffs {
   medium: number;
 }
 
-/** Length of the SLA in months (sla_cisa 180 days); the phases must start before it ends. */
+/** Length of the SLA in months (sla_ciso 180 days); the phases must start before it ends. */
 export const PATCHING_SLA_MONTHS = 180 / 30.4375;
 
 /**
@@ -160,7 +161,7 @@ export const DEFAULT_PATCHING_PHASES: PatchingPhases = { upcomingFromMonths: 3, 
 export const DEFAULT_PATCHING_TIMING: PatchingTiming = { startMonths: 3, criticalEarlierMonths: 1, finishBufferDays: 30 };
 export const DEFAULT_PATCHING_POINTS: PatchingPoints = {
   phase: { PASSED: 35, URGENT: 20, UPCOMING: 10, PLANNED: 5, NO_DATE: 10 },
-  cisa: { critical: 30, high: 30, medium: 15, low: 5, other: 10 },
+  ciso: { critical: 30, high: 30, medium: 15, low: 5, other: 10 },
   noTindakLanjut: 15,
   timelinePassed: 15,
   startPassedNotStarted: 10,

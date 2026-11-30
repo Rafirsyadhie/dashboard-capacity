@@ -712,7 +712,7 @@ async function seedPatching() {
     const plugins = [...catalog].sort(() => r() - 0.5).slice(0, count);
     for (const [pluginName, solution] of plugins) {
       // The team's patching report covers 6 months (REPORT_HORIZON_MONTHS.PATCHING, Rafi 2026-11-26):
-      // every SLA due date (First Seen + sla_cisa) falls between today and the end of that horizon.
+      // every SLA due date (First Seen + sla_ciso) falls between today and the end of that horizon.
       const sla = 180;
       const slaDue = addDaysUtc(today, Math.floor(r() * (patchWindowDays + 1)));
       const firstSeen = new Date(addDaysUtc(slaDue, -sla).getTime() + Math.floor(r() * 86_400) * 1000);
@@ -731,9 +731,9 @@ async function seedPatching() {
         pic: email(h.pic),
         department: h.groupName,
         agingStatus: overdue ? 'Overdue' : 'On Track',
-        slaCisa: sla,
+        slaCiso: sla,
         vulnStatus: done ? 'CLOSED' : 'OPEN',
-        priorityCisa: pk(['Priority 1 (High)', 'Priority 1 (High)', 'Priority 2 (Medium)']),
+        priorityCiso: pk(['Priority 1 (High)', 'Priority 1 (High)', 'Priority 2 (Medium)']),
         tindakLanjut,
         timeline: planned,
         timelineRaw: null,
