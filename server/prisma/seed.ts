@@ -78,12 +78,6 @@ const TEAMS = [
 
 const SUPPORT_GROUPS = ['INFRA', 'APPS', 'SECOPS', 'DATA', 'EUC'] as const;
 
-const PEOPLE = [
-  'Arif Hidayat', 'Dewi Anggraini', 'Fajar Ramadhan', 'Galih Pratama', 'Hana Safitri', 'Indra Wijaya',
-  'Joko Santoso', 'Kartika Putri', 'Lukman Hakim', 'Nadia Rahmawati', 'Oki Firmansyah', 'Putri Ayu Lestari',
-  'Rizky Maulana', 'Sinta Permata', 'Teguh Wibowo', 'Wulan Sari',
-];
-
 interface AppDef { name: string; code: string; crit: string; group: (typeof SUPPORT_GROUPS)[number]; pics: string[] }
 const APPS: AppDef[] = [
   { name: 'Core Banking System', code: 'cbs', crit: 'Critical', group: 'APPS', pics: ['Arif Hidayat', 'Dewi Anggraini'] },
@@ -548,16 +542,8 @@ async function seedRecords() {
     });
     await prisma.eosRecordNote.create({ data: { eosRecordId: a.eosRecordId, authorId: rina.id, body: 'Follow-up discussed in weekly capacity meeting; SME confirmed the plan.' } });
   }
-  const extra = await prisma.eosRecord.findMany({ where: { category: 'OS', criticality: 'Critical' }, take: 6, orderBy: { id: 'asc' } });
-  for (const r of extra) {
-    await prisma.eosAction.create({
-      data: {
-        eosRecordId: r.id, isPrimary: false, title: 'Application compatibility test', mitigationType: 'UPGRADE',
-        targetDate: addDaysUtc(today, int(-30, 90)), status: 'IN_PROGRESS', progressPercent: 40, responsiblePic: pick(PEOPLE),
-        responsibleTeam: 'Application Support', remark: 'Testing on the new OS version in UAT', createdById: rina.id, updatedById: rina.id,
-      },
-    });
-  }
+  // No additional actions in the demo data (removed 2026-11-30): they confused demos. Only the
+  // EOS follow-up from the workbook is seeded; additional actions are added by hand.
 }
 
 // --- Inventory (fictional, derived from the dummy EOS records) ---------------------
