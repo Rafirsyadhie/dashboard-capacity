@@ -9,7 +9,7 @@ Isi kolom ✓ dengan **OK** / **Gagal** saat testing. Data uji di bawah fiktif, 
 - [ ] Password akun: `SEED_*_PASSWORD` di `server/.env`
 - [ ] File import: `database/samples/EOS-OS-sample.xlsx`, `database/samples/EOS-DB-sample.csv`
 
-Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `viewer.ops` (Viewer · EOS) · `viewer.patch`, `viewer.secops`, `viewer.apps` (Viewer · Patching)
+Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `viewer.ops`, `viewer.audit` (Viewer · EOS) · `viewer.patch`, `viewer.secops`, `viewer.apps` (Viewer · Patching)
 
 ---
 
@@ -31,9 +31,9 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | B2 | Field wajib kosong | **New record** → isi Fullname saja, kosongkan IP Address dan Serial Number → simpan | Ditolak: muncul "IP Address is required" dan "Serial Number is required" di bawah field-nya (field wajib bertanda bintang merah) | |
 | B3 | Cari record | Search `srv-demo-01` | Hanya record B1 yang tampil | |
 | B4 | Edit record | Buka `srv-demo-01` → **Edit record** → ubah OS Version jadi `2019` → simpan | Data berubah di detail dan tabel | |
-| B5 | Update follow-up | **Update** → Status `In Progress`, Timeline bulan depan, PIC, progress `40`, remarks → simpan | Status, Timeline, progress berubah | |
-| B6 | Jadi Overdue | **Update** → Timeline kemarin → simpan | Record pindah ke tab **Overdue** | |
-| B7 | Completed | **Update** → Status `Done` → simpan | Record pindah ke tab **Completed** | |
+| B5 | Update follow-up | **Update follow-up** → Status `In progress`, Timeline bulan depan, Responsible PIC, Remark → simpan | Status, Timeline, dan Remark berubah | |
+| B6 | Jadi Overdue | **Update follow-up** → Timeline kemarin → simpan | Record pindah ke tab **Overdue** | |
+| B7 | Completed | **Update follow-up** → Status `Completed` → simpan | Record pindah ke tab **Completed** | |
 | B8 | Tambah catatan | **Add note** → tulis catatan → simpan | Catatan muncul dengan priority & status saat itu | |
 | B9 | Cek history | Scroll ke Monitoring history | Semua perubahan B4–B7 tercatat (nilai lama → baru, user, waktu) | |
 | B10 | Batal hapus | **Delete** → Cancel | Record tetap ada | |
@@ -55,9 +55,9 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| D1 | Input server | Inventory → Operating System → **Add to inventory** → Fullname `srv-inv-01`, IP `10.10.10.40`, OS, Function → simpan | Server muncul di tabel | |
+| D1 | Input server | Inventory → Operating System → **Add to inventory** → Fullname `srv-inv-01`, IP Address `10.10.10.40`, OS, Function → simpan | Server muncul di tabel | |
 | D1b | Field wajib kosong | **Add to inventory** → isi Fullname saja, IP Address kosong → simpan | Ditolak: "IP Address is required" | |
-| D2 | Input duplikat | **Add to inventory** dengan Fullname, IP, dan Database Type yang sama dengan D1 | Ditolak: baris yang sama sudah ada | |
+| D2 | Input duplikat | **Add to inventory** dengan Fullname, IP Address, dan Database Type yang sama dengan D1 | Ditolak: baris yang sama sudah ada | |
 | D3 | Cek di view lain | Function `Database` → cek menu Inventory → DB; Is Virtual `Physic` → cek Inventory → Hardware | Server muncul di view yang sesuai | |
 | D4 | Edit server | Buka `srv-inv-01` → **Edit** → ubah field → simpan | Data berubah + tercatat di history | |
 | D5 | Hapus server | **Delete** → konfirmasi | Server hilang dari tabel | |
@@ -70,7 +70,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | E2 | Input duplikat | **Add finding** dengan IP Address + Plugin Name sama seperti E1 | Ditolak: finding sudah ada | |
 | E3 | Field wajib kosong | **Add finding** → isi IP Address saja, Plugin Name kosong → simpan | Ditolak: "Plugin Name is required" | |
 | E4 | Edit finding | Buka finding → **Edit finding** → ubah field → simpan | Data berubah | |
-| E5 | Update follow-up | **Update** → Status `DONE` → simpan | Pindah ke tab **Completed** | |
+| E5 | Update follow-up | **Update follow-up** → Status `Done` → simpan | Pindah ke tab **Completed** | |
 | E6 | Tambah catatan | **Add note** → simpan | Catatan muncul | |
 | E7 | Hapus finding | **Delete** → konfirmasi | Finding hilang | |
 
@@ -134,7 +134,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| K1 | Cek jejak | Login admin → Audit Log | Login gagal, lockout, input, edit, delete, import, perubahan settings & user dari testing di atas tercatat | |
+| K1 | Cek jejak | Login admin → Audit Log | Login gagal, input, edit, delete, import, perubahan settings & user dari testing di atas tercatat | |
 | K2 | Filter audit | Filter berdasarkan user / aksi | Hanya entri yang sesuai tampil | |
 
 ---
