@@ -65,7 +65,7 @@ actionsRouter.patch('/:id', edit, async (req, res) => {
   const { id } = parse(idParam, req.params);
   const body = parse(updateSchema, req.body);
   const existing = await prisma.eosAction.findUnique({ where: { id } });
-  if (!existing) throw notFound('Action not found');
+  if (!existing || existing.deletedAt) throw notFound('Action not found');
 
   const { note, ...changes } = body;
   const data: Prisma.EosActionUncheckedUpdateInput = { ...changes, updatedById: user.id };
@@ -150,6 +150,41 @@ actionsRouter.post('/', edit, async (req, res) => {
   });
   await afterRecordsChanged([eosRecordId]);
   res.status(201).json({ id: action.id });
+});
+
+/**
+ * Deletes an additional action (2026-11-30). The primary follow-up comes from the workbook and
+ * cannot be deleted. The action is marked deleted rather than removed, so its history stays in
+ * the record's Monitoring history, followed by a "deleted" entry; the audit log keeps every value.
+ */
+const deleteSchema = z.object({ note: optText(2000) });
+
+actionsRouter.delete('/:id', edit, async (req, res) => {
+  const user = currentUser(req);
+  const { id } = parse(idParam, req.params);
+  const { note } = parse(deleteSchema, req.body ?? {});
+  const existing = await prisma.eosAction.findUnique({ where: { id } });
+  if (!existing || existing.deletedAt) throw notFound('Action not found');
+  if (existing.isPrimary) throw badRequest('The EOS follow-up from the workbook cannot be deleted');
+
+  await prisma.$transaction(async (tx) => {
+    await tx.eosAction.update({ where: { id }, data: { deletedAt: new Date(), updatedById: user.id } });
+    await tx.eosActionHistory.create({
+      data: { actionId: id, changeSetId: randomUUID(), changeType: 'DELETED', note: note ?? null, changedById: user.id },
+    });
+    await writeAudit(tx, auditContext(req), {
+      action: 'ACTION_DELETE',
+      entityType: 'eos_action',
+      entityId: id,
+      summary: `Deleted follow-up action "${existing.title}" of record #${existing.eosRecordId}`,
+      changes: [...TRACKED.map((field) => {
+        const v = existing[field];
+        return { field, oldValue: v instanceof Date ? toIsoDate(v) : v === null ? null : String(v), newValue: null };
+      }).filter((c) => c.oldValue !== null), ...(note ? [{ field: 'note', oldValue: null, newValue: note }] : [])],
+    });
+  });
+  await afterRecordsChanged([existing.eosRecordId]);
+  res.status(204).end();
 });
 
 export { DISPLAY_STATUSES };

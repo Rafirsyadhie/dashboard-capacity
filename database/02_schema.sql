@@ -232,6 +232,7 @@ CREATE TABLE `eos_actions` (
     `updated_by` INTEGER NULL,
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updated_at` DATETIME(3) NOT NULL,
+    `deleted_at` DATETIME(3) NULL,
 
     INDEX `eos_actions_eos_record_id_is_primary_idx`(`eos_record_id`, `is_primary`),
     INDEX `eos_actions_status_idx`(`status`),

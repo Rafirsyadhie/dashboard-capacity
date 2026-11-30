@@ -124,6 +124,8 @@ export interface HistoryEntry {
   changedBy: string;
   actionId: number;
   actionTitle: string | null;
+  /** The action was deleted (2026-11-30); its history stays. */
+  actionDeleted: boolean;
 }
 
 export interface RecommendationView {

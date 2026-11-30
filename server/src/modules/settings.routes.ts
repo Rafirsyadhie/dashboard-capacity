@@ -237,8 +237,8 @@ const STANDARD: Record<MappingType, string[]> = {
 settingsRouter.get('/value-mappings', view, async (_req, res) => {
   const [mappings, statuses, mitigations, crits] = await Promise.all([
     prisma.valueMapping.findMany({ orderBy: [{ mappingType: 'asc' }, { sourceValue: 'asc' }] }),
-    prisma.$queryRaw<{ v: string; n: bigint }[]>`SELECT source_status AS v, COUNT(*) AS n FROM eos_actions WHERE source_status IS NOT NULL AND source_status <> '' GROUP BY source_status`,
-    prisma.$queryRaw<{ v: string; n: bigint }[]>`SELECT tindak_lanjut_raw AS v, COUNT(*) AS n FROM eos_actions WHERE tindak_lanjut_raw IS NOT NULL AND tindak_lanjut_raw <> '' GROUP BY tindak_lanjut_raw`,
+    prisma.$queryRaw<{ v: string; n: bigint }[]>`SELECT source_status AS v, COUNT(*) AS n FROM eos_actions WHERE deleted_at IS NULL AND source_status IS NOT NULL AND source_status <> '' GROUP BY source_status`,
+    prisma.$queryRaw<{ v: string; n: bigint }[]>`SELECT tindak_lanjut_raw AS v, COUNT(*) AS n FROM eos_actions WHERE deleted_at IS NULL AND tindak_lanjut_raw IS NOT NULL AND tindak_lanjut_raw <> '' GROUP BY tindak_lanjut_raw`,
     prisma.$queryRaw<{ v: string; n: bigint }[]>`SELECT criticality AS v, COUNT(*) AS n FROM eos_records WHERE criticality IS NOT NULL AND criticality <> '' GROUP BY criticality`,
   ]);
   const mapped = new Set(mappings.map((m) => `${m.mappingType}|${normKey(m.sourceValue)}`));

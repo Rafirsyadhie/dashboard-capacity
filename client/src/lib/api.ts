@@ -38,7 +38,7 @@ export const api = {
   post: <T>(path: string, body?: Body) => request<T>('POST', path, body ?? {}),
   patch: <T>(path: string, body?: Body) => request<T>('PATCH', path, body ?? {}),
   put: <T>(path: string, body?: Body) => request<T>('PUT', path, body ?? {}),
-  delete: <T>(path: string) => request<T>('DELETE', path),
+  delete: <T>(path: string, body?: Body) => request<T>('DELETE', path, body),
 };
 
 /** Download a file response (exports, reports) and save it with the server-provided name. */

@@ -173,6 +173,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
       osDetail: true,
       dbDetail: true,
       actions: {
+        where: { deletedAt: null },
         orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
         include: { updatedBy: { select: { fullName: true, username: true } }, _count: { select: { history: true } } },
       },
@@ -201,7 +202,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
     where: { action: { eosRecordId: id } },
     orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
     take: 100,
-    include: { changedBy: { select: { fullName: true, username: true } }, action: { select: { id: true, title: true, isPrimary: true } } },
+    include: { changedBy: { select: { fullName: true, username: true } }, action: { select: { id: true, title: true, isPrimary: true, deletedAt: true } } },
   });
 
   // Related records: same asset (exact identity match) and, separately, same normalised IP.
@@ -283,7 +284,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
     history: history.map((h) => ({
       id: h.id, changeSetId: h.changeSetId, changeType: h.changeType, fieldName: h.fieldName, oldValue: h.oldValue, newValue: h.newValue,
       note: h.note, importBatchId: h.importBatchId, changedAt: h.changedAt, changedBy: h.changedBy?.fullName ?? 'System',
-      actionId: h.action.id, actionTitle: h.action.isPrimary ? 'EOS follow-up' : h.action.title,
+      actionId: h.action.id, actionTitle: h.action.isPrimary ? 'EOS follow-up' : h.action.title, actionDeleted: h.action.deletedAt !== null,
     })),
     related: related.map((r) => ({
       id: r.id,
@@ -430,7 +431,7 @@ recordsRouter.delete('/:id', edit, async (req, res) => {
   const { id } = parse(idParam, req.params);
   const existing = await prisma.eosRecord.findUnique({
     where: { id },
-    include: { asset: true, application: true, osDetail: true, dbDetail: true, actions: { orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }] } },
+    include: { asset: true, application: true, osDetail: true, dbDetail: true, actions: { where: { deletedAt: null }, orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }] } },
   });
   if (!existing) throw notFound('EOS record not found');
   const primary = existing.actions.find((a) => a.isPrimary);

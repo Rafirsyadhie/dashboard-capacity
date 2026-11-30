@@ -1,7 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -58,6 +67,20 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
   const initial = initialState(action);
   const isPrimary = action?.isPrimary ?? false;
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((s) => ({ ...s, [k]: v }));
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+
+  // Only additional actions can be deleted; the follow-up from the workbook stays (2026-11-30).
+  const remove = useMutation({
+    mutationFn: () => api.delete(`/actions/${action!.id}`, deleteReason.trim() ? { note: deleteReason.trim() } : {}),
+    onSuccess: async () => {
+      setConfirmDelete(false);
+      onOpenChange(false);
+      toast.success('Action deleted');
+      await qc.invalidateQueries();
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
 
   const save = useMutation({
     mutationFn: async () => {
@@ -199,6 +222,12 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
           </div>
         </form>
         <DialogFooter className="border-t px-6 py-3">
+          {action && !isPrimary && (
+            <Button variant="outline" type="button" className="text-sev-critical hover:text-sev-critical sm:mr-auto" onClick={() => setConfirmDelete(true)} disabled={save.isPending}>
+              <Trash2 />
+              Delete action
+            </Button>
+          )}
           <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
@@ -208,6 +237,29 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
           </Button>
         </DialogFooter>
       </DialogContent>
+      {action && !isPrimary && (
+        <AlertDialog open={confirmDelete} onOpenChange={(o) => !remove.isPending && setConfirmDelete(o)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete this action?</AlertDialogTitle>
+              <AlertDialogDescription>
+                <span className="font-medium text-foreground">{action.title}</span> is removed from the Action timeline. Its history stays in Monitoring history, marked as deleted, and the audit log keeps a copy of every value. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-1">
+              <Label htmlFor="a-delete-reason">Reason (optional)</Label>
+              <Textarea id="a-delete-reason" rows={2} value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} placeholder="e.g. Added by mistake" />
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+              <Button variant="destructive" onClick={() => remove.mutate()} disabled={remove.isPending}>
+                {remove.isPending && <Loader2 className="animate-spin" />}
+                Delete action
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </Dialog>
   );
 }

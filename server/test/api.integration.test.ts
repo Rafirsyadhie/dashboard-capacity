@@ -350,6 +350,41 @@ describe('deleting an EOS record', () => {
   });
 });
 
+describe('deleting a follow-up action (2026-11-30)', () => {
+  it('deletes an additional action only, keeps its history marked deleted, never the workbook follow-up', async () => {
+    const title = `zz-test-action-${Date.now()}`;
+    const created = await call('POST', '/actions', { as: 'cm.rina', body: { eosRecordId: recordId, title, remark: 'to be deleted' } });
+    expect(created.status).toBe(201);
+    const id = Number(created.json.id);
+    try {
+      expect((await call('DELETE', `/actions/${id}`, { as: 'viewer.ops' })).status).toBe(403);
+      expect((await call('DELETE', `/actions/${id}`, { as: 'cm.rina', csrf: false })).status).toBe(403);
+      expect((await call('DELETE', `/actions/${actionId}`, { as: 'cm.rina' })).status).toBe(400);
+      expect((await call('DELETE', `/actions/${id}`, { as: 'cm.rina', body: { note: 'Added by mistake' } })).status).toBe(204);
+      expect((await call('DELETE', `/actions/${id}`, { as: 'cm.rina' })).status).toBe(404);
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { progressPercent: 50 } })).status).toBe(404);
+
+      const detail = (await call('GET', `/records/${recordId}`, { as: 'cm.rina' })).json as {
+        actions: { id: number; isPrimary: boolean }[];
+        history: { actionId: number; changeType: string; note: string | null; actionDeleted: boolean }[];
+      };
+      expect(detail.actions.some((a) => a.id === id)).toBe(false);
+      expect(detail.actions.some((a) => a.isPrimary)).toBe(true);
+      const own = detail.history.filter((h) => h.actionId === id);
+      expect(own.map((h) => h.changeType).sort()).toEqual(['CREATED', 'DELETED']);
+      expect(own.every((h) => h.actionDeleted)).toBe(true);
+      expect(own.find((h) => h.changeType === 'DELETED')?.note).toBe('Added by mistake');
+
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'ACTION_DELETE', entityId: String(id) }, include: { changes: true } });
+      expect(audit.username).toBe('cm.rina');
+      expect(audit.changes.find((c) => c.fieldName === 'title')).toMatchObject({ oldValue: title, newValue: null });
+      expect(audit.changes.find((c) => c.fieldName === 'remark')?.oldValue).toBe('to be deleted');
+    } finally {
+      await prisma.eosAction.deleteMany({ where: { id } });
+    }
+  });
+});
+
 describe('reports (one per EOS category)', () => {
   it('offers exactly the OS, DB and Hardware reports', async () => {
     const res = await call('GET', '/reports/types', { as: 'cm.rina' });

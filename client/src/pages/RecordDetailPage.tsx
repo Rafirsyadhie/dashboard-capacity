@@ -148,6 +148,7 @@ function HistoryList({ entries }: { entries: HistoryEntry[] }) {
               <span className="font-medium text-foreground">{h.changedBy}</span> · {formatDateTime(h.changedAt)}
               {h.changeType === 'IMPORTED' && <> · import{h.importBatchId ? ` #${h.importBatchId}` : ''}</>}
               {h.actionTitle && h.actionTitle !== 'EOS follow-up' && <> · {h.actionTitle}</>}
+              {h.actionDeleted && <> (deleted)</>}
             </div>
             <ul className="mt-1 space-y-0.5 text-sm">
               {g
@@ -158,6 +159,7 @@ function HistoryList({ entries }: { entries: HistoryEntry[] }) {
                   </li>
                 ))}
               {h.changeType === 'CREATED' || h.changeType === 'IMPORTED' ? (g.every((x) => !x.fieldName) ? <li className="text-muted-foreground">{h.note}</li> : null) : null}
+              {h.changeType === 'DELETED' && <li className="text-sev-critical">Action deleted</li>}
             </ul>
             {note && h.changeType !== 'CREATED' && h.changeType !== 'IMPORTED' && <p className="mt-1 rounded-sm bg-muted px-2 py-1 text-xs">“{note}”</p>}
           </li>
