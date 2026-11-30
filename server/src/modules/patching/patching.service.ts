@@ -258,6 +258,11 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     delete row.values.ipAddressNormalized;
     delete row.values.identityKey;
     row.values = withDerived(row.values, target);
+    // Same date as stored: keep the stored original text. A file exported from the app writes
+    // dates in its own format, which made every row an "update" on its first re-import (fixed 2026-11-30).
+    for (const [field, rawKey] of Object.entries(RAW_OF)) {
+      if (field in row.values && stringifyValue((target as Record<string, unknown>)[field]) === stringifyValue(row.values[field])) delete row.values[rawKey];
+    }
     row.changes = diffPatching(target, row.values);
     if (row.values.identityKey === target.identityKey) delete row.values.identityKey;
     row.outcome = row.changes.length ? 'UPDATE' : 'UNCHANGED';

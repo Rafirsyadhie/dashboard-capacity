@@ -323,6 +323,9 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     delete row.values.ipAddressNormalized;
     delete row.values.identityKey;
     row.values = withDerived(row.values, target);
+    // Same EOS OS Date as stored: keep the stored original text, so a file exported from the
+    // app (its own date format) does not count as a change (as for Patching, 2026-11-30).
+    if ('eosOsDate' in row.values && stringifyValue(target.eosOsDate) === stringifyValue(row.values.eosOsDate)) delete row.values.eosOsDateRaw;
     row.changes = diffInventory(target, row.values);
     if (row.values.identityKey === target.identityKey) delete row.values.identityKey;
     row.outcome = row.changes.length ? 'UPDATE' : 'UNCHANGED';

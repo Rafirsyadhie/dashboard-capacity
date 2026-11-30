@@ -339,7 +339,10 @@ describe('deleting an EOS record', () => {
       const detail = await call('GET', `/records/${id}`, { as: 'viewer.ops' });
       expect(detail.json.os).toMatchObject({ osName: 'Windows Server', osVersion: '2016', osNormalized: 'Windows Server 2016' });
       expect((await call('PATCH', `/records/${id}`, { as: 'cm.rina', body: { values: { osVersion: '2019' } } })).status).toBe(200);
-      expect((await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json.os).toMatchObject({ osName: 'Windows Server', osVersion: '2019', osNormalized: 'Windows Server 2019' });
+      const edited = (await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json as { os: unknown; history: { changeType: string; fieldName: string | null; fieldLabel: string | null; oldValue: string | null; newValue: string | null }[] };
+      expect(edited.os).toMatchObject({ osName: 'Windows Server', osVersion: '2019', osNormalized: 'Windows Server 2019' });
+      // Edit record shows in Monitoring history with the sheet header, also for viewers (2026-11-30).
+      expect(edited.history).toContainEqual(expect.objectContaining({ changeType: 'RECORD_EDITED', fieldName: 'osVersion', fieldLabel: 'OS Version', oldValue: '2016', newValue: '2019' }));
       expect((await call('POST', `/records/${id}/notes`, { as: 'cm.rina', body: { body: 'test note' } })).status).toBe(201);
       // The note keeps the priority and follow-up status shown on the page when it was written (2026-11-27).
       const withNote = (await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json as { notes: { priority: string | null; status: string | null }[]; recommendation: { priority: string }; displayStatus: string | null };
@@ -760,7 +763,10 @@ describe('patching', () => {
       const afterFu = await call('GET', `/patching/${id}`, { as: PATCH_VIEWER });
       expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', progressPercent: 100 });
       const history = afterFu.json.history as { action: string; changes: { field: string; newValue: string | null }[] }[];
-      expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
+      // Progress is not shown in the history (2026-11-30): the Progress-only change (40%) is left
+      // out, and the Done entry lists its other fields without Progress.
+      expect(history.map((h) => h.action)).toEqual(['PATCHING_FOLLOW_UP', 'PATCHING_FOLLOW_UP', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_UPDATE', 'PATCHING_CREATE']);
+      expect(history.some((h) => h.changes.some((c) => c.field === 'progressPercent'))).toBe(false);
       expect(history[0].changes).toEqual([{ field: 'changeNote', oldValue: null, newValue: 'Sudah dicek ulang' }]);
       expect(history[1].changes.find((c) => c.field === 'changeNote')?.newValue).toBe('Patch dipasang saat maintenance window');
       // Completed / Resolved (§7, 2026-11-27): Status alone decides; vuln_status plays no part.
@@ -847,6 +853,13 @@ describe('patching', () => {
       await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: again.json.token } });
       const a2 = await prisma.patchingItem.findUniqueOrThrow({ where: { id: a.id } });
       expect(a2).toMatchObject({ tindakLanjut: 'Assessment', appName: 'App A', slaCiso: 180 });
+
+      // Third file: the same First Seen written another way (as the app's export does) is not a
+      // change, and the sheet's original text is kept (2026-11-30).
+      const third = await sheet([['10.251.2.1', null, `${PLUGIN} a`, null, '2026-10-29 05:20:17']]);
+      const same = await upload('cm.rina', third);
+      expect(same.json.summary).toMatchObject({ UPDATE: 0, UNCHANGED: 1 });
+      expect((await prisma.patchingItem.findUniqueOrThrow({ where: { id: a.id } })).firstSeenRaw).toBe(a.firstSeenRaw);
     } finally {
       await prisma.patchingItem.deleteMany({ where: { pluginName: { startsWith: PLUGIN } } });
     }
