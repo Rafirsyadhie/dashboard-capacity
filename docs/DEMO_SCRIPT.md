@@ -46,7 +46,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | C1 | Input record DB | EOS DB → **New record** → IP Address `10.10.10.20`, Application `Demo App`, DB Name `Oracle 12c`, EOS DB Date 6 bulan dari hari ini → simpan | Record muncul di EOS DB | |
 | C2 | Edit & hapus DB | Edit salah satu field → simpan, lalu **Delete** | Berubah, lalu hilang | |
 | C3 | Input record HW | EOS Hardware → **New record** → IP Address `10.10.10.30`, Hardware Vendor `HPE`, Model `ProLiant DL380 Gen10`, Serial Number `SN-DEMO-01` → simpan | Record muncul di EOS Hardware | |
-| C4 | Tambah model EOS | **Model EOS reference** → **Add model** → `ProLiant DL380 Gen10`, tanggal EOS → simpan | Model masuk daftar; record HW model itu ikut tanggal EOS-nya | |
+| C4 | Tambah model Hardware | **Model EOS reference** → **Add model** → `ProLiant DL380 Gen10`, tanggal EOS → simpan | Model masuk daftar; record HW model itu ikut tanggal EOS-nya | |
 | C5 | Model duplikat | **Add model** → `ProLiant DL380 Gen10` lagi | Ditolak: model sudah ada | |
 | C6 | Edit tanggal model | **Edit** model → ganti tanggal EOS | Tanggal EOS record HW model itu ikut berubah | |
 | C7 | Hapus model | Hapus model dari reference → konfirmasi | Model hilang dari daftar, tanggal di record tetap | |
