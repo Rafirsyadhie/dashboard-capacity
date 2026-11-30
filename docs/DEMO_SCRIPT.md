@@ -34,8 +34,8 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | B5 | Update follow-up | **Update follow-up** → Status `In progress`, Timeline bulan depan, Responsible PIC, Remark → simpan | Status, Timeline, dan Remark berubah | |
 | B6 | Jadi Overdue | **Update follow-up** → Timeline kemarin → simpan | Record pindah ke tab **Overdue** | |
 | B7 | Completed | **Update follow-up** → Status `Completed` → simpan | Record pindah ke tab **Completed** | |
-| B8 | Tambah catatan | **Add note** → tulis catatan → simpan | Catatan muncul dengan priority & status saat itu | |
-| B9 | Cek history | Scroll ke Monitoring history | Semua perubahan B4–B7 tercatat (nilai lama → baru, user, waktu) | |
+| B8 | Tambah catatan | Di **Team notes**, tulis catatan → **Add note** | Catatan muncul dengan priority & status saat itu | |
+| B9 | Cek history | Scroll ke Monitoring history | Perubahan follow-up B5–B7 tercatat (nilai lama → baru, user, waktu). Edit record B4 tidak masuk ke sini; cek di Audit Log (K1) | |
 | B10 | Batal hapus | **Delete** → Cancel | Record tetap ada | |
 | B11 | Hapus record | **Delete** → **Delete record** | Record hilang dari tabel | |
 
@@ -85,7 +85,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | F5 | Batal import | **Import** → upload → batalkan sebelum commit | Tidak ada data yang berubah | |
 | F6 | Import CSV | EOS DB → **Import** → `EOS-DB-sample.csv` | CSV bisa diimpor | |
 | F7 | Import history | **Import history** | Import F3 & F6 tercatat | |
-| F8 | Import Inventory & Patching | **Import** di halaman Inventory dan Patching (file export dari halaman itu sendiri) | Preview + commit berjalan | |
+| F8 | Import Inventory & Patching | Di halaman Inventory dan Patching: **Export** → ubah satu sel (mis. Application / Remark) → **Import** file itu → **Check file** → **Import N row(s)** | Preview menunjukkan baris yang berubah, lalu tersimpan. File export yang tidak diubah terbaca "Nothing to import" | |
 
 ## G. Filter, report, export
 
