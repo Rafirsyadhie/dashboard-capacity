@@ -30,7 +30,8 @@ interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  permission?: Permission;
+  /** Every permission listed is needed. */
+  permission?: Permission | Permission[];
   /** Hidden when the user has this permission (an alternative entry for another role). */
   without?: Permission;
   end?: boolean;
@@ -64,9 +65,9 @@ const NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: 'Insights',
     items: [
-      // EOS tab for EOS access, otherwise straight to the Patching tab (Viewer split, 2026-11-27).
-      { to: '/recommendations', label: 'Recommendations', icon: Lightbulb, permission: 'records.view' },
-      { to: '/recommendations/patching', label: 'Recommendations', icon: Lightbulb, permission: 'patching.view', without: 'records.view' },
+      // Not for viewers (2026-11-30). EOS tab for EOS access, otherwise straight to the Patching tab.
+      { to: '/recommendations', label: 'Recommendations', icon: Lightbulb, permission: ['records.view', 'recommendations.view'] },
+      { to: '/recommendations/patching', label: 'Recommendations', icon: Lightbulb, permission: ['patching.view', 'recommendations.view'], without: 'records.view' },
     ],
   },
   {
@@ -101,7 +102,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 pb-4 scrollbar-thin" aria-label="Main">
       {NAV.map((group) => {
-        const items = group.items.filter((i) => (!i.permission || can(i.permission)) && !(i.without && can(i.without)));
+        const items = group.items.filter((i) => [i.permission ?? []].flat().every((p) => can(p)) && !(i.without && can(i.without)));
         if (items.length === 0) return null;
         return (
           <div key={group.heading}>

@@ -36,7 +36,7 @@ interface UsersData {
 /** The three read-only roles, chosen under one "Viewer" role in the form (2026-11-30). */
 const VIEWER_ACCESS = [
   { code: 'VIEWER', label: 'Viewer EOS', hint: 'EOS dashboard, EOS OS, DB and Hardware, the inventory' },
-  { code: 'VIEWER_PATCHING', label: 'Viewer Patching', hint: 'Patching dashboard, Patching findings and recommendations' },
+  { code: 'VIEWER_PATCHING', label: 'Viewer Patching', hint: 'Patching dashboard and Patching findings' },
   { code: 'VIEWER_ALL', label: 'Viewer EOS & Patching', hint: 'Everything both viewers can see' },
 ] as const;
 const isViewerCode = (code: string) => VIEWER_ACCESS.some((v) => v.code === code);

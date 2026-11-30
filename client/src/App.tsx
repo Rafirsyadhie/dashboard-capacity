@@ -79,9 +79,10 @@ function Home() {
   return <Guard permission="dashboard.view"><DashboardPage /></Guard>;
 }
 
-function Guard({ permission, children }: { permission: Permission; children: ReactNode }) {
+/** Shows the page only if the user has every permission given. */
+function Guard({ permission, children }: { permission: Permission | Permission[]; children: ReactNode }) {
   const { can } = useAuth();
-  if (!can(permission)) {
+  if (!(Array.isArray(permission) ? permission : [permission]).every((p) => can(p))) {
     return (
       <EmptyState
         icon={ShieldOff}
@@ -118,8 +119,8 @@ const router = createBrowserRouter([
           { path: 'inventory/db', element: <Guard permission="records.view"><InventoryPage key="db" view="db" /></Guard> },
           { path: 'inventory/hardware', element: <Guard permission="records.view"><InventoryPage key="hardware" view="hardware" /></Guard> },
           { path: 'inventory/:id', element: <Guard permission="records.view"><InventoryDetailPage /></Guard> },
-          { path: 'recommendations', element: <Guard permission="records.view"><RecommendationsPage key="eos" /></Guard> },
-          { path: 'recommendations/patching', element: <Guard permission="patching.view"><RecommendationsPage key="patching" tab="patching" /></Guard> },
+          { path: 'recommendations', element: <Guard permission={['records.view', 'recommendations.view']}><RecommendationsPage key="eos" /></Guard> },
+          { path: 'recommendations/patching', element: <Guard permission={['patching.view', 'recommendations.view']}><RecommendationsPage key="patching" tab="patching" /></Guard> },
           // Follow-up Management was removed (2026-11-25); old links open the dashboard.
           { path: 'follow-up', element: <Navigate to="/" replace /> },
           { path: 'reports', element: <Navigate to="/monitoring/os" replace /> },

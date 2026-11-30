@@ -125,7 +125,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| J1 | Viewer · EOS | Login `viewer.ops` | Hanya EOS, Inventory, Recommendations; tidak ada New record / Update / Import / Delete | |
+| J1 | Viewer · EOS | Login `viewer.ops` | Hanya EOS dan Inventory (tanpa menu Recommendations, tanpa panel Recommended mitigation di detail); tidak ada New record / Update / Import / Delete | |
 | J2 | Viewer · Patching | Login `viewer.patch` | Langsung Patching Dashboard; hanya menu Patching | |
 | J3 | Akses lewat URL | `viewer.patch` buka `/monitoring/os` | "You do not have access to this page" | |
 | J4 | Capacity Management | Login `cm.rina` | Bisa input / edit / import; tidak ada Settings & User Management | |

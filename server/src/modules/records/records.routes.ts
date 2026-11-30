@@ -1,7 +1,7 @@
 import { Prisma, type EosCategory } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
-import { currentUser, requirePermission } from '../../auth/middleware';
+import { canSeeRecommendations, currentUser, requirePermission, withoutKeys } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { FIELDS, fieldsForCategory, sourceHeaderFor, type FieldDef } from '../../domain/fields';
 import { getValueMaps } from '../../domain/mappings';
@@ -29,6 +29,9 @@ const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
 // ---------------------------------------------------------------------------
 // List with server-side filtering, sorting and pagination
 // ---------------------------------------------------------------------------
+/** Recommendation fields of a list row, left out for users without recommendations.view. */
+const LIST_ADVICE_KEYS = ['recommendedAction', 'nextStep', 'suggestedStartDate', 'recommendedTargetDate', 'reasons'] as const;
+
 recordsRouter.get('/', view, async (req, res) => {
   const filters = parse(filterSchema, req.query);
   const { page, pageSize, sort, dir } = parse(listQuerySchema, req.query);
@@ -40,7 +43,8 @@ recordsRouter.get('/', view, async (req, res) => {
   ]);
   const items = rows.map(mapListRow);
   await attachSnapshots(items);
-  res.json({ items, total: Number(countRows[0]?.n ?? 0), page, pageSize, sort, dir: dir ?? null });
+  const shown = canSeeRecommendations(req) ? items : items.map((r) => withoutKeys(r, LIST_ADVICE_KEYS));
+  res.json({ items: shown, total: Number(countRows[0]?.n ?? 0), page, pageSize, sort, dir: dir ?? null });
 });
 
 /**
@@ -190,6 +194,8 @@ recordsRouter.get('/:id', view, async (req, res) => {
   const today = todayUtc();
   const live = computeRecommendation(recInput, config, today);
   const risk = assessRisk(recInput, live);
+  // Without recommendations.view only the classification is sent, not the advice (2026-11-30).
+  const { nextStep, reasons, suggestedStartDate, recommendedTargetDate, ...classification } = live;
 
   const history = await prisma.eosActionHistory.findMany({
     where: { action: { eosRecordId: id } },
@@ -258,14 +264,18 @@ recordsRouter.get('/:id', view, async (req, res) => {
     })),
     displayStatus: displayRows[0]?.s ?? null,
     hwModelRef: hwModelRef ? { ...hwModelRef, eosDate: toIsoDate(hwModelRef.eosDate) } : null,
-    recommendation: {
-      ...live,
-      suggestedStartDate: toIsoDate(live.suggestedStartDate),
-      recommendedTargetDate: toIsoDate(live.recommendedTargetDate),
-      rulesVersion: config.rulesVersion,
-      computedAt: record.recommendation?.computedAt ?? null,
-      criticalityLevel: recInput.criticalityLevel,
-    },
+    recommendation: canSeeRecommendations(req)
+      ? {
+          ...classification,
+          nextStep,
+          reasons,
+          suggestedStartDate: toIsoDate(suggestedStartDate),
+          recommendedTargetDate: toIsoDate(recommendedTargetDate),
+          rulesVersion: config.rulesVersion,
+          computedAt: record.recommendation?.computedAt ?? null,
+          criticalityLevel: recInput.criticalityLevel,
+        }
+      : { ...classification, criticalityLevel: recInput.criticalityLevel },
     risk,
     snapshots: record.statusSnapshots.map((s) => ({ ...s, snapshotDate: toIsoDate(s.snapshotDate) })),
     sourceValues: record.sourceValues,

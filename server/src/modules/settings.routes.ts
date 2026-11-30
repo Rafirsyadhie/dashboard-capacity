@@ -21,12 +21,13 @@ import { normKey } from '../lib/text';
 export const settingsRouter = Router();
 
 const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
+const viewRecommendations = requirePermission(PERMISSIONS.RECORDS_VIEW, PERMISSIONS.RECOMMENDATIONS_VIEW);
 const manage = requirePermission(PERMISSIONS.SETTINGS_MANAGE);
 
 // ---------------------------------------------------------------------------
-// EOS recommendation rules (readable by everyone for transparency; editable by admins)
+// EOS recommendation rules (readable by everyone who sees recommendations; editable by admins)
 // ---------------------------------------------------------------------------
-settingsRouter.get('/recommendation', view, async (_req, res) => {
+settingsRouter.get('/recommendation', viewRecommendations, async (_req, res) => {
   const config = await loadRecommendationConfig();
   res.json({ ...config, defaults: DEFAULT_THRESHOLDS, defaultPoints: DEFAULT_POINTS, generalRisks: GENERAL_RISKS, mitigationRisks: MITIGATION_RISKS, riskDisclaimer: RISK_DISCLAIMER });
 });
@@ -146,7 +147,7 @@ settingsRouter.put('/recommendation', manage, async (req, res) => {
 // Patching recommendation rules (SLA phases, action timing, score points, cut-offs). Separate from the EOS rules: Patching is
 // standalone. Priorities are computed in SQL on each request, so nothing is recomputed on save.
 // ---------------------------------------------------------------------------
-settingsRouter.get('/patching-scoring', view, async (_req, res) => {
+settingsRouter.get('/patching-scoring', requirePermission(PERMISSIONS.RECOMMENDATIONS_VIEW), async (_req, res) => {
   res.json({ ...(await loadPatchingScoring()), defaults: DEFAULT_PATCHING_SCORING });
 });
 

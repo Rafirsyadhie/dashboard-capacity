@@ -11,7 +11,7 @@ const TABS: { to: string; label: string; permission: Permission }[] = [
 export function RecommendationTabs() {
   const { can } = useAuth();
   // Each viewer role only sees its own tab (Viewer split, 2026-11-27).
-  const tabs = TABS.filter((t) => can(t.permission));
+  const tabs = TABS.filter((t) => can(t.permission) && can('recommendations.view'));
   if (tabs.length < 2) return null;
   return (
     <nav aria-label="Recommendation views" className="-mt-1 mb-4 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-border)] scrollbar-thin">

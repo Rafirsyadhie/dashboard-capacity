@@ -3,6 +3,8 @@ export const PERMISSIONS = {
   RECORDS_VIEW: 'records.view',
   /** Patching is viewed with its own permission since the Viewer role was split (2026-11-27). */
   PATCHING_VIEW: 'patching.view',
+  /** The Recommendations page and the recommendation on a record or finding; not for viewers (2026-11-30). */
+  RECOMMENDATIONS_VIEW: 'recommendations.view',
   RECORDS_EDIT: 'records.edit',
   ACTIONS_EDIT: 'actions.edit',
   IMPORT_RUN: 'import.run',
@@ -17,8 +19,9 @@ export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 
 export const PERMISSION_DESCRIPTIONS: Record<PermissionCode, string> = {
   'dashboard.view': 'View the EOS dashboard',
-  'records.view': 'View EOS OS, DB and Hardware records, the inventory, EOS recommendations, risks and follow-up progress',
-  'patching.view': 'View Patching findings, the Patching dashboard and Patching recommendations',
+  'records.view': 'View EOS OS, DB and Hardware records, the inventory, risks and follow-up progress',
+  'patching.view': 'View Patching findings and the Patching dashboard',
+  'recommendations.view': 'View the Recommendations page and the recommended mitigation on EOS records and Patching findings',
   'records.edit': 'Create and edit EOS records and notes',
   'actions.edit': 'Create and update follow-up actions, statuses, Timelines and remarks',
   'import.run': 'Upload and import Excel/CSV data',
@@ -62,7 +65,7 @@ export const ROLE_DEFINITIONS: Record<RoleCode, { name: string; description: str
   },
   VIEWER_PATCHING: {
     name: 'Viewer · Patching',
-    description: 'Read-only: Patching findings, the Patching dashboard and Patching recommendations',
+    description: 'Read-only: Patching findings and the Patching dashboard',
     permissions: [PERMISSIONS.PATCHING_VIEW, PERMISSIONS.REPORTS_EXPORT],
   },
   VIEWER_ALL: {

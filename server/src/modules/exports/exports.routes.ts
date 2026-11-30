@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { Router } from 'express';
 import { z } from 'zod';
-import { currentUser, requirePermission } from '../../auth/middleware';
+import { canSeeRecommendations, currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { auditContext, writeAudit } from '../../lib/audit';
 import { todayUtc } from '../../lib/dates';
@@ -20,7 +20,15 @@ const d = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00.000Z`) : null
 const DATE = 'd mmm yyyy';
 
 /** Column set for record exports: common columns plus the category's own. */
-export function recordColumns(categories: string[]): TabularColumn<ListRow>[] {
+/** Recommendation columns, left out for users without recommendations.view (2026-11-30). */
+const RECOMMENDATION_COLUMNS: TabularColumn<ListRow>[] = [
+  { header: 'Recommended action', value: (r) => r.recommendedAction, width: 16 },
+  { header: 'Suggested start', value: (r) => d(r.suggestedStartDate), numFmt: DATE, width: 14 },
+  { header: 'Recommended target', value: (r) => d(r.recommendedTargetDate), numFmt: DATE, width: 16 },
+  { header: 'Next step', value: (r) => r.nextStep, width: 60 },
+];
+
+export function recordColumns(categories: string[], recommendations = true): TabularColumn<ListRow>[] {
   const only = categories.length === 1 ? categories[0] : null;
   const cols: TabularColumn<ListRow>[] = [
     { header: 'Record ID', value: (r) => r.id, width: 10 },
@@ -52,10 +60,7 @@ export function recordColumns(categories: string[]): TabularColumn<ListRow>[] {
     { header: 'Priority', value: (r) => r.priority, width: 10 },
     { header: 'Priority score', value: (r) => r.score, width: 10 },
     { header: 'Phase', value: (r) => r.phase, width: 14 },
-    { header: 'Recommended action', value: (r) => r.recommendedAction, width: 16 },
-    { header: 'Suggested start', value: (r) => d(r.suggestedStartDate), numFmt: DATE, width: 14 },
-    { header: 'Recommended target', value: (r) => d(r.recommendedTargetDate), numFmt: DATE, width: 16 },
-    { header: 'Next step', value: (r) => r.nextStep, width: 60 },
+    ...(recommendations ? RECOMMENDATION_COLUMNS : []),
     { header: 'Remark', value: (r) => r.remark, width: 60 },
   );
   return cols;
@@ -68,7 +73,7 @@ const SHEET_NUMFMT: Partial<Record<SheetFormat, string>> = { date: 'd mmm yyyy',
  * sheet, so the file can be imported again), followed by the columns the app computes.
  * Rows must have their snapshots attached (attachSnapshots).
  */
-export async function sheetColumns(category: EosCategory): Promise<TabularColumn<ListRow>[]> {
+export async function sheetColumns(category: EosCategory, recommendations = true): Promise<TabularColumn<ListRow>[]> {
   const layout = resolveLayout(category, await snapshotHeaders(category));
   const sheet: TabularColumn<ListRow>[] = layout.map((c) => {
     const raw = (r: ListRow) => (c.id.startsWith('snapshot:') ? r.snapshots[c.header] ?? null : r.sheet[c.field] ?? null);
@@ -86,17 +91,14 @@ export async function sheetColumns(category: EosCategory): Promise<TabularColumn
     { header: 'Priority score (app)', value: (r) => r.score, width: 14 },
     { header: 'Action status (app)', value: (r) => r.displayStatus, width: 20 },
     { header: 'Phase (app)', value: (r) => r.phase, width: 16 },
-    { header: 'Recommended action (app)', value: (r) => r.recommendedAction, width: 20 },
-    { header: 'Suggested start (app)', value: (r) => d(r.suggestedStartDate), numFmt: DATE, width: 16 },
-    { header: 'Recommended target (app)', value: (r) => d(r.recommendedTargetDate), numFmt: DATE, width: 18 },
-    { header: 'Next step (app)', value: (r) => r.nextStep, width: 60 },
+    ...(recommendations ? RECOMMENDATION_COLUMNS.map((c) => ({ ...c, header: `${c.header} (app)`, width: (c.width ?? 12) + 2 })) : []),
   ];
   return [...sheet, ...computed];
 }
 
 /** Workbook layout for a single category, the generic layout for several. */
-export async function columnsFor(categories: string[]): Promise<TabularColumn<ListRow>[]> {
-  return categories.length === 1 ? sheetColumns(categories[0] as EosCategory) : recordColumns(categories);
+export async function columnsFor(categories: string[], recommendations = true): Promise<TabularColumn<ListRow>[]> {
+  return categories.length === 1 ? sheetColumns(categories[0] as EosCategory, recommendations) : recordColumns(categories, recommendations);
 }
 
 export async function fetchRecordRows(filters: RecordFilters, sort = 'priority', dir?: 'asc' | 'desc'): Promise<ListRow[]> {
@@ -126,7 +128,7 @@ exportsRouter.get('/records', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERM
   const filters = parse(filterSchema, req.query);
   const { format, sort, dir } = parse(exportQuery, req.query);
   const rows = await fetchRecordRows(filters, sort, dir);
-  const columns = await columnsFor(filters.category);
+  const columns = await columnsFor(filters.category, canSeeRecommendations(req));
   const filterText = describeFilters(filters);
   const label = filters.category.length === 1 ? `EOS-${filters.category[0]}` : 'EOS-records';
   const name = `${label}-export-${fileStamp()}.${format}`;

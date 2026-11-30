@@ -135,7 +135,7 @@ function RecommendationRow({ row, rules, from }: { row: RecordRow; rules: RulesD
   const startPassed = row.suggestedStartDate && row.suggestedStartDate < today && row.displayStatus !== 'COMPLETED' && row.phase !== 'REACHED';
   const subject = row.category === 'OS' ? row.osNormalized : row.category === 'DB' ? row.dbName : [row.hardwareVendor, row.hardwareModel].filter(Boolean).join(' ');
   const name = row.assetName ?? row.ipAddressNormalized ?? row.ipAddress ?? row.serialNumber ?? `Record #${row.id}`;
-  const topReason = row.reasons[0]?.replace(/ \([+-]\d+\)$/, '');
+  const topReason = row.reasons?.[0]?.replace(/ \([+-]\d+\)$/, '');
   return (
     <li className="border-b last:border-0">
       <div className="grid gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[96px_minmax(0,1.2fr)_minmax(0,1.6fr)_150px_32px] md:items-start">
@@ -198,7 +198,7 @@ function RecommendationRow({ row, rules, from }: { row: RecordRow; rules: RulesD
                   Phase: <PhaseLabel phase={row.phase} />
                 </>
               }
-              reasons={row.reasons.map((r) => {
+              reasons={(row.reasons ?? []).map((r) => {
                 const m = r.match(/^(.*) \(([+-]\d+)\)$/);
                 return m ? { label: m[1], points: Number(m[2]) } : { label: r, points: null };
               })}

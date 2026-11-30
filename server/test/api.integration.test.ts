@@ -77,7 +77,7 @@ describe('viewer roles (split 2026-11-27)', () => {
   it('Viewer · EOS sees EOS and the inventory but not Patching; Viewer · Patching sees Patching only', async () => {
     for (const p of ['/records?pageSize=1', '/inventory?pageSize=1', '/dashboard', '/hardware-models']) expect((await call('GET', p, { as: 'viewer.ops' })).status, `EOS viewer ${p}`).toBe(200);
     for (const p of ['/patching?pageSize=1', '/dashboard/patching', '/patching/recommendations']) expect((await call('GET', p, { as: 'viewer.ops' })).status, `EOS viewer ${p}`).toBe(403);
-    for (const p of ['/patching?pageSize=1', '/dashboard/patching', '/patching/recommendations', `/patching/layout`]) expect((await call('GET', p, { as: PATCH_VIEWER })).status, `Patching viewer ${p}`).toBe(200);
+    for (const p of ['/patching?pageSize=1', '/dashboard/patching', `/patching/layout`]) expect((await call('GET', p, { as: PATCH_VIEWER })).status, `Patching viewer ${p}`).toBe(200);
     for (const p of ['/records?pageSize=1', '/inventory?pageSize=1', '/dashboard', '/hardware-models', `/records/${recordId}`, '/reports/os?format=csv', '/exports/records?category=OS&format=csv']) {
       expect((await call('GET', p, { as: PATCH_VIEWER })).status, `Patching viewer ${p}`).toBe(403);
     }
@@ -116,9 +116,10 @@ describe('viewer roles (split 2026-11-27)', () => {
       });
       expect(login.status).toBe(200);
       cookies[username] = (login.headers.get('set-cookie') ?? '').split(';')[0];
-      for (const p of ['/records?pageSize=1', '/inventory?pageSize=1', '/dashboard', '/patching?pageSize=1', '/dashboard/patching', '/patching/recommendations']) {
+      for (const p of ['/records?pageSize=1', '/inventory?pageSize=1', '/dashboard', '/patching?pageSize=1', '/dashboard/patching']) {
         expect((await call('GET', p, { as: username })).status, `both viewer ${p}`).toBe(200);
       }
+      for (const p of ['/patching/recommendations', '/settings/recommendation']) expect((await call('GET', p, { as: username })).status, `both viewer ${p}`).toBe(403);
       expect((await call('POST', '/patching', { as: username, body: { values: { ipAddress: '10.1.1.1', pluginName: 'x' } } })).status).toBe(403);
       expect((await call('GET', '/users', { as: username })).status).toBe(403);
       // Settings → Viewer access lists all three viewer roles.
@@ -170,8 +171,39 @@ describe('role-based authorisation (enforced by the API)', () => {
     ['PATCH', '/users/1', { isActive: false }],
   ];
   it('lets a viewer read', async () => {
-    for (const p of ['/records?category=OS', `/records/${recordId}`, '/dashboard', '/settings/recommendation']) {
+    for (const p of ['/records?category=OS', `/records/${recordId}`, '/dashboard']) {
       expect((await call('GET', p, { as: 'viewer.ops' })).status, p).toBe(200);
+    }
+  });
+  it('shows recommendations to administrators and Capacity Management, not to viewers (2026-11-30)', async () => {
+    for (const p of ['/settings/recommendation', '/settings/patching-scoring', '/patching/recommendations', '/patching/recommendations/rules']) {
+      expect((await call('GET', p, { as: 'cm.rina' })).status, `capacity ${p}`).toBe(200);
+      for (const viewer of ['viewer.ops', PATCH_VIEWER]) expect((await call('GET', p, { as: viewer })).status, `${viewer} ${p}`).toBe(403);
+    }
+    // EOS record: viewers keep priority, score and phase but get no advice.
+    const full = (await call('GET', `/records/${recordId}`, { as: 'cm.rina' })).json.recommendation as Record<string, unknown>;
+    expect(full).toHaveProperty('nextStep');
+    expect(full).toHaveProperty('reasons');
+    const limited = (await call('GET', `/records/${recordId}`, { as: 'viewer.ops' })).json.recommendation as Record<string, unknown>;
+    expect(limited).toMatchObject({ priority: full.priority, score: full.score, phase: full.phase });
+    for (const k of ['nextStep', 'reasons', 'suggestedStartDate', 'recommendedTargetDate', 'rulesVersion']) expect(limited, k).not.toHaveProperty(k);
+    const row = ((await call('GET', '/records?pageSize=1', { as: 'viewer.ops' })).json.items as Record<string, unknown>[])[0];
+    expect(row).toHaveProperty('priority');
+    for (const k of ['nextStep', 'reasons', 'suggestedStartDate', 'recommendedTargetDate', 'recommendedAction']) expect(row, k).not.toHaveProperty(k);
+    // Exports by a viewer leave the recommendation columns out.
+    const csv = (who: string) => fetch(`${base}/api/exports/records?category=OS&format=csv`, { headers: { Cookie: cookies[who] } }).then((r) => r.text());
+    expect((await csv('cm.rina')).split(/\r?\n/)[0]).toContain('Next step (app)');
+    const viewerHeader = (await csv('viewer.ops')).split(/\r?\n/)[0];
+    expect(viewerHeader).toContain('Priority (app)');
+    expect(viewerHeader).not.toMatch(/Next step|Suggested start|Recommended/);
+    // Patching finding: no recommendation, suggested start or finish-by for a viewer.
+    const findingId = ((await call('GET', '/patching?pageSize=1', { as: 'cm.rina' })).json.items as { id: number }[])[0]?.id;
+    if (findingId) {
+      expect((await call('GET', `/patching/${findingId}`, { as: 'cm.rina' })).json.recommendation).not.toBeNull();
+      const f = (await call('GET', `/patching/${findingId}`, { as: PATCH_VIEWER })).json as Record<string, unknown>;
+      expect(f.recommendation).toBeNull();
+      expect(f).toHaveProperty('priority');
+      for (const k of ['suggestedStart', 'recommendedFinish']) expect(f, k).not.toHaveProperty(k);
     }
   });
   it('blocks every write and admin endpoint for a viewer', async () => {

@@ -53,13 +53,14 @@ export interface RecordRow {
   priority: Priority | null;
   score: number | null;
   phase: Phase | null;
-  recommendedAction: Mitigation | null;
-  nextStep: string | null;
-  suggestedStartDate: string | null;
-  recommendedTargetDate: string | null;
+  /** Recommendation fields: sent only with recommendations.view (not to viewers, 2026-11-30). */
+  recommendedAction?: Mitigation | null;
+  nextStep?: string | null;
+  suggestedStartDate?: string | null;
+  recommendedTargetDate?: string | null;
+  reasons?: string[];
   isOverdue: boolean;
   hasActionPlan: boolean;
-  reasons: string[];
   updatedAt: string | null;
   /** Values in the workbook layout, keyed by field (see GET /records/layout). */
   sheet: Record<string, string | null>;
@@ -130,16 +131,17 @@ export interface RecommendationView {
   score: number;
   phase: Phase;
   recommendedAction: Mitigation;
-  nextStep: string;
-  suggestedStartDate: string | null;
-  recommendedTargetDate: string | null;
   daysToEos: number | null;
   isOverdue: boolean;
   hasActionPlan: boolean;
-  reasons: string[];
-  rulesVersion: number;
-  computedAt: string | null;
   criticalityLevel: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+  /** The advice below is sent only with recommendations.view (not to viewers, 2026-11-30). */
+  nextStep?: string;
+  suggestedStartDate?: string | null;
+  recommendedTargetDate?: string | null;
+  reasons?: string[];
+  rulesVersion?: number;
+  computedAt?: string | null;
 }
 
 export interface RiskView {

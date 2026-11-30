@@ -33,7 +33,7 @@ All endpoints are under `/api`, require a session (except `auth/login` and `heal
 | `GET /records` | records.view | Filtered, sorted, paginated list (`category`, `q`, all filters, `page`, `pageSize`, `sort`, `dir`) |
 | `GET /records/filter-options` | records.view | Distinct values for filters, from the data |
 | `GET /records/fields` | records.view | Field catalog for a category |
-| `GET /records/:id` | records.view | Full detail with live recommendation and risk |
+| `GET /records/:id` | records.view | Full detail with live recommendation and risk (next step, reasons, suggested start and recommended target only with recommendations.view) |
 | `POST /records`, `PATCH /records/:id`, `DELETE /records/:id`, `POST /records/:id/notes` | records.edit | Create / edit / delete / annotate |
 | `GET /inventory` (`view=all\|server\|db\|hardware`, filters, paging, sort), `GET /inventory/layout`, `GET /inventory/filter-options`, `GET /inventory/:id`, `GET /inventory/template` | records.view | Inventory views with EOS-status summary, columns, filter values, detail with linked EOS records and history |
 | `POST /inventory`, `PATCH /inventory/:id`, `DELETE /inventory/:id` | records.edit | Add / edit / delete a server (audited) |
@@ -47,7 +47,8 @@ All endpoints are under `/api`, require a session (except `auth/login` and `heal
 | `POST /actions`, `PATCH /actions/:id` | actions.edit | Create / update follow-up |
 | `GET /dashboard`, `GET /dashboard/timeline` | dashboard.view | Aggregates (same filters as records) |
 | `GET /dashboard/patching` | patching.view | Patching dashboard aggregates (same filters as `GET /patching`, no tab) |
-| `GET /settings/recommendation`, `GET /settings/value-mappings`, `GET /settings/column-mappings` | records.view | Rules and mappings (read) |
+| `GET /settings/value-mappings`, `GET /settings/column-mappings` | records.view | Mappings (read) |
+| `GET /settings/recommendation` (+ records.view), `GET /settings/patching-scoring`, `GET /patching/recommendations`, `GET /patching/recommendations/rules` (+ patching.view) | recommendations.view | Recommendation rules and the Patching recommendations (not for viewers, 2026-11-30) |
 | `PUT /settings/recommendation`, `PUT/DELETE /settings/value-mappings`, `DELETE /settings/column-mappings/:id`, `GET/PUT /settings/access` | settings.manage | Change rules, mappings, viewer access |
 | `POST /imports` (multipart), `POST /imports/:id/analyze`, `POST /imports/:id/preview`, `GET /imports/:id/preview/rows`, `POST /imports/:id/commit`, `POST /imports/:id/cancel` | import.run | Import workflow |
 | `GET /imports`, `GET /imports/:id`, `GET /imports/:id/rows`, `GET /imports/:id/results.xlsx`, `GET /imports/template` | import.view | History, results, templates |

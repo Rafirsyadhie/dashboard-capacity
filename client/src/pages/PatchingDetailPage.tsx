@@ -327,6 +327,8 @@ export function PatchingDetailPage() {
 
       {/* Recommendation and timeline with the follow-up card, as on an EOS record (2026-11-26).
           Both full width: what to do on the left, why on the right, then the timeline. */}
+      {/* Not for viewers (2026-11-30): the server sends no recommendation to them. */}
+      {rec && (
       <Panel title="Recommended mitigation" description="Rules on this finding's own columns — every point in the score is listed.">
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <div className="min-w-0">
@@ -402,8 +404,9 @@ export function PatchingDetailPage() {
           </div>
         </div>
       </Panel>
+      )}
 
-      <div className="my-4">
+      <div className={cn(rec ? 'my-4' : 'mb-4')}>
         <Panel title="Action timeline">
           <div className="mb-5">
             {timelinePoints.length > 1 ? (

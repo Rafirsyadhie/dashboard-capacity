@@ -6,6 +6,7 @@ export type Permission =
   | 'dashboard.view'
   | 'records.view'
   | 'patching.view'
+  | 'recommendations.view'
   | 'records.edit'
   | 'actions.edit'
   | 'import.run'

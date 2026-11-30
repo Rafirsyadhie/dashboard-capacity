@@ -4,7 +4,7 @@ import ExcelJS from 'exceljs';
 import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { currentUser, requirePermission } from '../../auth/middleware';
+import { canSeeRecommendations, currentUser, requirePermission, withoutKeys } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { env } from '../../config/env';
 import {
@@ -35,6 +35,10 @@ import { recommendFinding, recommendHosts } from './recommendations';
 export const patchingRouter = Router();
 
 const view = requirePermission(PERMISSIONS.PATCHING_VIEW);
+/** Patching recommendations need recommendations.view as well; viewers do not have it (2026-11-30). */
+const viewRecommendations = requirePermission(PERMISSIONS.PATCHING_VIEW, PERMISSIONS.RECOMMENDATIONS_VIEW);
+/** Recommendation fields of a finding, left out for users without recommendations.view. */
+const ADVICE_KEYS = ['suggestedStart', 'recommendedFinish'] as const;
 const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
 const actionsEdit = requirePermission(PERMISSIONS.ACTIONS_EDIT);
 /** Audit field that carries the follow-up change note; the sheet's own Note column is `note`. */
@@ -93,7 +97,8 @@ patchingRouter.get('/', view, async (req, res) => {
     prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n ${FROM_SQL} ${where}`,
     summaryFor(filters, today),
   ]);
-  res.json({ items: rows.map(mapRow), total: Number(countRows[0]?.n ?? 0), page, pageSize, sort: sort ?? null, dir: dir ?? null, summary });
+  const items = rows.map(mapRow);
+  res.json({ items: canSeeRecommendations(req) ? items : items.map((r) => withoutKeys(r, ADVICE_KEYS)), total: Number(countRows[0]?.n ?? 0), page, pageSize, sort: sort ?? null, dir: dir ?? null, summary });
 });
 
 type Opt = { value: string; label: string; count: number };
@@ -294,7 +299,7 @@ const recommendationQuery = z.object({
 /** A safety cap: every matching finding is grouped in memory. */
 const MAX_RECOMMENDATION_FINDINGS = 50_000;
 
-patchingRouter.get('/recommendations', view, async (req, res) => {
+patchingRouter.get('/recommendations', viewRecommendations, async (req, res) => {
   const filters = parse(filterSchema, req.query);
   const { page, pageSize, includeCompleted } = parse(recommendationQuery, req.query);
   const today = todayUtc();
@@ -319,7 +324,7 @@ patchingRouter.get('/recommendations', view, async (req, res) => {
 });
 
 /** The rules behind the Patching priority, for "How priorities are calculated". */
-patchingRouter.get('/recommendations/rules', view, (_req, res) => {
+patchingRouter.get('/recommendations/rules', viewRecommendations, (_req, res) => {
   res.json(patchingScoring());
 });
 
@@ -355,8 +360,7 @@ patchingRouter.get('/:id', view, async (req, res) => {
   ]);
 
   res.json({
-    ...row,
-    recommendation: recommendFinding(row, toIsoDate(today) ?? ''),
+    ...(canSeeRecommendations(req) ? { ...row, recommendation: recommendFinding(row, toIsoDate(today) ?? '') } : { ...withoutKeys(row, ADVICE_KEYS), recommendation: null }),
     sameHost: sameHost.map(mapRow).map((r) => ({ id: r.id, pluginName: r.pluginName, tindakLanjut: r.tindakLanjut, agingStatus: r.agingStatus, vulnStatus: r.vulnStatus, firstSeen: r.firstSeen, slaDue: r.slaDue, slaStatus: r.slaStatus, priority: r.priority, actionStatus: r.actionStatus })),
     sourceValues: item.sourceValues.map((s) => ({ columnIndex: s.columnIndex, sourceColumn: s.sourceColumn, rawValue: s.rawValue })),
     provenance: {

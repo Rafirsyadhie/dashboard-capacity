@@ -32,7 +32,7 @@ Internal web application for the **Capacity Management** team to monitor, analys
 |---|---|
 | **Administrator** | Everything, including User Management and Settings. |
 | **Capacity Management** | View everything, import data, edit records, update follow-up, reports and exports, audit log. |
-| **Viewer** (other teams) | Read-only: dashboard, records, recommendations, risks, follow-up progress. Reports only if an administrator allows it (Settings → Viewer access). |
+| **Viewer** (other teams) | Read-only: dashboard, records, risks, follow-up progress (no recommendations since 2026-11-30). Reports only if an administrator allows it (Settings → Viewer access). |
 
 ## Technology
 

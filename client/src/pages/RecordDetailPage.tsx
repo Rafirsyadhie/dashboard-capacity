@@ -376,6 +376,8 @@ export function RecordDetailPage() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
+          {/* Not for viewers (2026-11-30): the server leaves the advice out for them. */}
+          {can('recommendations.view') && rec.nextStep !== undefined && (
           <Panel title="Recommended mitigation" description="Deterministic rules with configurable thresholds — every point in the score is listed below.">
             <p className="text-[15px] leading-relaxed">{rec.nextStep}</p>
             <dl className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-3">
@@ -397,7 +399,7 @@ export function RecordDetailPage() {
               <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h3>
               {/* Same list as on the Recommendations page (2026-11-26). */}
               <ScoreReasons
-                reasons={rec.reasons.map((reason) => {
+                reasons={(rec.reasons ?? []).map((reason) => {
                   const m = reason.match(/^(.*) \(([+-]\d+)\)$/);
                   return m ? { label: m[1], points: Number(m[2]) } : { label: reason, points: null };
                 })}
@@ -407,6 +409,7 @@ export function RecordDetailPage() {
               <p className="mt-3 text-[11px] text-muted-foreground">Rules version {rec.rulesVersion}. Thresholds and score points are configurable in Settings and are not company policy.</p>
             </div>
           </Panel>
+          )}
 
           <Panel
             title="Action timeline"

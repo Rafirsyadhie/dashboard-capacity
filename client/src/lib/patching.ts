@@ -44,10 +44,10 @@ export interface PatchingRow {
   slaStatus: SlaStatus;
   /** Planned / Upcoming / Urgent by the months since First Seen, set in Settings (2026-11-27). */
   slaPhase: PatchingSlaPhase;
-  /** Action timing: First Seen + start months (earlier for priority_ciso Critical or High). */
-  suggestedStart: string | null;
-  /** Action timing: SLA due − finish buffer. */
-  recommendedFinish: string | null;
+  /** Action timing: First Seen + start months (earlier for priority_ciso Critical or High). Not sent without recommendations.view. */
+  suggestedStart?: string | null;
+  /** Action timing: SLA due − finish buffer. Not sent without recommendations.view. */
+  recommendedFinish?: string | null;
   /** Computed by the server from the SLA phase, priority_ciso, Tindak Lanjut, Timeline, action timing and Status. */
   priority: Priority;
   priorityScore: number;
@@ -83,8 +83,8 @@ export interface PatchingColumnDef {
 }
 
 export interface PatchingDetail extends PatchingRow {
-  /** Next steps for this finding (the first is the headline) and the points behind its score (2026-11-26). */
-  recommendation: { nextSteps: string[]; reasons: { label: string; points: number }[] };
+  /** Next steps for this finding (the first is the headline) and the points behind its score (2026-11-26); null without recommendations.view. */
+  recommendation: { nextSteps: string[]; reasons: { label: string; points: number }[] } | null;
   sameHost: { id: number; pluginName: string | null; tindakLanjut: string | null; agingStatus: string | null; vulnStatus: string | null; firstSeen: string | null; slaDue: string | null; slaStatus: SlaStatus; priority: Priority; actionStatus: PatchingActionStatus }[];
   sourceValues: { columnIndex: number; sourceColumn: string; rawValue: string | null }[];
   provenance: { origin: string; sourceRowNumber: number | null; createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null };

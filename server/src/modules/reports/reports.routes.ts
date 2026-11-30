@@ -2,7 +2,7 @@ import type { ReportFormat } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { Router, type Response } from 'express';
 import { z } from 'zod';
-import { currentUser, requirePermission } from '../../auth/middleware';
+import { canSeeRecommendations, currentUser, requirePermission } from '../../auth/middleware';
 import { PERMISSIONS } from '../../auth/permissions';
 import { auditContext, writeAudit } from '../../lib/audit';
 import { formatDisplayDate, todayUtc } from '../../lib/dates';
@@ -132,7 +132,7 @@ reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISS
     const rows = await recordRows(filters, today);
     rowCount = rows.length;
     const stats = recordStats(rows);
-    const cols = await columnsFor(filters.category);
+    const cols = await columnsFor(filters.category, canSeeRecommendations(req));
     const breakdowns: [string, Map<string, number>][] = [
       ['By action status', stats.byStatus],
       ['By priority', stats.byPriority],

@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { HttpError } from '../lib/http';
-import type { PermissionCode } from './permissions';
+import { PERMISSIONS, type PermissionCode } from './permissions';
 import { resolveSession, type AuthUser } from './session';
 
 declare global {
@@ -48,4 +48,19 @@ export function requireCsrfHeader(req: Request, _res: Response, next: NextFuncti
 export function currentUser(req: Request): AuthUser {
   if (!req.user) throw new HttpError(401, 'Authentication required');
   return req.user;
+}
+
+/**
+ * Whether the user sees recommendations (next step, reasons, suggested start, recommended
+ * target or finish). Viewers do not since 2026-11-30; priority, score and phase stay visible.
+ */
+export function canSeeRecommendations(req: Request): boolean {
+  return currentUser(req).permissions.includes(PERMISSIONS.RECOMMENDATIONS_VIEW);
+}
+
+/** A copy of the object without the given keys. */
+export function withoutKeys<T extends object, K extends keyof T>(obj: T, keys: readonly K[]): Omit<T, K> {
+  const copy = { ...obj };
+  for (const k of keys) delete copy[k];
+  return copy;
 }

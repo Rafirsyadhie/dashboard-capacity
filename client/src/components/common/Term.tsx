@@ -16,7 +16,7 @@ export const GLOSSARY: Record<string, string> = {
   'Waktu Pelaporan Tindak Lanjut': 'Reporting period in which the follow-up is reported (e.g. "Laporan Awal tahun 2026").',
   'Summary Status': 'Original status text from the workbook. It is mapped to a standard status in Settings.',
   'Normalized IP': 'IP address cleaned into dotted form. The original value is kept because Excel converted some IPs into numbers.',
-  Priority: 'Rule-based priority from the recommendation engine. Open the record to see every rule that contributed.',
+  Priority: 'Rule-based priority from the recommendation engine. Administrators and Capacity Management see every rule that contributed on the record.',
   Phase: 'Time window until EOS, using the thresholds configured in Settings.',
   'Requires attention': 'Open follow-up without a clear plan: no decision, no Timeline, or an unmapped status.',
   Overdue: 'EOS: the Timeline has passed and the follow-up is not completed. Derived from the date — never stored.',
