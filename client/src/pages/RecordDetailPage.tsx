@@ -106,7 +106,12 @@ function ActionRow({ a, onEdit, canEdit }: { a: ActionItem; onEdit: () => void; 
           Responsible: <span className="text-foreground">{[a.responsiblePic, a.responsibleTeam].filter(Boolean).join(' · ')}</span>
         </div>
       )}
-      {a.remark && <p className="mt-2 whitespace-pre-line text-sm">{a.remark}</p>}
+      {a.remark && (
+        <div className="mt-2">
+          <div className="text-xs text-muted-foreground">Remark</div>
+          <p className="whitespace-pre-line text-sm">{a.remark}</p>
+        </div>
+      )}
       <div className="mt-2 text-[11px] text-muted-foreground">
         Updated {formatDateTime(a.updatedAt)}
         {a.updatedByName ? ` by ${a.updatedByName}` : ''} · {a.historyCount} history {a.historyCount === 1 ? 'entry' : 'entries'}

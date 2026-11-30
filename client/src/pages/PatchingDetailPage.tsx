@@ -170,11 +170,17 @@ function FollowUpCard({ d, canEdit, onEdit }: { d: PatchingDetail; canEdit: bool
           </Button>
         )}
       </div>
-      {d.remark && <p className="mt-2 whitespace-pre-line text-sm">{d.remark}</p>}
+      {d.remark && (
+        <div className="mt-2">
+          <div className="text-xs text-muted-foreground">Remark</div>
+          <p className="whitespace-pre-line text-sm">{d.remark}</p>
+        </div>
+      )}
       {d.note && (
-        <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">
-          <span className="text-xs">Note:</span> {d.note}
-        </p>
+        <div className="mt-2">
+          <div className="text-xs text-muted-foreground">Note</div>
+          <p className="whitespace-pre-line text-sm">{d.note}</p>
+        </div>
       )}
       <div className="mt-2 text-[11px] text-muted-foreground">
         Updated {formatDateTime(d.provenance.updatedAt)}
