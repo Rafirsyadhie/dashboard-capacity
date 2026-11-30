@@ -465,6 +465,8 @@ async function seedAccessControl() {
     { username: 'viewer.audit', fullName: 'Maya Lestari', email: 'maya.l@example.local', role: 'VIEWER', team: 'Internal Audit', pw: process.env.SEED_VIEWER_PASSWORD },
     // Patching-only viewer (the Viewer role was split on 2026-11-27).
     { username: 'viewer.patch', fullName: 'Dimas Pratama', email: 'dimas.p@example.local', role: 'VIEWER_PATCHING', team: 'Infrastructure Operations', pw: process.env.SEED_VIEWER_PASSWORD },
+    { username: 'viewer.secops', fullName: 'Nadia Rahmawati', email: 'nadia.r@example.local', role: 'VIEWER_PATCHING', team: 'Information Security', pw: process.env.SEED_VIEWER_PASSWORD },
+    { username: 'viewer.apps', fullName: 'Hendra Wijaya', email: 'hendra.w@example.local', role: 'VIEWER_PATCHING', team: 'Application Support', pw: process.env.SEED_VIEWER_PASSWORD },
   ];
   for (const u of users) {
     if (await prisma.user.findUnique({ where: { username: u.username } })) continue;

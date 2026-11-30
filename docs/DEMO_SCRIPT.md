@@ -9,7 +9,7 @@ Isi kolom ✓ dengan **OK** / **Gagal** saat testing. Data uji di bawah fiktif, 
 - [ ] Password akun: `SEED_*_PASSWORD` di `server/.env`
 - [ ] File import: `database/samples/EOS-OS-sample.xlsx`, `database/samples/EOS-DB-sample.csv`
 
-Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `viewer.ops` (Viewer · EOS) · `viewer.patch` (Viewer · Patching)
+Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `viewer.ops` (Viewer · EOS) · `viewer.patch`, `viewer.secops`, `viewer.apps` (Viewer · Patching)
 
 ---
 

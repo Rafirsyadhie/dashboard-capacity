@@ -30,7 +30,7 @@ After the EOS Hardware import, open **EOS Hardware → Model EOS reference**: it
 
 > Run it again later only if you deliberately want to start over: it removes real imported data too (a backup is still made first). `npm run db:seed -- --fresh` refuses to run once imported or hand-entered records exist, so demo data cannot overwrite real data by accident.
 
-Also replace the demo accounts: create real accounts in **User Management**, deactivate `cm.rina`, `cm.bayu`, `viewer.ops` and `viewer.audit`, and change the `admin` password (your name at the bottom-left → **Change password**).
+Also replace the demo accounts: create real accounts in **User Management**, deactivate `cm.rina`, `cm.bayu`, `viewer.ops`, `viewer.audit`, `viewer.patch`, `viewer.secops` and `viewer.apps`, and change the `admin` password (your name at the bottom-left → **Change password**).
 
 ## Backups
 

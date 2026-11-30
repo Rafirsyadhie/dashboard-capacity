@@ -181,7 +181,7 @@ Every import shows a review step before anything is saved: new records, updates,
 **3. Replace the demo accounts.**
 
 - Create real accounts in **User Management**.
-- Deactivate `cm.rina`, `cm.bayu`, `viewer.ops` and `viewer.audit`.
+- Deactivate `cm.rina`, `cm.bayu`, `viewer.ops`, `viewer.audit`, `viewer.patch`, `viewer.secops` and `viewer.apps`.
 - Change the `admin` password (your name at the bottom-left → **Change password**).
 
 **To undo**, restore the `-pre-clear` backup:
@@ -211,7 +211,7 @@ npm run db:seed
 npm run dev                               # http://localhost:5173 (API on :4000)
 ```
 
-Demo accounts are created by the seed (`admin`, `cm.rina`, `cm.bayu`, `viewer.ops`, `viewer.audit`) with the passwords set in `server/.env` (`SEED_*_PASSWORD`). The seed contains **fictional data only**.
+Demo accounts are created by the seed (`admin`, `cm.rina`, `cm.bayu`, `viewer.ops`, `viewer.audit`, and the Patching viewers `viewer.patch`, `viewer.secops`, `viewer.apps`) with the passwords set in `server/.env` (`SEED_*_PASSWORD`). The seed contains **fictional data only**.
 
 ## Useful commands
 
