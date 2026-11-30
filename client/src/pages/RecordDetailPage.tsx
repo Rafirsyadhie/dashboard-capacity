@@ -36,7 +36,6 @@ const FIELD_LABEL: Record<string, string> = {
   mitigationType: 'Mitigation',
   tindakLanjutRaw: 'Tindak Lanjut',
   tindakLanjut: 'Tindak Lanjut',
-  progressPercent: 'Progress',
   remark: 'Remark',
   escalationTrigger: 'Escalation trigger',
   waktuPelaporanTindakLanjut: 'Waktu Pelaporan',
@@ -128,12 +127,13 @@ function HistoryList({ entries }: { entries: HistoryEntry[] }) {
     if (last && last[0].changeSetId === e.changeSetId) last.push(e);
     else groups.push([e]);
   }
-  const fmt = (field: string | null, v: string | null) => {
+  const fmt = (x: HistoryEntry, v: string | null) => {
+    const field = x.fieldName;
     if (v === null) return <span className="italic text-muted-foreground">empty</span>;
+    if (x.changeType === 'RECORD_EDITED') return /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v) : v.length > 120 ? `${v.slice(0, 120)}…` : v;
     if (field === 'status' && v in STATUS_LABEL) return STATUS_LABEL[v as keyof typeof STATUS_LABEL];
     if (field === 'mitigationType' && v in MITIGATION_LABEL) return MITIGATION_LABEL[v as keyof typeof MITIGATION_LABEL];
     if (field === 'targetDate' || field === 'timeline') return formatDate(v);
-    if (field === 'progressPercent') return `${v}%`;
     return v.length > 120 ? `${v.slice(0, 120)}…` : v;
   };
   return (
@@ -147,6 +147,7 @@ function HistoryList({ entries }: { entries: HistoryEntry[] }) {
             <div className="text-xs text-muted-foreground">
               <span className="font-medium text-foreground">{h.changedBy}</span> · {formatDateTime(h.changedAt)}
               {h.changeType === 'IMPORTED' && <> · import{h.importBatchId ? ` #${h.importBatchId}` : ''}</>}
+              {h.changeType === 'RECORD_EDITED' && <> · Record edited</>}
               {h.actionTitle && h.actionTitle !== 'EOS follow-up' && <> · {h.actionTitle}</>}
               {h.actionDeleted && <> (deleted)</>}
             </div>
@@ -155,7 +156,7 @@ function HistoryList({ entries }: { entries: HistoryEntry[] }) {
                 .filter((x) => x.fieldName)
                 .map((x) => (
                   <li key={x.id}>
-                    <span className="text-muted-foreground">{FIELD_LABEL[x.fieldName!] ?? x.fieldName}:</span> {fmt(x.fieldName, x.oldValue)} <span className="text-muted-foreground">→</span> {fmt(x.fieldName, x.newValue)}
+                    <span className="text-muted-foreground">{x.fieldLabel ?? FIELD_LABEL[x.fieldName!] ?? x.fieldName}:</span> {fmt(x, x.oldValue)} <span className="text-muted-foreground">→</span> {fmt(x, x.newValue)}
                   </li>
                 ))}
               {h.changeType === 'CREATED' || h.changeType === 'IMPORTED' ? (g.every((x) => !x.fieldName) ? <li className="text-muted-foreground">{h.note}</li> : null) : null}
@@ -463,7 +464,7 @@ export function RecordDetailPage() {
             </p>
           </Panel>
 
-          <Panel title="Monitoring history" description="Every change to follow-up actions: what changed, when, and by whom.">
+          <Panel title="Monitoring history" description="Every change to this record and its follow-up: what changed, when, and by whom.">
             <HistoryList entries={d.history} />
           </Panel>
 

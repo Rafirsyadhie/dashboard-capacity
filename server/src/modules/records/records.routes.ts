@@ -26,6 +26,18 @@ export const recordsRouter = Router();
 const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
 const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
 
+/** Follow-up history rows the record page shows: Progress was taken out of the screens on 2026-11-30. */
+const SHOWN_HISTORY: Prisma.EosActionHistoryWhereInput = { OR: [{ fieldName: null }, { fieldName: { not: 'progressPercent' } }] };
+
+/** A record field's name as the team's sheet calls it (e.g. "Fullname", "EOS OS Date"). */
+function recordFieldLabel(category: EosCategory, key: string): string {
+  const sheetKey = key === 'ipAddress' ? 'ipDisplay' : key;
+  const header = SHEET_LAYOUT[category].find((c) => c.field === sheetKey)?.header;
+  if (header) return header;
+  const def = FIELDS.find((f) => f.key === key);
+  return def ? labelFor(def, category) : key;
+}
+
 // ---------------------------------------------------------------------------
 // List with server-side filtering, sorting and pagination
 // ---------------------------------------------------------------------------
@@ -175,7 +187,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
       actions: {
         where: { deletedAt: null },
         orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
-        include: { updatedBy: { select: { fullName: true, username: true } }, _count: { select: { history: true } } },
+        include: { updatedBy: { select: { fullName: true, username: true } }, _count: { select: { history: { where: SHOWN_HISTORY } } } },
       },
       statusSnapshots: { orderBy: { snapshotDate: 'desc' } },
       sourceValues: { orderBy: { columnIndex: 'asc' } },
@@ -198,12 +210,22 @@ recordsRouter.get('/:id', view, async (req, res) => {
   // Without recommendations.view only the classification is sent, not the advice (2026-11-30).
   const { nextStep, reasons, suggestedStartDate, recommendedTargetDate, ...classification } = live;
 
-  const history = await prisma.eosActionHistory.findMany({
-    where: { action: { eosRecordId: id } },
-    orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
-    take: 100,
-    include: { changedBy: { select: { fullName: true, username: true } }, action: { select: { id: true, title: true, isPrimary: true, deletedAt: true } } },
-  });
+  const [history, recordEdits] = await Promise.all([
+    prisma.eosActionHistory.findMany({
+      where: { action: { eosRecordId: id }, ...SHOWN_HISTORY },
+      orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+      include: { changedBy: { select: { fullName: true, username: true } }, action: { select: { id: true, title: true, isPrimary: true, deletedAt: true } } },
+    }),
+    // Edits of the record itself (Edit record) come from the audit log, so Monitoring history
+    // shows every change to the record and its follow-up in one place (added 2026-11-30).
+    prisma.auditLog.findMany({
+      where: { entityType: 'eos_record', entityId: String(id), action: 'RECORD_UPDATE' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+      include: { changes: { orderBy: { id: 'asc' } }, user: { select: { fullName: true } } },
+    }),
+  ]);
 
   // Related records: same asset (exact identity match) and, separately, same normalised IP.
   const related = await prisma.eosRecord.findMany({
@@ -281,11 +303,21 @@ recordsRouter.get('/:id', view, async (req, res) => {
     snapshots: record.statusSnapshots.map((s) => ({ ...s, snapshotDate: toIsoDate(s.snapshotDate) })),
     sourceValues: record.sourceValues,
     notes: record.notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status })),
-    history: history.map((h) => ({
-      id: h.id, changeSetId: h.changeSetId, changeType: h.changeType, fieldName: h.fieldName, oldValue: h.oldValue, newValue: h.newValue,
-      note: h.note, importBatchId: h.importBatchId, changedAt: h.changedAt, changedBy: h.changedBy?.fullName ?? 'System',
-      actionId: h.action.id, actionTitle: h.action.isPrimary ? 'EOS follow-up' : h.action.title, actionDeleted: h.action.deletedAt !== null,
-    })),
+    history: [
+      ...history.map((h) => ({
+        id: h.id, changeSetId: h.changeSetId, changeType: h.changeType as string, fieldName: h.fieldName, fieldLabel: null as string | null, oldValue: h.oldValue, newValue: h.newValue,
+        note: h.note, importBatchId: h.importBatchId, changedAt: h.changedAt, changedBy: h.changedBy?.fullName ?? 'System',
+        actionId: h.action.id as number | null, actionTitle: h.action.isPrimary ? 'EOS follow-up' : h.action.title, actionDeleted: h.action.deletedAt !== null,
+      })),
+      ...recordEdits.flatMap((log) =>
+        log.changes.map((c) => ({
+          // Negative ids keep these apart from follow-up history ids in the list keys.
+          id: -c.id, changeSetId: `record-${log.id}`, changeType: 'RECORD_EDITED', fieldName: c.fieldName, fieldLabel: recordFieldLabel(record.category, c.fieldName), oldValue: c.oldValue, newValue: c.newValue,
+          note: null, importBatchId: null, changedAt: log.createdAt, changedBy: log.user?.fullName ?? log.username ?? 'System',
+          actionId: null, actionTitle: null, actionDeleted: false,
+        })),
+      ),
+    ].sort((a, b) => b.changedAt.getTime() - a.changedAt.getTime() || a.changeSetId.localeCompare(b.changeSetId) || a.id - b.id),
     related: related.map((r) => ({
       id: r.id,
       category: r.category,

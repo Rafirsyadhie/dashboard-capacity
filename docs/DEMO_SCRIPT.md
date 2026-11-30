@@ -35,7 +35,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | B6 | Jadi Overdue | **Update follow-up** → Timeline kemarin → simpan | Record pindah ke tab **Overdue** | |
 | B7 | Completed | **Update follow-up** → Status `Completed` → simpan | Record pindah ke tab **Completed** | |
 | B8 | Tambah catatan | Di **Team notes**, tulis catatan → **Add note** | Catatan muncul dengan priority & status saat itu | |
-| B9 | Cek history | Scroll ke Monitoring history | Perubahan follow-up B5–B7 tercatat (nilai lama → baru, user, waktu). Edit record B4 tidak masuk ke sini; cek di Audit Log (K1) | |
+| B9 | Cek history | Scroll ke Monitoring history | Semua perubahan B4–B7 tercatat (nilai lama → baru, user, waktu); edit record B4 bertanda "Record edited" | |
 | B10 | Batal hapus | **Delete** → Cancel | Record tetap ada | |
 | B11 | Hapus record | **Delete** → **Delete record** | Record hilang dari tabel | |
 

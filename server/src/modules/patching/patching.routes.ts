@@ -370,7 +370,13 @@ patchingRouter.get('/:id', view, async (req, res) => {
       createdBy: item.createdBy?.fullName ?? null,
       updatedBy: item.updatedBy?.fullName ?? null,
     },
-    history: history.map((h) => ({ id: h.id, action: h.action, summary: h.summary, username: h.username, createdAt: h.createdAt, changes: h.changes.map((c) => ({ field: c.fieldName, oldValue: c.oldValue, newValue: c.newValue })) })),
+    // Progress was taken out of the screens on 2026-11-30: its changes are not shown, and an
+    // entry that changed nothing else is left out.
+    history: history.flatMap((h) => {
+      const shown = h.changes.filter((c) => c.fieldName !== PATCHING_PROGRESS.key);
+      if (h.changes.length > 0 && shown.length === 0) return [];
+      return [{ id: h.id, action: h.action, summary: h.summary, username: h.username, createdAt: h.createdAt, changes: shown.map((c) => ({ field: c.fieldName, oldValue: c.oldValue, newValue: c.newValue })) }];
+    }),
     notes: notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status })),
   });
 });

@@ -116,13 +116,16 @@ export interface HistoryEntry {
   changeSetId: string;
   changeType: string;
   fieldName: string | null;
+  /** Sheet header of a record field, on "RECORD_EDITED" entries (Edit record, added 2026-11-30). */
+  fieldLabel: string | null;
   oldValue: string | null;
   newValue: string | null;
   note: string | null;
   importBatchId: number | null;
   changedAt: string;
   changedBy: string;
-  actionId: number;
+  /** Null on "RECORD_EDITED" entries, which change the record rather than a follow-up action. */
+  actionId: number | null;
   actionTitle: string | null;
   /** The action was deleted (2026-11-30); its history stays. */
   actionDeleted: boolean;
