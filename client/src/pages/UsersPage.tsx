@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage, formErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -69,7 +69,7 @@ function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | 
     },
     onError: (e) => {
       if (e instanceof ApiError && Array.isArray(e.details)) setErrors(Object.fromEntries((e.details as { path: string; message: string }[]).map((d) => [d.path, d.message])));
-      toast.error(errorMessage(e));
+      toast.error(formErrorMessage(e));
     },
   });
   const role = data.roles.find((r) => r.code === form.roleCode);

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
+import { api, ApiError, toQuery, formErrorMessage } from '@/lib/api';
 import { columnLetter, INVENTORY_FIELDS, INVENTORY_SHEET, shortHostname, type InventoryRow } from '@/lib/inventory';
 import type { FilterOptions } from '@/lib/types';
 
@@ -77,7 +77,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
       if (err instanceof ApiError && Array.isArray(err.details)) {
         setErrors(Object.fromEntries((err.details as { path: string; message: string }[]).map((d) => [d.path, d.message])));
       }
-      toast.error(errorMessage(err));
+      toast.error(formErrorMessage(err));
     },
   });
 

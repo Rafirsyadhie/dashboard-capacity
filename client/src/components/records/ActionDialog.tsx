@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage, formErrorMessage } from '@/lib/api';
 import { MITIGATION_LABEL, STATUS_LABEL, type Mitigation } from '@/lib/format';
 import type { ActionItem } from '@/lib/types';
 
@@ -108,7 +108,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
       if (err instanceof ApiError && Array.isArray(err.details)) {
         setErrors(Object.fromEntries((err.details as { path: string; message: string }[]).map((d) => [d.path, d.message])));
       }
-      toast.error(errorMessage(err));
+      toast.error(formErrorMessage(err));
     },
   });
 

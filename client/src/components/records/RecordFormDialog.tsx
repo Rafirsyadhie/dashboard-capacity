@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { api, ApiError, errorMessage, toQuery } from '@/lib/api';
+import { api, ApiError, errorMessage, toQuery, formErrorMessage } from '@/lib/api';
 import { CATEGORY_PAGE, formatDate, type Category } from '@/lib/format';
 import { hwModelKey, type HwModelRefView } from '@/lib/hardwareModels';
 import { shortHostname } from '@/lib/inventory';
@@ -135,7 +135,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
       if (err instanceof ApiError && Array.isArray(err.details)) {
         setErrors(Object.fromEntries((err.details as { path: string; message: string }[]).map((d) => [d.path, d.message])));
       }
-      toast.error(errorMessage(err));
+      toast.error(formErrorMessage(err));
     },
   });
 

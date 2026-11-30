@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError, formErrorMessage } from '@/lib/api';
 import { PATCHING_FOLLOW_UP_KEYS, type PatchingRow } from '@/lib/patching';
 import type { FilterOptions } from '@/lib/types';
 
@@ -68,7 +68,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
       if (err instanceof ApiError && Array.isArray(err.details)) {
         setErrors(Object.fromEntries((err.details as { path: string; message: string }[]).map((d) => [d.path, d.message])));
       }
-      toast.error(errorMessage(err));
+      toast.error(formErrorMessage(err));
     },
   });
 

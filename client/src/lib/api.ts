@@ -82,3 +82,18 @@ export function errorMessage(err: unknown): string {
   }
   return err instanceof Error ? err.message : 'Something went wrong';
 }
+
+/**
+ * The toast text for a form that already shows each field's error under the field: the
+ * field messages without their internal keys for "Validation failed", otherwise the main
+ * message alone. errorMessage repeated both, e.g. 'Model "X" is already in the reference:
+ * model — This model is already in the reference' (fixed 2026-11-30).
+ */
+export function formErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && Array.isArray(err.details) && err.details.length) {
+    if (err.message !== 'Validation failed') return err.message;
+    const messages = [...new Set((err.details as { path: string; message: string }[]).map((d) => d.message).filter(Boolean))];
+    return messages.length ? messages.join('; ') : err.message;
+  }
+  return errorMessage(err);
+}

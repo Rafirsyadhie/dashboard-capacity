@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { api, ApiError, download, errorMessage, toQuery } from '@/lib/api';
+import { api, ApiError, download, errorMessage, toQuery, formErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
 import { daysUntil } from '@/lib/inventory';
@@ -138,7 +138,7 @@ function ModelDialog({ draft, categories, onClose }: { draft: Draft; categories:
     },
     onError: (e) => {
       if (e instanceof ApiError && Array.isArray(e.details)) setErrors(Object.fromEntries((e.details as { path: string; message: string }[]).map((d) => [d.path, d.message])));
-      toast.error(errorMessage(e));
+      toast.error(formErrorMessage(e));
     },
   });
   return (

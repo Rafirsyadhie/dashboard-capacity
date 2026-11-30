@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError, formErrorMessage } from '@/lib/api';
 import { columnLetter } from '@/lib/inventory';
 import { countDaysFrom, PATCHING_FIELDS, toDateTimeInput, type PatchingRow } from '@/lib/patching';
 import type { FilterOptions } from '@/lib/types';
@@ -74,7 +74,7 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
       if (err instanceof ApiError && Array.isArray(err.details)) {
         setErrors(Object.fromEntries((err.details as { path: string; message: string }[]).map((d) => [d.path, d.message])));
       }
-      toast.error(errorMessage(err));
+      toast.error(formErrorMessage(err));
     },
   });
 
