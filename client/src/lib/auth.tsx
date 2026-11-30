@@ -20,7 +20,7 @@ export interface AuthUser {
   username: string;
   fullName: string;
   email: string | null;
-  role: 'ADMIN' | 'CAPACITY' | 'VIEWER' | 'VIEWER_PATCHING';
+  role: 'ADMIN' | 'CAPACITY' | 'VIEWER' | 'VIEWER_PATCHING' | 'VIEWER_ALL';
   roleName: string;
   teamName: string | null;
   permissions: Permission[];

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, LockOpen, Plus } from 'lucide-react';
+import { Check, Loader2, LockOpen, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/common/DataTable';
@@ -33,6 +33,14 @@ interface UsersData {
   teams: { id: number; name: string }[];
 }
 
+/** The three read-only roles, chosen under one "Viewer" role in the form (2026-11-30). */
+const VIEWER_ACCESS = [
+  { code: 'VIEWER', label: 'Viewer EOS', hint: 'EOS dashboard, EOS OS, DB and Hardware, the inventory' },
+  { code: 'VIEWER_PATCHING', label: 'Viewer Patching', hint: 'Patching dashboard, Patching findings and recommendations' },
+  { code: 'VIEWER_ALL', label: 'Viewer EOS & Patching', hint: 'Everything both viewers can see' },
+] as const;
+const isViewerCode = (code: string) => VIEWER_ACCESS.some((v) => v.code === code);
+
 function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | null; onClose: () => void }) {
   const qc = useQueryClient();
   const { user: me } = useAuth();
@@ -41,8 +49,8 @@ function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | 
     username: user?.username ?? '',
     fullName: user?.fullName ?? '',
     email: user?.email ?? '',
-    roleId: String(user?.role.id ?? data.roles.find((r) => r.code === 'VIEWER')?.id ?? ''),
-    teamId: user?.team ? String(user.team.id) : 'none',
+    roleCode: user?.role.code ?? 'VIEWER',
+    teamName: user?.team?.name ?? '',
     isActive: user?.isActive ?? true,
     password: '',
   });
@@ -50,7 +58,7 @@ function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | 
   const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
   const save = useMutation({
     mutationFn: () => {
-      const base = { fullName: form.fullName, email: form.email || null, roleId: Number(form.roleId), teamId: form.teamId === 'none' ? null : Number(form.teamId) };
+      const base = { fullName: form.fullName, email: form.email || null, roleId: role?.id, teamName: form.teamName.trim() || null };
       if (user) return api.patch(`/users/${user.id}`, { ...base, isActive: form.isActive, ...(form.password ? { password: form.password } : {}) });
       return api.post('/users', { ...base, username: form.username, password: form.password });
     },
@@ -64,7 +72,8 @@ function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | 
       toast.error(errorMessage(e));
     },
   });
-  const role = data.roles.find((r) => String(r.id) === form.roleId);
+  const role = data.roles.find((r) => r.code === form.roleCode);
+  const viewer = isViewerCode(form.roleCode);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
@@ -113,37 +122,68 @@ function UserDialog({ data, user, onClose }: { data: UsersData; user: UserRow | 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label required>Role</Label>
-              <Select value={form.roleId} onValueChange={(v) => set('roleId', v)} disabled={isSelf}>
+              <Select value={viewer ? 'VIEWER' : form.roleCode} onValueChange={(v) => set('roleCode', v === 'VIEWER' && viewer ? form.roleCode : v)} disabled={isSelf}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {data.roles.map((r) => (
-                    <SelectItem key={r.id} value={String(r.id)}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
+                  {data.roles
+                    .filter((r) => !isViewerCode(r.code))
+                    .map((r) => (
+                      <SelectItem key={r.id} value={r.code}>
+                        {r.name}
+                      </SelectItem>
+                    ))}
+                  <SelectItem value="VIEWER">Viewer</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Team</Label>
-              <Select value={form.teamId} onValueChange={(v) => set('teamId', v)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No team</SelectItem>
-                  {data.teams.map((t) => (
-                    <SelectItem key={t.id} value={String(t.id)}>
-                      {t.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="u-team">Team</Label>
+              <Input id="u-team" list="u-team-list" value={form.teamName} onChange={(e) => set('teamName', e.target.value)} placeholder="Pick or type a team" autoComplete="off" />
+              <datalist id="u-team-list">
+                {data.teams.map((t) => (
+                  <option key={t.id} value={t.name} />
+                ))}
+              </datalist>
+              {errors.teamName && <p className="text-xs text-sev-critical">{errors.teamName}</p>}
             </div>
           </div>
-          {role && <p className="text-xs text-muted-foreground">{role.description}</p>}
+          {viewer ? (
+            <fieldset className="space-y-1.5" disabled={isSelf}>
+              <legend className="mb-1.5 text-sm font-medium">
+                Viewer access <span className="text-sev-critical">*</span>
+              </legend>
+              <div role="radiogroup" aria-label="Viewer access" className="space-y-1.5">
+                {VIEWER_ACCESS.filter((v) => data.roles.some((r) => r.code === v.code)).map((v) => {
+                  const checked = form.roleCode === v.code;
+                  return (
+                    <button
+                      key={v.code}
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      onClick={() => set('roleCode', v.code)}
+                      className={cn(
+                        'flex w-full items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60',
+                        checked ? 'border-primary bg-primary/5' : 'hover:bg-muted/60',
+                      )}
+                    >
+                      <span className={cn('mt-0.5 grid size-4 shrink-0 place-content-center rounded-[4px] border', checked ? 'border-primary bg-primary text-primary-foreground' : 'border-input')}>
+                        {checked && <Check className="size-3.5" />}
+                      </span>
+                      <span>
+                        <span className="block text-sm font-medium">{v.label}</span>
+                        <span className="block text-xs text-muted-foreground">{v.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : (
+            role && <p className="text-xs text-muted-foreground">{role.description}</p>
+          )}
           <div className="space-y-1">
             <Label htmlFor="u-pw" required={!user}>
               {user ? 'Reset password' : 'Initial password'}

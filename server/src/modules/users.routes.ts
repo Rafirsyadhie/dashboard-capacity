@@ -37,12 +37,25 @@ usersRouter.get('/', async (_req, res) => {
   });
 });
 
+/** Team: picked from the list or typed in (2026-11-30). A new name creates the team. */
+const teamNameField = z.string().trim().max(100).nullable().optional();
+
+async function teamIdFor(name: string | null | undefined, teamId: number | null | undefined) {
+  if (name === undefined) return teamId;
+  const clean = (name ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return null;
+  // MySQL compares names case-insensitively, so "infra ops" reuses "Infra Ops".
+  const team = await prisma.team.upsert({ where: { name: clean }, update: {}, create: { name: clean } });
+  return team.id;
+}
+
 const createSchema = z.object({
   username: z.string().trim().min(3).max(50).regex(/^[a-zA-Z0-9._-]+$/, 'Use letters, digits, dot, dash or underscore'),
   fullName: z.string().trim().min(2).max(150),
   email: z.string().trim().email().max(150).nullable().optional().or(z.literal('').transform(() => null)),
   roleId: z.number().int().positive(),
   teamId: z.number().int().positive().nullable().optional(),
+  teamName: teamNameField,
   password: z.string().min(1).max(200),
 });
 
@@ -54,8 +67,9 @@ usersRouter.post('/', async (req, res) => {
   if (body.email && (await prisma.user.findUnique({ where: { email: body.email } }))) throw conflict('That email address is already used.');
   const role = await prisma.role.findUnique({ where: { id: body.roleId } });
   if (!role) throw badRequest('Unknown role');
+  const teamId = (await teamIdFor(body.teamName, body.teamId)) ?? null;
   const user = await prisma.user.create({
-    data: { username: body.username, fullName: body.fullName, email: body.email ?? null, roleId: body.roleId, teamId: body.teamId ?? null, passwordHash: await hashPassword(body.password) },
+    data: { username: body.username, fullName: body.fullName, email: body.email ?? null, roleId: body.roleId, teamId, passwordHash: await hashPassword(body.password) },
     select: publicUser,
   });
   await writeAudit(prisma, auditContext(req), {
@@ -77,6 +91,7 @@ const updateSchema = z.object({
   email: z.string().trim().email().max(150).nullable().optional().or(z.literal('').transform(() => null)),
   roleId: z.number().int().positive().optional(),
   teamId: z.number().int().positive().nullable().optional(),
+  teamName: teamNameField,
   isActive: z.boolean().optional(),
   password: z.string().min(1).max(200).optional(),
   unlock: z.boolean().optional(),
@@ -85,7 +100,7 @@ const updateSchema = z.object({
 usersRouter.patch('/:id', async (req, res) => {
   const me = currentUser(req);
   const id = Number(req.params.id);
-  const body = parse(updateSchema, req.body);
+  const { teamName, ...body } = parse(updateSchema, req.body);
   const existing = await prisma.user.findUnique({ where: { id }, include: { role: true, team: true } });
   if (!existing) throw notFound('User not found');
 
@@ -105,6 +120,7 @@ usersRouter.patch('/:id', async (req, res) => {
   }
   if (body.email && body.email !== existing.email && (await prisma.user.findUnique({ where: { email: body.email } }))) throw conflict('That email address is already used.');
 
+  if (teamName !== undefined) body.teamId = await teamIdFor(teamName, undefined);
   const newTeam = body.teamId === undefined ? existing.team : body.teamId === null ? null : await prisma.team.findUnique({ where: { id: body.teamId } });
   const changes: FieldChange[] = [];
   const track = (field: string, a: unknown, b: unknown) => {

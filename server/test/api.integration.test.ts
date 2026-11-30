@@ -91,6 +91,45 @@ describe('viewer roles (split 2026-11-27)', () => {
     const eosHist = (await call('GET', '/reports/history?type=patching', { as: 'viewer.ops' })).json as { total: number };
     expect(eosHist.total).toBe(0);
   });
+
+  it('Viewer · EOS & Patching (2026-11-30) sees both, writes nothing; a typed team name is created once', async () => {
+    const username = 'zz.viewer.all';
+    const team = 'ZZ Test Team';
+    await prisma.user.deleteMany({ where: { username } });
+    await prisma.team.deleteMany({ where: { name: team } });
+    try {
+      const roleId = (await prisma.role.findUniqueOrThrow({ where: { code: 'VIEWER_ALL' } })).id;
+      const password = PASSWORDS[PATCH_VIEWER];
+      const created = await call('POST', '/users', { as: 'admin', body: { username, fullName: 'Test Both Viewer', roleId, teamName: `  ${team} `, password } });
+      expect(created.status).toBe(201);
+      expect((created.json.team as { name: string }).name).toBe(team);
+      // Typing the same name again (other case) reuses the team instead of making a second one.
+      const id = created.json.id as number;
+      expect((await call('PATCH', `/users/${id}`, { as: 'admin', body: { teamName: team.toLowerCase() } })).status).toBe(200);
+      expect(await prisma.team.count({ where: { name: team } })).toBe(1);
+      expect((await call('PATCH', `/users/${id}`, { as: 'admin', body: { teamName: '' } })).json.changed).toEqual(['team']);
+
+      const login = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ username, password }),
+      });
+      expect(login.status).toBe(200);
+      cookies[username] = (login.headers.get('set-cookie') ?? '').split(';')[0];
+      for (const p of ['/records?pageSize=1', '/inventory?pageSize=1', '/dashboard', '/patching?pageSize=1', '/dashboard/patching', '/patching/recommendations']) {
+        expect((await call('GET', p, { as: username })).status, `both viewer ${p}`).toBe(200);
+      }
+      expect((await call('POST', '/patching', { as: username, body: { values: { ipAddress: '10.1.1.1', pluginName: 'x' } } })).status).toBe(403);
+      expect((await call('GET', '/users', { as: username })).status).toBe(403);
+      // Settings → Viewer access lists all three viewer roles.
+      const access = (await call('GET', '/settings/access', { as: 'admin' })).json as { roles: { code: string }[] };
+      expect(access.roles.map((r) => r.code)).toEqual(['VIEWER', 'VIEWER_PATCHING', 'VIEWER_ALL']);
+    } finally {
+      delete cookies[username];
+      await prisma.user.deleteMany({ where: { username } });
+      await prisma.team.deleteMany({ where: { name: team } });
+    }
+  });
 });
 
 describe('authentication', () => {

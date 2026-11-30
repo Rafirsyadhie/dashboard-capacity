@@ -104,10 +104,10 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| H1 | Tambah user | **New user** → username `test.user`, nama, role Viewer · EOS, password `TestUser@2026` → simpan | User muncul; bisa login | |
+| H1 | Tambah user | **New user** → username `test.user`, nama, role **Viewer** → Viewer access **Viewer EOS**, Team ketik nama baru (mis. `Tim Uji`), password `TestUser@2026` → simpan | User muncul; bisa login | |
 | H2 | Username duplikat | **New user** → username `test.user` lagi | Ditolak: username sudah dipakai | |
 | H3 | Password lemah | **New user** → password `12345` | Ditolak | |
-| H4 | Ganti role | **Edit** `test.user` → role Viewer · Patching | Saat login, menu yang tampil berubah | |
+| H4 | Ganti role | **Edit** `test.user` → Viewer access **Viewer EOS & Patching** | Saat login, menu yang tampil berubah | |
 | H5 | Nonaktifkan user | **Edit** `test.user` → matikan **Account active** | `test.user` tidak bisa login | |
 | H6 | Nonaktifkan diri sendiri | **Edit** `admin` | Switch Account active tidak bisa diubah | |
 

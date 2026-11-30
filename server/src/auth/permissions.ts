@@ -36,6 +36,8 @@ export const ROLE_CODES = {
   VIEWER: 'VIEWER',
   /** "Viewer · Patching": Patching only (added 2026-11-27). */
   VIEWER_PATCHING: 'VIEWER_PATCHING',
+  /** "Viewer · EOS & Patching": both read-only areas (added 2026-11-30). */
+  VIEWER_ALL: 'VIEWER_ALL',
 } as const;
 
 export type RoleCode = (typeof ROLE_CODES)[keyof typeof ROLE_CODES];
@@ -63,10 +65,19 @@ export const ROLE_DEFINITIONS: Record<RoleCode, { name: string; description: str
     description: 'Read-only: Patching findings, the Patching dashboard and Patching recommendations',
     permissions: [PERMISSIONS.PATCHING_VIEW, PERMISSIONS.REPORTS_EXPORT],
   },
+  VIEWER_ALL: {
+    name: 'Viewer · EOS & Patching',
+    description: 'Read-only: everything Viewer · EOS and Viewer · Patching can see',
+    permissions: [PERMISSIONS.DASHBOARD_VIEW, PERMISSIONS.RECORDS_VIEW, PERMISSIONS.PATCHING_VIEW, PERMISSIONS.REPORTS_EXPORT],
+  },
 };
 
-/** The two read-only roles (the Viewer role was split into EOS and Patching on 2026-11-27). */
-export const VIEWER_ROLES: RoleCode[] = [ROLE_CODES.VIEWER, ROLE_CODES.VIEWER_PATCHING];
+/**
+ * The read-only roles: the Viewer role was split into EOS and Patching on 2026-11-27,
+ * and a viewer for both was added on 2026-11-30. User Management shows them as one
+ * "Viewer" role with an access choice.
+ */
+export const VIEWER_ROLES: RoleCode[] = [ROLE_CODES.VIEWER, ROLE_CODES.VIEWER_PATCHING, ROLE_CODES.VIEWER_ALL];
 
 /**
  * Permissions an administrator may toggle for each viewer role. Everything else is
