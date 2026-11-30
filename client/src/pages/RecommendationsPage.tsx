@@ -61,7 +61,7 @@ function RulesDialog({ open, onOpenChange, rules }: { open: boolean; onOpenChang
     ['Production system environment', `+${p.production}`],
     ['No mitigation decision (near / far from EOS)', `+${p.noDecisionNear} / +${p.noDecisionFar}`],
     ['Decision recorded but no Timeline', `+${p.noTargetDate}`],
-    ['Timeline missed', `+${p.overdue}`],
+    ['Timeline overdue', `+${p.overdue}`],
     ['Timeline after the EOS date', `+${p.targetAfterEos}`],
     ['Start overdue, work not started', `+${p.startPassedNotStarted}`],
     ['Status value not mapped', `+${p.unmappedStatus}`],

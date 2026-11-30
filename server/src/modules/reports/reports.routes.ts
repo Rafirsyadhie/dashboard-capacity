@@ -82,7 +82,7 @@ function recordStats(rows: ListRow[]) {
       ['Past EOS', count((r) => r.daysToEos !== null && r.daysToEos < 0)],
       ['EOS in 12 months', count((r) => r.daysToEos !== null && r.daysToEos >= 0 && r.daysToEos <= 365)],
       ['Critical / High open', count((r) => (r.priority === 'CRITICAL' || r.priority === 'HIGH') && r.displayStatus !== 'COMPLETED')],
-      ['Timeline missed', count((r) => r.displayStatus === 'OVERDUE')],
+      ['Overdue follow-ups', count((r) => r.displayStatus === 'OVERDUE')],
       ['Completed', count((r) => r.displayStatus === 'COMPLETED')],
     ] as [string, number][],
     byStatus: by((r) => r.displayStatus),
@@ -92,7 +92,7 @@ function recordStats(rows: ListRow[]) {
   };
 }
 
-const STATUS_TEXT: Record<string, string> = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed', OVERDUE: 'Timeline missed', REQUIRES_ATTENTION: 'Requires attention' };
+const STATUS_TEXT: Record<string, string> = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed', OVERDUE: 'Overdue', REQUIRES_ATTENTION: 'Requires attention' };
 const CATEGORY_TEXT: Record<string, string> = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };
 const title = (k: string) => STATUS_TEXT[k] ?? CATEGORY_TEXT[k] ?? (k.charAt(0) + k.slice(1).toLowerCase()).replace(/_/g, ' ');
 
@@ -208,7 +208,7 @@ async function sendWorkbook(res: Response, fileName: string, reportTitle: string
   addDetail(wb);
   addInfoSheet(wb, 'About this report', [
     ['Source', 'MySQL database of the EOS Monitoring System.'],
-    ['Derived values', 'Action status (Timeline missed, Requires attention), priority, phase and recommendations are computed with the rules in force on the generation date.'],
+    ['Derived values', 'Action status (Overdue, Requires attention), priority, phase and recommendations are computed with the rules in force on the generation date.'],
     ['Original values', 'Workbook values such as Summary Status and Tindak Lanjut are exported as written.'],
   ]);
   res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);

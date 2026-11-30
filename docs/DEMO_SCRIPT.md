@@ -32,7 +32,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | B3 | Cari record | Search `srv-demo-01` | Hanya record B1 yang tampil | |
 | B4 | Edit record | Buka `srv-demo-01` → **Edit record** → ubah OS Version jadi `2019` → simpan | Data berubah di detail dan tabel | |
 | B5 | Update follow-up | **Update** → Status `In Progress`, Timeline bulan depan, PIC, progress `40`, remarks → simpan | Status, Timeline, progress berubah | |
-| B6 | Jadi Timeline missed | **Update** → Timeline kemarin → simpan | Record pindah ke tab **Timeline missed** | |
+| B6 | Jadi Overdue | **Update** → Timeline kemarin → simpan | Record pindah ke tab **Overdue** | |
 | B7 | Completed | **Update** → Status `Done` → simpan | Record pindah ke tab **Completed**, progress 100% | |
 | B8 | Tambah catatan | **Add note** → tulis catatan → simpan | Catatan muncul dengan priority & status saat itu | |
 | B9 | Cek history | Scroll ke Monitoring history | Semua perubahan B4–B7 tercatat (nilai lama → baru, user, waktu) | |
@@ -91,7 +91,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| G1 | Tab | Klik tiap tab (All records, Timeline missed, Requires attention, On track, Due in 30 days, Completed) | Jumlah di tab = isi tabel | |
+| G1 | Tab | Klik tiap tab (All records, Overdue, Requires attention, On track, Due in 30 days, Completed) | Jumlah di tab = isi tabel | |
 | G2 | Multi-filter | Pilih Support group + Criticality | Tabel tersaring, URL berubah | |
 | G3 | Filter tersimpan | F5 | Filter tetap | |
 | G4 | Sort | Klik header Priority | Urutan berubah | |

@@ -4,6 +4,7 @@ import {
   MITIGATION_LABEL,
   PHASE_LABEL,
   PRIORITY_LABEL,
+  PATCHING_STATUS_LABEL,
   STATUS_LABEL,
   type BadgeStatus,
   type Category,
@@ -55,12 +56,13 @@ const STATUS_STYLE: Record<BadgeStatus, string> = {
   UNMAPPED: 'bg-st-unmapped-soft text-st-unmapped',
 };
 
-export function StatusBadge({ status, className }: { status: BadgeStatus | null | undefined; className?: string }) {
+/** `patching` uses the Patching wording (OVERDUE = "Timeline missed"); the EOS pages say "Overdue". */
+export function StatusBadge({ status, patching = false, className }: { status: BadgeStatus | null | undefined; patching?: boolean; className?: string }) {
   if (!status) return <span className="text-muted-foreground">—</span>;
   return (
     <span className={cn(base, STATUS_STYLE[status], className)}>
       <span aria-hidden className={cn('size-1.5 rounded-full bg-current', status === 'NOT_STARTED' && 'bg-transparent ring-1 ring-current')} />
-      {STATUS_LABEL[status]}
+      {(patching ? PATCHING_STATUS_LABEL : STATUS_LABEL)[status]}
     </span>
   );
 }

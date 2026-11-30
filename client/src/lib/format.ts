@@ -14,18 +14,21 @@ export const PRIORITY_LABEL: Record<Priority, string> = { CRITICAL: 'Critical', 
 /** Statuses a StatusBadge shows: EOS display statuses plus Patching's SLA overdue. */
 export type BadgeStatus = DisplayStatus | 'UNMAPPED' | 'SLA_OVERDUE';
 
-/** OVERDUE = the Timeline has passed, shown as "Timeline missed" in EOS and Patching (2026-11-30). */
+/** OVERDUE = the Timeline has passed: "Overdue" on the EOS pages, "Timeline missed" in Patching (PATCHING_STATUS_LABEL). */
 export const STATUS_LABEL: Record<BadgeStatus, string> = {
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
   PENDING: 'Pending',
   ON_HOLD: 'On hold',
   COMPLETED: 'Completed',
-  OVERDUE: 'Timeline missed',
+  OVERDUE: 'Overdue',
   SLA_OVERDUE: 'SLA overdue',
   REQUIRES_ATTENTION: 'Requires attention',
   UNMAPPED: 'Unmapped status',
 };
+
+/** Patching has two deadlines (Timeline and SLA), so a passed Timeline is named "Timeline missed" there (2026-11-30). */
+export const PATCHING_STATUS_LABEL: Record<BadgeStatus, string> = { ...STATUS_LABEL, OVERDUE: 'Timeline missed' };
 
 export const PHASE_LABEL: Record<Phase, string> = {
   REACHED: 'EOS reached',

@@ -211,7 +211,7 @@ export function computeRecommendation(input: RecommendationInput, config: Recomm
     add(POINTS.noTargetDate, 'No Timeline recorded');
   }
 
-  if (isOverdue) add(POINTS.overdue, `Timeline ${formatDisplayDate(input.targetDate)} missed by ${pluralDays(diffDays(today, input.targetDate!))}`);
+  if (isOverdue) add(POINTS.overdue, `Timeline ${formatDisplayDate(input.targetDate)} overdue by ${pluralDays(diffDays(today, input.targetDate!))}`);
 
   if (input.targetDate && input.eosDate && input.targetDate.getTime() > input.eosDate.getTime()) {
     add(POINTS.targetAfterEos, `Timeline ${formatDisplayDate(input.targetDate)} is after the EOS date`);

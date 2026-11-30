@@ -120,7 +120,7 @@ function RemarksNotesPanel({ d, canEdit }: { d: PatchingDetail; canEdit: boolean
                   <span>
                     <span className="font-medium text-foreground">{n.author}</span> · {formatDateTime(n.createdAt)}
                   </span>
-                  <NoteSnapshot priority={n.priority} status={n.status} />
+                  <NoteSnapshot priority={n.priority} status={n.status} patching />
                 </div>
                 <p className="mt-0.5 whitespace-pre-line break-words">{n.body}</p>
               </li>
@@ -156,7 +156,7 @@ function FollowUpCard({ d, canEdit, onEdit }: { d: PatchingDetail; canEdit: bool
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">Patching follow-up</span>
             <span className="rounded-sm bg-muted px-1.5 py-px text-[11px] text-muted-foreground">{d.provenance.origin === 'MANUAL' ? 'Entered in the app' : 'From sheet'}</span>
-            <StatusBadge status={d.actionStatus} />
+            <StatusBadge status={d.actionStatus} patching />
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
             <span className={d.tindakLanjut ? 'text-foreground' : 'text-sev-high'}>{d.tindakLanjut ?? 'No Tindak Lanjut'}</span> · Target {d.timeline ? formatDate(d.timeline) : 'not set'}
@@ -321,7 +321,7 @@ export function PatchingDetailPage() {
           <PriorityBadge priority={d.priority} />
         </Tile>
         <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'} · Progress ${d.progressPercent}%`}>
-          <StatusBadge status={d.actionStatus} />
+          <StatusBadge status={d.actionStatus} patching />
         </Tile>
       </div>
 
@@ -437,7 +437,7 @@ export function PatchingDetailPage() {
                     <div className="line-clamp-2 font-medium">{f.pluginName ?? `Finding #${f.id}`}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <PriorityBadge priority={f.priority} />
-                      <StatusBadge status={f.actionStatus} />
+                      <StatusBadge status={f.actionStatus} patching />
                       {f.tindakLanjut && <span>{f.tindakLanjut}</span>}
                       {f.agingStatus && <span className={cn(f.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{f.agingStatus}</span>}
                       {f.vulnStatus && <span>{f.vulnStatus}</span>}

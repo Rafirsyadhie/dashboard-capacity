@@ -128,7 +128,7 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
             {owner || '—'}
           </div>
           <div className="mt-1.5 text-xs">
-            {row.allResolved ? <StatusBadge status="COMPLETED" /> : <span><Summary c={row.counts} /></span>}
+            {row.allResolved ? <StatusBadge status="COMPLETED" patching /> : <span><Summary c={row.counts} /></span>}
           </div>
         </div>
         <div className="min-w-0">
@@ -215,7 +215,7 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
                       )}
                     </dl>
                   </div>
-                  <StatusBadge status={f.actionStatus} className="col-start-2 justify-self-start sm:col-start-auto sm:mt-0.5" />
+                  <StatusBadge status={f.actionStatus} patching className="col-start-2 justify-self-start sm:col-start-auto sm:mt-0.5" />
                 </li>
               ))}
             </ul>

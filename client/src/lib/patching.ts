@@ -1,5 +1,5 @@
 import type { FilterDef } from './filters';
-import { PRIORITY_LABEL, STATUS_LABEL, type DisplayStatus, type Priority } from './format';
+import { PATCHING_STATUS_LABEL, PRIORITY_LABEL, type DisplayStatus, type Priority } from './format';
 
 /** SLA status (server SLA_STATUSES): RESOLVED = Status Done (Status alone decides, 2026-11-27); otherwise from SLA due. */
 export type SlaStatus = 'PASSED' | 'WITHIN_30' | 'LATER' | 'NO_DATE' | 'RESOLVED';
@@ -155,7 +155,7 @@ export const SLA_STATUS_DOT: Record<SlaStatus, string> = {
 };
 
 const ACTION_STATUSES: PatchingActionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'SLA_OVERDUE', 'OVERDUE', 'COMPLETED', 'UNMAPPED'];
-export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.map((s) => [s, STATUS_LABEL[s]])) as Record<PatchingActionStatus, string>;
+export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.map((s) => [s, PATCHING_STATUS_LABEL[s]])) as Record<PatchingActionStatus, string>;
 
 /** How the two app columns are worked out (header tooltips and the detail page). */
 export const APP_COLUMN_HINT: Record<string, string> = {

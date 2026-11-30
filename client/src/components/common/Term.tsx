@@ -19,7 +19,8 @@ export const GLOSSARY: Record<string, string> = {
   Priority: 'Rule-based priority from the recommendation engine. Open the record to see every rule that contributed.',
   Phase: 'Time window until EOS, using the thresholds configured in Settings.',
   'Requires attention': 'Open follow-up without a clear plan: no decision, no Timeline, or an unmapped status.',
-  'Timeline missed': 'The Timeline has passed and the follow-up is not completed. Derived from the date — never stored.',
+  Overdue: 'EOS: the Timeline has passed and the follow-up is not completed. Derived from the date — never stored.',
+  'Timeline missed': 'Patching: the Timeline has passed and Status is not Done. Derived from the date — never stored.',
   'SLA overdue': 'The SLA due date (First Seen + sla_cisa days) has passed and the finding is not Done.',
   'Start overdue': 'The start date suggested by the app has passed, but the work has not started yet.',
 };

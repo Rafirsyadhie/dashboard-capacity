@@ -39,7 +39,7 @@ const SEARCH_PLACEHOLDER: Record<Category, string> = {
 const TAB_KEYS = ['all', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'] as const;
 const TABS = [
   { key: 'all', label: 'All records' },
-  { key: 'overdue', label: 'Timeline missed', alert: true },
+  { key: 'overdue', label: 'Overdue', alert: true },
   { key: 'attention', label: 'Requires attention' },
   { key: 'onTrack', label: 'On track' },
   { key: 'dueSoon', label: 'Due in 30 days' },
@@ -47,7 +47,7 @@ const TABS = [
 ];
 const TAB_HELP: Record<(typeof TAB_KEYS)[number], string> = {
   all: 'Every record of this sheet.',
-  overdue: 'Timeline passed and the follow-up is not completed. Timeline missed is derived from the date — statuses are never changed automatically.',
+  overdue: 'Timeline passed and the follow-up is not completed. Overdue is derived from the date — statuses are never changed automatically.',
   attention: 'Open follow-ups without a clear action plan: no decision, no Timeline, or an unmapped status.',
   onTrack: 'In progress, pending, on hold or not started, and the Timeline has not passed. The same records as "On track" on the dashboard.',
   dueSoon: 'Open follow-ups whose Timeline falls in the next 30 days (a reminder; they are also counted in On track).',

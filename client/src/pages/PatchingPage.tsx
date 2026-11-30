@@ -69,7 +69,7 @@ function ProgressBar({ value }: { value: number }) {
 function cellFor(c: PatchingColumnDef, r: PatchingRow) {
   if (c.type === 'sla') return <SlaDate date={r.slaDue} status={r.slaStatus} />;
   if (c.type === 'priority') return <span title={`Score ${r.priorityScore}`}><PriorityBadge priority={r.priority} /></span>;
-  if (c.type === 'actionStatus') return <StatusBadge status={r.actionStatus} />;
+  if (c.type === 'actionStatus') return <StatusBadge status={r.actionStatus} patching />;
   if (c.type === 'progress') return <ProgressBar value={r.progressPercent} />;
   if (c.id === 'firstSeen') {
     if (r.firstSeen) return <span className="num whitespace-nowrap">{formatFirstSeen(r.firstSeen)}</span>;
@@ -234,7 +234,7 @@ function compactColumns(from: string, canUpdate: boolean, onUpdate: (r: Patching
       skeleton: 'w-20',
       cell: (r) => (
         <div>
-          <StatusBadge status={r.actionStatus} />
+          <StatusBadge status={r.actionStatus} patching />
           <div className="mt-0.5 max-w-[130px] truncate text-[11px] text-muted-foreground">
             Status {r.status || '—'} · DAC {r.dac || '—'}
           </div>
@@ -296,7 +296,7 @@ function MobileCard({ row }: { row: PatchingRow }) {
       <div className="truncate text-xs text-muted-foreground">{[row.ipAddress, row.appName, row.tindakLanjut].filter(Boolean).join(' · ') || '—'}</div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <PriorityBadge priority={row.priority} />
-        <StatusBadge status={row.actionStatus} />
+        <StatusBadge status={row.actionStatus} patching />
         {row.agingStatus && <span className={cn(isOverdue(row.agingStatus) && 'font-medium text-sev-critical')}>{row.agingStatus}</span>}
         <span>
           SLA due <SlaDate date={row.slaDue} status={row.slaStatus} />
