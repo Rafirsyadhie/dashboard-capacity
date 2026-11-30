@@ -29,13 +29,14 @@ const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
 /** Follow-up history rows the record page shows: Progress was taken out of the screens on 2026-11-30. */
 const SHOWN_HISTORY: Prisma.EosActionHistoryWhereInput = { OR: [{ fieldName: null }, { fieldName: { not: 'progressPercent' } }] };
 
-/** A record field's name as the team's sheet calls it (e.g. "Fullname", "EOS OS Date"). */
-function recordFieldLabel(category: EosCategory, key: string): string {
+/**
+ * A record field's name as the team's sheet calls it (e.g. "Fullname", "EOS OS Date"), or null
+ * for a value the app derives (e.g. OS Normalized from OS + OS Version), which would only repeat
+ * the column that was edited.
+ */
+function recordFieldLabel(category: EosCategory, key: string): string | null {
   const sheetKey = key === 'ipAddress' ? 'ipDisplay' : key;
-  const header = SHEET_LAYOUT[category].find((c) => c.field === sheetKey)?.header;
-  if (header) return header;
-  const def = FIELDS.find((f) => f.key === key);
-  return def ? labelFor(def, category) : key;
+  return SHEET_LAYOUT[category].find((c) => c.field === sheetKey)?.header ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -310,12 +311,16 @@ recordsRouter.get('/:id', view, async (req, res) => {
         actionId: h.action.id as number | null, actionTitle: h.action.isPrimary ? 'EOS follow-up' : h.action.title, actionDeleted: h.action.deletedAt !== null,
       })),
       ...recordEdits.flatMap((log) =>
-        log.changes.map((c) => ({
-          // Negative ids keep these apart from follow-up history ids in the list keys.
-          id: -c.id, changeSetId: `record-${log.id}`, changeType: 'RECORD_EDITED', fieldName: c.fieldName, fieldLabel: recordFieldLabel(record.category, c.fieldName), oldValue: c.oldValue, newValue: c.newValue,
-          note: null, importBatchId: null, changedAt: log.createdAt, changedBy: log.user?.fullName ?? log.username ?? 'System',
-          actionId: null, actionTitle: null, actionDeleted: false,
-        })),
+        log.changes.flatMap((c) => {
+          const fieldLabel = recordFieldLabel(record.category, c.fieldName);
+          if (!fieldLabel) return [];
+          return [{
+            // Negative ids keep these apart from follow-up history ids in the list keys.
+            id: -c.id, changeSetId: `record-${log.id}`, changeType: 'RECORD_EDITED', fieldName: c.fieldName, fieldLabel: fieldLabel as string | null, oldValue: c.oldValue, newValue: c.newValue,
+            note: null, importBatchId: null, changedAt: log.createdAt, changedBy: log.user?.fullName ?? log.username ?? 'System',
+            actionId: null as number | null, actionTitle: null as string | null, actionDeleted: false,
+          }];
+        }),
       ),
     ].sort((a, b) => b.changedAt.getTime() - a.changedAt.getTime() || a.changeSetId.localeCompare(b.changeSetId) || a.id - b.id),
     related: related.map((r) => ({

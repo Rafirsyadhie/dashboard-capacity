@@ -343,6 +343,8 @@ describe('deleting an EOS record', () => {
       expect(edited.os).toMatchObject({ osName: 'Windows Server', osVersion: '2019', osNormalized: 'Windows Server 2019' });
       // Edit record shows in Monitoring history with the sheet header, also for viewers (2026-11-30).
       expect(edited.history).toContainEqual(expect.objectContaining({ changeType: 'RECORD_EDITED', fieldName: 'osVersion', fieldLabel: 'OS Version', oldValue: '2016', newValue: '2019' }));
+      // Values the app derives (OS Normalized) are not listed; they only repeat the edited column.
+      expect(edited.history.some((h) => h.fieldName === 'osNormalized')).toBe(false);
       expect((await call('POST', `/records/${id}/notes`, { as: 'cm.rina', body: { body: 'test note' } })).status).toBe(201);
       // The note keeps the priority and follow-up status shown on the page when it was written (2026-11-27).
       const withNote = (await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json as { notes: { priority: string | null; status: string | null }[]; recommendation: { priority: string }; displayStatus: string | null };
