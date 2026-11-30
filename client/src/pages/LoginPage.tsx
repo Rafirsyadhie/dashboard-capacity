@@ -16,17 +16,20 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const state = location.state as { from?: string; fromUser?: string | null } | null;
+  // Return to the page the session ended on only for the same user (or a link opened before
+  // anyone signed in); anyone else starts on their own start page.
+  const target = (u: { username: string }) => (state?.from && (!state.fromUser || state.fromUser === u.username) ? state.from : '/');
 
-  if (user) return <Navigate to={from} replace />;
+  if (user) return <Navigate to={target(user)} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setBusy(true);
     try {
-      await login(username.trim(), password);
-      navigate(from, { replace: true });
+      const signedIn = await login(username.trim(), password);
+      navigate(target(signedIn), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

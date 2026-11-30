@@ -50,7 +50,7 @@ const queryClient = new QueryClient({
 });
 
 function RequireAuth() {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionEnd } = useAuth();
   const location = useLocation();
   if (loading) {
     return (
@@ -64,7 +64,12 @@ function RequireAuth() {
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+  if (!user) {
+    // After Sign out the next person starts on their own start page; after an expired
+    // session the same person returns to where they were (see LoginPage).
+    const { signedOut, previousUser } = sessionEnd();
+    return <Navigate to="/login" replace state={signedOut ? null : { from: `${location.pathname}${location.search}`, fromUser: previousUser }} />;
+  }
   return <Outlet />;
 }
 
