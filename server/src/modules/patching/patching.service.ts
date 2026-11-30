@@ -99,7 +99,7 @@ export function diffPatching(before: Partial<PatchingItem> | Record<string, unkn
 export function labelOf(v: { pluginName?: unknown; ipAddress?: unknown }): string {
   const plugin = v.pluginName ? String(v.pluginName) : null;
   const short = plugin && plugin.length > 80 ? `${plugin.slice(0, 77)}…` : plugin;
-  return [v.ipAddress ? String(v.ipAddress) : null, short].filter(Boolean).join(' · ') || '(no IP or Plugin Name)';
+  return [v.ipAddress ? String(v.ipAddress) : null, short].filter(Boolean).join(' · ') || '(no IP Address or Plugin Name)';
 }
 
 /** Prisma data for create/update from parsed values (unknown keys dropped). */
@@ -178,12 +178,12 @@ export function pickSheet(file: ParsedFile, sheetName?: string): { sheet: SheetG
 export async function buildPreview(args: { file: ParsedFile; fileName: string; userId: number; sheetName?: string; options: ImportOptions }): Promise<PatchingPreview | { error: string }> {
   const picked = pickSheet(args.file, args.sheetName);
   if (!picked || picked.recognised === 0) {
-    return { error: 'No patching columns were recognised. The header row must contain columns such as IP, App Name, Plugin Name, Solution and First Seen (download the template).' };
+    return { error: 'No patching columns were recognised. The header row must contain columns such as IP Address, App Name, Plugin Name, Solution and First Seen (download the template).' };
   }
   const { sheet, headerRow } = picked;
   const mapped = mapPatchingHeaders(headersOf(sheet, headerRow));
   if (!mapped.some((m) => m.key === 'ipAddress' || m.key === 'pluginName')) {
-    return { error: 'The sheet needs an IP or a Plugin Name column to identify each finding.' };
+    return { error: 'The sheet needs an IP Address or a Plugin Name column to identify each finding.' };
   }
 
   const existing = await prisma.patchingItem.findMany({ orderBy: { id: 'asc' } });
@@ -215,9 +215,9 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     const row: PreviewRow = { rowNumber: r, outcome: 'NEW', label: labelOf(values), existingId: null, values: withDerived(values), sourceValues, changes: [], messages };
     if (!values.ipAddress && !values.pluginName) {
       row.outcome = 'FAILED';
-      row.messages.unshift({ level: 'error', text: 'Missing IP and Plugin Name: the finding cannot be identified and was not imported.' });
+      row.messages.unshift({ level: 'error', text: 'Missing IP Address and Plugin Name: the finding cannot be identified and was not imported.' });
     } else if (!values.ipAddress || !values.pluginName) {
-      row.messages.unshift({ level: 'warning', text: values.ipAddress ? 'Plugin Name is empty.' : 'IP is empty.' });
+      row.messages.unshift({ level: 'warning', text: values.ipAddress ? 'Plugin Name is empty.' : 'IP Address is empty.' });
     }
     parsedRows.push(row);
   }
@@ -230,7 +230,7 @@ export async function buildPreview(args: { file: ParsedFile; fileName: string; u
     const first = seen.get(key);
     if (first !== undefined) {
       row.outcome = 'DUPLICATE';
-      row.messages.unshift({ level: 'warning', text: `Same IP and Plugin Name as row ${first}; only the first occurrence is imported.` });
+      row.messages.unshift({ level: 'warning', text: `Same IP Address and Plugin Name as row ${first}; only the first occurrence is imported.` });
       continue;
     }
     seen.set(key, row.rowNumber);

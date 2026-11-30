@@ -5,12 +5,12 @@ import { diffPatching, parsePatchingValue, withDerived } from '../src/modules/pa
 
 /** Headers as the app shows and templates them: the sheet's columns A–R, tidied (2026-11-30), Dept shown as Department. */
 const SHEET_HEADERS = [
-  'IP', 'App Name', 'Plugin Name', 'Solution', 'First Seen', 'PIC', 'Department', 'Aging Status', 'SLA CISO', 'Vuln Status',
+  'IP Address', 'App Name', 'Plugin Name', 'Solution', 'First Seen', 'PIC', 'Department', 'Aging Status', 'SLA CISO', 'Vuln Status',
   'Priority CISO', 'Tindak Lanjut', 'Timeline', 'Count Days', 'Status', 'DAC', 'Remark', 'Note',
 ];
 /** The team's own headers for the same columns (CISO misspelled as cisa). */
 const TEAM_NAME: Record<string, string> = {
-  IP: 'ip', 'App Name': 'appname', 'Plugin Name': 'pluginName', Solution: 'solution', PIC: 'pic', Department: 'Dept',
+  'IP Address': 'ip', 'App Name': 'appname', 'Plugin Name': 'pluginName', Solution: 'solution', PIC: 'pic', Department: 'Dept',
   'Aging Status': 'agingStatus', 'SLA CISO': 'sla_cisa', 'Vuln Status': 'vuln_status', 'Priority CISO': 'priority_cisa',
 };
 
@@ -47,8 +47,9 @@ describe('patching sheet layout', () => {
       { columnIndex: 5, header: 'Something else' },
       { columnIndex: 6, header: 'ip' },
     ]);
-    expect(mapped.map((m) => m.key)).toEqual([null, 'pluginName', 'department', 'agingStatus', null, 'ipAddress']);
-    expect(mapped[0].duplicate).toBe(true);
+    // IP Address is the app's own header, so it wins over the sheet's ip.
+    expect(mapped.map((m) => m.key)).toEqual(['ipAddress', 'pluginName', 'department', 'agingStatus', null, null]);
+    expect(mapped[5].duplicate).toBe(true);
   });
   it('reads the CISO columns under both spellings, in any case', () => {
     for (const headers of [['sla_cisa', 'priority_cisa'], ['SLA CISA', 'Priority CISA'], ['SLA_CISO', 'PRIORITY_CISO'], ['sla_ciso', 'priority_ciso']]) {

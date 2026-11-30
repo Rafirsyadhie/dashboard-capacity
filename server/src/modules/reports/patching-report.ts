@@ -220,7 +220,7 @@ export async function patchingReport(req: Request, res: Response) {
       addInfoSheet(wb, 'About this report', [
         ['Source', 'MySQL database of the EOS Monitoring System.'],
         ['Computed values', 'SLA due (First Seen + SLA CISO days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
-        ['Original values', 'The sheet columns (IP … Note) are exported as written.'],
+        ['Original values', 'The sheet columns (IP Address … Note) are exported as written.'],
       ]);
       res.setHeader('Content-Disposition', `attachment; filename="${base}.xlsx"`);
       res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -228,7 +228,7 @@ export async function patchingReport(req: Request, res: Response) {
       res.end();
     } else {
       const table = pdfTable(
-        ['IP', 'App Name', 'Plugin Name', 'First Seen', 'SLA due', 'Priority', 'Action status', 'Tindak Lanjut', 'Timeline', 'Status', 'PIC'],
+        ['IP Address', 'App Name', 'Plugin Name', 'First Seen', 'SLA due', 'Priority', 'Action status', 'Tindak Lanjut', 'Timeline', 'Status', 'PIC'],
         rows.slice(0, PDF_ROW_LIMIT).map((r) => [
           r.ipAddressNormalized ?? r.ipAddress,
           r.appName,

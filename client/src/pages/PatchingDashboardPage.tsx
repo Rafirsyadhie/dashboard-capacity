@@ -135,7 +135,7 @@ export function PatchingDashboardPage() {
             filters={filters}
             options={options.data}
             optionsLoading={options.isLoading}
-            searchPlaceholder="Search IP, App Name, Plugin Name, PIC, Remark…"
+            searchPlaceholder="Search IP Address, App Name, Plugin Name, PIC, Remark…"
           />
         </div>
       )}

@@ -31,10 +31,10 @@ export interface PatchingColumn {
 
 const LONG = 10_000;
 
-// Headers tidied 2026-11-30 (ip -> IP, appname -> App Name, sla_ciso -> SLA CISO, ...); the
+// Headers tidied 2026-11-30 (ip -> IP Address, appname -> App Name, sla_ciso -> SLA CISO, ...); the
 // patching sheet's own headers are kept as aliases, so its files still import unchanged.
 export const PATCHING_COLUMNS: PatchingColumn[] = [
-  { key: 'ipAddress', header: 'IP', type: 'ip', maxLength: 100, aliases: ['ip', 'IP Address', 'IP_Address', 'Host IP'] },
+  { key: 'ipAddress', header: 'IP Address', type: 'ip', maxLength: 100, aliases: ['ip', 'IP', 'IP_Address', 'Host IP'] },
   { key: 'appName', header: 'App Name', type: 'text', maxLength: 200, aliases: ['appname', 'app_name', 'Application', 'Aplikasi'] },
   { key: 'pluginName', header: 'Plugin Name', type: 'text', maxLength: 500, aliases: ['pluginName', 'plugin_name', 'Plugin', 'Vulnerability'] },
   { key: 'solution', header: 'Solution', type: 'longtext', maxLength: LONG, aliases: ['solution', 'Solusi'] },
@@ -218,7 +218,7 @@ export function mapPatchingHeaders(headers: { columnIndex: number; header: strin
   return candidates.map((c) => (c.key && winner.get(c.key) !== c ? { columnIndex: c.columnIndex, header: c.header, key: null, duplicate: true } : c));
 }
 
-/** Duplicate detection: one finding per IP + pluginName. */
+/** Duplicate detection: one finding per IP Address + Plugin Name. */
 export function patchingKey(v: { ipAddress?: string | null; ipAddressNormalized?: string | null; pluginName?: string | null }): string | null {
   const ip = (v.ipAddressNormalized ?? normalizeIpv4(v.ipAddress).normalized ?? v.ipAddress ?? '').trim().toLowerCase();
   const plugin = (v.pluginName ?? '').replace(/\s+/g, ' ').trim().toLowerCase();

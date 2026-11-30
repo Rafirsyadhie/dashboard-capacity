@@ -59,7 +59,7 @@ for (const c of INVENTORY_COLUMNS) {
 lines.push('');
 lines.push('## Patching');
 lines.push('');
-lines.push('Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin Name on an IP; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.');
+lines.push('Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin Name on an IP Address; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.');
 lines.push('');
 lines.push('| Sheet header | Field | Column | Type | Also accepted |');
 lines.push('|---|---|---|---|---|');
@@ -85,7 +85,7 @@ lines.push('| `inventory_items.ip_address_normalized` | `ip_address` | Matching 
 lines.push('| `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |');
 lines.push('| `inventory_items.eos_os_date_raw` | EOS OS Date cell text | Keeps a value that is not a valid date |');
 lines.push('| `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |');
-lines.push('| `patching_items.identity_key` | IP + Plugin Name | Duplicate detection during patching import |');
+lines.push('| `patching_items.identity_key` | IP Address + Plugin Name | Duplicate detection during patching import |');
 lines.push('| `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |');
 lines.push('| Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |');
 lines.push('| Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |');

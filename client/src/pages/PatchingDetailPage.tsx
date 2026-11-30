@@ -428,9 +428,9 @@ export function PatchingDetailPage() {
       </Panel>
 
       <div className="mt-4">
-        <Panel title="Other findings on this host" description={d.ipAddressNormalized ? `Same IP (${d.ipAddressNormalized}).` : undefined} bodyClassName="p-0">
+        <Panel title="Other findings on this host" description={d.ipAddressNormalized ? `Same IP Address (${d.ipAddressNormalized}).` : undefined} bodyClassName="p-0">
           {!d.ipAddressNormalized ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground">This finding has no valid IP, so other findings cannot be looked up.</p>
+            <p className="px-4 py-6 text-sm text-muted-foreground">This finding has no valid IP Address, so other findings cannot be looked up.</p>
           ) : d.sameHost.length === 0 ? (
             <p className="px-4 py-6 text-sm text-muted-foreground">No other finding on this host.</p>
           ) : (

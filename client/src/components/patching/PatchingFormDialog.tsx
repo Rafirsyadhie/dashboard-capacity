@@ -96,7 +96,7 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit finding' : 'Add finding'}</DialogTitle>
-          <DialogDescription>Fields follow the patching sheet: same headers, same order (A–R). IP and Plugin Name are required (marked *); IP + Plugin Name must be unique.</DialogDescription>
+          <DialogDescription>Fields follow the patching sheet: same headers, same order (A–R). IP Address and Plugin Name are required (marked *); IP Address + Plugin Name must be unique.</DialogDescription>
         </DialogHeader>
         <form id="patching-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">

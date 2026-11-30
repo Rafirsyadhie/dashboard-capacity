@@ -99,7 +99,7 @@ export type PatchingField = { key: keyof PatchingRow; header: string; type: Fiel
 
 /** The 18 columns of the patching sheet (A–R), with the sheet's headers and order (Dept shown as Department). */
 export const PATCHING_FIELDS: PatchingField[] = [
-  { key: 'ipAddress', header: 'IP', type: 'ip', maxLength: 100 },
+  { key: 'ipAddress', header: 'IP Address', type: 'ip', maxLength: 100 },
   { key: 'appName', header: 'App Name', type: 'text', maxLength: 200 },
   { key: 'pluginName', header: 'Plugin Name', type: 'text', maxLength: 500 },
   { key: 'solution', header: 'Solution', type: 'longtext', maxLength: 10_000 },

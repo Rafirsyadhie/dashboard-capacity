@@ -122,7 +122,7 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
               {row.host}
             </Link>
           ) : (
-            <span className="font-medium text-muted-foreground">No IP</span>
+            <span className="font-medium text-muted-foreground">No IP Address</span>
           )}
           <div className="mt-0.5 truncate text-xs text-muted-foreground" title={owner}>
             {owner || '—'}
@@ -254,7 +254,7 @@ export function PatchingRecommendations() {
     <>
       <PageHeader
         title="Recommendations"
-        description="What to patch first on each host, by when, and why: one recommendation per IP, from the findings' own columns."
+        description="What to patch first on each host, by when, and why: one recommendation per IP Address, from the findings' own columns."
         actions={
           <Button variant="outline" size="sm" onClick={() => setRulesOpen(true)}>
             <Info />
@@ -299,7 +299,7 @@ export function PatchingRecommendations() {
             filters={filters}
             options={options.data}
             optionsLoading={options.isLoading}
-            searchPlaceholder="Search IP, App Name, Plugin Name, PIC, Remark…"
+            searchPlaceholder="Search IP Address, App Name, Plugin Name, PIC, Remark…"
             total={list.data?.total}
             actions={
               <label className="flex items-center gap-2 text-xs text-muted-foreground">

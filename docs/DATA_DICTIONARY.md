@@ -133,11 +133,11 @@ Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is
 
 ## Patching
 
-Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin Name on an IP; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.
+Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin Name on an IP Address; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.
 
 | Sheet header | Field | Column | Type | Also accepted |
 |---|---|---|---|---|
-| IP | `ipAddress` | `ip_address` | ip (≤ 100) | ip, IP Address, IP_Address, Host IP |
+| IP Address | `ipAddress` | `ip_address` | ip (≤ 100) | ip, IP, IP_Address, Host IP |
 | App Name | `appName` | `app_name` | text (≤ 200) | appname, app_name, Application, Aplikasi |
 | Plugin Name | `pluginName` | `plugin_name` | text (≤ 500) | pluginName, plugin_name, Plugin, Vulnerability |
 | Solution | `solution` | `solution` | longtext (≤ 10000) | solution, Solusi |
@@ -173,7 +173,7 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin N
 | `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |
 | `inventory_items.eos_os_date_raw` | EOS OS Date cell text | Keeps a value that is not a valid date |
 | `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |
-| `patching_items.identity_key` | IP + Plugin Name | Duplicate detection during patching import |
+| `patching_items.identity_key` | IP Address + Plugin Name | Duplicate detection during patching import |
 | `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |
 | Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |
 | Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |

@@ -800,7 +800,7 @@ describe('patching', () => {
   it('imports a sheet: preview first, then commit; a re-import updates by ip + pluginName', async () => {
     // The original sheet's own headers (ip, appname, ..., CISO misspelled as sla_cisa / priority_cisa);
     // the app's own files use the tidied headers (2026-11-30).
-    const ORIGINAL_SPELLING: Record<string, string> = { IP: 'ip', 'App Name': 'appname', 'Plugin Name': 'pluginName', 'SLA CISO': 'sla_cisa', 'Priority CISO': 'priority_cisa' };
+    const ORIGINAL_SPELLING: Record<string, string> = { 'IP Address': 'ip', 'App Name': 'appname', 'Plugin Name': 'pluginName', 'SLA CISO': 'sla_cisa', 'Priority CISO': 'priority_cisa' };
     const sheet = async (rows: unknown[][], original = false) => {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('Patching');
@@ -856,7 +856,7 @@ describe('patching', () => {
     const res = await fetch(`${base}/api/patching/export?format=csv`, { headers: { Cookie: cookies['cm.rina'] } });
     expect(res.status).toBe(200);
     const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
-    expect(header.startsWith('IP,App Name,Plugin Name,Solution,First Seen')).toBe(true);
+    expect(header.startsWith('IP Address,App Name,Plugin Name,Solution,First Seen')).toBe(true);
     expect(header.endsWith('SLA due (app),Priority (app),Action status (app)')).toBe(true);
     const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies[PATCH_VIEWER] } });
     const wb = new ExcelJS.Workbook();

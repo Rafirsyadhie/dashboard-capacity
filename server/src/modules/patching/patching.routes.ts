@@ -162,7 +162,7 @@ patchingRouter.get('/template', view, async (_req, res) => {
   styleHeader(notes.getRow(1));
   for (const c of PATCHING_COLUMNS) notes.addRow([c.header, TEMPLATE_HINTS[c.key] ?? 'Text']);
   notes.addRow([]);
-  notes.addRow(['Rows', 'One row per finding: a vulnerability (Plugin Name) on a host (IP). A row needs an IP or a Plugin Name; IP + Plugin Name identify the finding on the next import.']);
+  notes.addRow(['Rows', 'One row per finding: a vulnerability (Plugin Name) on a host (IP Address). A row needs an IP Address or a Plugin Name; IP Address + Plugin Name identify the finding on the next import.']);
   res.setHeader('Content-Disposition', 'attachment; filename="Patching-template.xlsx"');
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   await wb.xlsx.write(res);
@@ -446,14 +446,14 @@ function formValues(raw: Record<string, unknown>): PatchingValues {
 
 async function ensureUnique(identityKey: string, exceptId?: number) {
   const dup = await prisma.patchingItem.findFirst({ where: { identityKey, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
-  if (dup) throw conflict(`A finding with the same IP and Plugin Name already exists (#${dup.id}).`, { existingId: dup.id });
+  if (dup) throw conflict(`A finding with the same IP Address and Plugin Name already exists (#${dup.id}).`, { existingId: dup.id });
 }
 
 const bodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
-/** IP and Plugin Name identify a finding, so both are required (decided 2026-11-30). */
+/** IP Address and Plugin Name identify a finding, so both are required (decided 2026-11-30). */
 function assertIdentifiers(v: { ipAddress?: unknown; pluginName?: unknown }) {
   const missing = (['ipAddress', 'pluginName'] as const).filter((key) => !v[key]);
-  if (missing.length) throw badRequest('Validation failed', missing.map((path) => ({ path, message: `${path === 'ipAddress' ? 'IP' : path === 'pluginName' ? 'Plugin Name' : path} is required` })));
+  if (missing.length) throw badRequest('Validation failed', missing.map((path) => ({ path, message: `${path === 'ipAddress' ? 'IP Address' : path === 'pluginName' ? 'Plugin Name' : path} is required` })));
 }
 
 patchingRouter.post('/', edit, async (req, res) => {
