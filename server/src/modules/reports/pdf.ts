@@ -6,6 +6,7 @@ import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interface
 const printer = new PdfPrinter({ Helvetica: { normal: 'Helvetica', bold: 'Helvetica-Bold', italics: 'Helvetica-Oblique', bolditalics: 'Helvetica-BoldOblique' } });
 const NAVY = '#12325b';
 export const PDF_ROW_LIMIT = 1500;
+const A4_LANDSCAPE_HEIGHT = 595.28;
 
 export function pdfTable(headers: string[], body: (string | number | null)[][], widths: (number | string)[]): Content {
   return {
@@ -21,13 +22,18 @@ export function pdfTable(headers: string[], body: (string | number | null)[][], 
   };
 }
 
-export function writePdf(res: Response, opts: { title: string; meta: [string, string][]; summary: Content[]; detailTitle: string; table: Content; truncated: number | null; fileName: string }) {
+export function writePdf(res: Response, opts: { title: string; meta: [string, string][]; summary: Content[]; detailTitle: string; table: Content; truncated: number | null; fileName: string; after?: Content[] }) {
   const doc: TDocumentDefinitions = {
     pageSize: 'A4',
     pageOrientation: 'landscape',
     pageMargins: [28, 54, 28, 34],
     defaultStyle: { font: 'Helvetica', fontSize: 8, color: '#13213a' },
     info: { title: opts.title, author: 'EOS Monitoring System', subject: 'End of Support report' },
+    // A heading (headlineLevel) with no other content below it on its page starts the next page. The list
+    // pdfmake passes is not in page order, so only nodes placed below the heading (above the footer) count.
+    pageBreakBefore: (node, following) =>
+      !!node.headlineLevel &&
+      !following.some((n) => !n.headlineLevel && n.startPosition.pageNumber === node.startPosition.pageNumber && n.startPosition.top > node.startPosition.top && n.startPosition.top < A4_LANDSCAPE_HEIGHT - 34),
     header: (page) =>
       page === 1
         ? { text: '' }
@@ -54,6 +60,8 @@ export function writePdf(res: Response, opts: { title: string; meta: [string, st
       { text: opts.detailTitle, fontSize: 10, bold: true, color: NAVY, margin: [0, 10, 0, 4] },
       ...(opts.truncated ? [{ text: `Showing the first ${PDF_ROW_LIMIT.toLocaleString('en-US')} of ${opts.truncated.toLocaleString('en-US')} records. Use the Excel or CSV format for the complete list.`, fontSize: 7, italics: true, color: '#a16207', margin: [0, 0, 0, 4] } as Content] : []),
       opts.table,
+      // Sections after the detail table, e.g. the team notes (2026-12-01).
+      ...(opts.after ?? []),
     ],
   };
   const pdf = printer.createPdfKitDocument(doc);

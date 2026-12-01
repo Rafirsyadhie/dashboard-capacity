@@ -8,6 +8,8 @@ export interface TabularColumn<T> {
   width?: number;
   /** Excel number format, e.g. 'd mmm yyyy' for dates. */
   numFmt?: string;
+  /** Wrap the text in Excel (multi-line cells such as the team notes). */
+  wrap?: boolean;
 }
 
 export interface SheetSpec<T> {
@@ -27,7 +29,7 @@ export function styleHeader(row: ExcelJS.Row) {
 
 export function addTableSheet<T>(wb: ExcelJS.Workbook, spec: SheetSpec<T>) {
   const ws = wb.addWorksheet(spec.name.slice(0, 31), { views: [{ state: 'frozen', ySplit: 1 }] });
-  ws.columns = spec.columns.map((c) => ({ header: c.header, width: c.width ?? Math.min(48, Math.max(12, c.header.length + 4)), style: c.numFmt ? { numFmt: c.numFmt } : {} }));
+  ws.columns = spec.columns.map((c) => ({ header: c.header, width: c.width ?? Math.min(48, Math.max(12, c.header.length + 4)), style: { ...(c.numFmt ? { numFmt: c.numFmt } : {}), ...(c.wrap ? { alignment: { wrapText: true, vertical: 'top' as const } } : {}) } }));
   styleHeader(ws.getRow(1));
   for (const r of spec.rows) ws.addRow(spec.columns.map((c) => c.value(r) ?? null));
   if (spec.rows.length > 0) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: spec.columns.length } };

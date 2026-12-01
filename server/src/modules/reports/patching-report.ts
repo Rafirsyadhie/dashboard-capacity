@@ -14,6 +14,7 @@ import { exportColumns } from '../patching/patching.routes';
 import { buildWhere, filterSchema, FROM_SQL, mapRow, orderBySql, selectSql, type PatchingRow } from '../patching/query';
 import { pdfTable, PDF_ROW_LIMIT, writePdf } from './pdf';
 import { monthHeatmapSvg, stackedBarsHSvg, stateBarsSvg } from './svg';
+import { patchingTeamNotes, teamNotesPdf, withTeamNotesColumn } from './team-notes';
 
 /**
  * Patching report (added 2026-11-27 at the project owner's request), generated from the Patching
@@ -166,7 +167,9 @@ export async function patchingReport(req: Request, res: Response) {
     ['Scope', 'All patching findings matching the filters and the selected tab.'],
   ];
   const base = `Patching-Report-${fileStamp()}`;
-  const columns = exportColumns();
+  // Team notes next to the sheet's Note column (2026-12-01).
+  const notes = await patchingTeamNotes(rows.map((r) => r.id));
+  const columns = withTeamNotesColumn(exportColumns(), notes, 'Note');
 
   if (format === 'csv') {
     res.setHeader('Content-Disposition', `attachment; filename="${base}.csv"`);
@@ -221,6 +224,7 @@ export async function patchingReport(req: Request, res: Response) {
         ['Source', 'MySQL database of the EOS Monitoring System.'],
         ['Computed values', 'SLA due (First Seen + SLA CISO days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
         ['Original values', 'The sheet columns (IP Address … Note) are exported as written.'],
+        ['Team notes (app)', 'Every note the team wrote on the finding in the app, newest first ("date · name: note"), next to Note.'],
       ]);
       res.setHeader('Content-Disposition', `attachment; filename="${base}.xlsx"`);
       res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -244,7 +248,16 @@ export async function patchingReport(req: Request, res: Response) {
         ]),
         [62, 72, '*', 50, 50, 40, 66, 52, 50, 44, 100],
       );
-      writePdf(res, { title, meta, summary: summaryContent(data), detailTitle: 'Findings', table, truncated: rows.length > PDF_ROW_LIMIT ? rows.length : null, fileName: `${base}.pdf` });
+      writePdf(res, {
+        title,
+        meta,
+        summary: summaryContent(data),
+        detailTitle: 'Findings',
+        table,
+        truncated: rows.length > PDF_ROW_LIMIT ? rows.length : null,
+        fileName: `${base}.pdf`,
+        after: teamNotesPdf(rows.slice(0, PDF_ROW_LIMIT), notes, ['IP Address', 'Plugin Name'], (r) => [r.ipAddressNormalized ?? r.ipAddress, r.pluginName], [62, 200]),
+      });
     }
   }
 

@@ -14,6 +14,7 @@ import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, mapListRow, orderB
 import { dashboardSummary } from './dashboard-summary';
 import { pdfTable, PDF_ROW_LIMIT, writePdf } from './pdf';
 import { patchingReport } from './patching-report';
+import { eosTeamNotes, teamNotesPdf, withTeamNotesColumn } from './team-notes';
 
 export const reportsRouter = Router();
 
@@ -132,7 +133,9 @@ reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISS
     const rows = await recordRows(filters, today);
     rowCount = rows.length;
     const stats = recordStats(rows);
-    const cols = await columnsFor(filters.category, canSeeRecommendations(req));
+    // Team notes next to the sheet's Remark (2026-12-01).
+    const notes = await eosTeamNotes(rows.map((r) => r.id));
+    const cols = withTeamNotesColumn(await columnsFor(filters.category, canSeeRecommendations(req)), notes, 'Remark');
     const breakdowns: [string, Map<string, number>][] = [
       ['By action status', stats.byStatus],
       ['By priority', stats.byPriority],
@@ -174,6 +177,7 @@ reportsRouter.get('/:key', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISS
         table,
         truncated: rows.length > PDF_ROW_LIMIT ? rows.length : null,
         fileName: `${base}.pdf`,
+        after: teamNotesPdf(rows.slice(0, PDF_ROW_LIMIT), notes, ['Record', 'Application'], (r) => [r.assetName ?? r.ipAddressNormalized ?? r.ipAddress, r.application], [110, 85]),
       });
     }
   }
@@ -210,6 +214,7 @@ async function sendWorkbook(res: Response, fileName: string, reportTitle: string
     ['Source', 'MySQL database of the EOS Monitoring System.'],
     ['Derived values', 'Action status (Overdue, Requires attention), priority, phase and recommendations are computed with the rules in force on the generation date.'],
     ['Original values', 'Workbook values such as Summary Status and Tindak Lanjut are exported as written.'],
+    ['Team notes (app)', 'Every note the team wrote on the record in the app, newest first ("date · name: note"), next to Remark.'],
   ]);
   res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
