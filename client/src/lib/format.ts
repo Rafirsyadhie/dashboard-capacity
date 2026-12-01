@@ -93,6 +93,12 @@ export function quarterLabel(year: number | null, quarter: number | null): strin
   return `Q${quarter} ${year}`;
 }
 
+/** Workbook quarter label of a date, "27-Q1" (as the server's quarterLabelOf); '' with no date. */
+export function sheetQuarterOf(date: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})/.exec(date ?? '');
+  return m ? `${m[1].slice(2)}-Q${Math.floor((Number(m[2]) - 1) / 3) + 1}` : '';
+}
+
 /** Today's local date as YYYY-MM-DD, to compare with ISO dates such as a Timeline. */
 export function todayIso(): string {
   const n = new Date();

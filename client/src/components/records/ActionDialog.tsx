@@ -18,11 +18,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, formErrorMessage } from '@/lib/api';
-import { MITIGATION_LABEL, STATUS_LABEL, type Mitigation } from '@/lib/format';
+import { MITIGATION_LABEL, sheetQuarterOf, STATUS_LABEL, type Mitigation } from '@/lib/format';
 import type { ActionItem } from '@/lib/types';
 
 const SETTABLE = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'COMPLETED'] as const;
-
 interface Props {
   recordId: number;
   action?: ActionItem;
@@ -131,7 +130,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
           <DialogTitle>{action ? (isPrimary ? 'Update follow-up' : 'Update action') : 'Add action'}</DialogTitle>
           <DialogDescription>
             {isPrimary
-              ? 'This is the follow-up from the workbook (Tindak Lanjut, Timeline, Remark, Summary Status). Every change is recorded in the history.'
+              ? 'This is the follow-up from the workbook (Tindak Lanjut, Timeline, Q Penyelesaian, Remark, Summary Status). Every change is recorded in the history.'
               : 'An additional task that supports this record’s mitigation. Action title is required (marked *). Every change is recorded in the history.'}
           </DialogDescription>
         </DialogHeader>
@@ -171,6 +170,13 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
               <Input id="a-target" type="date" value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
               {err('targetDate')}
             </div>
+            {isPrimary && (
+              <div className="space-y-1">
+                <Label htmlFor="a-qp">Q Penyelesaian</Label>
+                <Input id="a-qp" value={sheetQuarterOf(form.targetDate)} readOnly disabled className="num" />
+                <p className="text-xs text-muted-foreground">Computed: quarter of Timeline.</p>
+              </div>
+            )}
             <div className="space-y-1">
               <Label>Status</Label>
               <Select value={form.status || '__unmapped'} onValueChange={(v) => set('status', v === '__unmapped' ? '' : v)}>

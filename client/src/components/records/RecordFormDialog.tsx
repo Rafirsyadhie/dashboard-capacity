@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, toQuery, formErrorMessage } from '@/lib/api';
-import { CATEGORY_PAGE, formatDate, type Category } from '@/lib/format';
+import { CATEGORY_PAGE, formatDate, sheetQuarterOf, type Category } from '@/lib/format';
 import { hwModelKey, type HwModelRefView } from '@/lib/hardwareModels';
 import { shortHostname } from '@/lib/inventory';
 import type { FieldMeta, SheetColumnDef } from '@/lib/types';
@@ -17,8 +17,9 @@ import { cn } from '@/lib/utils';
 /*
  * The form follows the EOS sheet (GET /records/layout): the same columns, in the same order,
  * labelled with the sheet's headers (decided 2026-11-26). One IP Address input: the server keeps
- * it as the original IP and derives the normalised one from it. Hostname, Q EOES and
- * Q Penyelesaian are computed; the follow-up columns are changed from the follow-up panel.
+ * it as the original IP and derives the normalised one from it. Hostname and Q EOES are
+ * computed; the follow-up columns (with Q Penyelesaian, the quarter of Timeline) are changed
+ * from the follow-up panel.
  */
 
 type Meta = FieldMeta & { maxLength: number | null };
@@ -35,18 +36,11 @@ type Item =
 const COMPUTED_HINT: Record<string, string> = {
   hostname: 'Fullname up to its first dot.',
   qEoes: 'Quarter of EOS OS Date.',
-  qPenyelesaian: 'Quarter of Timeline.',
 };
 
 /** "A", "A and B", "A, B and C". */
 function listOf(names: string[]): string {
   return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
-
-/** Workbook quarter label "27-Q1", as the server's quarterLabelOf. */
-function quarterLabel(date: string | null | undefined): string {
-  const m = /^(\d{4})-(\d{2})/.exec(date ?? '');
-  return m ? `${m[1].slice(2)}-Q${Math.floor((Number(m[2]) - 1) / 3) + 1}` : '';
 }
 
 interface Props {
@@ -90,6 +84,11 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     const out: Item[] = [];
     for (const c of layout.data.columns) {
       if (c.id.startsWith('snapshot:')) continue;
+      // Q Penyelesaian follows Timeline, which is set in Update follow-up (decided 2026-12-01).
+      if (c.field === 'qPenyelesaian') {
+        if (recordId) out.push({ kind: 'followUp', key: c.field, header: c.header, type: 'text' });
+        continue;
+      }
       if (COMPUTED_HINT[c.field]) {
         out.push({ kind: 'computed', key: c.field, header: c.header, hint: COMPUTED_HINT[c.field] });
         continue;
@@ -154,8 +153,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
 
   function computedValue(key: string): string {
     if (key === 'hostname') return shortHostname(values.assetName);
-    if (key === 'qEoes') return quarterLabel(values.eosDate);
-    if (key === 'qPenyelesaian') return quarterLabel(values.timeline);
+    if (key === 'qEoes') return sheetQuarterOf(values.eosDate);
     return '';
   }
 
@@ -188,6 +186,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
   }
 
   function followUpText(key: string, type: string): string {
+    if (key === 'qPenyelesaian') return sheetQuarterOf(values.timeline);
     const v = values[key] ?? '';
     return type === 'date' ? (v ? formatDate(v) : '') : v;
   }
@@ -202,7 +201,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
             {required.length > 0 && `${listOf(required.map((i) => i.header))} ${required.length === 1 ? 'is' : 'are'} required (marked *). `}
             {recordId
               ? 'Follow-up columns are changed from the follow-up panel.'
-              : 'Follow-up columns (Tindak Lanjut, Timeline, Remark, Summary Status…) are filled in from the follow-up panel after the record is created.'}
+              : 'Follow-up columns (Tindak Lanjut, Timeline, Q Penyelesaian, Remark, Summary Status…) are filled in from the follow-up panel after the record is created.'}
           </DialogDescription>
         </DialogHeader>
         <form id="record-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
