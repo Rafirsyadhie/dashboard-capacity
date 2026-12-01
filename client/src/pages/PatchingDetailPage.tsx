@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { FollowUpCard as FollowUpCardView, targetFact, type FollowUpFact } from '@/components/common/FollowUpCard';
 import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline, type TimelinePoint } from '@/components/common/DateTimeline';
 import { DefinitionColumns, DefinitionList, ErrorState, Panel } from '@/components/common/states';
@@ -147,46 +148,25 @@ function RemarksNotesPanel({ d, canEdit }: { d: PatchingDetail; canEdit: boolean
 
 /** The follow-up of a finding, laid out like the EOS follow-up card (re-added 2026-11-26 inside the Action timeline). */
 function FollowUpCard({ d, canEdit, onEdit }: { d: PatchingDetail; canEdit: boolean; onEdit: () => void }) {
-  const changes = d.history.length;
+  const facts: FollowUpFact[] = [
+    { label: 'Tindak Lanjut', value: d.tindakLanjut ?? <span className="font-medium text-sev-high">Not set</span> },
+    targetFact(d.timeline, d.actionStatus === 'COMPLETED'),
+  ];
+  if (d.status) facts.push({ label: 'Status', value: d.status });
+  if (d.dac) facts.push({ label: 'DAC', value: d.dac });
   return (
-    <div className="rounded-md border p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">Patching follow-up</span>
-            <span className="rounded-sm bg-muted px-1.5 py-px text-[11px] text-muted-foreground">{d.provenance.origin === 'MANUAL' ? 'Entered in the app' : 'From sheet'}</span>
-            <StatusBadge status={d.actionStatus} patching />
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            <span className={d.tindakLanjut ? 'text-foreground' : 'text-sev-high'}>{d.tindakLanjut ?? 'No Tindak Lanjut'}</span> · Target {d.timeline ? formatDate(d.timeline) : 'not set'}
-            {d.status && <> · Status “{d.status}”</>}
-            {d.dac && <> · DAC {d.dac}</>}
-          </div>
-        </div>
-        {canEdit && (
-          <Button variant="outline" size="xs" onClick={onEdit}>
-            <Pencil />
-            Update follow-up
-          </Button>
-        )}
-      </div>
-      {d.remark && (
-        <div className="mt-2">
-          <div className="text-xs text-muted-foreground">Remark</div>
-          <p className="whitespace-pre-line text-sm">{d.remark}</p>
-        </div>
-      )}
-      {d.note && (
-        <div className="mt-2">
-          <div className="text-xs text-muted-foreground">Note</div>
-          <p className="whitespace-pre-line text-sm">{d.note}</p>
-        </div>
-      )}
-      <div className="mt-2 text-[11px] text-muted-foreground">
-        Updated {formatDateTime(d.provenance.updatedAt)}
-        {d.provenance.updatedBy ? ` by ${d.provenance.updatedBy}` : ''} · {changes} history {changes === 1 ? 'entry' : 'entries'}
-      </div>
-    </div>
+    <FollowUpCardView
+      title="Patching follow-up"
+      source={d.provenance.origin === 'MANUAL' ? 'Entered in the app' : 'From sheet'}
+      status={<StatusBadge status={d.actionStatus} patching />}
+      actionLabel="Update follow-up"
+      onEdit={canEdit ? onEdit : undefined}
+      facts={facts}
+      notes={[{ label: 'Remark', text: d.remark ?? '' }, { label: 'Note', text: d.note ?? '' }]}
+      updatedAt={d.provenance.updatedAt}
+      updatedBy={d.provenance.updatedBy}
+      historyCount={d.history.length}
+    />
   );
 }
 

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { CategoryTag, MitigationLabel, PhaseLabel, PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { FollowUpCard, targetFact, type FollowUpFact } from '@/components/common/FollowUpCard';
 import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline, type TimelinePoint } from '@/components/common/DateTimeline';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
@@ -79,43 +80,25 @@ function ActionRow({ a, onEdit, canEdit }: { a: ActionItem; onEdit: () => void; 
   const today = new Date().toISOString().slice(0, 10);
   const overdue = a.status !== 'COMPLETED' && a.targetDate && a.targetDate < today;
   const display = a.status === 'COMPLETED' ? 'COMPLETED' : overdue ? 'OVERDUE' : a.status === 'UNMAPPED' ? 'UNMAPPED' : a.status;
+  const facts: FollowUpFact[] = [
+    { label: 'Mitigation', value: <MitigationLabel type={a.mitigationType} raw={a.tindakLanjutRaw} /> },
+    targetFact(a.targetDate, a.status === 'COMPLETED'),
+  ];
+  if (a.sourceStatus) facts.push({ label: 'Workbook status', value: a.sourceStatus });
+  if (a.responsiblePic || a.responsibleTeam) facts.push({ label: 'Responsible', value: a.responsiblePic ?? a.responsibleTeam, sub: a.responsiblePic ? a.responsibleTeam : undefined });
   return (
-    <div className="rounded-md border p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{a.isPrimary ? 'EOS follow-up' : a.title}</span>
-            {a.isPrimary && <span className="rounded-sm bg-muted px-1.5 py-px text-[11px] text-muted-foreground">From workbook</span>}
-            <StatusBadge status={display as ActionStatus | 'OVERDUE'} />
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            <MitigationLabel type={a.mitigationType} raw={a.tindakLanjutRaw} /> · Target {formatDate(a.targetDate)}
-            {a.sourceStatus && <> · Workbook status “{a.sourceStatus}”</>}
-          </div>
-        </div>
-        {canEdit && (
-          <Button variant="outline" size="xs" onClick={onEdit}>
-            <Pencil />
-            {a.isPrimary ? 'Update follow-up' : 'Update'}
-          </Button>
-        )}
-      </div>
-      {(a.responsiblePic || a.responsibleTeam) && (
-        <div className="mt-2 text-xs text-muted-foreground">
-          Responsible: <span className="text-foreground">{[a.responsiblePic, a.responsibleTeam].filter(Boolean).join(' · ')}</span>
-        </div>
-      )}
-      {a.remark && (
-        <div className="mt-2">
-          <div className="text-xs text-muted-foreground">Remark</div>
-          <p className="whitespace-pre-line text-sm">{a.remark}</p>
-        </div>
-      )}
-      <div className="mt-2 text-[11px] text-muted-foreground">
-        Updated {formatDateTime(a.updatedAt)}
-        {a.updatedByName ? ` by ${a.updatedByName}` : ''} · {a.historyCount} history {a.historyCount === 1 ? 'entry' : 'entries'}
-      </div>
-    </div>
+    <FollowUpCard
+      title={a.isPrimary ? 'EOS follow-up' : a.title}
+      source={a.isPrimary ? 'From workbook' : undefined}
+      status={<StatusBadge status={display as ActionStatus | 'OVERDUE'} />}
+      actionLabel={a.isPrimary ? 'Update follow-up' : 'Update'}
+      onEdit={canEdit ? onEdit : undefined}
+      facts={facts}
+      notes={[{ label: 'Remark', text: a.remark ?? '' }]}
+      updatedAt={a.updatedAt}
+      updatedBy={a.updatedByName}
+      historyCount={a.historyCount}
+    />
   );
 }
 
