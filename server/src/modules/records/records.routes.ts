@@ -162,11 +162,16 @@ function fieldMeta(category: EosCategory) {
   }));
 }
 
-/** Workbook column layout of a category's sheet (monitoring table columns). */
+/**
+ * Workbook column layout of a category's sheet (monitoring table columns). On EOS OS the
+ * table shows IP Address first (decided 2026-12-01); exports and templates keep the workbook order.
+ */
 recordsRouter.get('/layout', view, async (req, res) => {
   const category = (['OS', 'DB', 'HW'] as const).find((c) => c === req.query.category);
   if (!category) throw badRequest('category must be OS, DB or HW');
-  res.json({ category, columns: resolveLayout(category, await snapshotHeaders(category)) });
+  const columns = resolveLayout(category, await snapshotHeaders(category));
+  const ordered = category === 'OS' ? [...columns.filter((c) => c.field === 'ipDisplay'), ...columns.filter((c) => c.field !== 'ipDisplay')] : columns;
+  res.json({ category, columns: ordered });
 });
 
 /** Field catalog for a category (used by the record form and the import mapper). */

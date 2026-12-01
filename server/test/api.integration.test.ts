@@ -273,6 +273,12 @@ describe('data integrity', () => {
     expect(detail.json.os).toMatchObject({ qEoes: withTimeline.sheet.qEoes, qPenyelesaian: withTimeline.sheet.qPenyelesaian });
     const layout = await call('GET', '/records/layout?category=OS', { as: 'viewer.ops' });
     expect((layout.json.columns as { header: string }[]).slice(10, 13).map((c) => c.header)).toEqual(['EOS OS Date', 'Q EOES', 'Q Penyelesaian']);
+    // IP Address is the leftmost table column on EOS OS and in every inventory view.
+    expect((layout.json.columns as { header: string }[]).slice(0, 3).map((c) => c.header)).toEqual(['IP Address', 'Fullname', 'Hostname']);
+    for (const view of ['server', 'db', 'hardware']) {
+      const inv = await call('GET', `/inventory/layout?view=${view}`, { as: 'viewer.ops' });
+      expect((inv.json.columns as { header: string }[]).slice(0, 3).map((c) => c.header), view).toEqual(['IP Address', 'Fullname', 'Hostname']);
+    }
   });
 
   it('names the EOS date EOS OS/DB/HW Date in the import templates and the record fields', async () => {

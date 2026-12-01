@@ -31,9 +31,11 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env
 // ---------------------------------------------------------------------------
 // Layout, list, summary, filter options
 // ---------------------------------------------------------------------------
+// The table shows IP Address first in every view (decided 2026-12-01); exports and the template keep the sheet order.
 inventoryRouter.get('/layout', view, (req, res) => {
   const v = parse(viewSchema, req.query.view);
-  res.json({ view: v, eosColumn: VIEW_EOS[v], columns: VIEW_LAYOUT[v] });
+  const columns = VIEW_LAYOUT[v];
+  res.json({ view: v, eosColumn: VIEW_EOS[v], columns: [...columns.filter((c) => c.id === 'ipAddress'), ...columns.filter((c) => c.id !== 'ipAddress')] });
 });
 
 async function summaryFor(filters: InventoryFilters, today: Date) {

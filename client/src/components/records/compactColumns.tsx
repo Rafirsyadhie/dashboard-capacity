@@ -13,8 +13,7 @@ import { cn } from '@/lib/utils';
 /*
  * The Compact table of the EOS pages (summary columns,
  * two-line cells, badges, relative dates, an Update button), with Priority (and the EOS date)
- * first (on EOS OS the IP address comes before it), the IP address and what the record is
- * (OS / Database / Hardware). No Tindak Lanjut
+ * first, the IP address and what the record is (OS / Database / Hardware). No Tindak Lanjut
  * and no Escalation column.
  */
 
@@ -214,8 +213,5 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
         ) : null,
     },
   ];
-  if (category !== 'OS') return columns;
-  // EOS OS: the IP address is the leftmost column (decided 2026-12-01).
-  const ip = columns.filter((c) => c.key === 'ip');
-  return [...ip, ...columns.filter((c) => c.key !== 'ip' && c.key !== 'kind')];
+  return category === 'OS' ? columns.filter((c) => c.key !== 'kind') : columns;
 }
