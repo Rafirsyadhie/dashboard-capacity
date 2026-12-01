@@ -1,12 +1,10 @@
-import ExcelJS from 'exceljs';
 import type { Response } from 'express';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
-import { styleHeader } from '../exports/tabular';
 import { NAVY, printer } from './pdf';
 
 /**
  * The report of one EOS record or one patching finding (added 2026-12-01): what its detail page
- * shows, laid out as sections. The same model is written as a PDF (A4 portrait) or an Excel workbook.
+ * shows, laid out as sections and written as a PDF (A4 portrait). PDF only (2026-12-01).
  */
 
 export type Cell = string | null;
@@ -16,7 +14,7 @@ export type Block =
   | { kind: 'kv'; label?: string; items: [string, Cell][] }
   | { kind: 'text'; label?: string; text: Cell; empty?: string; muted?: boolean }
   | { kind: 'bullets'; label?: string; items: string[]; empty?: string }
-  | { kind: 'table'; label?: string; sheet: string; headers: string[]; rows: Cell[][]; widths: (number | '*')[]; empty: string };
+  | { kind: 'table'; label?: string; headers: string[]; rows: Cell[][]; widths: (number | '*')[]; empty: string };
 
 export interface Section {
   title: string;
@@ -174,86 +172,4 @@ export function writeDetailPdf(res: Response, r: DetailReport) {
   res.type('application/pdf');
   pdf.pipe(res);
   pdf.end();
-}
-
-// ---------------------------------------------------------------------------
-// Excel
-// ---------------------------------------------------------------------------
-const NAVY_ARGB = 'FF12325B';
-const MUTED_ARGB = 'FF5A6A7F';
-
-function sheetName(wanted: string, used: Set<string>): string {
-  const base = wanted.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31).trim() || 'Sheet';
-  let name = base;
-  for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base.slice(0, 27)} (${i})`;
-  used.add(name.toLowerCase());
-  return name;
-}
-
-export async function writeDetailWorkbook(res: Response, r: DetailReport) {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'EOS Monitoring System';
-  const used = new Set<string>();
-  const ws = wb.addWorksheet(sheetName('Report', used));
-  ws.columns = [{ width: 34 }, { width: 100 }];
-  const pair = (k: string, v: Cell, opts: { boldKey?: boolean; muted?: boolean } = {}) => {
-    const row = ws.addRow([k, v ?? '']);
-    row.getCell(1).font = { bold: opts.boldKey ?? false, color: { argb: opts.boldKey ? 'FF13213A' : MUTED_ARGB } };
-    row.getCell(2).alignment = { wrapText: true, vertical: 'top' };
-    row.getCell(1).alignment = { wrapText: true, vertical: 'top' };
-    if (opts.muted) row.getCell(2).font = { italic: true, color: { argb: MUTED_ARGB } };
-    return row;
-  };
-  const heading = (text: string) => {
-    const row = ws.addRow([text, '']);
-    styleHeader(row);
-    ws.mergeCells(row.number, 1, row.number, 2);
-  };
-
-  ws.addRow([r.kind]).font = { color: { argb: MUTED_ARGB }, bold: true };
-  ws.addRow([r.title]).font = { bold: true, size: 15, color: { argb: NAVY_ARGB } };
-  ws.mergeCells(ws.rowCount, 1, ws.rowCount, 2);
-  if (r.subtitle.length) ws.addRow([r.subtitle.join('  ·  ')]).font = { color: { argb: MUTED_ARGB } };
-  ws.addRow([]);
-  for (const [k, v] of r.meta) pair(k, v, { boldKey: true });
-  ws.addRow([]);
-  heading('Summary');
-  for (const t of r.tiles) pair(t.label, [t.value ?? '', t.sub].filter(Boolean).join(' · ') || null);
-
-  for (const s of r.sections) {
-    ws.addRow([]);
-    heading(s.title);
-    if (s.description) pair('', s.description, { muted: true });
-    for (const b of s.blocks) {
-      if (b.kind === 'kv') {
-        if (b.label) pair(b.label, null, { boldKey: true });
-        for (const [k, v] of b.items) pair(k, v);
-      } else if (b.kind === 'text') {
-        pair(b.label ?? '', b.text ?? b.empty ?? null, { muted: b.muted || !b.text });
-      } else if (b.kind === 'bullets') {
-        if (!b.items.length) pair(b.label ?? '', b.empty ?? null, { muted: true });
-        b.items.forEach((t, i) => pair(i === 0 ? (b.label ?? '') : '', `• ${t}`));
-      } else {
-        // Each table gets its own sheet; the Report sheet points to it.
-        if (!b.rows.length) {
-          pair(b.label ?? '', b.empty, { muted: true });
-          continue;
-        }
-        const name = sheetName(b.sheet, used);
-        pair(b.label ?? '', `${b.rows.length} ${b.rows.length === 1 ? 'row' : 'rows'}: see the "${name}" sheet.`, { muted: true });
-        const t = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-        t.columns = b.headers.map((h, i) => {
-          const longest = Math.max(h.length, ...b.rows.map((row) => Math.max(...String(row[i] ?? '').split('\n').map((l) => l.length))));
-          return { width: Math.min(70, Math.max(10, longest + 2)) };
-        });
-        styleHeader(t.addRow(b.headers));
-        for (const row of b.rows) t.addRow(row.map((c) => c ?? '')).alignment = { wrapText: true, vertical: 'top' };
-      }
-    }
-  }
-
-  res.setHeader('Content-Disposition', `attachment; filename="${r.fileBase}.xlsx"`);
-  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  await wb.xlsx.write(res);
-  res.end();
 }

@@ -98,7 +98,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | G5 | Compact / Sheet | Ganti tampilan tabel | Sheet = kolom Excel tim | |
 | G6 | Export | Pasang filter → **Export** | File hanya berisi data sesuai filter | |
 | G7 | Report PDF / Excel | **Report** → PDF, lalu Excel | File terunduh sesuai filter | |
-| G7b | Report satu record / finding | Buka detail record EOS atau finding Patching → **Download report** → PDF, lalu Excel | Isi sama dengan halaman detail, tanpa Source and provenance | |
+| G7b | Report satu record / finding | Buka detail record EOS atau finding Patching → **Download report** (langsung PDF) | Isi sama dengan halaman detail, tanpa Source and provenance | |
 | G8 | Klik grafik | Klik batang grafik ringkasan / sel heatmap dashboard | Tabel tersaring sesuai yang diklik | |
 
 ## H. User Management

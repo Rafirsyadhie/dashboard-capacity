@@ -6,6 +6,7 @@
  */
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
+import { inflateSync } from 'node:zlib';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import '../src/config/env';
@@ -16,6 +17,24 @@ import { hashPassword } from '../src/auth/password';
 import { PATCHING_COLUMNS } from '../src/domain/patching';
 import { todayUtc } from '../src/lib/dates';
 import { prisma } from '../src/lib/prisma';
+
+/** The text of a pdfmake PDF (standard fonts): inflates each content stream and joins every TJ (pdfmake writes one per word, its trailing space included). */
+function pdfText(pdf: Buffer): string {
+  const raw = pdf.toString('latin1');
+  const lines: string[] = [];
+  for (const m of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    let content: string;
+    try {
+      content = inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1');
+    } catch {
+      continue;
+    }
+    for (const tj of content.matchAll(/\[(.*?)\]\s*TJ/g)) {
+      lines.push([...tj[1].matchAll(/<([0-9a-fA-F]*)>/g)].map((h) => Buffer.from(h[1], 'hex').toString('latin1')).join(''));
+    }
+  }
+  return lines.join('');
+}
 
 let server: Server;
 let base = '';
@@ -460,38 +479,31 @@ describe('reports (one per EOS category)', () => {
     }
   });
 
-  it('builds the report of one EOS record and one finding from its detail page (2026-12-01)', async () => {
+  it('builds the PDF report of one EOS record and one finding from its detail page (2026-12-01)', async () => {
     const get = (path: string, who: string) => fetch(`${base}/api${path}`, { headers: { Cookie: cookies[who] } });
     const record = await prisma.eosRecord.findFirstOrThrow({ select: { id: true } });
     const finding = await prisma.patchingItem.findFirst({ select: { id: true } });
-    for (const [format, type] of [['xlsx', 'spreadsheetml'], ['pdf', 'application/pdf']] as const) {
-      const res = await get(`/reports/eos-record/${record.id}?format=${format}`, 'cm.rina');
-      expect(res.status, format).toBe(200);
-      expect(res.headers.get('content-type'), format).toContain(type);
-      expect(res.headers.get('content-disposition'), format).toMatch(/Record-.*\.(xlsx|pdf)"/);
-      expect((await res.arrayBuffer()).byteLength, format).toBeGreaterThan(1000);
-      if (finding) {
-        const f = await get(`/reports/patching-finding/${finding.id}?format=${format}`, 'cm.rina');
-        expect(f.status, `finding ${format}`).toBe(200);
-        expect(f.headers.get('content-type'), `finding ${format}`).toContain(type);
-      }
+    const res = await get(`/reports/eos-record/${record.id}`, 'cm.rina');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/pdf');
+    expect(res.headers.get('content-disposition')).toMatch(/Record-.*\.pdf"/);
+    const full = pdfText(Buffer.from(await res.arrayBuffer()));
+    if (finding) {
+      const f = await get(`/reports/patching-finding/${finding.id}`, 'cm.rina');
+      expect(f.status).toBe(200);
+      expect(f.headers.get('content-type')).toContain('application/pdf');
+      expect(pdfText(Buffer.from(await f.arrayBuffer()))).not.toMatch(/Source and provenance|Worksheet \/ row|Last import/);
     }
-    // The Report sheet has no Source and provenance; a viewer's report leaves out the recommendation.
-    const sheet = async (who: string) => {
-      const wb = new ExcelJS.Workbook();
-      await wb.xlsx.load(await (await get(`/reports/eos-record/${record.id}?format=xlsx`, who)).arrayBuffer());
-      const text: string[] = [];
-      wb.getWorksheet('Report')!.eachRow((r) => text.push(String(r.getCell(1).value ?? '')));
-      return text;
-    };
-    const full = await sheet('cm.rina');
+    // No Source and provenance; a viewer's report leaves out the recommendation.
     expect(full).toContain('Recommended mitigation');
     expect(full).toContain('Monitoring history');
-    expect(full.join('|')).not.toMatch(/Source and provenance|Origin|Worksheet \/ row|Last import/);
-    expect(await sheet('viewer.ops')).not.toContain('Recommended mitigation');
+    expect(full).not.toMatch(/Source and provenance|Worksheet \/ row|Last import/);
+    const viewer = await get(`/reports/eos-record/${record.id}`, 'viewer.ops');
+    expect(viewer.status).toBe(200);
+    expect(pdfText(Buffer.from(await viewer.arrayBuffer()))).not.toContain('Recommended mitigation');
     // Same permissions as the page: Viewer · EOS cannot open a finding; unknown ids are 404.
-    if (finding) expect((await get(`/reports/patching-finding/${finding.id}?format=pdf`, 'viewer.ops')).status).toBe(403);
-    expect((await get('/reports/eos-record/999999999?format=pdf', 'cm.rina')).status).toBe(404);
+    if (finding) expect((await get(`/reports/patching-finding/${finding.id}`, 'viewer.ops')).status).toBe(403);
+    expect((await get('/reports/eos-record/999999999', 'cm.rina')).status).toBe(404);
   });
 });
 

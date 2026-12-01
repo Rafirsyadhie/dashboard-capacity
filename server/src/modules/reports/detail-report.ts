@@ -9,17 +9,16 @@ import { prisma } from '../../lib/prisma';
 import { fileStamp } from '../exports/tabular';
 import { loadPatchingDetail, type PatchingDetail } from '../patching/patching.routes';
 import { loadRecordDetail, type RecordDetail } from '../records/records.routes';
-import { writeDetailPdf, writeDetailWorkbook, type Block, type Cell, type DetailReport, type Section, type Tile } from './detail-render';
+import { writeDetailPdf, type Block, type Cell, type DetailReport, type Section, type Tile } from './detail-render';
 
 /**
  * "Download report" on the detail page of an EOS record and of a patching finding (added
  * 2026-12-01 at the project owner's request): everything the page shows except its Source and
- * provenance panel, as PDF or Excel. The recommendation is left out for users without
+ * provenance panel, as a PDF (PDF only, also at the owner's request). The recommendation is left out for users without
  * recommendations.view, as on the page.
  */
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
-const formatSchema = z.object({ format: z.enum(['pdf', 'xlsx']).default('pdf') });
 
 // ---------------------------------------------------------------------------
 // Formatting (the page's wording)
@@ -104,7 +103,6 @@ function reasonsTable(reasons: { label: string; points: number | null }[], score
   return {
     kind: 'table',
     label: `Why this priority — score ${score}, ${label(PRIORITY, priority)}`,
-    sheet: 'Why this priority',
     headers: ['Points', 'Reason'],
     widths: [40, '*'],
     rows: reasons.map((r) => [pointsText(r.points), r.label]),
@@ -116,7 +114,6 @@ function keyDates(points: { date: string; label: string }[]): Block {
   return {
     kind: 'table',
     label: 'Key dates',
-    sheet: 'Key dates',
     headers: ['Date', 'Event'],
     widths: [80, '*'],
     rows: [...points].sort((a, b) => a.date.localeCompare(b.date)).map((p) => [fmtDate(p.date), p.label]),
@@ -128,7 +125,6 @@ function teamNotesTable(notes: { createdAt: Date; author: string; priority: stri
   return {
     kind: 'table',
     label: 'Team notes',
-    sheet: 'Team notes',
     headers: ['Written', 'By', 'Priority · status then', 'Note'],
     widths: [72, 72, 78, '*'],
     rows: notes.map((n) => [fmtDateTime(n.createdAt), n.author, joinParts(label(PRIORITY, n.priority), label(statusLabels, n.status)), n.body]),
@@ -270,7 +266,7 @@ function eosReport(d: RecordDetail, req: Request): DetailReport {
   sections.push({
     title: 'Monitoring history',
     description: 'Every change to this record and its follow-up: what changed, when, and by whom.',
-    blocks: [{ kind: 'table', sheet: 'Monitoring history', headers: ['When', 'By', 'What', 'Change'], widths: [72, 72, 70, '*'], rows: eosHistoryRows(d.history), empty: 'No changes recorded yet.' }],
+    blocks: [{ kind: 'table', headers: ['When', 'By', 'What', 'Change'], widths: [72, 72, 70, '*'], rows: eosHistoryRows(d.history), empty: 'No changes recorded yet.' }],
   });
 
   sections.push({
@@ -356,7 +352,6 @@ function eosReport(d: RecordDetail, req: Request): DetailReport {
       description: 'Same asset (exact name + IP match) or same normalized IP.',
       blocks: [{
         kind: 'table',
-        sheet: 'Related records',
         headers: ['Category', 'Record', 'Asset / IP', 'Relation', 'EOS date', 'Priority'],
         widths: [62, '*', 110, 52, 58, 46],
         rows: d.related.map((x) => [CATEGORY_LABEL[x.category] ?? x.category, x.label || x.assetName, joinParts(x.assetName, x.ip), x.relation === 'same-asset' ? 'Same asset' : 'Same IP', fmtDate(x.eosDate), label(PRIORITY, x.priority)]),
@@ -477,7 +472,6 @@ function patchingReport(d: PatchingDetail, req: Request): DetailReport {
     description: d.ipAddressNormalized ? `Same IP Address (${d.ipAddressNormalized}).` : undefined,
     blocks: [{
       kind: 'table',
-      sheet: 'Other findings on this host',
       headers: ['Plugin Name', 'Priority', 'Action status', 'Tindak Lanjut', 'Aging Status', 'Vuln Status', 'SLA due'],
       widths: ['*', 40, 58, 52, 46, 46, 46],
       rows: d.sameHost.map((f) => [f.pluginName ?? `Finding #${f.id}`, PATCHING_PRIORITY_LABEL[f.priority] ?? f.priority, PATCHING_ACTION_STATUS_LABEL[f.actionStatus] ?? f.actionStatus, f.tindakLanjut, f.agingStatus, f.vulnStatus, fmtShort(f.slaDue)]),
@@ -504,7 +498,6 @@ function patchingReport(d: PatchingDetail, req: Request): DetailReport {
     description: 'Every change to this finding and its follow-up: what changed, when, and by whom.',
     blocks: [{
       kind: 'table',
-      sheet: 'Monitoring history',
       headers: ['When', 'By', 'What', 'Change'],
       widths: [72, 64, 64, '*'],
       rows: d.history.map((h) => {
@@ -532,23 +525,16 @@ function patchingReport(d: PatchingDetail, req: Request): DetailReport {
 // ---------------------------------------------------------------------------
 // Routes (registered in reports.routes.ts)
 // ---------------------------------------------------------------------------
-async function send(res: Response, format: 'pdf' | 'xlsx', report: DetailReport) {
-  if (format === 'pdf') writeDetailPdf(res, report);
-  else await writeDetailWorkbook(res, report);
-}
-
 export async function eosRecordReport(req: Request, res: Response) {
   const { id } = parse(idParam, req.params);
-  const { format } = parse(formatSchema, req.query);
   const report = eosReport(await loadRecordDetail(id, canSeeRecommendations(req)), req);
-  await send(res, format, report);
-  await writeAudit(prisma, auditContext(req), { action: 'REPORT_GENERATE', entityType: 'report', entityId: `eos-record:${id}`, summary: `${report.kind}: ${report.title} (${format.toUpperCase()})`.slice(0, 500) });
+  writeDetailPdf(res, report);
+  await writeAudit(prisma, auditContext(req), { action: 'REPORT_GENERATE', entityType: 'report', entityId: `eos-record:${id}`, summary: `${report.kind}: ${report.title} (PDF)`.slice(0, 500) });
 }
 
 export async function patchingFindingReport(req: Request, res: Response) {
   const { id } = parse(idParam, req.params);
-  const { format } = parse(formatSchema, req.query);
   const report = patchingReport(await loadPatchingDetail(id, canSeeRecommendations(req)), req);
-  await send(res, format, report);
-  await writeAudit(prisma, auditContext(req), { action: 'REPORT_GENERATE', entityType: 'report', entityId: `patching-finding:${id}`, summary: `${report.kind}: ${report.title} (${format.toUpperCase()})`.slice(0, 500) });
+  writeDetailPdf(res, report);
+  await writeAudit(prisma, auditContext(req), { action: 'REPORT_GENERATE', entityType: 'report', entityId: `patching-finding:${id}`, summary: `${report.kind}: ${report.title} (PDF)`.slice(0, 500) });
 }
