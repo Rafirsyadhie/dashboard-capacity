@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { ComboInput } from '@/components/common/ComboInput';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -11,7 +12,7 @@ import { api, ApiError, errorMessage, toQuery, formErrorMessage } from '@/lib/ap
 import { CATEGORY_PAGE, formatDate, sheetQuarterOf, type Category } from '@/lib/format';
 import { hwModelKey, type HwModelRefView } from '@/lib/hardwareModels';
 import { shortHostname } from '@/lib/inventory';
-import type { FieldMeta, SheetColumnDef } from '@/lib/types';
+import type { FieldMeta, FilterOptions, SheetColumnDef } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 /*
@@ -32,6 +33,16 @@ type Item =
   | { kind: 'edit'; key: string; header: string; meta: Meta }
   | { kind: 'computed'; key: string; header: string; hint: string }
   | { kind: 'followUp'; key: string; header: string; type: string };
+
+/**
+ * Combo boxes (2026-12-01): type any value or pick one. The list is the sheet's own values followed
+ * by those already in the EOS data (all categories).
+ */
+const COMBO_CHOICES: Record<string, string[]> = {
+  criticality: ['Critical', 'Moderate', 'Non Critical'],
+  environment: ['Virtual', 'Physic'],
+  serverLocation: [],
+};
 
 const COMPUTED_HINT: Record<string, string> = {
   hostname: 'Fullname up to its first dot.',
@@ -64,6 +75,12 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
   const layout = useQuery({
     queryKey: ['sheet-layout', category],
     queryFn: () => api.get<{ columns: SheetColumnDef[] }>(`/records/layout${toQuery({ category })}`),
+  });
+  const options = useQuery({
+    queryKey: ['filter-options', 'ALL'],
+    queryFn: () => api.get<FilterOptions>('/records/filter-options'),
+    staleTime: 60_000,
+    enabled: open,
   });
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ''])));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -172,6 +189,10 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
       );
     }
     if (f.type === 'date') return <Input {...common} type="date" value={v.slice(0, 10)} onChange={(e) => set(key, e.target.value)} />;
+    if (key in COMBO_CHOICES) {
+      const choices = [...new Set([...COMBO_CHOICES[key], ...(options.data?.[key] ?? []).map((o) => o.value)].filter((c) => c.trim()))];
+      return <ComboInput id={common.id} value={v} onChange={(next) => set(key, next)} options={choices} maxLength={f.maxLength ?? undefined} invalid={!!errors[key]} />;
+    }
     if (f.type === 'datetime') return <Input {...common} type="datetime-local" value={v.replace(' ', 'T').slice(0, 16)} onChange={(e) => set(key, e.target.value.replace('T', ' '))} />;
     return (
       <>
