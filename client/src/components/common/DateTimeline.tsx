@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { daysUntil } from '@/lib/inventory';
-import { formatDate, formatRelativeDays, MONTHS } from '@/lib/format';
+import { formatDate, MONTHS } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export interface TimelinePoint {
@@ -17,95 +16,105 @@ interface Tick {
   time: number;
   /** Null for a minor tick (a short mark with no label). */
   label: string | null;
-  /** First tick of a year: label drawn a little stronger. */
-  yearStart: boolean;
+  /** Start of a month on a day scale, or of a year on a month scale: drawn taller, label a little stronger. */
+  boundary: boolean;
 }
 
 const DAY = 86_400_000;
-const MONTH_DAYS = 30.44;
-/** Rough width of one character of the 11px labels, to keep labels from running together. */
+/** Rough width of one character of the 11px scale labels, to keep labels from running together. */
 const CHAR_PX = 6.4;
 const LABEL_GAP_PX = 10;
-/** Minor ticks closer than this are left out. */
-const MINOR_MIN_PX = 6;
-/** Height of one row of point labels above the line (name + date). */
-const CALLOUT_ROW_PX = 30;
-const CALLOUT_GAP_PX = 8;
+/** Minor ticks closer together than this are left out. */
+const MINOR_MIN_PX = 10;
 
-const fits = (spacePx: number, chars: number) => spacePx >= chars * CHAR_PX + LABEL_GAP_PX;
+/** The scale levels, finest first. Day levels mark days of the month; the rest step in months. */
+type Level = { days: number[] } | { months: number };
+const DAY_LEVELS: { days: number[]; spanDays: number }[] = [
+  { days: Array.from({ length: 31 }, (_, i) => i + 1), spanDays: 1 },
+  { days: [1, 4, 7, 10, 13, 16, 19, 22, 25, 28], spanDays: 3 },
+  { days: [1, 8, 15, 22], spanDays: 7 },
+  { days: [1, 15], spanDays: 15 },
+];
+const MONTH_STEPS = [1, 2, 3, 6, 12, 24, 60, 120];
+/** Indexes (into DAY_LEVELS followed by MONTH_STEPS) usable as minor ticks: day, week, month, quarter, year. */
+const MINOR_LEVELS = [0, 2, 4, 6, 8];
 
-/**
- * Ticks between min and max (UTC ms), as fine as the width allows: days with weekly labels
- * (1, 8, 15, 22) on short ranges, then months labelled every 1, 3, 6 or 12 months, with every
- * month (or quarter) still marked by a short minor tick. Labels carry the year on the first
- * labelled tick and at each new year.
- */
-function buildTicks(min: number, max: number, width: number): Tick[] {
-  if (width <= 0) return [];
-  const pxPerDay = (width * DAY) / Math.max(DAY, max - min);
-  const ticks: Tick[] = [];
-  let labelled = 0;
-
-  if (fits(pxPerDay * 7, 6)) {
-    const minorDaily = pxPerDay >= MINOR_MIN_PX;
-    const start = new Date(min);
-    for (let t = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()); t <= max; t += DAY) {
-      if (t < min) continue;
-      const dt = new Date(t);
-      const d = dt.getUTCDate();
-      const m = dt.getUTCMonth();
-      const isLabel = d === 1 || d === 8 || d === 15 || d === 22;
-      if (!isLabel && !minorDaily) continue;
-      const yearStart = d === 1 && m === 0;
-      const label = isLabel ? (labelled === 0 || yearStart ? `${d} ${MONTHS[m]} ${dt.getUTCFullYear()}` : `${d} ${MONTHS[m]}`) : null;
-      if (isLabel) labelled++;
-      ticks.push({ time: t, label, yearStart });
+function dayTicks(min: number, max: number, days: number[], labelled: boolean, out: Tick[]) {
+  const start = new Date(min);
+  for (let t = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()); t <= max; t += DAY) {
+    if (t < min) continue;
+    const dt = new Date(t);
+    const d = dt.getUTCDate();
+    if (!days.includes(d)) continue;
+    const m = dt.getUTCMonth();
+    const y = dt.getUTCFullYear();
+    let label: string | null = null;
+    if (labelled) {
+      // The 1st carries the month (and the year on the first label and in January).
+      const first = !out.some((t) => t.label);
+      label = d === 1 ? (first || m === 0 ? `${MONTHS[m]} ${y}` : MONTHS[m]) : first ? `${d} ${MONTHS[m]} ${y}` : `${d} ${MONTHS[m]}`;
     }
-    return ticks;
+    out.push({ time: t, label, boundary: d === 1 });
   }
+}
 
-  const monthPx = pxPerDay * MONTH_DAYS;
-  let step = [1, 3, 6, 12].find((s) => fits(monthPx * s, s < 12 ? 8 : 4));
-  if (!step) {
-    const years = [2, 5, 10, 20, 50].find((n) => fits(monthPx * 12 * n, 4)) ?? 100;
-    step = years * 12;
-  }
-  const minor = monthPx >= MINOR_MIN_PX ? 1 : monthPx * 3 >= MINOR_MIN_PX ? 3 : 12;
+function monthTicks(min: number, max: number, step: number, labelled: boolean, out: Tick[]) {
   const start = new Date(min);
   let y = start.getUTCFullYear();
-  let m = Math.floor(start.getUTCMonth() / minor) * minor;
+  let m = step >= 12 ? 0 : Math.floor(start.getUTCMonth() / step) * step;
   for (;;) {
     const time = Date.UTC(y, m, 1);
     if (time > max) break;
-    if (time >= min) {
-      const isLabel = step >= 12 ? m === 0 && y % (step / 12) === 0 : m % step === 0;
+    if (time >= min && (step < 12 || y % (step / 12) === 0)) {
       let label: string | null = null;
-      if (isLabel) {
-        label = step >= 12 ? String(y) : labelled === 0 || m === 0 ? `${MONTHS[m]} ${y}` : MONTHS[m];
-        labelled++;
+      if (labelled) {
+        const first = !out.some((t) => t.label);
+        label = step >= 12 ? String(y) : first || m === 0 ? `${MONTHS[m]} ${y}` : MONTHS[m];
       }
-      ticks.push({ time, label, yearStart: m === 0 });
+      out.push({ time, label, boundary: step < 12 && m === 0 });
     }
-    // Every month labelled and room to spare: also mark the weeks (8th, 15th, 22nd).
-    if (step === 1 && pxPerDay * 7 >= MINOR_MIN_PX * 2) {
-      for (const d of [8, 15, 22]) {
-        const t = Date.UTC(y, m, d);
-        if (t >= min && t <= max) ticks.push({ time: t, label: null, yearStart: false });
-      }
-    }
-    m += minor;
+    m += step;
     y += Math.floor(m / 12);
     m %= 12;
+  }
+}
+
+/**
+ * Time-scale ticks between min and max (UTC ms), as detailed as the width allows: the finest
+ * level whose labels fit (every day, every 3 days, weekly, twice a month, monthly, every 2, 3 or
+ * 6 months, yearly) is labelled, and the next finer level that still has room is drawn as minor
+ * ticks between the labels. Day labels read "8 Jun", the 1st shows the month name; the year is
+ * on the first label and on January.
+ */
+function scaleTicks(min: number, max: number, width: number): Tick[] {
+  if (width <= 0) return [];
+  const pxPerDay = (width * DAY) / Math.max(DAY, max - min);
+  const levels: { level: Level; spacePx: number; chars: number }[] = [
+    ...DAY_LEVELS.map((l) => ({ level: { days: l.days }, spacePx: pxPerDay * l.spanDays, chars: 6 })),
+    ...MONTH_STEPS.map((s) => ({ level: { months: s }, spacePx: pxPerDay * 30.44 * s, chars: s >= 12 ? 4 : 3 })),
+  ];
+  let major = levels.findIndex((l) => l.spacePx >= l.chars * CHAR_PX + LABEL_GAP_PX);
+  if (major === -1) major = levels.length - 1;
+  // Minor ticks: the finest of day / week / month / quarter / year that is finer than the labels
+  // and still leaves room between marks.
+  const minor = MINOR_LEVELS.find((i) => i < major && levels[i].spacePx >= MINOR_MIN_PX);
+
+  const fill = (level: Level, labelled: boolean, out: Tick[]) =>
+    'days' in level ? dayTicks(min, max, level.days, labelled, out) : monthTicks(min, max, level.months, labelled, out);
+  const ticks: Tick[] = [];
+  fill(levels[major].level, true, ticks);
+  if (minor !== undefined) {
+    const minorTicks: Tick[] = [];
+    fill(levels[minor].level, false, minorTicks);
+    const taken = new Set(ticks.map((t) => t.time));
+    for (const t of minorTicks) if (!taken.has(t.time)) ticks.push(t);
   }
   return ticks.sort((a, b) => a.time - b.time);
 }
 
 /**
- * Dates on one line, spaced by time. Each point is named above the line (rows stack when names
- * would collide), the part of the line before today is drawn darker, a time scale runs under it,
- * and a legend in date order adds how far each date is from today.
- * Used by the "Action timeline" of an EOS record and of a Patching finding (added 2026-11-26,
- * labels and finer scale 2026-12-01).
+ * Dates on one line, spaced by time, with a time scale under the line and a legend in date order.
+ * Used by the "Action timeline" of an EOS record and of a Patching finding (added 2026-11-26).
  */
 export function DateTimeline({ points }: { points: TimelinePoint[] }) {
   const lineRef = useRef<HTMLDivElement>(null);
@@ -125,37 +134,12 @@ export function DateTimeline({ points }: { points: TimelinePoint[] }) {
   const max = Math.max(...times);
   const span = Math.max(1, max - min);
   const pct = (t: number) => ((t - min) / span) * 100;
-  const order = points.map((_, i) => i).sort((a, b) => times[a] - times[b] || points[a].label.localeCompare(points[b].label));
+  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
 
-  // Point names: centred over the marker, kept inside the line at the ends, and moved up a row
-  // when they would run into a name already placed. A row is only taken if the name's connector
-  // does not cross a name below it and the name does not cover a connector from above; when no
-  // row allows that (two dates very close together), the first row without overlap is used.
-  const placed: { row: number; left: number; right: number; x: number }[] = [];
-  const callouts = order.map((i) => {
-    const p = points[i];
-    const x = (pct(times[i]) / 100) * width;
-    const w = Math.max(p.label.length, formatDate(p.date).length) * CHAR_PX + 4;
-    const natural = x - w / 2;
-    const left = Math.min(Math.max(natural, 0), Math.max(0, width - w));
-    const right = left + w;
-    const free = (r: number) => placed.every((q) => q.row !== r || left >= q.right + LABEL_GAP_PX || right + LABEL_GAP_PX <= q.left);
-    const clean = (r: number) =>
-      placed.every((q) => (q.row < r ? x < q.left - 2 || x > q.right + 2 : q.row > r ? q.x < left - 2 || q.x > right + 2 : true));
-    const maxRow = placed.length;
-    let row = -1;
-    for (let r = 0; r <= maxRow && row === -1; r++) if (free(r) && clean(r)) row = r;
-    if (row === -1) for (let r = 0; r <= maxRow && row === -1; r++) if (free(r)) row = r;
-    placed.push({ row, left, right, x });
-    const align = left > natural + 0.5 ? 'text-left' : left < natural - 0.5 ? 'text-right' : 'text-center';
-    return { i, x, w, left, row, align };
-  });
-  const rows = Math.max(1, ...placed.map((q) => q.row + 1));
-  const lineY = rows * CALLOUT_ROW_PX + CALLOUT_GAP_PX;
-
-  // Scale labels: centred on their tick, kept inside the line, skipped when they would overlap.
+  // Place each label (centred on its tick, kept inside the line at the ends) and skip any that
+  // would run into the previous one, so narrow screens show fewer labels instead of overlaps.
   let lastRight = -Infinity;
-  const ticks = buildTicks(min, max, width).map((t) => {
+  const ticks = scaleTicks(min, max, width).map((t) => {
     const x = (pct(t.time) / 100) * width;
     if (!t.label) return { ...t, x, labelOffset: 0, shown: false };
     const w = t.label.length * CHAR_PX;
@@ -165,36 +149,21 @@ export function DateTimeline({ points }: { points: TimelinePoint[] }) {
     return { ...t, x, labelOffset: left - x, shown };
   });
 
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const todayTime = new Date(todayIso).getTime();
-  const elapsedPct = todayTime <= min ? 0 : todayTime >= max ? 100 : pct(todayTime);
-
   return (
     <div>
-      <div ref={lineRef} aria-hidden className="relative mx-2 mb-4" style={{ height: lineY + 34 }}>
-        {callouts.map((c) => {
-          const p = points[c.i];
-          const top = (rows - 1 - c.row) * CALLOUT_ROW_PX;
-          return (
-            <div key={c.i}>
-              <div className={cn('absolute z-10 whitespace-nowrap bg-card text-[11px] leading-[13px]', c.align)} style={{ left: c.left, top, width: c.w }}>
-                <div className="font-medium text-foreground">{p.label}</div>
-                <div className="num text-muted-foreground">{formatDate(p.date)}</div>
-              </div>
-              <div className="absolute w-px -translate-x-1/2 bg-border" style={{ left: c.x, top: top + 28, height: lineY - top - 28 - 5 }} />
-            </div>
-          );
-        })}
-
-        <div className="absolute inset-x-0 h-px bg-border" style={{ top: lineY }} />
-        {elapsedPct > 0 && <div className="absolute left-0 h-[2px] -translate-y-[0.5px] rounded-full bg-muted-foreground/45" style={{ top: lineY, width: `${elapsedPct}%` }} />}
-
+      <div ref={lineRef} className="relative mx-2 mb-3 h-12">
+        <div className="absolute inset-x-0 top-4 h-px bg-border" />
         {ticks.map((t) => (
-          <div key={t.time} className="absolute" style={{ left: `${pct(t.time)}%`, top: lineY + 2 }}>
-            <div className={cn('w-px -translate-x-1/2', t.label ? 'h-[7px] bg-muted-foreground/45' : 'h-1 bg-muted-foreground/25')} />
+          <div key={t.time} className="absolute top-[13px]" style={{ left: `${pct(t.time)}%` }}>
+            <div
+              className={cn(
+                'w-px -translate-x-1/2',
+                !t.label ? 'mt-[3px] h-1 bg-muted-foreground/30' : t.boundary ? 'h-[7px] bg-muted-foreground/55' : 'mt-0.5 h-[5px] bg-muted-foreground/45',
+              )}
+            />
             {t.shown && (
               <span
-                className={cn('num absolute top-2.5 whitespace-nowrap text-[11px]', t.yearStart ? 'font-medium text-foreground/75' : 'text-muted-foreground')}
+                className={cn('num absolute top-3 whitespace-nowrap text-[11px]', t.boundary ? 'font-medium text-foreground/70' : 'text-muted-foreground')}
                 style={{ left: t.labelOffset }}
               >
                 {t.label}
@@ -202,27 +171,20 @@ export function DateTimeline({ points }: { points: TimelinePoint[] }) {
             )}
           </div>
         ))}
-
         {points.map((p, i) => (
-          <div key={i} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${pct(times[i])}%`, top: lineY + 0.5 }} title={`${p.label}: ${formatDate(p.date)}`}>
+          <div key={i} className="absolute top-[11px] -translate-x-1/2" style={{ left: `${pct(times[i])}%` }} title={`${p.label}: ${formatDate(p.date)}`}>
             <div className={cn('size-2.5 rounded-full ring-2 ring-card', p.tone, p.square && 'size-3 rounded-sm')} />
           </div>
         ))}
       </div>
-
       <ol className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
-        {order.map((i) => {
-          const p = points[i];
-          const isToday = p.date === todayIso && p.square;
-          return (
-            <li key={i} className="flex items-center gap-2">
-              <span className={cn('size-2 shrink-0 rounded-full', p.tone, p.square && 'rounded-[2px]')} />
-              <span className="text-muted-foreground">{p.label}</span>
-              <span className="num ml-auto font-medium">{formatDate(p.date)}</span>
-              <span className="num w-24 shrink-0 text-right text-muted-foreground">{isToday ? '' : formatRelativeDays(daysUntil(p.date))}</span>
-            </li>
-          );
-        })}
+        {sorted.map((p, i) => (
+          <li key={i} className="flex items-center gap-2">
+            <span className={cn('size-2 shrink-0 rounded-full', p.tone, p.square && 'rounded-[2px]')} />
+            <span className="text-muted-foreground">{p.label}</span>
+            <span className="num ml-auto font-medium">{formatDate(p.date)}</span>
+          </li>
+        ))}
       </ol>
     </div>
   );
