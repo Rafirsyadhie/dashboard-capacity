@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api, ApiError, toQuery, formErrorMessage } from '@/lib/api';
-import { columnLetter, INVENTORY_FIELDS, INVENTORY_SHEET, shortHostname, type InventoryRow } from '@/lib/inventory';
+import { INVENTORY_FIELDS, INVENTORY_SHEET, shortHostname, type InventoryRow } from '@/lib/inventory';
 import type { FilterOptions } from '@/lib/types';
 
 /** Values shown in the inventory sheet; offered as suggestions next to those already in the data. */
@@ -99,20 +99,17 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit server' : 'Add to inventory'}</DialogTitle>
-          <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname (column B) is filled from Fullname. Fullname and IP Address are required (marked *).</DialogDescription>
+          <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname is filled from Fullname. Fullname and IP Address are required (marked *).</DialogDescription>
         </DialogHeader>
         <form id="inventory-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-            {INVENTORY_SHEET.map((f, i) => {
+            {INVENTORY_SHEET.map((f) => {
               const id = `inv-${f.key}`;
               if (f.derived) {
-                // Hostname (column B): computed from Fullname, never stored, as in the EOS form.
+                // Hostname: computed from Fullname, never stored, as in the EOS form.
                 return (
                   <div key={f.key} className="space-y-1">
                     <Label htmlFor={id} className="gap-1.5 text-[13px]">
-                      <span className="num w-3.5 text-[11px] font-normal text-muted-foreground" aria-hidden>
-                        {columnLetter(i)}
-                      </span>
                       {f.header}
                     </Label>
                     <Input id={id} value={shortHostname(values.hostname)} readOnly disabled />
@@ -124,9 +121,6 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
               return (
                 <div key={f.key} className="space-y-1">
                   <Label htmlFor={id} className="gap-1.5 text-[13px]" required={REQUIRED.has(f.key)}>
-                    <span className="num w-3.5 text-[11px] font-normal text-muted-foreground" aria-hidden>
-                      {columnLetter(i)}
-                    </span>
                     {f.header}
                   </Label>
                   <Input

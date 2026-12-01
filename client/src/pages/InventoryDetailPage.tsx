@@ -87,7 +87,7 @@ export function InventoryDetailPage() {
     if (typeof v === 'number') return formatNumber(v);
     return String(v);
   };
-  // The sheet's columns in order (A–W).
+  // The sheet's columns in order.
   const sheetItems = INVENTORY_SHEET.map((f) => ({
     label: f.header,
     value: f.key === 'ipAddress' && d.ipAddress ? <span className="font-mono text-[13px]">{d.ipAddress}</span> : f.key === 'eosOsDate' && !d.eosOsDate && d.eosOsDateRaw ? <span className="italic text-muted-foreground">{d.eosOsDateRaw} (not a date)</span> : field(f.key),
@@ -164,7 +164,7 @@ export function InventoryDetailPage() {
         <EosTile label="Nearest EOS · app" date={d.eosNearest} status={d.status.eosNearest} />
       </div>
 
-      <Panel title="Inventory sheet" description="All columns in the sheet's order (A–W). Hostname is derived from Fullname.">
+      <Panel title="Inventory sheet" description="All columns in the sheet's order. Hostname is derived from Fullname.">
         <DefinitionColumns left={sheetItems.slice(0, 12)} right={sheetItems.slice(12)} />
       </Panel>
 

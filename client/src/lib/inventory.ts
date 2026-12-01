@@ -124,9 +124,6 @@ export function shortHostname(name: string | null | undefined): string {
   return t.split('.')[0] || t;
 }
 
-/** Sheet column letter of the i-th inventory column (0 → A). */
-export const columnLetter = (i: number) => String.fromCharCode(65 + i);
-
 export const VIEW_PATH: Record<InventoryView, string> = { server: '/inventory/os', db: '/inventory/db', hardware: '/inventory/hardware' };
 export const VIEW_TITLE: Record<InventoryView, string> = { server: 'Operating System', db: 'Database', hardware: 'Hardware' };
 export const VIEW_NAV: Record<InventoryView, string> = { server: 'Operating System', db: 'DB', hardware: 'Hardware' };

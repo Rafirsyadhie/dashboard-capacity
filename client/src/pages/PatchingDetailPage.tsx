@@ -235,7 +235,7 @@ export function PatchingDetailPage() {
     if (typeof v === 'number') return formatNumber(v);
     return <span className="whitespace-pre-line">{v}</span>;
   };
-  // The sheet's columns in order (A–R).
+  // The sheet's columns in order.
   const sheetItems = PATCHING_FIELDS.map((f) => ({
     label: f.header,
     value: value(f.key),
@@ -411,7 +411,7 @@ export function PatchingDetailPage() {
         </Panel>
       </div>
 
-      <Panel title="Patching sheet" description="All columns in the sheet's order (A–R).">
+      <Panel title="Patching sheet" description="All columns in the sheet's order.">
         <DefinitionColumns left={sheetItems.slice(0, 10)} right={sheetItems.slice(10)} />
       </Panel>
 

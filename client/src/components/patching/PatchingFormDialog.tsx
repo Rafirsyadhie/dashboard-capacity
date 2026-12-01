@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, formErrorMessage } from '@/lib/api';
-import { columnLetter } from '@/lib/inventory';
 import { countDaysFrom, PATCHING_FIELDS, toDateTimeInput, type PatchingRow } from '@/lib/patching';
 import type { FilterOptions } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -96,11 +95,11 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit finding' : 'Add finding'}</DialogTitle>
-          <DialogDescription>Fields follow the patching sheet: same headers, same order (A–R). IP Address and Plugin Name are required (marked *); IP Address + Plugin Name must be unique.</DialogDescription>
+          <DialogDescription>Fields follow the patching sheet: same headers, same order. IP Address and Plugin Name are required (marked *); IP Address + Plugin Name must be unique.</DialogDescription>
         </DialogHeader>
         <form id="patching-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-            {PATCHING_FIELDS.map((f, i) => {
+            {PATCHING_FIELDS.map((f) => {
               const id = `pat-${f.key}`;
               const wide = f.type === 'longtext' || f.key === 'pluginName';
               const suggestions = [...new Set([...(SHEET_CHOICES[f.key] ?? []), ...(options.data?.[f.key] ?? []).map((o) => o.value)])];
@@ -113,9 +112,6 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
               return (
                 <div key={f.key} className={cn('space-y-1', wide && 'sm:col-span-2')}>
                   <Label htmlFor={id} className="gap-1.5 text-[13px]" required={REQUIRED.has(f.key)}>
-                    <span className="num w-3.5 text-[11px] font-normal text-muted-foreground" aria-hidden>
-                      {columnLetter(i)}
-                    </span>
                     {f.header}
                   </Label>
                   {f.computed ? (
