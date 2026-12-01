@@ -168,7 +168,6 @@ function HostRow({ row, from }: { row: PatchingHostRecommendation; from: string 
             </section>
             {row.reasons.length > 0 && (
               <section>
-                <h4 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h4>
                 <ScoreReasons
                   intro={
                     <>

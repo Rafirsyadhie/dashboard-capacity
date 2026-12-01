@@ -358,12 +358,7 @@ export function PatchingDetailPage() {
             </dl>
           </div>
           <div className="min-w-0 border-t pt-5 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
-            <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h3>
-            {rec.reasons.length > 0 ? (
-              <ScoreReasons reasons={rec.reasons} score={d.priorityScore} priority={d.priority} />
-            ) : (
-              <p className="text-sm text-muted-foreground">Completed findings (Status Done) score 0.</p>
-            )}
+            <ScoreReasons reasons={rec.reasons} score={d.priorityScore} priority={d.priority} empty="Completed findings (Status Done) score 0." />
             {hostIp && (
               <p className="mt-4 text-xs text-muted-foreground">
                 {hostOpen} open {hostOpen === 1 ? 'finding' : 'findings'} on {hostIp}.{' '}

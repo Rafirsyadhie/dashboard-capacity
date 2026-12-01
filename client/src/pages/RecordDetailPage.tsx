@@ -382,7 +382,6 @@ export function RecordDetailPage() {
               </div>
             </dl>
             <div className="mt-4 border-t pt-4">
-              <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h3>
               {/* Same list as on the Recommendations page (2026-11-26). */}
               <ScoreReasons
                 reasons={(rec.reasons ?? []).map((reason) => {

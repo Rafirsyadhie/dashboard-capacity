@@ -191,7 +191,6 @@ function RecommendationRow({ row, rules, from }: { row: RecordRow; rules: RulesD
         // Same layout as the Patching tab's host details (2026-11-26).
         <div className="grid gap-x-8 gap-y-6 border-t bg-muted/30 px-4 py-5 md:grid-cols-2 md:pl-[128px]">
           <section className="min-w-0">
-            <h4 className="mb-2 text-xs font-semibold text-muted-foreground">Why this priority</h4>
             <ScoreReasons
               intro={
                 <>
