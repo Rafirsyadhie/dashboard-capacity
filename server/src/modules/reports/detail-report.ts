@@ -138,7 +138,7 @@ function teamNotesTable(notes: { createdAt: Date; author: string; priority: stri
 const FIELD_LABEL: Record<string, string> = {
   targetDate: 'Timeline', timeline: 'Timeline', status: 'Status', mitigationType: 'Mitigation', tindakLanjutRaw: 'Tindak Lanjut', tindakLanjut: 'Tindak Lanjut',
   remark: 'Remark', escalationTrigger: 'Escalation trigger', waktuPelaporanTindakLanjut: 'Waktu Pelaporan', responsiblePic: 'Responsible PIC',
-  responsibleTeam: 'Responsible team', title: 'Title', summaryStatus: 'Summary Status',
+  responsibleTeam: 'Responsible team', title: 'Title', summaryStatus: 'Summary Status', sourceStatus: 'Summary Status',
 };
 
 function eosHistoryRows(entries: RecordDetail['history']): Cell[][] {
@@ -188,7 +188,7 @@ function eosReport(d: RecordDetail, req: Request): DetailReport {
     { label: eosLabel, value: fmtDate(r.eosDate), sub: joinParts(relDays(rec.daysToEos), d.hwModelRef && 'From model reference'), danger: rec.daysToEos !== null && rec.daysToEos < 0 },
     { label: 'Priority', value: label(PRIORITY, rec.priority), sub: `Score ${rec.score} / 100` },
     { label: 'Phase', value: label(PHASE, rec.phase) },
-    { label: 'Action status', value: label(STATUS, d.displayStatus), sub: primary?.sourceStatus ? `Workbook: “${primary.sourceStatus}”` : null, danger: d.displayStatus === 'OVERDUE' },
+    { label: 'Action status', value: label(STATUS, d.displayStatus), sub: primary?.sourceStatus ? `Summary Status: “${primary.sourceStatus}”` : null, danger: d.displayStatus === 'OVERDUE' },
     { label: 'Decision (Tindak Lanjut)', value: MITIGATION[rec.recommendedAction] ?? rec.recommendedAction, sub: rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan' },
     { label: 'Timeline', value: fmtDate(primary?.targetDate), sub: rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded', danger: rec.isOverdue },
   ];
@@ -243,7 +243,7 @@ function eosReport(d: RecordDetail, req: Request): DetailReport {
             ['Status', label(STATUS, display)],
             ['Mitigation', mitigationText(a.mitigationType, a.tindakLanjutRaw)],
             ['Target', a.targetDate ? joinParts(fmtDate(a.targetDate), a.status !== 'COMPLETED' && relDays(days)) : 'Not set'],
-            ...(a.sourceStatus ? [['Workbook status', a.sourceStatus] as [string, Cell]] : []),
+            ...(a.sourceStatus ? [['Summary Status', a.sourceStatus] as [string, Cell]] : []),
             ...(a.responsiblePic || a.responsibleTeam ? [['Responsible', joinParts(a.responsiblePic, a.responsibleTeam)] as [string, Cell]] : []),
             ['Remark', a.remark],
             ['Last updated', joinParts(fmtDateTime(a.updatedAt), a.updatedByName, a.historyCount ? `${a.historyCount} ${a.historyCount === 1 ? 'change' : 'changes'}` : null)],

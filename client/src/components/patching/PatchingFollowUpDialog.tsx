@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -9,15 +9,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, formErrorMessage } from '@/lib/api';
 import { PATCHING_FOLLOW_UP_KEYS, type PatchingRow } from '@/lib/patching';
-import type { FilterOptions } from '@/lib/types';
-
-/** Values seen in the patching sheet, offered next to those already in the data. */
-const SHEET_CHOICES: Record<string, string[]> = {
-  tindakLanjut: ['Patch', 'Terminate', 'Assessment'],
-  status: ['Done', 'Not Done'],
-  vulnStatus: ['OPEN', 'CLOSED'],
-  dac: ['Done'],
-};
 
 type Key = (typeof PATCHING_FOLLOW_UP_KEYS)[number];
 type FormState = Record<Key, string> & { changeNote: string };
@@ -40,7 +31,6 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
   const [form, setForm] = useState<FormState>(() => initialState(row));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const initial = initialState(row);
-  const options = useQuery({ queryKey: ['patching-filter-options'], queryFn: () => api.get<FilterOptions>('/patching/filter-options'), staleTime: 60_000 });
   const set = (k: keyof FormState, v: string) => setForm((s) => ({ ...s, [k]: v }));
 
   const save = useMutation({
@@ -79,20 +69,10 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }: Pro
   }
 
   const err = (k: string) => errors[k] && <p className="text-xs text-sev-critical">{errors[k]}</p>;
-  const suggest = (k: Key) => {
-    const list = [...new Set([...(SHEET_CHOICES[k] ?? []), ...(options.data?.[k] ?? []).map((o) => o.value)])].slice(0, 200);
-    return list.length ? (
-      <datalist id={`pf-${k}-list`}>
-        {list.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
-    ) : null;
-  };
+  // Plain inputs only, no suggestion lists (2026-12-01, the project owner's request).
   const text = (k: Key, maxLength: number, placeholder?: string) => (
     <>
-      <Input id={`pf-${k}`} value={form[k]} maxLength={maxLength} list={`pf-${k}-list`} placeholder={placeholder} aria-invalid={!!errors[k] || undefined} onChange={(e) => set(k, e.target.value)} />
-      {suggest(k)}
+      <Input id={`pf-${k}`} value={form[k]} maxLength={maxLength} placeholder={placeholder} aria-invalid={!!errors[k] || undefined} onChange={(e) => set(k, e.target.value)} />
       {err(k)}
     </>
   );

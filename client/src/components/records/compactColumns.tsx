@@ -181,7 +181,7 @@ export function compactRecordColumns(category: Category, opts: { from: string; c
       cell: (r) => (
         <div>
           <StatusBadge status={r.displayStatus} />
-          {r.sourceStatus && <div className="mt-0.5 max-w-[115px] truncate text-[11px] text-muted-foreground" title={r.sourceStatus}>Workbook: “{r.sourceStatus}”</div>}
+          {r.sourceStatus && <div className="mt-0.5 max-w-[115px] truncate text-[11px] text-muted-foreground" title={r.sourceStatus}>Summary Status: “{r.sourceStatus}”</div>}
         </div>
       ),
     },

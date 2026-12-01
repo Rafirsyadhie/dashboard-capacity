@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -15,13 +15,30 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, formErrorMessage } from '@/lib/api';
 import { MITIGATION_LABEL, sheetQuarterOf, STATUS_LABEL, type Mitigation } from '@/lib/format';
+import { mapMitigationText, mapStatusText, type ValueMappingRow } from '@/lib/mappings';
 import type { ActionItem } from '@/lib/types';
 
-const SETTABLE = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'COMPLETED'] as const;
+/*
+ * Tindak Lanjut and Status are plain text inputs, as in the sheet (2026-12-01, the project owner's
+ * request). The server maps the text with the value mappings in Settings; the dialog shows what the
+ * text counts as before saving.
+ */
+const MITIGATION_TEXT: Record<Mitigation, string> = { UPGRADE: 'Upgrade', MANAGE: 'Manage', TERMINATE: 'Terminate', UNDECIDED: '' };
+
+/** The text to start from: the stored text when it still gives the current value, otherwise that value's name. */
+function initialTindakLanjut(a: ActionItem | undefined, rows: ValueMappingRow[]): string {
+  if (!a) return '';
+  if (a.tindakLanjutRaw && mapMitigationText(rows, a.tindakLanjutRaw) === a.mitigationType) return a.tindakLanjutRaw;
+  return MITIGATION_TEXT[a.mitigationType] || (a.tindakLanjutRaw ?? '');
+}
+function initialStatus(a: ActionItem | undefined, rows: ValueMappingRow[]): string {
+  if (!a) return '';
+  if (a.sourceStatus && (a.status === 'UNMAPPED' || mapStatusText(rows, a.sourceStatus) === a.status)) return a.sourceStatus;
+  return a.status === 'UNMAPPED' || (a.status === 'NOT_STARTED' && !a.sourceStatus) ? '' : STATUS_LABEL[a.status];
+}
 interface Props {
   recordId: number;
   action?: ActionItem;
@@ -31,9 +48,7 @@ interface Props {
 
 type FormState = {
   title: string;
-  mitigationType: Mitigation;
   targetDate: string;
-  status: string;
   responsiblePic: string;
   responsibleTeam: string;
   escalationTrigger: string;
@@ -45,9 +60,7 @@ type FormState = {
 function initialState(a?: ActionItem): FormState {
   return {
     title: a?.title ?? '',
-    mitigationType: a?.mitigationType ?? 'UNDECIDED',
     targetDate: a?.targetDate ?? '',
-    status: a && a.status !== 'UNMAPPED' ? a.status : a ? '' : 'NOT_STARTED',
     responsiblePic: a?.responsiblePic ?? '',
     responsibleTeam: a?.responsibleTeam ?? '',
     escalationTrigger: a?.escalationTrigger ?? '',
@@ -65,6 +78,17 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
   const isPrimary = action?.isPrimary ?? false;
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((s) => ({ ...s, [k]: v }));
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const mappings = useQuery({ queryKey: ['value-mappings'], queryFn: () => api.get<{ mappings: ValueMappingRow[] }>('/settings/value-mappings'), enabled: open, staleTime: 60_000 });
+  const rows = useMemo(() => mappings.data?.mappings ?? [], [mappings.data]);
+  // null = not typed in yet: the input shows the starting text, which needs the mappings.
+  const [tindakLanjut, setTindakLanjut] = useState<string | null>(null);
+  const [summaryStatus, setSummaryStatus] = useState<string | null>(null);
+  const startTindakLanjut = initialTindakLanjut(action, rows);
+  const startStatus = initialStatus(action, rows);
+  const tlText = tindakLanjut ?? startTindakLanjut;
+  const statusText = summaryStatus ?? startStatus;
+  const tlCounts = mapMitigationText(rows, tlText);
+  const statusCounts = mapStatusText(rows, statusText);
   const [deleteReason, setDeleteReason] = useState('');
 
   // Only additional actions can be deleted; the follow-up from the workbook stays (2026-11-30).
@@ -86,7 +110,8 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
         if (k === 'note') return;
         if (form[k] !== initial[k]) payload[k] = form[k] === '' ? null : form[k];
       });
-      if (payload.status === null) delete payload.status;
+      if (tindakLanjut !== null && tindakLanjut.trim() !== startTindakLanjut.trim()) payload.tindakLanjut = tindakLanjut.trim() || null;
+      if (summaryStatus !== null && summaryStatus.trim() !== startStatus.trim()) payload.summaryStatus = summaryStatus.trim() || null;
       if (form.note.trim()) payload.note = form.note.trim();
       if (action) {
         if (Object.keys(payload).length === 0) return false;
@@ -137,7 +162,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
         <form id="action-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
           {action?.status === 'UNMAPPED' && (
             <div className="rounded-md border border-st-unmapped/30 bg-st-unmapped-soft px-3 py-2 text-sm text-st-unmapped">
-              Workbook status “{action.sourceStatus}” is not mapped to a standard status. Choose a status below, or add a mapping in Settings.
+              Status “{action.sourceStatus}” is not mapped to a standard status. Type a status below that is (e.g. In Progress, Done), or add a mapping in Settings.
             </div>
           )}
           {!isPrimary && (
@@ -151,19 +176,16 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>Tindak Lanjut</Label>
-              <Select value={form.mitigationType} onValueChange={(v) => set('mitigationType', v as Mitigation)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(MITIGATION_LABEL) as Mitigation[]).map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {MITIGATION_LABEL[m]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="a-tl">Tindak Lanjut</Label>
+              <Input id="a-tl" value={tlText} maxLength={100} disabled={mappings.isLoading} onChange={(e) => setTindakLanjut(e.target.value)} placeholder="e.g. Upgrade" aria-invalid={!!errors.tindakLanjut || undefined} />
+              <p className="text-xs text-muted-foreground">
+                {!tlText.trim()
+                  ? 'Blank counts as Undecided.'
+                  : tlCounts === 'UNDECIDED'
+                    ? 'Not recognised, so it counts as Undecided. Upgrade, Manage / Extend and Terminate are recognised; other wording needs a mapping in Settings.'
+                    : `Counts as ${MITIGATION_LABEL[tlCounts]}.`}
+              </p>
+              {err('tindakLanjut')}
             </div>
             <div className="space-y-1">
               <Label htmlFor="a-target">Timeline</Label>
@@ -178,20 +200,16 @@ export function ActionDialog({ recordId, action, open, onOpenChange }: Props) {
               </div>
             )}
             <div className="space-y-1">
-              <Label>Status</Label>
-              <Select value={form.status || '__unmapped'} onValueChange={(v) => set('status', v === '__unmapped' ? '' : v)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {action?.status === 'UNMAPPED' && <SelectItem value="__unmapped">Keep unmapped (“{action.sourceStatus}”)</SelectItem>}
-                  {SETTABLE.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {STATUS_LABEL[s]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="a-status">Status</Label>
+              <Input id="a-status" value={statusText} maxLength={100} disabled={mappings.isLoading} onChange={(e) => setSummaryStatus(e.target.value)} placeholder="e.g. In Progress" aria-invalid={!!errors.summaryStatus || undefined} />
+              <p className={statusCounts === 'UNMAPPED' ? 'text-xs text-st-unmapped' : 'text-xs text-muted-foreground'}>
+                {!statusText.trim()
+                  ? 'Blank counts as Not started.'
+                  : statusCounts === 'UNMAPPED'
+                    ? 'Not mapped: shown as Unmapped status until a mapping is added in Settings. Mapped wording includes In Progress, Done, Pending, On Hold and Not Started.'
+                    : `Counts as ${STATUS_LABEL[statusCounts]}.`}
+              </p>
+              {err('summaryStatus')}
               <p className="text-xs text-muted-foreground">Overdue is shown automatically when the Timeline passes; it is never set by hand.</p>
             </div>
             <div className="space-y-1">

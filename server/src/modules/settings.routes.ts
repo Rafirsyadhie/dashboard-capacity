@@ -256,12 +256,12 @@ const mappingSchema = z.object({
   standardValue: z.string().trim().min(1).max(50),
 });
 
-/** Re-apply mappings to existing rows that came from the workbook (manual statuses are kept). */
+/** Re-apply mappings to existing rows that came from the workbook (manual statuses are kept, except an unmapped one typed in the app). */
 async function reapplyMappings(type: MappingType, sourceValue: string): Promise<number[]> {
   invalidateValueMaps();
   const maps = await getValueMaps();
   if (type === 'ACTION_STATUS') {
-    const rows = await prisma.eosAction.findMany({ where: { sourceStatus: sourceValue, statusOrigin: { not: 'MANUAL' } }, select: { id: true, eosRecordId: true } });
+    const rows = await prisma.eosAction.findMany({ where: { sourceStatus: sourceValue, OR: [{ statusOrigin: { not: 'MANUAL' } }, { status: 'UNMAPPED' }] }, select: { id: true, eosRecordId: true } });
     const status = mapActionStatus(maps, sourceValue);
     if (rows.length) await prisma.eosAction.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { status, completedAt: status === 'COMPLETED' ? new Date() : null } });
     return rows.map((r) => r.eosRecordId);

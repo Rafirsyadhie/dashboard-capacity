@@ -38,6 +38,7 @@ const FIELD_LABEL: Record<string, string> = {
   mitigationType: 'Mitigation',
   tindakLanjutRaw: 'Tindak Lanjut',
   tindakLanjut: 'Tindak Lanjut',
+  sourceStatus: 'Summary Status',
   remark: 'Remark',
   escalationTrigger: 'Escalation trigger',
   waktuPelaporanTindakLanjut: 'Waktu Pelaporan',
@@ -85,7 +86,7 @@ function ActionRow({ a, onEdit, canEdit }: { a: ActionItem; onEdit: () => void; 
     { label: 'Mitigation', value: <MitigationLabel type={a.mitigationType} raw={a.tindakLanjutRaw} /> },
     targetFact(a.targetDate, a.status === 'COMPLETED'),
   ];
-  if (a.sourceStatus) facts.push({ label: 'Workbook status', value: a.sourceStatus });
+  if (a.sourceStatus) facts.push({ label: 'Summary Status', value: a.sourceStatus });
   if (a.responsiblePic || a.responsibleTeam) facts.push({ label: 'Responsible', value: a.responsiblePic ?? a.responsibleTeam, sub: a.responsiblePic ? a.responsibleTeam : undefined });
   return (
     <FollowUpCard
@@ -350,7 +351,7 @@ export function RecordDetailPage() {
         </SummaryCell>
         <SummaryCell label="Action status">
           <StatusBadge status={d.displayStatus} />
-          {primary?.sourceStatus && <div className="mt-0.5 truncate text-xs text-muted-foreground">Workbook: “{primary.sourceStatus}”</div>}
+          {primary?.sourceStatus && <div className="mt-0.5 truncate text-xs text-muted-foreground">Summary Status: “{primary.sourceStatus}”</div>}
         </SummaryCell>
         <SummaryCell label="Decision (Tindak Lanjut)">
           <div className="text-sm font-medium">{MITIGATION_LABEL[rec.recommendedAction]}</div>

@@ -394,6 +394,32 @@ describe('deleting an EOS record', () => {
   });
 });
 
+describe('typed Tindak Lanjut and Status (2026-12-01)', () => {
+  it('keeps the text and maps it with the value mappings, as an import does', async () => {
+    const created = await call('POST', '/actions', { as: 'cm.rina', body: { eosRecordId: recordId, title: `zz-test-typed-${Date.now()}`, tindakLanjut: 'Decommission', summaryStatus: 'Done' } });
+    expect(created.status).toBe(201);
+    const id = Number(created.json.id);
+    const read = async () => {
+      const d = (await call('GET', `/records/${recordId}`, { as: 'cm.rina' })).json as {
+        actions: { id: number; tindakLanjutRaw: string | null; mitigationType: string; sourceStatus: string | null; status: string }[];
+      };
+      return d.actions.find((a) => a.id === id)!;
+    };
+    try {
+      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Decommission', mitigationType: 'TERMINATE', sourceStatus: 'Done', status: 'COMPLETED' });
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: 'Upgrade In Place', summaryStatus: 'zz lagi dikerjakan' } })).status).toBe(200);
+      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Upgrade In Place', mitigationType: 'UPGRADE', sourceStatus: 'zz lagi dikerjakan', status: 'UNMAPPED' });
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: null, summaryStatus: '' } })).status).toBe(200);
+      expect(await read()).toMatchObject({ tindakLanjutRaw: null, mitigationType: 'UNDECIDED', sourceStatus: null, status: 'NOT_STARTED' });
+      // The old enum fields are no longer accepted as a way around the text.
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { status: 'COMPLETED' } })).status).toBe(200);
+      expect((await read()).status).toBe('NOT_STARTED');
+    } finally {
+      await call('DELETE', `/actions/${id}`, { as: 'cm.rina' });
+    }
+  });
+});
+
 describe('deleting a follow-up action (2026-11-30)', () => {
   it('deletes an additional action only, keeps its history marked deleted, never the workbook follow-up', async () => {
     const title = `zz-test-action-${Date.now()}`;

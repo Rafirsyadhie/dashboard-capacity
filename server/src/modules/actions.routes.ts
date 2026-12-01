@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { Prisma, type ActionStatus, type MitigationType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../auth/middleware';
 import { PERMISSIONS } from '../auth/permissions';
-import { MITIGATION_LABEL } from '../domain/defaults';
+import { getValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings';
 import { afterRecordsChanged } from '../domain/records/changes';
 import { auditContext, diffFields, writeAudit } from '../lib/audit';
 import { addDaysUtc, todayUtc, toIsoDate } from '../lib/dates';
 import { badRequest, notFound, parse } from '../lib/http';
 import { prisma } from '../lib/prisma';
-import { buildWhere, displayStatusSql, DISPLAY_STATUSES, EMPTY_TOKEN, filterSchema, inList, MITIGATIONS, type RecordFilters } from './records/query';
+import { buildWhere, displayStatusSql, DISPLAY_STATUSES, EMPTY_TOKEN, filterSchema, inList, type RecordFilters } from './records/query';
 
 export const actionsRouter = Router();
 
@@ -35,7 +35,6 @@ actionsRouter.get('/:id/history', view, async (req, res) => {
 // ---------------------------------------------------------------------------
 // Create / update (Capacity Management only)
 // ---------------------------------------------------------------------------
-const settableStatus = z.enum(['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'COMPLETED']);
 const optText = (max: number) => z.string().trim().max(max).nullable().optional().transform((v) => (v === '' ? null : v));
 const optDate = z
   .string()
@@ -44,11 +43,16 @@ const optDate = z
   .optional()
   .transform((v) => (v ? new Date(`${v}T00:00:00.000Z`) : v));
 
+/**
+ * Tindak Lanjut and Status are typed as text, as in the sheet (2026-12-01, the project owner's
+ * request): the text is kept (Tindak Lanjut, Summary Status) and mapped to the mitigation path and
+ * the standard status with the value mappings in Settings, exactly as an import does.
+ */
 const updateSchema = z.object({
   title: optText(255),
-  mitigationType: z.enum(MITIGATIONS).optional(),
+  tindakLanjut: optText(100),
   targetDate: optDate,
-  status: settableStatus.optional(),
+  summaryStatus: optText(100),
   progressPercent: z.coerce.number().int().min(0).max(100).optional(),
   responsiblePic: optText(150),
   responsibleTeam: optText(100),
@@ -58,7 +62,7 @@ const updateSchema = z.object({
   note: optText(2000),
 });
 
-const TRACKED = ['title', 'mitigationType', 'tindakLanjutRaw', 'targetDate', 'status', 'progressPercent', 'responsiblePic', 'responsibleTeam', 'remark', 'escalationTrigger', 'waktuPelaporanTindakLanjut'] as const;
+const TRACKED = ['title', 'mitigationType', 'tindakLanjutRaw', 'targetDate', 'status', 'sourceStatus', 'progressPercent', 'responsiblePic', 'responsibleTeam', 'remark', 'escalationTrigger', 'waktuPelaporanTindakLanjut'] as const;
 
 actionsRouter.patch('/:id', edit, async (req, res) => {
   const user = currentUser(req);
@@ -67,18 +71,25 @@ actionsRouter.patch('/:id', edit, async (req, res) => {
   const existing = await prisma.eosAction.findUnique({ where: { id } });
   if (!existing || existing.deletedAt) throw notFound('Action not found');
 
-  const { note, ...changes } = body;
+  const { note, tindakLanjut, summaryStatus, ...changes } = body;
   const data: Prisma.EosActionUncheckedUpdateInput = { ...changes, updatedById: user.id };
-  if (changes.mitigationType && changes.mitigationType !== existing.mitigationType) {
-    data.tindakLanjutRaw = changes.mitigationType === 'UNDECIDED' ? null : MITIGATION_LABEL[changes.mitigationType as MitigationType].split(' / ').pop()!;
+  const maps = await getValueMaps();
+  if (tindakLanjut !== undefined && tindakLanjut !== existing.tindakLanjutRaw) {
+    data.tindakLanjutRaw = tindakLanjut;
+    data.mitigationType = mapMitigation(maps, tindakLanjut);
   }
-  if (changes.status && changes.status !== existing.status) {
+  if (summaryStatus !== undefined && summaryStatus !== existing.sourceStatus) {
+    const status = mapActionStatus(maps, summaryStatus);
+    data.sourceStatus = summaryStatus;
+    data.status = status;
     data.statusOrigin = 'MANUAL';
-    if (changes.status === 'COMPLETED') {
-      data.completedAt = new Date();
-      if (changes.progressPercent === undefined) data.progressPercent = 100;
-    } else if (existing.status === 'COMPLETED') {
-      data.completedAt = null;
+    if (status !== existing.status) {
+      if (status === 'COMPLETED') {
+        data.completedAt = new Date();
+        if (changes.progressPercent === undefined) data.progressPercent = 100;
+      } else if (existing.status === 'COMPLETED') {
+        data.completedAt = null;
+      }
     }
   }
 
@@ -119,9 +130,11 @@ const createSchema = updateSchema.extend({
 
 actionsRouter.post('/', edit, async (req, res) => {
   const user = currentUser(req);
-  const { eosRecordId, note, ...body } = parse(createSchema, req.body);
+  const { eosRecordId, note, tindakLanjut, summaryStatus, ...rest } = parse(createSchema, req.body);
   if (!(await prisma.eosRecord.findUnique({ where: { id: eosRecordId }, select: { id: true } }))) throw badRequest('EOS record not found');
-  const status = (body.status ?? 'NOT_STARTED') as ActionStatus;
+  const maps = await getValueMaps();
+  const status = mapActionStatus(maps, summaryStatus);
+  const body = { ...rest, tindakLanjutRaw: tindakLanjut ?? null, mitigationType: mapMitigation(maps, tindakLanjut), sourceStatus: summaryStatus ?? null };
   const action = await prisma.$transaction(async (tx) => {
     const created = await tx.eosAction.create({
       data: {

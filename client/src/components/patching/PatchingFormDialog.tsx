@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -9,18 +9,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, formErrorMessage } from '@/lib/api';
 import { countDaysFrom, PATCHING_FIELDS, toDateTimeInput, type PatchingRow } from '@/lib/patching';
-import type { FilterOptions } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-/** Values seen in the patching sheet; offered as suggestions next to those already in the data. */
-const SHEET_CHOICES: Partial<Record<keyof PatchingRow, string[]>> = {
-  agingStatus: ['On Track', 'Overdue'],
-  vulnStatus: ['OPEN'],
-  priorityCiso: ['Priority 1 (High)'],
-  tindakLanjut: ['Patch', 'Terminate', 'Assessment'],
-  status: ['Done', 'Not Done'],
-  dac: ['Done'],
-};
+// Plain inputs only, no suggestion lists (2026-12-01, the project owner's request).
 
 interface Props {
   open: boolean;
@@ -44,7 +35,6 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
   const initial = Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, asText(row, f.key, f.type)]));
   const [values, setValues] = useState<Record<string, string>>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const options = useQuery({ queryKey: ['patching-filter-options'], queryFn: () => api.get<FilterOptions>('/patching/filter-options'), staleTime: 60_000 });
 
   const save = useMutation({
     mutationFn: async () => {
@@ -102,7 +92,6 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
             {PATCHING_FIELDS.map((f) => {
               const id = `pat-${f.key}`;
               const wide = f.type === 'longtext' || f.key === 'pluginName';
-              const suggestions = [...new Set([...(SHEET_CHOICES[f.key] ?? []), ...(options.data?.[f.key] ?? []).map((o) => o.value)])];
               const common = {
                 id,
                 value: values[f.key] ?? '',
@@ -127,17 +116,9 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }: Props) 
                       type={f.type === 'date' ? 'date' : f.type === 'datetime' ? 'datetime-local' : f.type === 'int' ? 'number' : 'text'}
                       step={f.type === 'int' ? 1 : f.type === 'datetime' ? 1 : undefined}
                       inputMode={f.type === 'int' ? 'numeric' : undefined}
-                      list={f.type === 'text' && suggestions.length ? `${id}-list` : undefined}
                       onChange={(e) => set(f.key, e.target.value)}
                       className={f.type === 'ip' ? 'font-mono' : undefined}
                     />
-                  )}
-                  {f.type === 'text' && suggestions.length > 0 && (
-                    <datalist id={`${id}-list`}>
-                      {suggestions.slice(0, 200).map((s) => (
-                        <option key={s} value={s} />
-                      ))}
-                    </datalist>
                   )}
                   {f.key === 'firstSeen' && row?.firstSeenRaw && !row.firstSeen && <p className="text-xs text-muted-foreground">The sheet had "{row.firstSeenRaw}", which is not a date.</p>}
                   {f.key === 'timeline' && row?.timelineRaw && !row.timeline && <p className="text-xs text-muted-foreground">The sheet had "{row.timelineRaw}", which is not a date.</p>}
