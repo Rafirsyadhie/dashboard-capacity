@@ -27,7 +27,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateShort, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
-import { columnLetter, daysUntil } from '@/lib/inventory';
+import { daysUntil } from '@/lib/inventory';
 import { APP_COLUMN_HINT, findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, SLA_PHASE_LABEL, SLA_PHASE_TONE, SLA_STATUS_LABEL, type PatchingDetail } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
@@ -235,9 +235,8 @@ export function PatchingDetailPage() {
     if (typeof v === 'number') return formatNumber(v);
     return <span className="whitespace-pre-line">{v}</span>;
   };
-  // The sheet's columns in order (A–R), each labelled with its column letter.
-  const sheetItems = PATCHING_FIELDS.map((f, i) => ({
-    letter: columnLetter(i),
+  // The sheet's columns in order (A–R).
+  const sheetItems = PATCHING_FIELDS.map((f) => ({
     label: f.header,
     value: value(f.key),
   }));

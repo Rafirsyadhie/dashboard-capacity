@@ -108,31 +108,19 @@ export function Panel({ title, description, actions, children, className, bodyCl
   );
 }
 
-export type DefinitionItem = { label: ReactNode; value: ReactNode; hint?: string; /** Spreadsheet column letter, shown as a small badge before the label. */ letter?: string };
+export type DefinitionItem = { label: ReactNode; value: ReactNode; hint?: string };
 
 /**
  * Label/value rows. Labels are small, uppercase and grey; values are larger and darker,
  * so the two never read alike. Each row has a hairline under it and lights up on hover.
  */
 export function DefinitionList({ items, className }: { items: DefinitionItem[]; className?: string }) {
-  const lettered = items.some((it) => it.letter);
   return (
     <dl className={cn('text-sm', className)}>
       {items.map((it, i) => (
-        <div
-          key={i}
-          className={cn(
-            '-mx-2 grid items-baseline gap-x-3 border-b border-border/70 px-2 py-2 transition-colors last:border-b-0 hover:bg-muted',
-            lettered ? 'grid-cols-[11rem_minmax(0,1fr)]' : 'grid-cols-[9.5rem_minmax(0,1fr)]',
-          )}
-        >
-          <dt className="flex items-baseline gap-2 text-[11px] font-medium uppercase leading-snug tracking-[0.05em] text-muted-foreground" title={it.hint}>
-            {lettered && (
-              <span className="num inline-flex h-4 w-4 shrink-0 translate-y-px items-center justify-center self-center rounded-[3px] bg-muted text-[10px] font-semibold tracking-normal text-muted-foreground/80" aria-hidden>
-                {it.letter}
-              </span>
-            )}
-            <span className="min-w-0">{it.label}</span>
+        <div key={i} className="-mx-2 grid grid-cols-[9.5rem_minmax(0,1fr)] items-baseline gap-x-3 border-b border-border/70 px-2 py-2 transition-colors last:border-b-0 hover:bg-muted">
+          <dt className="text-[11px] font-medium uppercase leading-snug tracking-[0.05em] text-muted-foreground" title={it.hint}>
+            {it.label}
           </dt>
           <dd className="min-w-0 break-words font-medium text-foreground">
             {it.value === null || it.value === undefined || it.value === '' ? <span className="font-normal text-muted-foreground">—</span> : it.value}

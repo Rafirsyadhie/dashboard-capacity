@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatNumber, formatRelativeDays, type Priority } from '@/lib/format';
-import { columnLetter, daysUntil, EOS_STATUS_LABEL, INVENTORY_FIELDS, INVENTORY_SHEET, rowLabel, type EosStatus, type InventoryDetail } from '@/lib/inventory';
+import { daysUntil, EOS_STATUS_LABEL, INVENTORY_FIELDS, INVENTORY_SHEET, rowLabel, type EosStatus, type InventoryDetail } from '@/lib/inventory';
 import { cn } from '@/lib/utils';
 
 const ORIGIN_LABEL: Record<string, string> = { IMPORT: 'Imported', MANUAL: 'Entered in the app', SEED: 'Demo data' };
@@ -87,9 +87,8 @@ export function InventoryDetailPage() {
     if (typeof v === 'number') return formatNumber(v);
     return String(v);
   };
-  // The sheet's columns in order (A–W), each labelled with its column letter.
-  const sheetItems = INVENTORY_SHEET.map((f, i) => ({
-    letter: columnLetter(i),
+  // The sheet's columns in order (A–W).
+  const sheetItems = INVENTORY_SHEET.map((f) => ({
     label: f.header,
     value: f.key === 'ipAddress' && d.ipAddress ? <span className="font-mono text-[13px]">{d.ipAddress}</span> : f.key === 'eosOsDate' && !d.eosOsDate && d.eosOsDateRaw ? <span className="italic text-muted-foreground">{d.eosOsDateRaw} (not a date)</span> : field(f.key),
   }));
