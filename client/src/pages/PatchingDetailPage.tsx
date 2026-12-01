@@ -243,8 +243,8 @@ export function PatchingDetailPage() {
         Patching
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
-        <div className="min-w-0 max-w-4xl">
+      <div className="flex flex-col gap-4 pb-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 max-w-4xl flex-1">
           <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>Patching finding</span>
             {d.priorityCiso && <span>· <span className="text-foreground">{d.priorityCiso}</span></span>}
@@ -257,8 +257,8 @@ export function PatchingDetailPage() {
             {d.pic && <span>{d.pic}</span>}
           </div>
         </div>
-        {/* Same buttons, order and permissions as an EOS record. */}
-        <div className="flex flex-wrap gap-2">
+        {/* Same buttons, order and permissions as an EOS record. Stay top-right however long the title is. */}
+        <div className="flex shrink-0 flex-wrap gap-2">
           {can('records.edit') && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil />

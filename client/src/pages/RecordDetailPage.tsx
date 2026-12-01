@@ -295,8 +295,8 @@ export function RecordDetailPage() {
         {CATEGORY_PAGE[d.category]}
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
-        <div className="min-w-0">
+      <div className="flex flex-col gap-4 pb-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <CategoryTag category={d.category} long />
             {subject && <span className="text-foreground">{subject}</span>}
@@ -308,7 +308,7 @@ export function RecordDetailPage() {
             {d.application && <span>{d.application.name}</span>}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {can('records.edit') && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil />
