@@ -12,8 +12,8 @@ import { clean, normKey } from '../lib/text';
  *   server    every host (each row runs an OS) – EOS OS: the OS sheet's EOS OS Date, else the row's own
  *   db        Function = Database, or Database Type filled – EOS from the EOS DB records
  *   hardware  Is Virtual = Physic – EOS from the EOS Hardware records
- * EOS DB / EOS Hardware dates are looked up from the EOS records by IP address, plus host
- * name when both sides have one (modules/inventory/query.ts).
+ * EOS OS / DB / Hardware dates are looked up from the EOS records with the same IP address and
+ * the same Application, both filled (decided 2026-12-01; modules/inventory/query.ts).
  */
 
 export type InventoryFieldType = 'text' | 'ip' | 'date' | 'int' | 'number';

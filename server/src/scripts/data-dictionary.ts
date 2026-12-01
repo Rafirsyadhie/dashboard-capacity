@@ -81,7 +81,7 @@ lines.push('| `database_details.db_technology`, `db_version` | `db_name` | DB te
 lines.push('| `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |');
 lines.push('| `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |');
 lines.push('| `eos_recommendations.*` | record + primary action + thresholds | Recommendation engine output |');
-lines.push('| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS DB / Hardware records by IP |');
+lines.push('| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS OS / DB / Hardware records by IP + Application |');
 lines.push('| `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |');
 lines.push('| `inventory_items.eos_os_date_raw` | EOS OS Date cell text | Keeps a value that is not a valid date |');
 lines.push('| `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |');

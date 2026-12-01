@@ -45,7 +45,7 @@ const ADD_DEFAULTS: Record<InventoryView, Partial<Record<keyof InventoryRow, str
 
 function AppHeader({ label }: { label: string }) {
   return (
-    <span title="Looked up from the EOS records by IP address (and host name when both are known); not an inventory sheet column">
+    <span title="Looked up from the EOS records with the same IP address and Application; not an inventory sheet column">
       {label} <span className="font-normal text-muted-foreground/70">· app</span>
     </span>
   );

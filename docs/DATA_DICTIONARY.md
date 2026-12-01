@@ -169,7 +169,7 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin N
 | `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |
 | `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |
 | `eos_recommendations.*` | record + primary action + thresholds | Recommendation engine output |
-| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS DB / Hardware records by IP |
+| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS OS / DB / Hardware records by IP + Application |
 | `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |
 | `inventory_items.eos_os_date_raw` | EOS OS Date cell text | Keeps a value that is not a valid date |
 | `patching_items.ip_address_normalized` | `ip_address` | Other findings of the same ip |

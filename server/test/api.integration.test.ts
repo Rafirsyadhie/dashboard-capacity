@@ -497,15 +497,33 @@ describe('inventory', () => {
   });
 
   it('takes EOS OS from the OS sheet, and the inventory date only when the server is not in it', async () => {
-    const osRec = await prisma.eosRecord.findFirstOrThrow({ where: { category: 'OS', eosDate: { not: null }, asset: { ipAddressNormalized: { not: null }, assetName: { not: null } } }, include: { asset: true } });
-    const created = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: osRec.asset.assetName, ipAddress: osRec.asset.ipAddressNormalized, databaseType: 'Q10 test', eosOsDate: '2099-01-01' } } });
+    const osRec = await prisma.eosRecord.findFirstOrThrow({ where: { category: 'OS', eosDate: { not: null }, applicationId: { not: null }, asset: { ipAddressNormalized: { not: null } } }, include: { asset: true, application: true } });
+    const ip = osRec.asset.ipAddressNormalized!;
+    const app = osRec.application!.name;
+    // The record used is the earliest EOS OS of the same IP + Application.
+    const expected = await prisma.eosRecord.findFirstOrThrow({ where: { category: 'OS', applicationId: osRec.applicationId, asset: { ipAddressNormalized: ip } }, orderBy: [{ eosDate: 'asc' }, { id: 'asc' }] });
+    // Linked by IP + Application (decided 2026-12-01): the host name does not matter, the application ignores case and outer spaces.
+    const created = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: `zz-other-name-${Date.now()}`, ipAddress: ip, application: `  ${app.toUpperCase()} `, databaseType: 'Q10 test', eosOsDate: '2099-01-01' } } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
     try {
       const detail = await call('GET', `/inventory/${id}`, { as: 'viewer.ops' });
-      expect(detail.json).toMatchObject({ eosOsDate: '2099-01-01', eosOsDiffers: true, eosOs: { source: 'os-sheet', date: osRec.eosDate!.toISOString().slice(0, 10) } });
-      expect((detail.json.eosOs as { recordId: number }).recordId).toBe(osRec.id);
-      expect((detail.json.linked as { id: number; usedFor: string | null }[]).find((l) => l.id === osRec.id)?.usedFor).toBe('EOS OS');
+      expect(detail.json).toMatchObject({ eosOsDate: '2099-01-01', eosOsDiffers: true, eosOs: { source: 'os-sheet', date: expected.eosDate!.toISOString().slice(0, 10) } });
+      expect((detail.json.eosOs as { recordId: number }).recordId).toBe(expected.id);
+      const linked = detail.json.linked as { id: number; usedFor: string | null }[];
+      expect(linked.find((l) => l.id === expected.id)?.usedFor).toBe('EOS OS');
+      const linkedRecs = await prisma.eosRecord.findMany({ where: { id: { in: linked.map((l) => l.id) } }, include: { asset: true } });
+      for (const r of linkedRecs) {
+        expect(r.applicationId).toBe(osRec.applicationId);
+        expect(r.asset.ipAddressNormalized).toBe(ip);
+      }
+
+      // Another application, or none: no EOS record, the inventory date is used.
+      for (const application of ['zz-no-such-application', null]) {
+        await call('PATCH', `/inventory/${id}`, { as: 'cm.rina', body: { values: { application } } });
+        const other = await call('GET', `/inventory/${id}`, { as: 'viewer.ops' });
+        expect(other.json, String(application)).toMatchObject({ eosOs: { source: 'inventory', date: '2099-01-01' }, eosDb: null, eosHw: null, linked: [] });
+      }
     } finally {
       await prisma.inventoryItem.delete({ where: { id } });
     }

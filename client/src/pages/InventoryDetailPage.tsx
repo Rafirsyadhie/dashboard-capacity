@@ -140,7 +140,7 @@ export function InventoryDetailPage() {
           ) : d.eosOs ? (
             <span className="text-muted-foreground">Not in the OS sheet: the inventory EOS OS Date is used</span>
           ) : (
-            <span className="text-muted-foreground">No EOS OS record for this IP</span>
+            <span className="text-muted-foreground">No EOS OS record for this IP and application</span>
           )}
         </EosTile>
         <EosTile label="EOS DB · app" date={d.eosDb?.date ?? null} status={d.status.eosDb}>
@@ -149,7 +149,7 @@ export function InventoryDetailPage() {
               {d.eosDb.label ?? `EOS DB record #${d.eosDb.recordId}`}
             </Link>
           ) : (
-            <span className="text-muted-foreground">No EOS DB record for this IP</span>
+            <span className="text-muted-foreground">No EOS DB record for this IP and application</span>
           )}
         </EosTile>
         <EosTile label="EOS Hardware · app" date={d.eosHw?.date ?? null} status={d.status.eosHw}>
@@ -158,7 +158,7 @@ export function InventoryDetailPage() {
               {d.eosHw.label ?? `EOS Hardware record #${d.eosHw.recordId}`}
             </Link>
           ) : (
-            <span className="text-muted-foreground">No EOS Hardware record for this IP</span>
+            <span className="text-muted-foreground">No EOS Hardware record for this IP and application</span>
           )}
         </EosTile>
         <EosTile label="Nearest EOS · app" date={d.eosNearest} status={d.status.eosNearest} />
@@ -171,11 +171,17 @@ export function InventoryDetailPage() {
       <Panel
         className="mt-4"
         title="EOS records of this server"
-        description="EOS OS, DB and Hardware records with the same IP address (and the same host name when both are known). EOS DB and EOS Hardware above come from the marked records."
+        description="EOS OS, DB and Hardware records with the same IP address and the same Application (both must be filled; case is ignored). EOS OS, EOS DB and EOS Hardware above come from the marked records."
         bodyClassName="p-0"
       >
         {d.linked.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted-foreground">{d.ipAddressNormalized ? 'No EOS record has this IP address.' : 'This server has no valid IP address, so EOS records cannot be looked up.'}</p>
+          <p className="px-4 py-6 text-sm text-muted-foreground">
+            {!d.ipAddressNormalized
+              ? 'This server has no valid IP address, so EOS records cannot be looked up.'
+              : !d.application?.trim()
+                ? 'This server has no Application, so EOS records cannot be looked up.'
+                : 'No EOS record has this IP address and application.'}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">

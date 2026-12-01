@@ -736,7 +736,7 @@ model HardwareModelEos {
 
 /// One host of the inventory sheet (columns IP_Address … Version). EOS dates for the
 /// database and hardware of a host are not stored here: they are looked up from the EOS
-/// DB / EOS Hardware records by IP address (and host name when both are known).
+/// OS / DB / Hardware records by IP address + Application (both filled).
 model InventoryItem {
   id                  Int         @id @default(autoincrement())
   ipAddress           String?     @map("ip_address") @db.VarChar(100)

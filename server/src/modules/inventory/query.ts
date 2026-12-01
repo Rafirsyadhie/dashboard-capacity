@@ -9,8 +9,9 @@ import { shortHostname } from '../../lib/text';
  *
  * EOS OS, EOS DB and EOS Hardware are looked up from the EOS records (LATERAL joins below):
  *  - same normalised IP address, and
- *  - the same host name when both sides have one ("app01" also matches "app01.example.local").
- * An inventory row without a valid IP gets no EOS record.
+ *  - the same Application (filled on both sides; trimmed, case ignored). Host name is not
+ *    used (decided 2026-12-01).
+ * An inventory row without a valid IP or without an Application gets no EOS record.
  * EOS OS: the OS sheet's EOS OS Date wins over the inventory's own EOS OS Date (decided
  * 2026-11-25, §5 Q10); the inventory's date is used only when no EOS OS record matches.
  * EOS DB prefers a record whose DB name contains the row's Database Type (then Version),
@@ -60,10 +61,14 @@ export const filterSchema = z.object({
 });
 export type InventoryFilters = z.infer<typeof filterSchema>;
 
-const HOST_MATCH = Prisma.sql`a.ip_address_normalized = i.ip_address_normalized
-  AND (i.hostname IS NULL OR a.asset_name IS NULL OR a.asset_name = i.hostname
-    OR LEFT(a.asset_name, CHAR_LENGTH(i.hostname) + 1) = CONCAT(i.hostname, '.')
-    OR LEFT(i.hostname, CHAR_LENGTH(a.asset_name) + 1) = CONCAT(a.asset_name, '.'))`;
+/**
+ * EOS records of an inventory row `i` (decided 2026-12-01): same normalised IP and the same
+ * Application, both filled on both sides; the application is compared trimmed and ignoring case.
+ * Expects `a` (infrastructure_assets), `r` (eos_records) and `app` (applications) in scope.
+ */
+export const EOS_MATCH = Prisma.sql`a.ip_address_normalized = i.ip_address_normalized
+  AND TRIM(i.application) <> ''
+  AND LOWER(TRIM(app.name)) = LOWER(TRIM(i.application))`;
 
 export const FROM_SQL = Prisma.sql`
   FROM inventory_items i
@@ -71,8 +76,9 @@ export const FROM_SQL = Prisma.sql`
     SELECT r.id, r.eos_date, od.os_normalized
     FROM infrastructure_assets a
     JOIN eos_records r ON r.asset_id = a.id AND r.category = 'OS'
+    JOIN applications app ON app.id = r.application_id
     LEFT JOIN os_details od ON od.eos_record_id = r.id
-    WHERE ${HOST_MATCH}
+    WHERE ${EOS_MATCH}
     ORDER BY r.eos_date IS NULL, r.eos_date, r.id
     LIMIT 1
   ) eos_os ON TRUE
@@ -80,8 +86,9 @@ export const FROM_SQL = Prisma.sql`
     SELECT r.id, r.eos_date, dd.db_name
     FROM infrastructure_assets a
     JOIN eos_records r ON r.asset_id = a.id AND r.category = 'DB'
+    JOIN applications app ON app.id = r.application_id
     LEFT JOIN database_details dd ON dd.eos_record_id = r.id
-    WHERE ${HOST_MATCH}
+    WHERE ${EOS_MATCH}
     ORDER BY COALESCE(i.database_type IS NOT NULL AND (LOCATE(i.database_type, dd.db_name) > 0 OR LOCATE(dd.db_technology, i.database_type) > 0), 0) DESC,
       COALESCE(i.database_version IS NOT NULL AND LOCATE(i.database_version, dd.db_name) > 0, 0) DESC,
       r.eos_date IS NULL, r.eos_date, r.id
@@ -91,7 +98,8 @@ export const FROM_SQL = Prisma.sql`
     SELECT r.id, r.eos_date, r.hardware_vendor, r.hardware_model
     FROM infrastructure_assets a
     JOIN eos_records r ON r.asset_id = a.id AND r.category = 'HW'
-    WHERE ${HOST_MATCH}
+    JOIN applications app ON app.id = r.application_id
+    WHERE ${EOS_MATCH}
     ORDER BY r.eos_date IS NULL, r.eos_date, r.id
     LIMIT 1
   ) ehw ON TRUE`;
