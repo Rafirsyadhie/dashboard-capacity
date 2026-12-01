@@ -12,6 +12,7 @@ import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDi
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
 import { ScoreReasons } from '@/components/recommendations/ScoreReasons';
+import { DetailReportButton } from '@/components/reports/DetailReportButton';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -259,6 +260,7 @@ export function PatchingDetailPage() {
         </div>
         {/* Same buttons, order and permissions as an EOS record. Stay top-right however long the title is. */}
         <div className="flex shrink-0 flex-wrap gap-2">
+          {can('reports.export') && <DetailReportButton path={`/reports/patching-finding/${d.id}`} noun="finding" />}
           {can('records.edit') && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil />

@@ -12,6 +12,7 @@ import { columnsFor, describeFilters, MAX_EXPORT_ROWS } from '../exports/exports
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular';
 import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, type ListRow, type RecordFilters } from '../records/query';
 import { dashboardSummary } from './dashboard-summary';
+import { eosRecordReport, patchingFindingReport } from './detail-report';
 import { pdfTable, PDF_ROW_LIMIT, writePdf } from './pdf';
 import { patchingReport } from './patching-report';
 import { eosTeamNotes, teamNotesPdf, withTeamNotesColumn } from './team-notes';
@@ -107,6 +108,10 @@ const title = (k: string) => STATUS_TEXT[k] ?? CATEGORY_TEXT[k] ?? (k.charAt(0) 
 // ---------------------------------------------------------------------------
 /** The Patching page's report (2026-11-27); registered before /:key. */
 reportsRouter.get('/patching', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.PATCHING_VIEW), patchingReport);
+
+/** The report of one EOS record / one patching finding, from its detail page (2026-12-01). */
+reportsRouter.get('/eos-record/:id', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.RECORDS_VIEW), eosRecordReport);
+reportsRouter.get('/patching-finding/:id', requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.PATCHING_VIEW), patchingFindingReport);
 
 const formatSchema = z.object({ format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx') });
 

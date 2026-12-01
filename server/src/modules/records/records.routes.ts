@@ -183,6 +183,16 @@ recordsRouter.get('/fields', view, (req, res) => {
 
 recordsRouter.get('/:id', view, async (req, res) => {
   const { id } = parse(idParam, req.params);
+  res.json(await loadRecordDetail(id, canSeeRecommendations(req)));
+});
+
+export type RecordDetail = Awaited<ReturnType<typeof loadRecordDetail>>;
+
+/**
+ * Everything the record detail page shows; also the content of the record's own report
+ * (2026-12-01). `seeAdvice`: the user has recommendations.view.
+ */
+export async function loadRecordDetail(id: number, seeAdvice: boolean) {
   const record = await prisma.eosRecord.findUnique({
     where: { id },
     include: {
@@ -251,7 +261,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
   const modelKey = record.category === 'HW' ? hwModelKey(record.hardwareModel) : null;
   const hwModelRef = modelKey ? await prisma.hardwareModelEos.findUnique({ where: { modelKey }, select: { id: true, vendor: true, model: true, eosDate: true } }) : null;
 
-  res.json({
+  return {
     id: record.id,
     category: record.category,
     asset: record.asset,
@@ -293,7 +303,7 @@ recordsRouter.get('/:id', view, async (req, res) => {
     })),
     displayStatus: displayRows[0]?.s ?? null,
     hwModelRef: hwModelRef ? { ...hwModelRef, eosDate: toIsoDate(hwModelRef.eosDate) } : null,
-    recommendation: canSeeRecommendations(req)
+    recommendation: seeAdvice
       ? {
           ...classification,
           nextStep,
@@ -350,8 +360,8 @@ recordsRouter.get('/:id', view, async (req, res) => {
       updatedBy: record.updatedBy?.fullName ?? null,
     },
     fields: fieldMeta(record.category),
-  });
-});
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Create / edit (Capacity Management only — enforced here, not just in the UI)

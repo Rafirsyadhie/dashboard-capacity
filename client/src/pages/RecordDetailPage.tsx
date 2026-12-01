@@ -10,6 +10,7 @@ import { DateTimeline, type TimelinePoint } from '@/components/common/DateTimeli
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { Term } from '@/components/common/Term';
 import { ActionDialog } from '@/components/records/ActionDialog';
+import { DetailReportButton } from '@/components/reports/DetailReportButton';
 import { ScoreReasons } from '@/components/recommendations/ScoreReasons';
 import { RecordFormDialog } from '@/components/records/RecordFormDialog';
 import {
@@ -309,6 +310,7 @@ export function RecordDetailPage() {
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
+          {can('reports.export') && <DetailReportButton path={`/reports/eos-record/${d.id}`} noun="record" />}
           {can('records.edit') && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil />

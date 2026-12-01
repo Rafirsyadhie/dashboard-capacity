@@ -3,8 +3,8 @@ import PdfPrinter from 'pdfmake';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 
 /** Shared PDF layout of the reports (EOS pages and Patching). */
-const printer = new PdfPrinter({ Helvetica: { normal: 'Helvetica', bold: 'Helvetica-Bold', italics: 'Helvetica-Oblique', bolditalics: 'Helvetica-BoldOblique' } });
-const NAVY = '#12325b';
+export const printer = new PdfPrinter({ Helvetica: { normal: 'Helvetica', bold: 'Helvetica-Bold', italics: 'Helvetica-Oblique', bolditalics: 'Helvetica-BoldOblique' } });
+export const NAVY = '#12325b';
 export const PDF_ROW_LIMIT = 1500;
 const A4_LANDSCAPE_HEIGHT = 595.28;
 

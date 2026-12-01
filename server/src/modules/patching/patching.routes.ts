@@ -30,7 +30,7 @@ import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv, type Tabula
 import { parseCsv, parseXlsx, type ParsedFile } from '../imports/parser';
 import { buildPreview, commitPreview, diffPatching, dropPreview, getPreview, labelOf, parsePatchingValue, summarizePreview, toData, withDerived, type PatchingPreview, type PatchingValues } from './patching.service';
 import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, RESOLVED_SQL, selectSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS, type PatchingFilters, type PatchingRow } from './query';
-import { recommendFinding, recommendHosts } from './recommendations';
+import { recommendFinding, recommendHosts, type FindingRecommendation } from './recommendations';
 
 export const patchingRouter = Router();
 
@@ -334,6 +334,16 @@ const idParam = z.object({ id: z.coerce.number().int().positive() });
 
 patchingRouter.get('/:id', view, async (req, res) => {
   const { id } = parse(idParam, req.params);
+  res.json(await loadPatchingDetail(id, canSeeRecommendations(req)));
+});
+
+export type PatchingDetail = Awaited<ReturnType<typeof loadPatchingDetail>>;
+
+/**
+ * Everything the finding's detail page shows; also the content of the finding's own report
+ * (2026-12-01). `seeAdvice`: the user has recommendations.view.
+ */
+export async function loadPatchingDetail(id: number, seeAdvice: boolean) {
   const today = todayUtc();
   const rows = await prisma.$queryRaw<Record<string, unknown>[]>`${selectSql(today)} ${FROM_SQL} WHERE p.id = ${id}`;
   if (!rows.length) throw notFound('Patching finding not found');
@@ -358,8 +368,9 @@ patchingRouter.get('/:id', view, async (req, res) => {
     prisma.patchingItemNote.findMany({ where: { patchingItemId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { author: { select: { fullName: true } } } }),
   ]);
 
-  res.json({
-    ...(canSeeRecommendations(req) ? { ...row, recommendation: recommendFinding(row, toIsoDate(today) ?? '') } : { ...withoutKeys(row, ADVICE_KEYS), recommendation: null }),
+  return {
+    ...((seeAdvice ? { ...row, recommendation: recommendFinding(row, toIsoDate(today) ?? '') } : { ...withoutKeys(row, ADVICE_KEYS), recommendation: null }) as Omit<PatchingRow, (typeof ADVICE_KEYS)[number]> &
+      Partial<Pick<PatchingRow, (typeof ADVICE_KEYS)[number]>> & { recommendation: FindingRecommendation | null }),
     sameHost: sameHost.map(mapRow).map((r) => ({ id: r.id, pluginName: r.pluginName, tindakLanjut: r.tindakLanjut, agingStatus: r.agingStatus, vulnStatus: r.vulnStatus, firstSeen: r.firstSeen, slaDue: r.slaDue, slaStatus: r.slaStatus, priority: r.priority, actionStatus: r.actionStatus })),
     sourceValues: item.sourceValues.map((s) => ({ columnIndex: s.columnIndex, sourceColumn: s.sourceColumn, rawValue: s.rawValue })),
     provenance: {
@@ -378,8 +389,8 @@ patchingRouter.get('/:id', view, async (req, res) => {
       return [{ id: h.id, action: h.action, summary: h.summary, username: h.username, createdAt: h.createdAt, changes: shown.map((c) => ({ field: c.fieldName, oldValue: c.oldValue, newValue: c.newValue })) }];
     }),
     notes: notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status })),
-  });
-});
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Team notes (2026-11-27): same as the notes on an EOS record, same permission (records.edit).
