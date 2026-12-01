@@ -57,9 +57,14 @@ export function parseInventoryValue(col: InventoryColumn, input: unknown, text?:
         message = `${col.header}: longer than ${col.maxLength} characters (shortened; the original stays in the source values).`;
         v = v.slice(0, col.maxLength);
       }
-      if (col.type === 'ip' && !problem && normalizeIpv4(v).normalized === null) {
-        problem = 'invalid-ip';
-        message = `${col.header}: "${v}" is not a valid IPv4 address (kept as text; EOS DB and Hardware cannot be looked up).`;
+      if (col.type === 'ip' && !problem) {
+        // A recoverable IP ("10,120,114,198", " 010.120.4.171") is stored in its dotted form.
+        const ip = normalizeIpv4(v).normalized;
+        if (ip) v = ip;
+        else {
+          problem = 'invalid-ip';
+          message = `${col.header}: "${v}" is not a valid IPv4 address (kept as text; EOS DB and Hardware cannot be looked up).`;
+        }
       }
       return { value: v, problem, message };
     }

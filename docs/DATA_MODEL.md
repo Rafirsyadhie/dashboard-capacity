@@ -148,7 +148,7 @@ Configuration tables (no foreign keys to records): `recommendation_thresholds`, 
 | Decision | Reason |
 |---|---|
 | **One `eos_records` row per worksheet row**, with `os_details` / `database_details` for sheet-specific columns | Shared filters (application, criticality, PIC, EOS year…) live on one indexed table; category-only columns stay normalised. |
-| **Both IP columns are stored**: `ip_address` (original text) and `ip_address_normalized` | Some original cells were converted by Excel into numbers like `10,120,160,137`; the original is kept exactly, the normalised value is used for matching. |
+| **Both IP columns are stored**: `ip_address` (original text) and `ip_address_normalized` | Some original cells were converted by Excel into numbers like `10,120,160,137`; the original is kept exactly, the normalised value is used for matching. Inventory and Patching have one IP column only: a recoverable IP is stored in its dotted form there (the original text stays in the import's source values). |
 | **`infrastructure_assets` links records of one asset** only when the identity key matches exactly (name + IP, or serial + IP) | An IP alone is never treated as unique, so unrelated rows are never merged. Rows with only an IP get their own asset. |
 | **Follow-up columns live on the primary `eos_actions` row** (Tindak Lanjut, Timeline, Remark, Escalation Trigger, Waktu Pelaporan, Summary Status) | Follow-up has its own history (`eos_action_history`) and additional actions can be added per record. |
 | **Original values are always kept next to standardised ones** (`source_status` → `status`, `tindak_lanjut_raw` → `mitigation_type`, `criticality` → level) | Mappings are configurable in `value_mappings`; nothing is lost when a mapping changes. |

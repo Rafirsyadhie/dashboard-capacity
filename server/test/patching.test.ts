@@ -82,6 +82,7 @@ describe('patching values', () => {
     expect(parsePatchingValue(PATCHING_COLUMN.get('remark')!, 'Baris 1\r\n  Baris 2 ').value).toBe('Baris 1\nBaris 2');
     expect(parsePatchingValue(PATCHING_COLUMN.get('pic')!, '#N/A')).toMatchObject({ value: null, problem: 'excel-error' });
     expect(parsePatchingValue(PATCHING_COLUMN.get('ipAddress')!, '10.1.1')).toMatchObject({ value: '10.1.1', problem: 'invalid-ip' });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('ipAddress')!, '10,120,114,198')).toEqual({ value: '10.120.114.198' });
   });
   it('derives the normalised IP and the key (ip + pluginName)', () => {
     const v = withDerived({ ipAddress: ' 10.204.2.248 ', pluginName: '  RHEL 8 :  kernel (RHSA-2024:1404) ' });

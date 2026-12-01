@@ -99,7 +99,6 @@ export function InventoryDetailPage() {
     ),
     value: f.key === 'ipAddress' && d.ipAddress ? <span className="font-mono text-[13px]">{d.ipAddress}</span> : f.key === 'eosOsDate' && !d.eosOsDate && d.eosOsDateRaw ? <span className="italic text-muted-foreground">{d.eosOsDateRaw} (not a date)</span> : field(f.key),
   }));
-  const ipDiffers = d.ipAddress && d.ipAddressNormalized && d.ipAddress !== d.ipAddressNormalized;
 
   return (
     <>
@@ -117,8 +116,7 @@ export function InventoryDetailPage() {
           </div>
           <h1 className="break-all text-[22px] font-semibold leading-tight tracking-[-0.01em]">{rowLabel(d)}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {d.hostname && d.ipAddress && <span className="font-mono">{d.ipAddressNormalized ?? d.ipAddress}</span>}
-            {ipDiffers && <span className="text-xs">original “<span className="font-mono">{d.ipAddress}</span>”</span>}
+            {d.hostname && d.ipAddress && <span className="font-mono">{d.ipAddress}</span>}
             {d.application && <span>{d.application}</span>}
             {d.operatingSystem && <span>{d.operatingSystem}</span>}
           </div>

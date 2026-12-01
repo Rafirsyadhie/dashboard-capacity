@@ -105,6 +105,12 @@ describe('inventory values', () => {
     expect(parseInventoryValue(INVENTORY_COLUMN.get('core')!, '2.5')).toMatchObject({ value: 3, problem: 'not-integer' });
     expect(parseInventoryValue(INVENTORY_COLUMN.get('core')!, 10)).toEqual({ value: 10 });
   });
+  it('stores a recoverable IP in its dotted form', () => {
+    const col = INVENTORY_COLUMN.get('ipAddress')!;
+    expect(parseInventoryValue(col, '10,120,114,198')).toEqual({ value: '10.120.114.198' });
+    expect(parseInventoryValue(col, 10120114198, '10,120,114,198')).toEqual({ value: '10.120.114.198' });
+    expect(parseInventoryValue(col, '010.120.004.171')).toEqual({ value: '10.120.4.171' });
+  });
   it('derives the normalised IP and the key (IP + hostname + database type)', () => {
     const v = withDerived({ ipAddress: '10,120,160,137', hostname: 'App01', databaseType: 'Oracle' });
     expect(v.ipAddressNormalized).toBe('10.120.160.137');

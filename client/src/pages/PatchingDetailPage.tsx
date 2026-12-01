@@ -247,7 +247,6 @@ export function PatchingDetailPage() {
     ),
     value: value(f.key),
   }));
-  const ipDiffers = d.ipAddress && d.ipAddressNormalized && d.ipAddress !== d.ipAddressNormalized;
   const rec = d.recommendation;
   const timelineAfterSla = !!(d.timeline && d.slaDue && d.timeline > d.slaDue && d.actionStatus !== 'COMPLETED');
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -280,8 +279,7 @@ export function PatchingDetailPage() {
           </div>
           <h1 className="break-words text-[22px] font-semibold leading-tight tracking-[-0.01em]">{findingLabel(d)}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {d.pluginName && d.ipAddress && <span className="font-mono">{d.ipAddressNormalized ?? d.ipAddress}</span>}
-            {ipDiffers && <span className="text-xs">original “<span className="font-mono">{d.ipAddress}</span>”</span>}
+            {d.pluginName && d.ipAddress && <span className="font-mono">{d.ipAddress}</span>}
             {d.appName && <span>{d.appName}</span>}
             {d.pic && <span>{d.pic}</span>}
           </div>

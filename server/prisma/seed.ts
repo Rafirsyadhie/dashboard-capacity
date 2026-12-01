@@ -592,7 +592,7 @@ async function seedInventory() {
       const dbs = dbByAsset.get(rec.assetId) ?? [];
       const role = /db\d/.test(rec.asset.assetName ?? '') || dbs.length ? 'Database' : /web\d/.test(rec.asset.assetName ?? '') ? 'Web' : 'Application';
       const base = {
-        ipAddress: rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName),
+        ipAddress: rec.asset.ipAddressNormalized ?? rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName),
         klasifikasi: rec.supportGroup === 'INFRA' ? 'Infrastructure' : 'Application',
         systemEnvironment: INVENTORY_ENV[rec.systemEnvironment ?? ''] ?? 'Production',
         application: rec.application?.name ?? null, serverFunction: role, criticality: rec.criticality,
@@ -606,7 +606,7 @@ async function seedInventory() {
       // A database server that has no EOS OS record: the inventory still lists it.
       const [os, eosIso] = pk(linuxOrWindows);
       push({
-        ipAddress: rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName), klasifikasi: 'Application', systemEnvironment: 'Production',
+        ipAddress: rec.asset.ipAddressNormalized ?? rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName), klasifikasi: 'Application', systemEnvironment: 'Production',
         application: rec.application?.name ?? null, serverFunction: 'Database', criticality: rec.criticality, groupName: rec.supportGroup, pic: rec.pic,
         ...osFields(os), eosOsDate: d(eosIso), eosOsDateRaw: eosIso, ...specs(), hardwareModel: pk(['RHEL', 'VMware Virtual Platform']),
         vendorHardware: pk(['oVirt', 'VMware, Inc.']), osVendor: OS_VENDOR(os), isVirtual: 'Virtual', lokasiServer: rec.serverLocation,
@@ -616,7 +616,7 @@ async function seedInventory() {
       // Physical servers from the EOS Hardware sheet.
       const [os, eosIso] = rec.hardwareVendor === 'IBM' ? (pk(OS_CATALOG.filter(([o]) => o.startsWith('AIX'))) as [string, string, number]) : pk(linuxOrWindows);
       push({
-        ipAddress: rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName), klasifikasi: 'Infrastructure', systemEnvironment: pk(['Production', 'Production', 'Non Production']),
+        ipAddress: rec.asset.ipAddressNormalized ?? rec.asset.ipAddress, hostname: hostOf(rec.asset.assetName), klasifikasi: 'Infrastructure', systemEnvironment: pk(['Production', 'Production', 'Non Production']),
         application: rec.application?.name ?? null, serverFunction: 'Application', criticality: rec.criticality, groupName: rec.supportGroup, pic: rec.pic,
         ...osFields(os), eosOsDate: d(eosIso), eosOsDateRaw: eosIso, ...specs(), hardwareModel: rec.hardwareModel, vendorHardware: rec.hardwareVendor,
         osVendor: OS_VENDOR(os), isVirtual: 'Physic', lokasiServer: rec.serverLocation, lokasiVm: 'Physic', databaseType: null, databaseVersion: null,
