@@ -111,15 +111,16 @@ export function Panel({ title, description, actions, children, className, bodyCl
 export type DefinitionItem = { label: ReactNode; value: ReactNode; hint?: string };
 
 /**
- * Label/value rows. Labels are small, uppercase and grey; values are larger and darker,
- * so the two never read alike. Each row has a hairline under it and lights up on hover.
+ * Label/value rows in the "Label : Value" form layout: grey labels, a colon lined up in
+ * one column, then the value in darker, heavier type. Each row has a hairline under it
+ * and lights up on hover. The colon is CSS, so it is never copied with a value.
  */
 export function DefinitionList({ items, className }: { items: DefinitionItem[]; className?: string }) {
   return (
     <dl className={cn('text-sm', className)}>
       {items.map((it, i) => (
-        <div key={i} className="-mx-2 grid grid-cols-[9.5rem_minmax(0,1fr)] items-baseline gap-x-3 border-b border-border/70 px-2 py-2 transition-colors last:border-b-0 hover:bg-muted">
-          <dt className="text-[11px] font-medium uppercase leading-snug tracking-[0.05em] text-muted-foreground" title={it.hint}>
+        <div key={i} className="-mx-2 grid grid-cols-[10rem_minmax(0,1fr)] items-baseline gap-x-3 border-b border-border/70 px-2 py-2 transition-colors last:border-b-0 hover:bg-muted">
+          <dt className="relative pr-3 text-[13px] text-muted-foreground after:absolute after:right-0 after:top-0 after:content-[':']" title={it.hint}>
             {it.label}
           </dt>
           <dd className="min-w-0 break-words font-medium text-foreground">
