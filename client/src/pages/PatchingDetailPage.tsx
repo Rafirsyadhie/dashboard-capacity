@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline, type TimelinePoint } from '@/components/common/DateTimeline';
-import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
+import { DefinitionColumns, DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
@@ -237,14 +237,8 @@ export function PatchingDetailPage() {
   };
   // The sheet's columns in order (A–R), each labelled with its column letter.
   const sheetItems = PATCHING_FIELDS.map((f, i) => ({
-    label: (
-      <span className="inline-flex items-baseline gap-1.5">
-        <span className="num w-3.5 shrink-0 text-[11px] text-muted-foreground/70" aria-hidden>
-          {columnLetter(i)}
-        </span>
-        {f.header}
-      </span>
-    ),
+    letter: columnLetter(i),
+    label: f.header,
     value: value(f.key),
   }));
   const rec = d.recommendation;
@@ -419,10 +413,7 @@ export function PatchingDetailPage() {
       </div>
 
       <Panel title="Patching sheet" description="All columns in the sheet's order (A–R).">
-        <div className="grid gap-x-10 gap-y-2.5 lg:grid-cols-2">
-          <DefinitionList items={sheetItems.slice(0, 10)} />
-          <DefinitionList items={sheetItems.slice(10)} />
-        </div>
+        <DefinitionColumns left={sheetItems.slice(0, 10)} right={sheetItems.slice(10)} />
       </Panel>
 
       <div className="mt-4">

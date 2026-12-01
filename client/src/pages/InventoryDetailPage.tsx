@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { CategoryTag, PriorityBadge } from '@/components/common/badges';
-import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
+import { DefinitionColumns, DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { EosDate } from '@/components/inventory/EosDate';
 import { InventoryFormDialog } from '@/components/inventory/InventoryFormDialog';
 import {
@@ -89,14 +89,8 @@ export function InventoryDetailPage() {
   };
   // The sheet's columns in order (A–W), each labelled with its column letter.
   const sheetItems = INVENTORY_SHEET.map((f, i) => ({
-    label: (
-      <span className="inline-flex items-baseline gap-1.5">
-        <span className="num w-3.5 shrink-0 text-[11px] text-muted-foreground/70" aria-hidden>
-          {columnLetter(i)}
-        </span>
-        {f.header}
-      </span>
-    ),
+    letter: columnLetter(i),
+    label: f.header,
     value: f.key === 'ipAddress' && d.ipAddress ? <span className="font-mono text-[13px]">{d.ipAddress}</span> : f.key === 'eosOsDate' && !d.eosOsDate && d.eosOsDateRaw ? <span className="italic text-muted-foreground">{d.eosOsDateRaw} (not a date)</span> : field(f.key),
   }));
 
@@ -172,10 +166,7 @@ export function InventoryDetailPage() {
       </div>
 
       <Panel title="Inventory sheet" description="All columns in the sheet's order (A–W). Hostname is derived from Fullname.">
-        <div className="grid gap-x-10 gap-y-2.5 lg:grid-cols-2">
-          <DefinitionList items={sheetItems.slice(0, 12)} />
-          <DefinitionList items={sheetItems.slice(12)} />
-        </div>
+        <DefinitionColumns left={sheetItems.slice(0, 12)} right={sheetItems.slice(12)} />
       </Panel>
 
       <Panel
