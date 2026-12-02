@@ -88,7 +88,8 @@ function Get-ListeningProcess([int]$Port) {
   return Get-CimInstance Win32_Process -Filter "ProcessId = $($conn.OwningProcess)" -ErrorAction SilentlyContinue
 }
 
-# True when the process is this project's API server (production build or dev watcher).
+# True when the process is this project's API server: production (node server\src\index.js),
+# the development watcher (node --watch src/index.js), or a build from before 2026-12-02 (server\dist).
 function Test-IsEosServer($Process) {
   if (-not $Process) { return $false }
   $cmd = [string]$Process.CommandLine

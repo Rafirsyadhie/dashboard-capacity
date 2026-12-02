@@ -28,7 +28,8 @@ function Get-NewestWrite([string[]]$Paths) {
 # 1. Already running?
 $listener = Get-ListeningProcess $Port
 if ($listener) {
-  if ((Test-IsEosServer $listener) -and ([string]$listener.CommandLine -match 'dist')) {
+  # The production server runs without --watch; the development server (npm run dev) uses it.
+  if ((Test-IsEosServer $listener) -and ([string]$listener.CommandLine -notmatch '--watch')) {
     Write-Ok "EOS Monitoring is already running at $url"
     if (-not $NoBrowser) { Start-Process $url }
     exit 0
@@ -56,15 +57,14 @@ if (-not (Test-Path $installed) -or (Get-Item $lock).LastWriteTime -gt (Get-Item
   if ($LASTEXITCODE -ne 0) { Write-Problem 'npm install failed.'; exit 1 }
 }
 
-# 4. Build when the code is newer than the last build
-$serverOut = Join-Path $RepoRoot 'server\dist\index.js'
+# 4. Build when the code is newer than the last build. The server is plain JavaScript and runs
+#    from server\src as it is; the build generates the Prisma client and bundles the web app.
 $clientOut = Join-Path $RepoRoot 'client\dist\index.html'
-$needBuild = $Rebuild -or -not (Test-Path $serverOut) -or -not (Test-Path $clientOut)
+$needBuild = $Rebuild -or -not (Test-Path $clientOut)
 if (-not $needBuild) {
-  $sources = Get-NewestWrite @('server\src', 'server\prisma\schema.prisma', 'server\package.json', 'server\tsconfig.json', 'server\tsconfig.build.json',
-    'client\src', 'client\index.html', 'client\public', 'client\vite.config.ts', 'client\package.json', 'client\tsconfig.json', 'package-lock.json')
-  $built = @((Get-Item $serverOut).LastWriteTime, (Get-Item $clientOut).LastWriteTime) | Sort-Object | Select-Object -First 1
-  $needBuild = $sources -gt $built
+  $sources = Get-NewestWrite @('server\prisma\schema.prisma', 'server\package.json',
+    'client\src', 'client\index.html', 'client\public', 'client\vite.config.js', 'client\package.json', 'package-lock.json')
+  $needBuild = $sources -gt (Get-Item $clientOut).LastWriteTime
 }
 if ($needBuild) {
   Write-Step 'Building the application (about a minute)'
@@ -94,7 +94,7 @@ Write-Step "Starting EOS Monitoring at $url"
 $env:NODE_ENV = 'production'
 $env:PORT = "$Port"
 Remove-Item -LiteralPath (Get-StopFlagPath $Port) -Force -ErrorAction SilentlyContinue
-$node = Start-Process -FilePath 'node' -ArgumentList 'server\dist\index.js' -WorkingDirectory $RepoRoot -NoNewWindow -PassThru
+$node = Start-Process -FilePath 'node' -ArgumentList 'server\src\index.js' -WorkingDirectory $RepoRoot -NoNewWindow -PassThru
 $null = $node.Handle  # without touching Handle now, PowerShell loses the exit code
 $ready = $false
 for ($i = 0; $i -lt 60 -and -not $node.HasExited; $i++) {

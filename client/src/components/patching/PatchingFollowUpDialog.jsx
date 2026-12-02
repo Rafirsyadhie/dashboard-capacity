@@ -1,0 +1,135 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { api, ApiError, formErrorMessage } from '@/lib/api';
+import { PATCHING_FOLLOW_UP_KEYS } from '@/lib/patching';
+
+function initialState(row) {
+  const s = Object.fromEntries(PATCHING_FOLLOW_UP_KEYS.map((k) => [k, row[k] === null || row[k] === undefined ? '' : String(row[k])]));
+  return { ...s, changeNote: '' };
+}
+
+/** "Update follow-up" for a patching finding, laid out like the EOS follow-up dialog (ActionDialog). */
+export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState(() => initialState(row));
+  const [errors, setErrors] = useState({});
+  const initial = initialState(row);
+  const set = (k, v) => setForm((s) => ({ ...s, [k]: v }));
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const values = {};
+      for (const k of PATCHING_FOLLOW_UP_KEYS) {
+        const now = form[k].trim();
+        if (now === initial[k].trim()) continue;
+        values[k] = now === '' ? null : now;
+      }
+      const changeNote = form.changeNote.trim();
+      if (Object.keys(values).length === 0 && !changeNote) return false;
+      await api.patch(`/patching/${row.id}/follow-up`, { values, ...(changeNote ? { changeNote } : {}) });
+      return true;
+    },
+    onSuccess: async (changed) => {
+      if (changed) {
+        await qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('patching') });
+        toast.success('Follow-up updated');
+      }
+      onOpenChange(false);
+      onSaved?.();
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && Array.isArray(err.details)) {
+        setErrors(Object.fromEntries(err.details.map((d) => [d.path, d.message])));
+      }
+      toast.error(formErrorMessage(err));
+    },
+  });
+
+  function submit(e) {
+    e.preventDefault();
+    setErrors({});
+    save.mutate();
+  }
+
+  const err = (k) => errors[k] && <p className="text-xs text-sev-critical">{errors[k]}</p>;
+  // Plain inputs only, no suggestion lists (2026-12-01, the project owner's request).
+  const text = (k, maxLength, placeholder) => (
+    <>
+      <Input id={`pf-${k}`} value={form[k]} maxLength={maxLength} placeholder={placeholder} aria-invalid={!!errors[k] || undefined} onChange={(e) => set(k, e.target.value)} />
+      {err(k)}
+    </>
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b px-6 py-4">
+          <DialogTitle>Update follow-up</DialogTitle>
+          <DialogDescription>This is the follow-up from the patching sheet (Tindak Lanjut, Timeline, Status, Vuln Status, DAC, Remark, Note). Every change is recorded in the history.</DialogDescription>
+        </DialogHeader>
+        <form id="patching-follow-up-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="pf-tindakLanjut">Tindak Lanjut</Label>
+              {text('tindakLanjut', 100, 'e.g. Patch')}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pf-timeline">Timeline</Label>
+              <Input id="pf-timeline" type="date" value={form.timeline} aria-invalid={!!errors.timeline || undefined} onChange={(e) => set('timeline', e.target.value)} />
+              {row.timelineRaw && !row.timeline && <p className="text-xs text-muted-foreground">The sheet had "{row.timelineRaw}", which is not a date.</p>}
+              {err('timeline')}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pf-status">Status</Label>
+              {text('status', 100, 'e.g. Not Done')}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pf-vulnStatus">Vuln Status</Label>
+              {text('vulnStatus', 50, 'e.g. CLOSED')}
+              <p className="text-xs text-muted-foreground">Kept as written. Only Status decides Completed: Status Done counts the finding as Completed, also for the SLA.</p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pf-dac">DAC</Label>
+              {text('dac', 100)}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pf-pic">Responsible PIC</Label>
+              {text('pic', 150)}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="pf-remark">Remark</Label>
+            <Textarea id="pf-remark" rows={3} maxLength={10_000} value={form.remark} onChange={(e) => set('remark', e.target.value)} />
+            {err('remark')}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="pf-note">Note</Label>
+            <Textarea id="pf-note" rows={2} maxLength={10_000} value={form.note} onChange={(e) => set('note', e.target.value)} />
+            {err('note')}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="pf-change-note">Change note</Label>
+            <Textarea id="pf-change-note" rows={2} maxLength={2000} value={form.changeNote} onChange={(e) => set('changeNote', e.target.value)} placeholder="Why is this changing? Saved with the history entry." />
+            {err('changeNote')}
+          </div>
+        </form>
+        <DialogFooter className="border-t px-6 py-3">
+          <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" form="patching-follow-up-form" disabled={save.isPending}>
+            {save.isPending && <Loader2 className="animate-spin" />}
+            Save changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

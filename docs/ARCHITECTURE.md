@@ -8,8 +8,8 @@ Browser (React SPA) ──/api──▶ Express API ──Prisma──▶ Postgr
 ```
 
 - **Client** — React 19 + Vite. Server state via TanStack Query (cached, previous data kept while refetching). Filter state lives in the URL. shadcn/ui components on Tailwind CSS 4; Recharts for charts.
-- **Server** — Express 5, TypeScript (CommonJS). Layers: `auth/` (sessions, permissions), `domain/` (pure business logic: field catalog, matching, mappings, recommendation engine, record writer), `modules/` (HTTP routes), `lib/` (dates, IP, audit, cache).
-- **Database** — Prisma schema + SQL migrations. Writes use Prisma; filtered lists and aggregates use parameterised raw SQL (`Prisma.sql`) built by one shared filter builder (`modules/records/query.ts`), so a filter means the same thing in tables, dashboard, exports and reports.
+- **Server** — Express 5, JavaScript (ES modules, run directly by Node.js; no build step). Layers: `auth/` (sessions, permissions), `domain/` (pure business logic: field catalog, matching, mappings, recommendation engine, record writer), `modules/` (HTTP routes), `lib/` (dates, IP, audit, cache).
+- **Database** — Prisma schema + SQL migrations. Writes use Prisma; filtered lists and aggregates use parameterised raw SQL (`Prisma.sql`) built by one shared filter builder (`modules/records/query.js`), so a filter means the same thing in tables, dashboard, exports and reports.
 
 ## Security model
 

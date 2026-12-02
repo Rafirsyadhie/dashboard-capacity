@@ -1,0 +1,145 @@
+import { PATCHING_STATUS_LABEL, PRIORITY_LABEL } from './format';
+
+/** The 18 columns of the patching sheet (A–R), with the sheet's headers and order (Dept shown as Department). */
+export const PATCHING_FIELDS = [
+  { key: 'ipAddress', header: 'IP Address', type: 'ip', maxLength: 100 },
+  { key: 'appName', header: 'App Name', type: 'text', maxLength: 200 },
+  { key: 'pluginName', header: 'Plugin Name', type: 'text', maxLength: 500 },
+  { key: 'solution', header: 'Solution', type: 'longtext', maxLength: 10_000 },
+  { key: 'firstSeen', header: 'First Seen', type: 'datetime' },
+  { key: 'pic', header: 'PIC', type: 'text', maxLength: 150 },
+  { key: 'department', header: 'Department', type: 'text', maxLength: 100 },
+  { key: 'agingStatus', header: 'Aging Status', type: 'text', maxLength: 50 },
+  { key: 'slaCiso', header: 'SLA CISO', type: 'int' },
+  { key: 'vulnStatus', header: 'Vuln Status', type: 'text', maxLength: 50 },
+  { key: 'priorityCiso', header: 'Priority CISO', type: 'text', maxLength: 100 },
+  { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100 },
+  { key: 'timeline', header: 'Timeline', type: 'date' },
+  { key: 'countDays', header: 'Count Days', type: 'int', computed: true },
+  { key: 'status', header: 'Status', type: 'text', maxLength: 100 },
+  { key: 'dac', header: 'DAC', type: 'text', maxLength: 100 },
+  { key: 'remark', header: 'Remark', type: 'longtext', maxLength: 10_000 },
+  { key: 'note', header: 'Note', type: 'longtext', maxLength: 10_000 },
+];
+
+/** Columns the "Update follow-up" dialog changes (Progress was taken out of the app on 2026-11-30). */
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note'];
+
+export const PATCHING_HEADER = { ...Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])), progressPercent: 'Progress' };
+
+export const SLA_STATUS_LABEL = {
+  PASSED: 'SLA overdue',
+  WITHIN_30: 'Due within 30 days',
+  LATER: 'Due later',
+  NO_DATE: 'No SLA date',
+  RESOLVED: 'Completed',
+};
+/** What each SLA status means (tooltips). */
+export const SLA_STATUS_HINT = {
+  PASSED: 'SLA due (First Seen + SLA CISO days) has passed and Status is not Done.',
+  WITHIN_30: 'SLA due falls in the next 30 days and the finding is not completed.',
+  LATER: 'SLA due is more than 30 days away and the finding is not completed.',
+  NO_DATE: 'First Seen or SLA CISO is empty and the finding is not completed.',
+  RESOLVED: 'Status is Done.',
+};
+export const SLA_STATUS_TEXT = {
+  PASSED: 'text-sev-critical',
+  WITHIN_30: 'text-sev-high',
+  LATER: 'text-foreground',
+  NO_DATE: 'text-muted-foreground',
+  RESOLVED: 'text-muted-foreground',
+};
+export const SLA_STATUS_DOT = {
+  PASSED: 'bg-sev-critical',
+  WITHIN_30: 'bg-sev-high',
+  LATER: 'bg-sev-low',
+  NO_DATE: 'bg-transparent border border-muted-foreground/50',
+  RESOLVED: 'bg-st-completed',
+};
+
+const ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'SLA_OVERDUE', 'OVERDUE', 'COMPLETED', 'UNMAPPED'];
+export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.map((s) => [s, PATCHING_STATUS_LABEL[s]]));
+
+/** How the two app columns are worked out (header tooltips and the detail page). */
+export const APP_COLUMN_HINT = {
+  slaDue: 'Computed by the app: First Seen + SLA CISO days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
+  priority: 'Computed by the app from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
+  actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due has passed, then Timeline missed when the Timeline has passed',
+};
+
+const opts = (rec) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));
+
+export const PATCHING_FILTERS = [
+  { key: 'agingStatus', label: 'Aging Status', group: 'SLA', allowEmpty: true },
+  { key: 'slaStatus', label: 'SLA due (app)', group: 'SLA', staticOptions: opts(SLA_STATUS_LABEL) },
+  { key: 'slaCiso', label: 'SLA CISO', group: 'SLA', allowEmpty: true },
+  { key: 'firstSeenYear', label: 'First Seen year', group: 'SLA' },
+  { key: 'slaDueMonth', label: 'SLA due month', group: 'SLA' },
+  { key: 'vulnStatus', label: 'Vuln Status', group: 'Finding', allowEmpty: true },
+  { key: 'priorityCiso', label: 'Priority CISO', group: 'Finding', allowEmpty: true },
+  { key: 'ip', label: 'ip', group: 'Finding' },
+  { key: 'priority', label: 'Priority', group: 'Follow-up', staticOptions: opts(PRIORITY_LABEL) },
+  { key: 'actionStatus', label: 'Action status (app)', group: 'Follow-up', staticOptions: opts(PATCHING_ACTION_STATUS_LABEL) },
+  { key: 'tindakLanjut', label: 'Tindak Lanjut', group: 'Follow-up', allowEmpty: true },
+  { key: 'status', label: 'Status', group: 'Follow-up', allowEmpty: true },
+  { key: 'dac', label: 'DAC', group: 'Follow-up', allowEmpty: true },
+  { key: 'appName', label: 'App Name', group: 'Ownership', allowEmpty: true },
+  { key: 'pic', label: 'PIC', group: 'Ownership', allowEmpty: true },
+  { key: 'department', label: 'Department', group: 'Ownership', allowEmpty: true },
+];
+export const PATCHING_FILTER_KEYS = PATCHING_FILTERS.map((f) => f.key);
+/** Filters shown next to the search box, like the EOS pages: four, in the order of the Compact table. */
+export const PATCHING_PRIMARY = ['priority', 'appName', 'tindakLanjut', 'department'];
+export const DEFAULT_SORT = 'priority';
+/** Sorts that start descending, as on the server. */
+export const defaultDir = (sort) => (sort === 'updatedAt' || sort === 'priority' ? 'desc' : 'asc');
+
+export function findingLabel(r) {
+  return r.pluginName ?? r.ipAddress ?? `Finding #${r.id}`;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-10-29T05:20:17" -> "Oct 29, 2026 @ 05:20:17" (as written in the sheet). */
+export function formatFirstSeen(iso) {
+  if (!iso) return '';
+  const [date, time = '00:00:00'] = iso.split('T');
+  const [y, m, d] = date.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  return `${MONTHS[m - 1]} ${d}, ${y} @ ${time.slice(0, 8)}`;
+}
+
+/** Count Days for a Timeline date ("2026-10-22"): |Timeline − today| in days, null without a date. */
+export function countDaysFrom(timeline, now = new Date()) {
+  const m = timeline ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(timeline) : null;
+  if (!m) return null;
+  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.abs(Math.round((t - today) / 86_400_000));
+}
+
+/** Value for a datetime-local input. */
+export const toDateTimeInput = (iso) => (iso ? iso.slice(0, 19) : '');
+
+/** Case-insensitive count of one value in a summary breakdown. */
+export function countOf(list, value) {
+  const hit = list?.find((x) => x.value.trim().toLowerCase() === value.toLowerCase());
+  return hit ?? { value, count: 0 };
+}
+
+export const SLA_PHASE_LABEL = {
+  PASSED: 'SLA overdue',
+  URGENT: 'Urgent',
+  UPCOMING: 'Upcoming',
+  PLANNED: 'Planned',
+  NO_DATE: 'No SLA date',
+  RESOLVED: 'Completed',
+};
+export const SLA_PHASE_TONE = {
+  PASSED: 'text-sev-critical',
+  URGENT: 'text-sev-high',
+  UPCOMING: 'text-sev-medium',
+  PLANNED: 'text-sev-low',
+  NO_DATE: 'text-st-unmapped',
+  RESOLVED: 'text-muted-foreground',
+};

@@ -8,7 +8,7 @@ The production build is one Node.js process: the Express API also serves the bui
 
 ```bash
 npm ci
-npm run build          # prisma generate + server TypeScript → server/dist, client → client/dist
+npm run build          # prisma generate + client → client/dist (the server is plain JavaScript, no build)
 ```
 
 ## 2. Configure `server/.env`
@@ -44,7 +44,7 @@ Afterwards manage users in the application (User Management).
 ## 4. Run
 
 ```bash
-npm start              # node server/dist/index.js
+npm start              # node server/src/index.js
 ```
 
 Keep it running with a service manager (Windows: NSSM or a scheduled task; Linux: systemd or PM2). Put IIS / nginx in front for HTTPS and forward to `http://127.0.0.1:4000`. The process recomputes recommendations at start-up and once a day.
@@ -63,4 +63,4 @@ Keep it running with a service manager (Windows: NSSM or a scheduled task; Linux
 - [ ] Real workbooks imported with the Import button of each EOS page; validation results reviewed
 - [ ] Viewer report access decided for Viewer · EOS and Viewer · Patching (Settings → Viewer access); each viewer has the right role (User Management)
 - [ ] Database backups scheduled and a restore tested
-- [ ] Optional: integrate company SSO — `auth/session.ts` and `modules/auth.routes.ts` are the single places that create sessions.
+- [ ] Optional: integrate company SSO — `auth/session.js` and `modules/auth.routes.js` are the single places that create sessions.

@@ -36,7 +36,7 @@ Internal web application for the **Capacity Management** team to monitor, analys
 
 ## Technology
 
-The whole application is written in **TypeScript** and runs as a single Node.js process in production: the Express API also serves the built React app. PostgreSQL runs separately.
+The whole application is written in **JavaScript** (ES modules; TypeScript until 2026-12-01) and runs as a single Node.js process in production: the Express API also serves the built React app. PostgreSQL runs separately.
 
 ### Frontend (`client/`)
 
@@ -83,8 +83,6 @@ Passwords are hashed with Node's built-in `crypto.scrypt`; no extra auth library
 
 | Tool | Used for |
 |---|---|
-| TypeScript 5.9 | Type checking for server and client |
-| tsx | Running the server in watch mode and the scripts (seed, create-admin, recompute) |
 | Vitest 4 | Unit and API integration tests |
 | concurrently | Running server and client together with `npm run dev` |
 | Git + GitHub | Version control |
@@ -118,7 +116,7 @@ Every library in the tables above is installed by `npm install` (development) or
 
 Check these with the infrastructure team before installing:
 
-- **Internet access.** `npm ci` downloads packages from npm and the Prisma engine files. Without internet access, use an internal npm mirror/proxy, or build on a laptop and copy `node_modules`, `server/dist` and `client/dist` to the server.
+- **Internet access.** `npm ci` downloads packages from npm and the Prisma engine files. Without internet access, use an internal npm mirror/proxy, or build on a laptop and copy `node_modules` and `client/dist` to the server (the server code runs as it is from `server/src`).
 - **Server OS.** If the server runs Linux but the build is made on Windows, add the Linux target to `binaryTargets` in `server/prisma/schema.prisma`. Building on the server itself avoids this.
 - **Ports.** 443 open for the proxy; 4000 stays local; 5432 open between the servers only if PostgreSQL is on another machine.
 
@@ -133,7 +131,7 @@ Build, configuration and go-live steps: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.m
 │       ├── components/     ui/ (shadcn), common/, dashboard/, records/, inventory/, patching/, import/, layout/
 │       └── lib/            API client, auth, filters, formatting
 ├── server/                 Express API
-│   ├── prisma/             schema.prisma, migrations/ (SQL), seed.ts
+│   ├── prisma/             schema.prisma, migrations/ (SQL), seed.js
 │   ├── src/
 │   │   ├── auth/           sessions, password hashing, permissions, middleware
 │   │   ├── domain/         field catalog, sheet layouts, inventory and patching columns, matching keys, value mappings, recommendation engine, record writer
@@ -220,9 +218,8 @@ Demo accounts are created by the seed (`admin`, `cm.rina`, `cm.bayu`, `viewer.op
 | `npm run local:backup` / `local:restore -- -File <f>` | Back up / restore the database (`D:\eos-backups`) |
 | `npm run local:clear-data` | Remove all EOS data (keeps users and settings) after a backup |
 | `npm run dev` | API (watch mode) + web app |
-| `npm run build` / `npm start` | Production build / serve API + built web app |
+| `npm run build` / `npm start` | Production build (Prisma client + web app) / serve API + built web app |
 | `npm test` | Unit tests and API integration tests (needs the seeded database) |
-| `npm run typecheck` | TypeScript checks for server and client |
 | `npm run db:migrate` | Create a new migration after editing `schema.prisma` |
 | `npm run db:seed -- --fresh` | Replace EOS records with fresh dummy data (`--scale=12000` for load testing) |
 | `npm run samples -w server` | Regenerate the fictional sample import files in `database/samples/` |

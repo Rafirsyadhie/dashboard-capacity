@@ -2,27 +2,26 @@
   "name": "@eos/server",
   "version": "1.0.0",
   "private": true,
-  "type": "commonjs",
-  "main": "dist/index.js",
+  "type": "module",
+  "main": "src/index.js",
   "scripts": {
-    "dev": "tsx watch --clear-screen=false src/index.ts",
-    "build": "prisma generate && tsc -p tsconfig.build.json",
-    "start": "node dist/index.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "node --watch src/index.js",
+    "build": "prisma generate",
+    "start": "node src/index.js",
     "test": "vitest run",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "node prisma/seed.js",
     "db:reset": "prisma migrate reset --force",
-    "recommendations:recompute": "tsx src/scripts/recompute.ts",
-    "docs:dictionary": "tsx src/scripts/data-dictionary.ts",
-    "samples": "tsx src/scripts/make-sample-imports.ts",
-    "create-admin": "tsx src/scripts/create-admin.ts",
-    "db:clear-data": "tsx src/scripts/clear-data.ts"
+    "recommendations:recompute": "node src/scripts/recompute.js",
+    "docs:dictionary": "node src/scripts/data-dictionary.js",
+    "samples": "node src/scripts/make-sample-imports.js",
+    "create-admin": "node src/scripts/create-admin.js",
+    "db:clear-data": "node src/scripts/clear-data.js"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "node prisma/seed.js"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
@@ -37,14 +36,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@types/cookie-parser": "^1.4.9",
-    "@types/express": "^5.0.3",
-    "@types/multer": "^2.0.0",
-    "@types/node": "^24.10.0",
-    "@types/pdfmake": "^0.2.12",
     "prisma": "6.19.3",
-    "tsx": "^4.23.0",
-    "typescript": "~5.9.3",
     "vitest": "^4.0.0"
   }
 }

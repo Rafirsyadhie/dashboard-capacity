@@ -1,0 +1,59 @@
+import { clean } from '../lib/text.js';
+
+/**
+ * Derived values used only for filtering and grouping. The original workbook text is
+ * always stored alongside, so a wrong derivation never loses information.
+ */
+
+/** "Windows Server 2012 R2" -> { name: "Windows Server", version: "2012 R2" } */
+export function splitProductVersion(text) {
+  const value = clean(text);
+  if (!value) return { name: null, version: null };
+  const tokens = value.split(' ');
+  const idx = tokens.findIndex((t, i) => i > 0 && /^v?\d/i.test(t));
+  if (idx === -1) return { name: value, version: null };
+  return { name: tokens.slice(0, idx).join(' '), version: tokens.slice(idx).join(' ') };
+}
+
+export function parseOs(osNormalized) {
+  const { name, version } = splitProductVersion(osNormalized);
+  if (name && /^rhel$/i.test(name)) return { osName: 'Red Hat Enterprise Linux', osVersion: version };
+  return { osName: name, osVersion: version };
+}
+
+/** OS + version back into one text, e.g. "Red Hat Enterprise Linux" + "7.9" -> "Red Hat Enterprise Linux 7.9". */
+export function joinOs(name, version) {
+  return [clean(name), clean(version)].filter(Boolean).join(' ') || null;
+}
+
+const DB_TECHNOLOGIES = [
+  { pattern: /^oracle(\s+database)?\b/i, name: 'Oracle' },
+  { pattern: /^(microsoft\s+sql(\s+server)?|ms\s*sql(\s+server)?|mssql|sql\s+server)\b/i, name: 'Microsoft SQL Server' },
+  { pattern: /^postgre(s|sql)\b/i, name: 'PostgreSQL' },
+  { pattern: /^edb(\s+postgres)?\b/i, name: 'EDB Postgres' },
+  { pattern: /^mysql\b/i, name: 'MySQL' },
+  { pattern: /^mariadb\b/i, name: 'MariaDB' },
+  { pattern: /^mongo(db)?\b/i, name: 'MongoDB' },
+  { pattern: /^(ibm\s+)?db2\b/i, name: 'IBM Db2' },
+  { pattern: /^(sap\s+)?hana\b/i, name: 'SAP HANA' },
+  { pattern: /^(sybase|sap\s+ase)\b/i, name: 'SAP ASE (Sybase)' },
+  { pattern: /^informix\b/i, name: 'Informix' },
+  { pattern: /^redis\b/i, name: 'Redis' },
+  { pattern: /^elastic(search)?\b/i, name: 'Elasticsearch' },
+  { pattern: /^teradata\b/i, name: 'Teradata' },
+  { pattern: /^cassandra\b/i, name: 'Cassandra' },
+];
+
+/** "Oracle 11g Release 2" -> { dbTechnology: "Oracle", dbVersion: "11g Release 2" } */
+export function parseDb(dbName) {
+  const value = clean(dbName);
+  if (!value) return { dbTechnology: null, dbVersion: null };
+  for (const t of DB_TECHNOLOGIES) {
+    const m = value.match(t.pattern);
+    if (m) return { dbTechnology: t.name, dbVersion: clean(value.slice(m[0].length)) };
+  }
+  const { name, version } = splitProductVersion(value);
+  return { dbTechnology: name, dbVersion: version };
+}
+
+export const CATEGORY_LABEL = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };
