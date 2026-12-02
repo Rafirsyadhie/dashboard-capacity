@@ -32,11 +32,11 @@ Internal web application for the **Capacity Management** team to monitor, analys
 |---|---|
 | **Administrator** | Everything, including User Management and Settings. |
 | **Capacity Management** | View everything, import data, edit records, update follow-up, reports and exports, audit log. |
-| **Viewer** (other teams) | Read-only: dashboard, records, risks, follow-up progress (no recommendations since 2026-11-30). Reports only if an administrator allows it (Settings → Viewer access). |
+| **Viewer** (other teams) | Read-o. Reports only if an administrator allows it (Settings → Viewer access). |
 
 ## Technology
 
-The whole application is written in **JavaScript** (ES modules; TypeScript until 2026-12-01) and runs as a single Node.js process in production: the Express API also serves the built React app. PostgreSQL runs separately.
+The whole application is written in **JavaScript** and runs as a single Node.js process in production: the Express API also serves the built React app. PostgreSQL runs separately.
 
 ### Frontend (`client/`)
 
