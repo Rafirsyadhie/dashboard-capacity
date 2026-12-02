@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
-import { MITIGATION_LABEL, PHASE_LABEL, PRIORITY_LABEL, STATUS_LABEL } from './format';
+import { EOS_DUE_LABEL, MITIGATION_LABEL, PHASE_LABEL, PRIORITY_LABEL, STATUS_LABEL } from './format';
 
 const opts = (rec) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));
 
@@ -13,6 +13,7 @@ export const FILTERS = [
   { key: 'eosYear', label: 'EOS year', group: 'EOS lifecycle', allowEmpty: true },
   { key: 'eosQuarter', label: 'EOS quarter', group: 'EOS lifecycle', staticOptions: opts({ '1': 'Q1', '2': 'Q2', '3': 'Q3', '4': 'Q4' }) },
   { key: 'phase', label: 'Phase', group: 'EOS lifecycle', staticOptions: opts(PHASE_LABEL) },
+  { key: 'eosDue', label: 'EOS due', group: 'EOS lifecycle', staticOptions: opts(EOS_DUE_LABEL) },
   { key: 'kategoriNotaTahun', label: 'Kategori Nota Tahun', group: 'EOS lifecycle', allowEmpty: true },
   { key: 'eosNearStatus', label: 'EOES/Near status', group: 'EOS lifecycle', allowEmpty: true },
   { key: 'priority', label: 'Priority', group: 'Follow-up', staticOptions: opts(PRIORITY_LABEL) },

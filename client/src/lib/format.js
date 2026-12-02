@@ -29,6 +29,22 @@ export const PHASE_LABEL = {
   NO_DATE: 'No EOS date',
 };
 
+/** EOS due groups of the EOS pages (server EOS_DUE); they never overlap. */
+export const EOS_DUE_LABEL = {
+  PASSED: 'EOS passed',
+  WITHIN_6: 'Within 6 months',
+  LATER: 'Later',
+  NO_DATE: 'No EOS date',
+  COMPLETED: 'Completed',
+};
+export const EOS_DUE_HINT = {
+  PASSED: 'EOS date has passed and the follow-up is not completed.',
+  WITHIN_6: 'EOS date falls in the next 6 months and the follow-up is not completed.',
+  LATER: 'EOS date is more than 6 months away and the follow-up is not completed.',
+  NO_DATE: 'EOS date is empty and the follow-up is not completed.',
+  COMPLETED: 'The follow-up is completed, whatever the EOS date.',
+};
+
 export const MITIGATION_LABEL = {
   UPGRADE: 'Upgrade',
   MANAGE: 'Extend / Manage',

@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { addDaysUtc, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates.js';
+import { addDaysUtc, addMonthsUtc, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates.js';
 import { escapeLike, fieldOrderSql } from '../../lib/sql.js';
 import { shortHostname } from '../../lib/text.js';
 
@@ -33,6 +33,8 @@ export const PHASES = ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONI
 export const MITIGATIONS = ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'];
 /** Tabs of the EOS monitoring pages, applied to the primary follow-up. */
 export const RECORD_TABS = ['all', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'];
+/** "EOS due" groups of the summary card (decided 2026-12-02, like Patching's SLA due). They never overlap. */
+export const EOS_DUE = ['PASSED', 'WITHIN_6', 'LATER', 'NO_DATE', 'COMPLETED'];
 
 export const filterSchema = z.object({
   category: enumList(CATEGORIES),
@@ -60,6 +62,7 @@ export const filterSchema = z.object({
   escalationTrigger: list,
   priority: enumList(PRIORITIES),
   phase: enumList(PHASES),
+  eosDue: enumList(EOS_DUE),
   osName: list,
   osVersion: list,
   osNormalized: list,
@@ -121,6 +124,19 @@ export function tabConditionSql(tab, today) {
 }
 
 /**
+ * EOS due of a record: Completed when its follow-up is completed, otherwise by EOS date
+ * (passed, within 6 months, later, none).
+ */
+export function eosDueSql(today) {
+  return Prisma.sql`(CASE
+    WHEN pa.status = 'COMPLETED' THEN 'COMPLETED'
+    WHEN r.eos_date IS NULL THEN 'NO_DATE'
+    WHEN r.eos_date < ${today} THEN 'PASSED'
+    WHEN r.eos_date <= ${addMonthsUtc(today, 6)} THEN 'WITHIN_6'
+    ELSE 'LATER' END)`;
+}
+
+/**
  * `column` is one of `values` (EMPTY_TOKEN = blank). Compared as text, so it works the same for
  * text, enum and number columns (filter values arrive as text).
  */
@@ -170,6 +186,7 @@ export function buildWhere(f, today = todayUtc()) {
   c.push(inList(Prisma.sql`pa.escalation_trigger`, f.escalationTrigger));
   c.push(inList(Prisma.sql`rec.priority`, f.priority));
   c.push(inList(Prisma.sql`rec.phase`, f.phase));
+  if (f.eosDue.length) c.push(Prisma.sql`${eosDueSql(today)} IN (${Prisma.join(f.eosDue)})`);
   c.push(inList(Prisma.sql`od.os_name`, f.osName));
   c.push(inList(Prisma.sql`od.os_version`, f.osVersion));
   c.push(inList(Prisma.sql`od.os_normalized`, f.osNormalized));

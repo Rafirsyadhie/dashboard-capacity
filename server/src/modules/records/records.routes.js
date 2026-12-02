@@ -19,7 +19,7 @@ import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
 import { resolveLayout, SHEET_LAYOUT } from '../../domain/sheet-layout.js';
 import { hwModelKey } from '../../domain/hardware-models.js';
-import { buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql } from './query.js';
+import { buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, eosDueSql } from './query.js';
 
 export const recordsRouter = Router();
 
@@ -60,7 +60,7 @@ recordsRouter.get('/', view, async (req, res) => {
 });
 
 /**
- * Counts for the tabs of the EOS monitoring pages and their summary charts (priority, EOS year),
+ * Counts for the tabs of the EOS monitoring pages and their summary charts (priority, EOS due),
  * with every filter except the tab itself.
  */
 recordsRouter.get('/summary', view, async (req, res) => {
@@ -68,15 +68,15 @@ recordsRouter.get('/summary', view, async (req, res) => {
   const today = todayUtc();
   const where = buildWhere(filters, today);
   const parts = RECORD_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`COUNT(*) FILTER (WHERE ${tabConditionSql(t, today)}) AS ${Prisma.raw(`"${t}"`)}`);
-  const [rows, priorities, years] = await Promise.all([
+  const [rows, priorities, due] = await Promise.all([
     prisma.$queryRaw`SELECT COUNT(*) AS total, ${Prisma.join(parts)} ${FROM_SQL} ${where}`,
     prisma.$queryRaw`SELECT rec.priority AS p, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY p`,
-    prisma.$queryRaw`SELECT r.eos_year AS y, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY y ORDER BY y NULLS LAST`,
+    prisma.$queryRaw`SELECT ${eosDueSql(today)} AS d, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY d`,
   ]);
   res.json({
     ...Object.fromEntries(Object.entries(rows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])),
     byPriority: Object.fromEntries(priorities.filter((r) => r.p).map((r) => [r.p, Number(r.n)])),
-    byEosYear: years.map((r) => ({ year: r.y === null ? null : Number(r.y), count: Number(r.n) })),
+    byEosDue: Object.fromEntries(due.map((r) => [r.d, Number(r.n)])),
   });
 });
 

@@ -1,4 +1,4 @@
-import { Card, PRIORITIES, PRIORITY_BAR } from '@/components/records/EosSummaryCharts';
+import { Card, PRIORITIES, PRIORITY_BAR, Row } from '@/components/records/EosSummaryCharts';
 import { PRIORITY_LABEL } from '@/lib/format';
 import { SLA_STATUS_HINT } from '@/lib/patching';
 import { cn } from '@/lib/utils';
@@ -20,27 +20,6 @@ const SLA_ORDER = [
   { key: 'NO_DATE', bar: 'bg-muted-foreground/40', label: 'No SLA date' },
   { key: 'RESOLVED', bar: 'bg-st-completed', label: 'Completed' },
 ];
-
-function Row({ label, value, max, total, bar, active, title, onClick }) {
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onClick}
-        aria-pressed={active}
-        title={title}
-        className={cn('flex w-full items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50', active && 'bg-accent')}
-      >
-        <span className="w-[112px] shrink-0 truncate text-muted-foreground">{label}</span>
-        <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <span className={cn('block h-full rounded-full', bar)} style={{ width: `${(value / Math.max(1, max)) * 100}%` }} />
-        </span>
-        <span className="num w-7 text-right font-medium">{value.toLocaleString('en-US')}</span>
-        {total !== undefined && <span className="num w-9 text-right text-xs text-muted-foreground">{total ? Math.round((value / total) * 100) : 0}%</span>}
-      </button>
-    </li>
-  );
-}
 
 /**
  * Short charts above the Patching table, like the EOS pages: action status, priority and SLA due

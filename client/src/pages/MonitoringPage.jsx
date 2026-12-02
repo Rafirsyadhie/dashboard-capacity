@@ -255,10 +255,10 @@ export function MonitoringPage({ category }) {
         summary={summary.data}
         activeTab={tab}
         activePriority={filters.multi.priority ?? []}
-        activeYears={filters.multi.eosYear ?? []}
+        activeEosDue={filters.multi.eosDue ?? []}
         onTab={setTab}
         onPriority={(p) => toggleFilter('priority', p)}
-        onYear={(y) => toggleFilter('eosYear', String(y))}
+        onEosDue={(d) => toggleFilter('eosDue', d)}
       />
       <ViewTabs tabs={TABS} active={tab} counts={tabCounts} onChange={setTab} label={`${CATEGORY_PAGE[category]} views`} />
       <p className="mb-4 text-sm text-muted-foreground">{TAB_HELP[tab]}</p>
