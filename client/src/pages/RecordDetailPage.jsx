@@ -172,17 +172,9 @@ function NotesPanel({ detail, canEdit }) {
   return (
     <Panel id="notes" title="Remarks and notes">
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <div className="mb-1 text-xs text-muted-foreground">Remark (workbook)</div>
-            <p className="whitespace-pre-line text-sm">{primary?.remark ?? <span className="text-muted-foreground">No remark recorded.</span>}</p>
-          </div>
-          {detail.os && (
-            <div>
-              <div className="mb-1 text-xs text-muted-foreground">EOS Remarks (workbook)</div>
-              <p className="whitespace-pre-line text-sm">{detail.os.eosRemarks ?? <span className="text-muted-foreground">No EOS remark recorded.</span>}</p>
-            </div>
-          )}
+        <div>
+          <div className="mb-1 text-xs text-muted-foreground">Remark (workbook)</div>
+          <p className="whitespace-pre-line text-sm">{primary?.remark ?? <span className="text-muted-foreground">No remark recorded.</span>}</p>
         </div>
         <div className="border-t pt-4">
           <div className="mb-2 text-xs font-medium text-muted-foreground">Team notes</div>

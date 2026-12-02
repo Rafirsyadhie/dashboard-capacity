@@ -124,7 +124,7 @@ function teamNotesTable(notes, statusLabels) {
   return {
     kind: 'table',
     label: 'Team notes',
-    headers: ['Written', 'By', 'Priority · status then', 'Note'],
+    headers: ['Written', 'By', 'Priority · status', 'Note'],
     widths: [72, 72, 78, '*'],
     rows: notes.map((n) => [fmtDateTime(n.createdAt), n.author, joinParts(label(PRIORITY, n.priority), label(statusLabels, n.status)), n.body]),
     empty: 'No notes yet.',
@@ -272,7 +272,6 @@ function eosReport(d, req) {
     title: 'Remarks and notes',
     blocks: [
       { kind: 'text', label: 'Remark (workbook)', text: primary?.remark ?? null, empty: 'No remark recorded.' },
-      ...(d.os ? [{ kind: 'text', label: 'EOS Remarks (workbook)', text: d.os.eosRemarks, empty: 'No EOS remark recorded.' }] : []),
       teamNotesTable(d.notes, STATUS),
     ],
   });
