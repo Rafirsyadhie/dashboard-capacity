@@ -28,8 +28,6 @@ function osFields(os) {
 }
 import { inventoryKey } from '../src/domain/inventory.js';
 import { patchingKey } from '../src/domain/patching.js';
-import { seedPastEosRecords } from './seed-eos-past.js';
-import { seedSlaPassedFindings } from './seed-patching-sla-passed.js';
 import { addDaysUtc, addMonthsUtc, todayUtc, toIsoDate, utcDate } from '../src/lib/dates.js';
 import { normalizeIpv4 } from '../src/lib/ip.js';
 
@@ -489,12 +487,6 @@ async function seedRecords() {
   }
   if ((await prisma.eosRecord.count()) > 0) {
     console.log('EOS records already exist — skipping dummy records (use --fresh to reseed).');
-    // The three past-EOS demo records (2026-11-26) are added to a demo database only.
-    const real = await prisma.eosRecord.count({ where: { origin: { in: ['IMPORT', 'MANUAL'] } } });
-    if (real === 0) {
-      const added = await seedPastEosRecords(prisma, today);
-      if (added) console.log(`Added ${added} past-EOS demo record(s).`);
-    }
     return;
   }
   const inputs = [];
@@ -516,9 +508,9 @@ async function seedRecords() {
       { timeout: 60_000 },
     );
   }
-  // Plus one record per category whose EOS date has passed, so "Already past EOS" is not empty (2026-11-26).
-  const past = await seedPastEosRecords(prisma, today);
-  console.log(`Created ${ids.length + past} dummy EOS records (${past} already past EOS).`);
+  // Every EOS date lies inside the 24-month report window: no record is already past EOS
+  // (Rafi 2026-12-02; the three past-EOS demo records of 2026-11-26 were removed).
+  console.log(`Created ${ids.length} dummy EOS records.`);
 
   // A little follow-up activity so history and notes are not empty.
   const rina = await prisma.user.findUniqueOrThrow({ where: { username: 'cm.rina' } });
@@ -663,12 +655,6 @@ async function seedPatching() {
   }
   if ((await prisma.patchingItem.count()) > 0) {
     console.log('Patching findings already exist — skipping dummy patching (use --fresh to reseed).');
-    // The three SLA-passed demo findings (2026-11-26) are added to a demo database only.
-    const real = await prisma.patchingItem.count({ where: { origin: { in: ['IMPORT', 'MANUAL'] } } });
-    if (real === 0) {
-      const added = await seedSlaPassedFindings(prisma, today);
-      if (added) console.log(`Added ${added} SLA-passed demo patching finding(s).`);
-    }
     return;
   }
   const r = mulberry32(20261124);
@@ -732,9 +718,9 @@ async function seedPatching() {
     }
   }
   await prisma.patchingItem.createMany({ data: rows });
-  // Plus three findings whose SLA due has passed, so "SLA passed" is not empty (2026-11-26).
-  const added = await seedSlaPassedFindings(prisma, today);
-  console.log(`Created ${rows.length + added} dummy patching findings (${added} past their SLA due).`);
+  // Every SLA due lies inside the 6-month report window: no finding is past its SLA due
+  // (Rafi 2026-12-02; the three SLA-passed demo findings of 2026-11-26 were removed).
+  console.log(`Created ${rows.length} dummy patching findings.`);
 }
 
 /**
