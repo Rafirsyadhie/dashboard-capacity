@@ -1,9 +1,9 @@
-import { FIELD_BY_KEY, isWorkbookNoteHeader, SNAPSHOT_TARGET } from '../../domain/fields.js';
+import { FIELD_BY_KEY, isWorkbookNoteHeader } from '../../domain/fields.js';
 import { getValueMaps, isStatusMapped, mapMitigation } from '../../domain/mappings.js';
 import { createRecord, diffRecord, FULL_RECORD_INCLUDE, prepareOsInput, updateRecord, WriterCache } from '../../domain/records/writer.js';
 import { computeRecordKey } from '../../domain/records/writer.js';
 import { applyHwModelRef, loadHwModelRefs } from '../../domain/hardware-models.js';
-import { parseDateCell, parseSnapshotHeader, toIsoDate } from '../../lib/dates.js';
+import { parseDateCell, toIsoDate } from '../../lib/dates.js';
 import { normalizeIpv4 } from '../../lib/ip.js';
 import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
@@ -26,10 +26,6 @@ export function validateMapping(category, columns) {
   const seen = new Map();
   for (const c of columns) {
     if (!c.targetField) continue;
-    if (c.targetField === SNAPSHOT_TARGET) {
-      if (!parseSnapshotHeader(c.header)) errors.push(`Column ${columnLetter(c.columnIndex)} "${c.header}" is mapped as a dated snapshot but its header has no "per DDMMYY" date.`);
-      continue;
-    }
     const f = FIELD_BY_KEY.get(c.targetField);
     if (!f || !f.categories.includes(category)) {
       errors.push(`Column ${columnLetter(c.columnIndex)} "${c.header}" is mapped to an unknown field "${c.targetField}".`);
@@ -139,7 +135,6 @@ export async function buildPreview(args) {
     const msgs = [];
     const values = {};
     const raws = {};
-    const snapshots = [];
     const sourceValues = [];
     const keepExisting = [];
 
@@ -149,12 +144,6 @@ export async function buildPreview(args) {
       if (cell?.text && !(h.header && isWorkbookNoteHeader(h.header))) sourceValues.push({ columnIndex: h.columnIndex, sourceColumn: (h.header || `Column ${columnLetter(h.columnIndex)}`).slice(0, 255), rawValue: cell.text });
       const choice = byIndex.get(h.columnIndex);
       if (!choice?.targetField) continue;
-      if (choice.targetField === SNAPSHOT_TARGET) {
-        const snap = parseSnapshotHeader(h.header);
-        const statusValue = clean(cell?.text, 150);
-        if (snap && statusValue !== null) snapshots.push({ sourceColumn: h.header.slice(0, 255), snapshotDate: snap.date, statusValue });
-        continue;
-      }
       const f = FIELD_BY_KEY.get(choice.targetField);
       if (!f) continue;
       const { value, raw } = convert(f, cell, colLabel, msgs);
@@ -187,7 +176,6 @@ export async function buildPreview(args) {
       category,
       values,
       raws,
-      snapshots,
       sourceValues,
       provenance: { origin: 'IMPORT', sourceSheet: args.sourceSheet, sourceRowNumber: r, importBatchId: args.batchId },
     };

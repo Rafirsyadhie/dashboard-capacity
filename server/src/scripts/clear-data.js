@@ -68,7 +68,7 @@ async function main() {
   }
 
   const summary = `Cleared EOS data: ${records} records (${count('SEED')} demo, ${notDemo} imported/manual), ${assets} assets, ${applications} applications, ${inventory} inventory rows, ${patching} patching findings, ${batches} imports, ${reports} report history entries, ${hwModelsDemo} demo hardware models`;
-  // Deleting records cascades to details, actions, action history, snapshots, source
+  // Deleting records cascades to details, actions, action history, source
   // values, recommendations and notes; deleting batches cascades to their logs and results.
   await prisma.$transaction([
     prisma.eosRecord.deleteMany(),

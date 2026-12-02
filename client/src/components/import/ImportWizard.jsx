@@ -141,7 +141,7 @@ export function ImportWizard({ category, onClose }) {
 
   const duplicates = useMemo(() => {
     const seen = new Map();
-    for (const v of Object.values(mapping)) if (v && v !== 'snapshot') seen.set(v, (seen.get(v) ?? 0) + 1);
+    for (const v of Object.values(mapping)) if (v) seen.set(v, (seen.get(v) ?? 0) + 1);
     return new Set([...seen.entries()].filter(([, n]) => n > 1).map(([k]) => k));
   }, [mapping]);
   const hasIdentifier = Object.values(mapping).some((v) => v === 'assetName' || v === 'ipAddress' || v === 'ipAddressNormalized' || v === 'serialNumber');
@@ -331,7 +331,7 @@ export function ImportWizard({ category, onClose }) {
                         <td className="num px-3 py-2 text-xs text-muted-foreground">{c.letter}</td>
                         <td className="px-3 py-2">
                           <div className="max-w-72 break-words">{c.header || <span className="italic text-muted-foreground">(no header)</span>}</div>
-                          {c.matchedBy && <div className="text-[11px] text-muted-foreground">{{ alias: 'Recognised header', saved: 'Saved from an earlier import', repeat: 'Second “IP Address” = normalized IP', prefix: 'Recognised question header', snapshot: 'Dated snapshot header' }[c.matchedBy] ?? ''}</div>}
+                          {c.matchedBy && <div className="text-[11px] text-muted-foreground">{{ alias: 'Recognised header', saved: 'Saved from an earlier import', repeat: 'Second “IP Address” = normalized IP', prefix: 'Recognised question header' }[c.matchedBy] ?? ''}</div>}
                         </td>
                         <td className="px-3 py-2">
                           <div className="max-w-80 space-y-0.5 font-mono text-xs text-muted-foreground">
@@ -346,7 +346,7 @@ export function ImportWizard({ category, onClose }) {
                             <SelectContent className="max-h-80">
                               <SelectItem value={PRESERVE}>Keep as original value only</SelectItem>
                               {Object.entries(GROUP_LABEL).map(([g, gl]) => {
-                                const fs = analysis.fields.filter((f) => f.group === g && f.type !== 'snapshot');
+                                const fs = analysis.fields.filter((f) => f.group === g);
                                 if (!fs.length) return null;
                                 return (
                                   <SelectGroup key={g}>
@@ -359,10 +359,6 @@ export function ImportWizard({ category, onClose }) {
                                   </SelectGroup>
                                 );
                               })}
-                              <SelectGroup>
-                                <SelectLabel>Snapshots</SelectLabel>
-                                <SelectItem value="snapshot">Dated status snapshot (… per DDMMYY)</SelectItem>
-                              </SelectGroup>
                             </SelectContent>
                           </Select>
                           {dup && <p className="mt-1 text-xs text-sev-critical">This field is chosen for more than one column.</p>}

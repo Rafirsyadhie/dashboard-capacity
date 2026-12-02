@@ -264,19 +264,6 @@ CREATE TABLE "eos_record_source_values" (
 );
 
 -- CreateTable
-CREATE TABLE "eos_status_snapshots" (
-    "id" SERIAL NOT NULL,
-    "eos_record_id" INTEGER NOT NULL,
-    "snapshot_date" DATE NOT NULL,
-    "source_column" VARCHAR(255) NOT NULL,
-    "status_value" VARCHAR(150),
-    "import_batch_id" INTEGER,
-    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "eos_status_snapshots_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
 CREATE TABLE "eos_recommendations" (
     "eos_record_id" INTEGER NOT NULL,
     "priority" "Priority" NOT NULL,
@@ -723,12 +710,6 @@ CREATE INDEX "eos_record_source_values_eos_record_id_column_index_idx" ON "eos_r
 CREATE INDEX "eos_record_source_values_source_column_idx" ON "eos_record_source_values"("source_column");
 
 -- CreateIndex
-CREATE INDEX "eos_status_snapshots_snapshot_date_idx" ON "eos_status_snapshots"("snapshot_date");
-
--- CreateIndex
-CREATE UNIQUE INDEX "eos_status_snapshots_eos_record_id_source_column_key" ON "eos_status_snapshots"("eos_record_id", "source_column");
-
--- CreateIndex
 CREATE INDEX "eos_recommendations_priority_idx" ON "eos_recommendations"("priority");
 
 -- CreateIndex
@@ -931,9 +912,6 @@ ALTER TABLE "eos_action_history" ADD CONSTRAINT "eos_action_history_changed_by_f
 
 -- AddForeignKey
 ALTER TABLE "eos_record_source_values" ADD CONSTRAINT "eos_record_source_values_eos_record_id_fkey" FOREIGN KEY ("eos_record_id") REFERENCES "eos_records"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "eos_status_snapshots" ADD CONSTRAINT "eos_status_snapshots_eos_record_id_fkey" FOREIGN KEY ("eos_record_id") REFERENCES "eos_records"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "eos_recommendations" ADD CONSTRAINT "eos_recommendations_eos_record_id_fkey" FOREIGN KEY ("eos_record_id") REFERENCES "eos_records"("id") ON DELETE CASCADE ON UPDATE CASCADE;

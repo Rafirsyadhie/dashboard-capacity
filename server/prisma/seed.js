@@ -207,9 +207,6 @@ const OS_REPORT = reportCatalog(OS_CATALOG, 1);
 const DB_REPORT = reportCatalog(DB_CATALOG, 1);
 const HW_REPORT = reportCatalog(HW_CATALOG, 2);
 
-const SNAPSHOT_HEADER = 'Backup Summary Status per 170626';
-const SNAPSHOT_DATE = d('2026-06-17');
-
 function tahunEosLabel(year) {
   if (year <= 2025) return '1. Sudah EOES';
   if (year === 2026) return '2. EOES 2026';
@@ -260,18 +257,12 @@ function followUp(eos, crit, category) {
       ['1. In Progress', 38], ['In Progress Completion', 20], [null, 16], ['3. Pending', 8], ['4. On Hold', 4], ['2. Done', 8], ['Waiting Vendor', 3], ['#N/A', 3],
     ]);
 
-  const backup = chance(0.85)
-    ? status === '2. Done' || status === 'Done Terminate' || status === 'Done'
-      ? weighted([['1. In Progress', 60], ['2. Done', 40]])
-      : status ?? '1. In Progress'
-    : null;
-
   const escalation =
     mitigation === 'UNDECIDED'
       ? weighted([['No Action Plan', 60], ['Project Dependency', 15], [null, 25]])
       : weighted([['In Progress Completion', 55], ['Project Dependency', 20], ['Vendor Dependency', 9], ['Budget Approval', 8], [null, 8]]);
 
-  return { tindakLanjut, mitigation, timeline, status, backup, escalation, remark: chance(0.92) ? pick(REMARKS[mitigation]) : null };
+  return { tindakLanjut, mitigation, timeline, status, escalation, remark: chance(0.92) ? pick(REMARKS[mitigation]) : null };
 }
 
 function finish(category, values, fu, row) {
@@ -295,12 +286,10 @@ function finish(category, values, fu, row) {
       rawValue: v instanceof Date ? v.toISOString().slice(0, 10) : (v ?? null),
     });
   }
-  if (fu.backup !== null) sourceValues.push({ columnIndex: col++, sourceColumn: SNAPSHOT_HEADER, rawValue: fu.backup });
 
   return {
     category,
     values,
-    snapshots: fu.backup !== null ? [{ sourceColumn: SNAPSHOT_HEADER, snapshotDate: SNAPSHOT_DATE, statusValue: fu.backup }] : [],
     sourceValues,
     provenance: { origin: 'SEED', sourceSheet: `${category}-Isi Disini (dummy)`, sourceRowNumber: row },
   };

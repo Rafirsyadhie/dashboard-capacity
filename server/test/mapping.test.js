@@ -29,9 +29,10 @@ describe('suggestMapping', () => {
     expect(target(11)).toBeNull();
     expect(target(12)).toBeNull();
     expect(target(25)).toBe('tindakLanjut');
-    expect(target(39)).toBe('snapshot');
+    // Backup Summary Status per DDMMYY is no longer a field (removed 2026-12-02): kept as an original cell only.
+    expect(target(39)).toBeNull();
     // Workbook note columns (decision flags, OS Januari '26, Cek OS, LKTI OJK, XX) are not data.
-    expect(m.filter((c) => c.targetField === null).map((c) => c.columnIndex)).toEqual([11, 12, 27, 28, 29, 30, 31, 32, 36, 37, 40, 41]);
+    expect(m.filter((c) => c.targetField === null).map((c) => c.columnIndex)).toEqual([11, 12, 27, 28, 29, 30, 31, 32, 36, 37, 39, 40, 41]);
   });
 
   it('reads OS_Normalized (split on import) and the app layout with OS + OS Version', () => {

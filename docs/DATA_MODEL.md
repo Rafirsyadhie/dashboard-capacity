@@ -32,7 +32,6 @@ erDiagram
     eos_records ||--o{ eos_actions : "follow-up"
     eos_actions ||--o{ eos_action_history : "field history"
     eos_records ||--o| eos_recommendations : "engine output"
-    eos_records ||--o{ eos_status_snapshots : "dated snapshots"
     eos_records ||--o{ eos_record_source_values : "original cells"
     eos_records ||--o{ eos_record_notes : notes
     inventory_items ||--o{ inventory_source_values : "original cells"
@@ -132,13 +131,6 @@ erDiagram
         varchar notes
         enum origin "IMPORT | MANUAL | SEED"
     }
-    eos_status_snapshots {
-        int id PK
-        int eos_record_id FK
-        date snapshot_date "2026-06-17"
-        varchar source_column
-        varchar status_value
-    }
 ```
 
 Configuration tables (no foreign keys to records): `recommendation_thresholds`, `value_mappings`, `source_column_mappings`, `app_settings`.
@@ -153,7 +145,6 @@ Configuration tables (no foreign keys to records): `recommendation_thresholds`, 
 | **Follow-up columns live on the primary `eos_actions` row** (Tindak Lanjut, Timeline, Remark, Escalation Trigger, Waktu Pelaporan, Summary Status) | Follow-up has its own history (`eos_action_history`) and additional actions can be added per record. |
 | **Original values are always kept next to standardised ones** (`source_status` → `status`, `tindak_lanjut_raw` → `mitigation_type`, `criticality` → level) | Mappings are configurable in `value_mappings`; nothing is lost when a mapping changes. |
 | **"Overdue" is never stored** | It is derived from `target_date < today` at query time, so a passed date never changes a stored status by itself. |
-| **Dated snapshots in `eos_status_snapshots`** | "Backup Summary Status per 170626" keeps its meaning (status as of 17 Jun 2026); future snapshot columns need no schema change. |
 | **Every original cell in `eos_record_source_values`** (header text + raw value) | Unknown, hidden or unmapped columns are never silently discarded. |
 | **Recommendations materialised in `eos_recommendations`** with `rules_version` and `computed_at` | Priority can be filtered and aggregated in SQL; each result is traceable to the rule configuration that produced it. |
 | **Inventory is its own table, linked by IP at query time** (`inventory_items`, one row per server and database type; every original cell in `inventory_source_values`) | The inventory sheet and the EOS sheets are maintained separately and do not share keys. EOS DB / EOS Hardware dates are looked up when listing (normalised IP + Application, both filled; decided 2026-12-01), so re-importing either side never breaks a link. |

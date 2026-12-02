@@ -19,7 +19,7 @@ import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
 import { resolveLayout, SHEET_LAYOUT } from '../../domain/sheet-layout.js';
 import { hwModelKey } from '../../domain/hardware-models.js';
-import { attachSnapshots, buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, snapshotHeaders } from './query.js';
+import { buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql } from './query.js';
 
 export const recordsRouter = Router();
 
@@ -55,7 +55,6 @@ recordsRouter.get('/', view, async (req, res) => {
     prisma.$queryRaw`SELECT COUNT(*) AS n ${FROM_SQL} ${where}`,
   ]);
   const items = rows.map(mapListRow);
-  await attachSnapshots(items);
   const shown = canSeeRecommendations(req) ? items : items.map((r) => withoutKeys(r, LIST_ADVICE_KEYS));
   res.json({ items: shown, total: Number(countRows[0]?.n ?? 0), page, pageSize, sort, dir: dir ?? null });
 });
@@ -164,7 +163,7 @@ function fieldMeta(category) {
 recordsRouter.get('/layout', view, async (req, res) => {
   const category = ['OS', 'DB', 'HW'].find((c) => c === req.query.category);
   if (!category) throw badRequest('category must be OS, DB or HW');
-  const columns = resolveLayout(category, await snapshotHeaders(category));
+  const columns = resolveLayout(category);
   const ordered = category === 'OS' ? [...columns.filter((c) => c.field === 'ipDisplay'), ...columns.filter((c) => c.field !== 'ipDisplay')] : columns;
   res.json({ category, columns: ordered });
 });
@@ -198,7 +197,6 @@ export async function loadRecordDetail(id, seeAdvice) {
         orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
         include: { updatedBy: { select: { fullName: true, username: true } }, _count: { select: { history: { where: SHOWN_HISTORY } } } },
       },
-      statusSnapshots: { orderBy: { snapshotDate: 'desc' } },
       sourceValues: { orderBy: { columnIndex: 'asc' } },
       notes: { orderBy: { createdAt: 'desc' }, include: { author: { select: { fullName: true, username: true } } } },
       createdBy: { select: { fullName: true } },
@@ -309,7 +307,6 @@ export async function loadRecordDetail(id, seeAdvice) {
         }
       : { ...classification, criticalityLevel: recInput.criticalityLevel },
     risk,
-    snapshots: record.statusSnapshots.map((s) => ({ ...s, snapshotDate: toIsoDate(s.snapshotDate) })),
     sourceValues: record.sourceValues,
     notes: record.notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status })),
     history: [
@@ -469,7 +466,7 @@ recordsRouter.patch('/:id', edit, async (req, res) => {
 
 /**
  * Deletes a record with everything that belongs to it (details, follow-up actions and their
- * history, notes, snapshots, recommendation, original cells). The audit entry keeps every
+ * history, notes, recommendation, original cells). The audit entry keeps every
  * field value, so nothing is lost without a trace. An asset left without records is removed too.
  */
 recordsRouter.delete('/:id', edit, async (req, res) => {

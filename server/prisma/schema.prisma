@@ -9,8 +9,6 @@
 //   with its original header text, so no source column is ever discarded.
 // * Typed columns hold parsed values (dates, IPs); the original text is kept in
 //   *_raw columns where parsing can lose information.
-// * Dated snapshot columns such as "Backup Summary Status per 170626" are stored
-//   in eos_status_snapshots with their snapshot date (2026-06-17).
 // =============================================================================
 
 generator client {
@@ -310,7 +308,6 @@ model EosRecord {
   dbDetail        DatabaseDetail?
   actions         EosAction[]
   sourceValues    EosRecordSourceValue[]
-  statusSnapshots EosStatusSnapshot[]
   recommendation  EosRecommendation?
   notes           EosRecordNote[]
   importRowResults ImportRowResult[]
@@ -448,22 +445,6 @@ model EosRecordSourceValue {
   @@index([eosRecordId, columnIndex])
   @@index([sourceColumn])
   @@map("eos_record_source_values")
-}
-
-/// Dated status snapshots, e.g. "Backup Summary Status per 170626" -> 2026-06-17.
-model EosStatusSnapshot {
-  id            Int       @id @default(autoincrement())
-  eosRecordId   Int       @map("eos_record_id")
-  snapshotDate  DateTime  @map("snapshot_date") @db.Date
-  sourceColumn  String    @map("source_column") @db.VarChar(255)
-  statusValue   String?   @map("status_value") @db.VarChar(150)
-  importBatchId Int?      @map("import_batch_id")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  record        EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
-
-  @@unique([eosRecordId, sourceColumn])
-  @@index([snapshotDate])
-  @@map("eos_status_snapshots")
 }
 
 /// Output of the deterministic recommendation engine, materialised so it can be

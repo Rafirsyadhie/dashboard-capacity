@@ -56,7 +56,7 @@ const TAB_HELP = {
 const MONO_FIELDS = new Set(['ipAddress', 'ipAddressNormalized', 'ipDisplay', 'serialNumber']);
 
 function sheetValue(row, c) {
-  const v = c.id.startsWith('snapshot:') ? row.snapshots[c.header] : row.sheet[c.field];
+  const v = row.sheet[c.field];
   if (v === null || v === undefined || v === '') return '';
   if (c.format === 'date') return formatDate(v);
   if (c.format === 'date-short') return formatDateShort(v);

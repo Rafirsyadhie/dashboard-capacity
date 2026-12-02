@@ -1,5 +1,3 @@
-import { SNAPSHOT_TARGET } from './fields.js';
-
 /**
  * Column layout of the EOS workbook sheets (OS-Isi Disini, DB-Isi Disini, HW-Isi Disini):
  * the visible columns, in the workbook's order and with its header text, as in the
@@ -16,7 +14,6 @@ const col = (header, field, format = 'text', sortKey) => ({ header, field, forma
 const TINDAK_LANJUT = 'Tindak Lanjut (Upgrade, Terminate atau Manage)';
 const NEAR = 'EOES/Nearly?';
 const KATEGORI = 'Kategori Nota tahun';
-const SNAPSHOT_PLACEHOLDER = 'Backup Summary Status per DDMMYY';
 
 export const SHEET_LAYOUT = {
   // OS-Isi Disini, columns A–AO
@@ -54,7 +51,6 @@ export const SHEET_LAYOUT = {
     col('Escalation Trigger', 'escalationTrigger', 'text', 'escalationTrigger'),
     col('Waktu Pelaporan Tindak Lanjut', 'waktuPelaporanTindakLanjut'),
     col('Summary Status', 'summaryStatus', 'text', 'sourceStatus'),
-    col(SNAPSHOT_PLACEHOLDER, SNAPSHOT_TARGET),
   ],
   // DB-Isi Disini, visible columns D–AI
   DB: [
@@ -94,7 +90,6 @@ export const SHEET_LAYOUT = {
     col('Escalation Trigger', 'escalationTrigger', 'text', 'escalationTrigger'),
     col('Waktu Pelaporan Tindak Lanjut', 'waktuPelaporanTindakLanjut'),
     col('Summary Status', 'summaryStatus', 'text', 'sourceStatus'),
-    col(SNAPSHOT_PLACEHOLDER, SNAPSHOT_TARGET),
     col('Lokasi Server', 'serverLocation', 'text', 'serverLocation'),
   ],
 };
@@ -108,20 +103,7 @@ export const SHEET_LAYOUT = {
  */
 export const COMPUTED_SHEET_FIELDS = ['hostname', 'qEoes', 'qPenyelesaian'];
 
-/**
- * Expands the snapshot placeholder into one column per dated snapshot header found in
- * the data (oldest first). Without snapshot data the placeholder is dropped, unless
- * `keepPlaceholder` is set (import templates).
- */
-export function resolveLayout(category, snapshotHeaders, keepPlaceholder = false) {
-  const out = [];
-  for (const c of SHEET_LAYOUT[category]) {
-    if (c.field !== SNAPSHOT_TARGET) {
-      out.push({ ...c, id: c.field });
-      continue;
-    }
-    if (snapshotHeaders.length) for (const h of snapshotHeaders) out.push({ ...c, header: h, id: `snapshot:${h}` });
-    else if (keepPlaceholder) out.push({ ...c, id: `snapshot:${c.header}` });
-  }
-  return out;
+/** The columns of a category's sheet, each with an `id` (its field). */
+export function resolveLayout(category) {
+  return SHEET_LAYOUT[category].map((c) => ({ ...c, id: c.field }));
 }

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware.js';
 import { PERMISSIONS } from '../../auth/permissions.js';
 import { env, STORAGE_DIR } from '../../config/env.js';
-import { FIELD_BY_KEY, fieldsForCategory, labelFor, SNAPSHOT_TARGET, sourceHeaderFor, suggestMapping } from '../../domain/fields.js';
+import { FIELD_BY_KEY, fieldsForCategory, labelFor, sourceHeaderFor, suggestMapping } from '../../domain/fields.js';
 import { resolveLayout } from '../../domain/sheet-layout.js';
 import { afterRecordsChanged } from '../../domain/records/changes.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
@@ -122,10 +122,7 @@ importsRouter.post('/:id/analyze', run, async (req, res) => {
     dataRows: Math.max(0, sheet.rowCount - headerRow),
     columns: suggestion.map((s) => ({ ...s, letter: columnLetter(s.columnIndex) })),
     samples,
-    fields: [
-      ...fieldsForCategory(batch.category).map((f) => ({ key: f.key, label: labelFor(f, batch.category), sourceHeader: sourceHeaderFor(f, batch.category), group: f.group, type: f.type })),
-      { key: SNAPSHOT_TARGET, label: 'Dated status snapshot (… per DDMMYY)', sourceHeader: 'Backup Summary Status per 170626', group: 'monitoring', type: 'snapshot' },
-    ],
+    fields: fieldsForCategory(batch.category).map((f) => ({ key: f.key, label: labelFor(f, batch.category), sourceHeader: sourceHeaderFor(f, batch.category), group: f.group, type: f.type })),
   });
 });
 
@@ -152,7 +149,7 @@ function rowView(p, row, decisions = {}) {
     planned: plannedOutcome(row, p.strategy, decisions[row.rowNumber]),
     messages: row.messages,
     matchedRecordIds: row.matchedRecordIds,
-    diffs: row.diffs.map((d) => ({ ...d, label: d.field.startsWith('snapshot:') ? d.field.slice(9) : fieldLabel(d.field, p.category) })),
+    diffs: row.diffs.map((d) => ({ ...d, label: fieldLabel(d.field, p.category) })),
   };
 }
 
@@ -315,14 +312,13 @@ importsRouter.get('/template', view, async (req, res) => {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(`${category}-Isi Disini`);
   // Same visible columns, order and headers as the workbook sheet.
-  ws.addRow(resolveLayout(category, [], true).map((c) => c.header));
+  ws.addRow(resolveLayout(category).map((c) => c.header));
   styleHeader(ws.getRow(1));
   ws.columns.forEach((c) => (c.width = 22));
   addInfoSheet(wb, `EOS ${category} import template`, [
     ['How to use', 'Fill one row per record under the headers. Keep header names; extra columns are kept as original values.'],
     ['Dates', 'Use real Excel dates, or text such as 12 Jan 2027, 23-Nov-26 or 2027-01-12.'],
     [`EOS ${category} Date`, `The EOS date column. A file with the workbook's old header ${OLD_EOS_HEADER[category]} is also accepted.`],
-    ['Snapshot columns', 'Rename "per DDMMYY" to the snapshot date, e.g. "Backup Summary Status per 170626" = 17 June 2026.'],
     ['IP addresses', 'Format IP columns as Text so Excel does not convert them into numbers.'],
     ...(category === 'OS'
       ? [
@@ -353,7 +349,7 @@ importsRouter.get('/:id', view, async (req, res) => {
   res.json({
     ...rest,
     importedBy: batch.importedBy.fullName,
-    columnMappings: batch.columnMappings.map((m) => ({ ...m, targetLabel: m.targetField ? (m.targetField === SNAPSHOT_TARGET ? 'Dated snapshot' : fieldLabel(m.targetField, batch.category)) : 'Preserved only' })),
+    columnMappings: batch.columnMappings.map((m) => ({ ...m, targetLabel: m.targetField ? fieldLabel(m.targetField, batch.category) : 'Preserved only' })),
     logLevels: Object.fromEntries(levels.map((l) => [l.level, l._count])),
     outcomes: Object.fromEntries(outcomes.map((o) => [o.outcome, o._count])),
     messageCodes: codes.map((c) => ({ code: c.code, level: c.level, count: c._count })),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonthsUtc, parseDateCell, parseSnapshotHeader, todayUtc, toIsoDate } from '../src/lib/dates.js';
+import { addMonthsUtc, parseDateCell, todayUtc, toIsoDate } from '../src/lib/dates.js';
 import { normalizeIpv4 } from '../src/lib/ip.js';
 import { assetIdentityKey, recordKey } from '../src/domain/keys.js';
 import { parseDb, parseOs } from '../src/domain/normalize.js';
@@ -35,13 +35,6 @@ describe('parseDateCell', () => {
     expect(parseDateCell('#N/A').status).toBe('excel-error');
     expect(parseDateCell('31 Feb 2027').status).toBe('invalid');
     expect(parseDateCell('soon').status).toBe('invalid');
-  });
-
-  it('decodes DDMMYY snapshot headers', () => {
-    const r = parseSnapshotHeader('Backup Summary Status per 170626');
-    expect(r && toIsoDate(r.date)).toBe('2026-06-17');
-    expect(r?.label).toBe('Backup Summary Status');
-    expect(parseSnapshotHeader('Summary Status')).toBeNull();
   });
 
   it('clamps month arithmetic to month end', () => {

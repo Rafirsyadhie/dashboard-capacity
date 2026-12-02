@@ -8,7 +8,7 @@ import { todayUtc } from '../../lib/dates.js';
 import { badRequest, parse } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { resolveLayout } from '../../domain/sheet-layout.js';
-import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql, snapshotHeaders } from '../records/query.js';
+import { buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql } from '../records/query.js';
 import { addInfoSheet, addTableSheet, fileStamp, toCsv } from './tabular.js';
 
 export const exportsRouter = Router();
@@ -70,12 +70,11 @@ const SHEET_NUMFMT = { date: 'd mmm yyyy', 'date-short': 'd-mmm-yy' };
 /**
  * Columns of one category in the workbook's own layout (same headers and order as the
  * sheet, so the file can be imported again), followed by the columns the app computes.
- * Rows must have their snapshots attached (attachSnapshots).
  */
 export async function sheetColumns(category, recommendations = true) {
-  const layout = resolveLayout(category, await snapshotHeaders(category));
+  const layout = resolveLayout(category);
   const sheet = layout.map((c) => {
-    const raw = (r) => (c.id.startsWith('snapshot:') ? r.snapshots[c.header] ?? null : r.sheet[c.field] ?? null);
+    const raw = (r) => r.sheet[c.field] ?? null;
     const numFmt = SHEET_NUMFMT[c.format];
     return {
       header: c.header,
@@ -105,9 +104,7 @@ export async function fetchRecordRows(filters, sort = 'priority', dir) {
   const where = buildWhere(filters, today);
   const rows = await prisma.$queryRaw`${selectListSql(today)} ${FROM_SQL} ${where} ${orderBySql(sort, dir, today)} LIMIT ${MAX_EXPORT_ROWS + 1}`;
   if (rows.length > MAX_EXPORT_ROWS) throw badRequest(`The export is limited to ${MAX_EXPORT_ROWS.toLocaleString('en-US')} rows. Narrow the filters and try again.`);
-  const list = rows.map(mapListRow);
-  await attachSnapshots(list);
-  return list;
+  return rows.map(mapListRow);
 }
 
 /** Human-readable summary of applied filters (for report headers and history). */

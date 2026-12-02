@@ -339,7 +339,6 @@ function eosReport(d, req) {
         ['Waktu Pelaporan', primary?.waktuPelaporanTindakLanjut ?? null],
         ['Summary Status', primary?.sourceStatus ?? null],
         ['Standard status', primary ? label(STATUS, primary.status) : null],
-        ...d.snapshots.map((s) => [`Status as of ${fmtDate(s.snapshotDate)}`, s.statusValue]),
       ],
     }],
   });

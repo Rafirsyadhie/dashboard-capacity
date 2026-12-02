@@ -2,7 +2,7 @@
  * Writes FICTIONAL sample workbooks to database/samples/ for testing the import
  * wizard. They imitate the structure of the real EOS workbook (duplicate IP Address
  * header, long Ya/Tidak question headers, "#N/A" formula results, IPs converted to
- * numbers by Excel, a dated snapshot column, a hidden column, an unknown column) and
+ * numbers by Excel, a hidden column, unknown columns) and
  * contain deliberate problems so every validation path can be exercised.
  *
  * A few rows reuse identifiers of seeded records so that they show up as updates.

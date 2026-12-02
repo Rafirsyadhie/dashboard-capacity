@@ -1,7 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { addDaysUtc, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates.js';
-import { prisma } from '../../lib/prisma.js';
 import { escapeLike, fieldOrderSql } from '../../lib/sql.js';
 import { shortHostname } from '../../lib/text.js';
 
@@ -361,28 +360,5 @@ export function mapListRow(r) {
     reasons: typeof r.reasons === 'string' ? r.reasons.split('\n') : [],
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,
     sheet: sheetValues(r),
-    /** Dated snapshot values keyed by their workbook header; filled by attachSnapshots(). */
-    snapshots: {},
   };
-}
-
-/** Adds the dated snapshot values ("Backup Summary Status per 170626") to list rows. */
-export async function attachSnapshots(rows) {
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const ids = [...byId.keys()];
-  for (let i = 0; i < ids.length; i += 1000) {
-    const snaps = await prisma.eosStatusSnapshot.findMany({
-      where: { eosRecordId: { in: ids.slice(i, i + 1000) } },
-      select: { eosRecordId: true, sourceColumn: true, statusValue: true },
-    });
-    for (const s of snaps) byId.get(s.eosRecordId).snapshots[s.sourceColumn] = s.statusValue;
-  }
-}
-
-/** Snapshot headers present for a category, oldest snapshot first. */
-export async function snapshotHeaders(category) {
-  const rows = await prisma.$queryRaw`
-    SELECT s.source_column AS h FROM eos_status_snapshots s JOIN eos_records r ON r.id = s.eos_record_id
-    WHERE r.category::text = ${category} GROUP BY s.source_column ORDER BY MIN(s.snapshot_date), s.source_column`;
-  return rows.map((r) => r.h);
 }

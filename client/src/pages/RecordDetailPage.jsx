@@ -536,11 +536,6 @@ export function RecordDetailPage() {
                 { label: <Term term="Waktu Pelaporan Tindak Lanjut">Waktu Pelaporan</Term>, value: primary?.waktuPelaporanTindakLanjut },
                 { label: <Term term="Summary Status" />, value: primary?.sourceStatus },
                 { label: 'Standard status', value: primary ? STATUS_LABEL[primary.status === 'UNMAPPED' ? 'UNMAPPED' : primary.status] : null },
-                ...d.snapshots.map((s) => ({
-                  label: <span title={s.sourceColumn}>Status as of {formatDate(s.snapshotDate)}</span>,
-                  value: s.statusValue,
-                  hint: s.sourceColumn,
-                })),
               ]}
             />
           </Panel>

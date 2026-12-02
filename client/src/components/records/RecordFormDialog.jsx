@@ -81,7 +81,6 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     const meta = new Map(fields.data.map((f) => [f.key, f]));
     const out = [];
     for (const c of layout.data.columns) {
-      if (c.id.startsWith('snapshot:')) continue;
       // Q Penyelesaian follows Timeline, which is set in Update follow-up (decided 2026-12-01).
       if (c.field === 'qPenyelesaian') {
         if (recordId) out.push({ kind: 'followUp', key: c.field, header: c.header, type: 'text' });

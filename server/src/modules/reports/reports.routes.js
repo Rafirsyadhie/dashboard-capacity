@@ -9,7 +9,7 @@ import { badRequest, parse } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { columnsFor, describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes.js';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular.js';
-import { attachSnapshots, buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql } from '../records/query.js';
+import { buildWhere, filterSchema, FROM_SQL, mapListRow, orderBySql, selectListSql } from '../records/query.js';
 import { dashboardSummary } from './dashboard-summary.js';
 import { eosRecordReport, patchingFindingReport } from './detail-report.js';
 import { pdfTable, PDF_ROW_LIMIT, writePdf } from './pdf.js';
@@ -49,9 +49,7 @@ async function recordRows(filters, today) {
   const where = buildWhere(filters, today);
   const rows = await prisma.$queryRaw`${selectListSql(today)} ${FROM_SQL} ${where} ${orderBySql('eosDate', 'asc', today)} LIMIT ${MAX_EXPORT_ROWS + 1}`;
   if (rows.length > MAX_EXPORT_ROWS) throw badRequest(`The report is limited to ${MAX_EXPORT_ROWS.toLocaleString('en-US')} records. Narrow the filters.`);
-  const list = rows.map(mapListRow);
-  await attachSnapshots(list);
-  return list;
+  return rows.map(mapListRow);
 }
 
 // ---------------------------------------------------------------------------

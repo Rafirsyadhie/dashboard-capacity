@@ -175,14 +175,3 @@ export function quarterOf(d) {
 export function quarterLabelOf(d) {
   return d ? `${String(d.getUTCFullYear()).slice(2)}-Q${quarterOf(d)}` : null;
 }
-
-/**
- * Snapshot headers carry their date as DDMMYY, e.g. "Backup Summary Status per 170626"
- * means 17 June 2026.
- */
-export function parseSnapshotHeader(header) {
-  const m = header.trim().match(/^(.*?)\s+per\s+(\d{2})(\d{2})(\d{2})$/i);
-  if (!m) return null;
-  const date = utcDate(2000 + +m[4], +m[3] - 1, +m[2]);
-  return date ? { date, label: m[1].trim() } : null;
-}

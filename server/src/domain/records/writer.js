@@ -43,7 +43,6 @@ export const FULL_RECORD_INCLUDE = {
   osDetail: true,
   dbDetail: true,
   actions: { where: { isPrimary: true }, take: 1 },
-  statusSnapshots: true,
 };
 
 function fmt(field, v) {
@@ -69,7 +68,6 @@ export function flattenRecord(r) {
     }
     out[f.key] = fmt(f, v);
   }
-  for (const s of r.statusSnapshots) out[`snapshot:${s.sourceColumn}`] = s.statusValue;
   return out;
 }
 
@@ -78,7 +76,6 @@ export function flattenInput(input) {
   for (const f of FIELDS) {
     if (f.key in input.values) out[f.key] = fmt(f, input.values[f.key]);
   }
-  for (const s of input.snapshots ?? []) out[`snapshot:${s.sourceColumn}`] = s.statusValue;
   return out;
 }
 
@@ -210,7 +207,7 @@ function actionData(input, maps) {
   return data;
 }
 
-/** Create a record with its details, primary action, snapshots and source values. */
+/** Create a record with its details, primary action and source values. */
 export async function createRecord(tx, rawInput, ctx) {
   const input = await prepareInput(tx, rawInput, null, ctx.cache);
   const key = computeRecordKey(input);
@@ -260,11 +257,6 @@ export async function createRecord(tx, rawInput, ctx) {
     },
   });
 
-  if (input.snapshots?.length) {
-    await tx.eosStatusSnapshot.createMany({
-      data: input.snapshots.map((s) => ({ ...s, eosRecordId: record.id, importBatchId: input.provenance.importBatchId ?? null })),
-    });
-  }
   if (input.sourceValues?.length) {
     await tx.eosRecordSourceValue.createMany({
       data: input.sourceValues.map((s) => ({ ...s, eosRecordId: record.id, importBatchId: input.provenance.importBatchId ?? null })),
@@ -350,13 +342,6 @@ export async function updateRecord(tx, existing, rawInput, ctx) {
     });
   }
 
-  for (const s of input.snapshots ?? []) {
-    await tx.eosStatusSnapshot.upsert({
-      where: { eosRecordId_sourceColumn: { eosRecordId: existing.id, sourceColumn: s.sourceColumn } },
-      update: { statusValue: s.statusValue, snapshotDate: s.snapshotDate, importBatchId: batchId },
-      create: { ...s, eosRecordId: existing.id, importBatchId: batchId },
-    });
-  }
   if (input.sourceValues?.length) {
     await tx.eosRecordSourceValue.deleteMany({ where: { eosRecordId: existing.id } });
     await tx.eosRecordSourceValue.createMany({

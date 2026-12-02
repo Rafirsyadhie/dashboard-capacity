@@ -12,8 +12,6 @@ import { normKey } from '../lib/text.js';
 
 const ALL = ['OS', 'DB', 'HW'];
 
-export const SNAPSHOT_TARGET = 'snapshot';
-
 export const FIELDS = [
   // Headers tidied 2026-11-30 (IP_Address -> IP Address, SystemEnvironment -> System Environment,
   // SerialNumber -> Serial Number, EOS_Action -> EOS Action, ...); the workbook's own headers stay
@@ -139,11 +137,6 @@ export function isWorkbookNoteHeader(header) {
   return WORKBOOK_NOTE_HEADERS.has(key) || WORKBOOK_NOTE_PREFIXES.some((p) => key.startsWith(p));
 }
 
-/** Matches dated snapshot headers such as "Backup Summary Status per 170626". */
-export function isSnapshotHeader(header) {
-  return /\bper\s+\d{6}$/i.test(header.trim());
-}
-
 /**
  * Suggest a target field for each header. Unmatched columns stay unmapped and are
  * still preserved as source values; nothing is merged or dropped automatically.
@@ -166,8 +159,8 @@ export function suggestMapping(category, headers, saved) {
     seen.set(key, occurrence);
     const pick = (field, matchedBy) => {
       if (!field) return null;
-      if (field !== SNAPSHOT_TARGET && taken.has(field)) return null;
-      if (field !== SNAPSHOT_TARGET) taken.add(field);
+      if (taken.has(field)) return null;
+      taken.add(field);
       return { columnIndex, header, occurrence, targetField: field, matchedBy };
     };
 
@@ -177,11 +170,10 @@ export function suggestMapping(category, headers, saved) {
 
     const fromSaved = savedByKey.get(`${key}#${occurrence}`);
     // A saved choice for a field that no longer exists is ignored.
-    if (fromSaved !== undefined && (fromSaved === '' || fromSaved === SNAPSHOT_TARGET || fields.some((f) => f.key === fromSaved))) {
+    if (fromSaved !== undefined && (fromSaved === '' || fields.some((f) => f.key === fromSaved))) {
       const r = fromSaved === '' ? { columnIndex, header, occurrence, targetField: null, matchedBy: 'saved' } : pick(fromSaved, 'saved');
       if (r) return r;
     }
-    if (isSnapshotHeader(header)) return { columnIndex, header, occurrence, targetField: SNAPSHOT_TARGET, matchedBy: 'snapshot' };
 
     const aliasField = aliasIndex.get(key);
     // The workbook repeats "IP Address": the second occurrence is the normalised IP.
