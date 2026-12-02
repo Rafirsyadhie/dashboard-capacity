@@ -6,6 +6,9 @@ export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 export const PRIORITY_BAR = { CRITICAL: 'bg-sev-critical', HIGH: 'bg-sev-high', MEDIUM: 'bg-sev-medium', LOW: 'bg-sev-low' };
 
 /** EOS year colours: passed years red, this year orange, later years neutral. */
+/** Action status card: most urgent first (Overdue → Completed). */
+const STATUS_ORDER = [...PROGRESS_STATES].reverse();
+
 const YEAR_TONE = {
   passed: { bar: 'bg-sev-critical/70', label: 'EOS passed' },
   current: { bar: 'bg-sev-high', label: 'This year' },
@@ -51,13 +54,13 @@ export function EosSummaryCharts({
     <div className="mb-4 grid gap-3 md:grid-cols-3">
       <Card title="Action status">
         <div className="mb-2.5 flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-muted" aria-hidden>
-          {PROGRESS_STATES.map((st) => {
+          {STATUS_ORDER.map((st) => {
             const v = summary?.[st.key] ?? 0;
             return v ? <div key={st.key} style={{ width: `${(v / Math.max(1, total)) * 100}%`, background: st.color }} /> : null;
           })}
         </div>
         <ul className="space-y-0.5">
-          {PROGRESS_STATES.map((st) => {
+          {STATUS_ORDER.map((st) => {
             const v = summary?.[st.key] ?? 0;
             const active = activeTab === st.key;
             return (
