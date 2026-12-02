@@ -116,7 +116,7 @@ function ModelDialog({ draft, categories, onClose }) {
         <DialogHeader>
           <DialogTitle>{draft.id ? `Edit ${draft.model}` : 'Add hardware model'}</DialogTitle>
           <DialogDescription>
-            Model and EOS HW Date are required (marked *). Every EOS Hardware record with this model takes this EOS HW Date. The model is matched without regard to upper/lower case or extra spaces; the vendor is for information only.
+            Fields marked * are required. Hardware records with this model take this EOS date.
           </DialogDescription>
         </DialogHeader>
         <form

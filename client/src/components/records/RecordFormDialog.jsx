@@ -41,11 +41,6 @@ const COMPUTED_HINT = {
   qEoes: 'Quarter of EOS OS Date.',
 };
 
-/** "A", "A and B", "A, B and C". */
-function listOf(names) {
-  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
-
 export function RecordFormDialog({ category, open, onOpenChange, recordId, initial = {}, originalIp, onSaved }) {
   const qc = useQueryClient();
   const fields = useQuery({
@@ -198,11 +193,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{recordId ? 'Edit record' : `New ${CATEGORY_PAGE[category]} record`}</DialogTitle>
           <DialogDescription>
-            Fields follow the {CATEGORY_PAGE[category]} sheet: same headers, same order.{' '}
-            {required.length > 0 && `${listOf(required.map((i) => i.header))} ${required.length === 1 ? 'is' : 'are'} required (marked *). `}
-            {recordId
-              ? 'Follow-up columns are changed from the follow-up panel.'
-              : 'Follow-up columns (Tindak Lanjut, Timeline, Q Penyelesaian, Remark, Summary Status…) are filled in from the follow-up panel after the record is created.'}
+            Fields marked * are required. {recordId ? 'Follow-up is edited in its own panel.' : 'Follow-up is filled in after saving.'}
           </DialogDescription>
         </DialogHeader>
         <form id="record-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">

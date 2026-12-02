@@ -137,8 +137,8 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
           <DialogTitle>{action ? (isPrimary ? 'Update follow-up' : 'Update action') : 'Add action'}</DialogTitle>
           <DialogDescription>
             {isPrimary
-              ? 'This is the follow-up from the workbook (Tindak Lanjut, Timeline, Q Penyelesaian, Remark, Summary Status). Every change is recorded in the history.'
-              : 'An additional task that supports this record’s mitigation. Action title is required (marked *). Every change is recorded in the history.'}
+              ? 'Every change is saved in the history.'
+              : 'An extra task for this record. Fields marked * are required.'}
           </DialogDescription>
         </DialogHeader>
         <form id="action-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">

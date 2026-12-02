@@ -62,7 +62,7 @@ function UserDialog({ data, user, onClose }) {
         <DialogHeader>
           <DialogTitle>{user ? `Edit ${user.fullName}` : 'New user'}</DialogTitle>
           <DialogDescription>
-            {user ? 'Full name and Role are required (marked *).' : 'Username, Full name, Role and Initial password are required (marked *).'} Role changes and deactivation sign the user out immediately. All changes are written to the audit log.
+            Fields marked * are required. Changing the role or deactivating signs the user out.
           </DialogDescription>
         </DialogHeader>
         <form

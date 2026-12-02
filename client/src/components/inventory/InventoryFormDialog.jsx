@@ -83,7 +83,7 @@ export function InventoryFormDialog({ open, onOpenChange, row, defaults, fromVie
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{row ? 'Edit server' : 'Add to inventory'}</DialogTitle>
-          <DialogDescription>Fields follow the inventory sheet: same headers, same order. Hostname is filled from Fullname. Fullname and IP Address are required (marked *).</DialogDescription>
+          <DialogDescription>Fields marked * are required.</DialogDescription>
         </DialogHeader>
         <form id="inventory-form" onSubmit={submit} className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">

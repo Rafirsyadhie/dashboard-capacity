@@ -72,7 +72,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>Update follow-up</DialogTitle>
-          <DialogDescription>This is the follow-up from the patching sheet (Tindak Lanjut, Timeline, Status, Vuln Status, DAC, Remark, Note). Every change is recorded in the history.</DialogDescription>
+          <DialogDescription>Every change is saved in the history.</DialogDescription>
         </DialogHeader>
         <form id="patching-follow-up-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
           <div className="grid gap-4 sm:grid-cols-2">

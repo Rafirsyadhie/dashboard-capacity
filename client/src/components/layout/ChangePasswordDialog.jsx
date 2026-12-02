@@ -64,7 +64,7 @@ export function ChangePasswordDialog({ open, onOpenChange }) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Change password</DialogTitle>
-          <DialogDescription>All fields are required (marked *). You stay signed in here. Other browsers where you are signed in will be signed out.</DialogDescription>
+          <DialogDescription>Other browsers will be signed out.</DialogDescription>
         </DialogHeader>
         <form id="change-password" onSubmit={submit} className="space-y-3" noValidate>
           {serverError && (
