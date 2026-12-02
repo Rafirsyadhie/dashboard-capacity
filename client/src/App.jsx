@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ShieldOff } from 'lucide-react';
+import { AlertTriangle, ShieldOff } from 'lucide-react';
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { EmptyState } from '@/components/common/states';
 import { AppShell } from '@/components/layout/AppShell';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -12,18 +13,35 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { LoginPage } from '@/pages/LoginPage';
 
 // Route-level code splitting: heavy pages (charts, import wizard) load on first visit.
+// After a rebuild, a tab opened earlier still asks for the old chunk names, which no longer
+// exist. Reload once to pick up the new build; if it fails again right away, show the error.
+const RELOAD_KEY = 'chunk-reload-at';
 const page = (load, name) =>
-  lazy(async () => ({ default: (await load())[name] }));
+  lazy(async () => {
+    try {
+      const mod = await load();
+      sessionStorage.removeItem(RELOAD_KEY);
+      return { default: mod[name] };
+    } catch (err) {
+      const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
+      if (Date.now() - last > 10_000) {
+        sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+        window.location.reload();
+        return new Promise(() => {}); // keep the skeleton up while the page reloads
+      }
+      throw err;
+    }
+  });
 const DashboardPage = page(() => import('@/pages/DashboardPage'), 'DashboardPage');
 const PatchingDashboardPage = page(() => import('@/pages/PatchingDashboardPage'), 'PatchingDashboardPage');
-const MonitoringPage = lazy(async () => ({ default: (await import('@/pages/MonitoringPage')).MonitoringPage }));
+const MonitoringPage = page(() => import('@/pages/MonitoringPage'), 'MonitoringPage');
 const RecordDetailPage = page(() => import('@/pages/RecordDetailPage'), 'RecordDetailPage');
-const RecommendationsPage = lazy(async () => ({ default: (await import('@/pages/RecommendationsPage')).RecommendationsPage }));
+const RecommendationsPage = page(() => import('@/pages/RecommendationsPage'), 'RecommendationsPage');
 const ImportPage = page(() => import('@/pages/ImportPage'), 'ImportPage');
 const UsersPage = page(() => import('@/pages/UsersPage'), 'UsersPage');
 const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
 const AuditPage = page(() => import('@/pages/AuditPage'), 'AuditPage');
-const InventoryPage = lazy(async () => ({ default: (await import('@/pages/InventoryPage')).InventoryPage }));
+const InventoryPage = page(() => import('@/pages/InventoryPage'), 'InventoryPage');
 const InventoryDetailPage = page(() => import('@/pages/InventoryDetailPage'), 'InventoryDetailPage');
 const PatchingPage = page(() => import('@/pages/PatchingPage'), 'PatchingPage');
 const PatchingDetailPage = page(() => import('@/pages/PatchingDetailPage'), 'PatchingDetailPage');
@@ -99,41 +117,63 @@ function Guard({ permission, children }) {
   return <Suspense fallback={<PageFallback />}>{children}</Suspense>;
 }
 
+/** Replaces React Router's developer error screen. */
+function RouteError({ inShell = false }) {
+  const error = useRouteError();
+  console.error(error);
+  return (
+    <EmptyState
+      icon={AlertTriangle}
+      title="This page could not be loaded"
+      description="Something went wrong while opening this page. Reloading usually fixes it; if it keeps happening, tell a Capacity Management administrator."
+      action={<Button size="sm" onClick={() => window.location.reload()}>Reload page</Button>}
+      className={inShell ? undefined : 'min-h-dvh'}
+    />
+  );
+}
+
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   {
     element: <RequireAuth />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <AppShell />,
         children: [
-          { index: true, element: <Home /> },
-          { path: 'dashboard/patching', element: <Guard permission="patching.view"><PatchingDashboardPage /></Guard> },
-          { path: 'monitoring/os', element: <Guard permission="records.view"><MonitoringPage key="OS" category="OS" /></Guard> },
-          { path: 'monitoring/db', element: <Guard permission="records.view"><MonitoringPage key="DB" category="DB" /></Guard> },
-          { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },
-          // Opened from the "Model EOS reference" button on EOS Hardware (no sidebar item; Rafi 2026-11-26).
-          { path: 'monitoring/hw/models', element: <Guard permission="records.view"><HardwareModelsPage /></Guard> },
-          { path: 'monitoring/hw-models', element: <Navigate to="/monitoring/hw/models" replace /> },
-          { path: 'monitoring/patching', element: <Guard permission="patching.view"><PatchingPage /></Guard> },
-          { path: 'monitoring/patching/:id', element: <Guard permission="patching.view"><PatchingDetailPage /></Guard> },
-          { path: 'records/:id', element: <Guard permission="records.view"><RecordDetailPage /></Guard> },
-          { path: 'inventory', element: <Navigate to="/inventory/os" replace /> },
-          { path: 'inventory/os', element: <Guard permission="records.view"><InventoryPage key="server" view="server" /></Guard> },
-          { path: 'inventory/server', element: <Navigate to="/inventory/os" replace /> },
-          { path: 'inventory/db', element: <Guard permission="records.view"><InventoryPage key="db" view="db" /></Guard> },
-          { path: 'inventory/hardware', element: <Guard permission="records.view"><InventoryPage key="hardware" view="hardware" /></Guard> },
-          { path: 'inventory/:id', element: <Guard permission="records.view"><InventoryDetailPage /></Guard> },
-          { path: 'recommendations', element: <Guard permission={['records.view', 'recommendations.view']}><RecommendationsPage key="eos" /></Guard> },
-          { path: 'recommendations/patching', element: <Guard permission={['patching.view', 'recommendations.view']}><RecommendationsPage key="patching" tab="patching" /></Guard> },
-          // Follow-up Management was removed (2026-11-25); old links open the dashboard.
-          { path: 'follow-up', element: <Navigate to="/" replace /> },
-          { path: 'reports', element: <Navigate to="/monitoring/os" replace /> },
-          { path: 'import/*', element: <Guard permission="import.view"><ImportPage /></Guard> },
-          { path: 'users', element: <Guard permission="users.manage"><UsersPage /></Guard> },
-          { path: 'settings', element: <Guard permission="settings.manage"><SettingsPage /></Guard> },
-          { path: 'audit', element: <Guard permission="audit.view"><AuditPage /></Guard> },
-          { path: '*', element: <EmptyState title="Page not found" description="The address does not match any page in PAC-MAN Monitoring." /> },
+          {
+            // Errors inside a page render here, inside the shell, so the sidebar stays usable.
+            errorElement: <RouteError inShell />,
+            children: [
+              { index: true, element: <Home /> },
+              { path: 'dashboard/patching', element: <Guard permission="patching.view"><PatchingDashboardPage /></Guard> },
+              { path: 'monitoring/os', element: <Guard permission="records.view"><MonitoringPage key="OS" category="OS" /></Guard> },
+              { path: 'monitoring/db', element: <Guard permission="records.view"><MonitoringPage key="DB" category="DB" /></Guard> },
+              { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },
+              // Opened from the "Model EOS reference" button on EOS Hardware (no sidebar item; Rafi 2026-11-26).
+              { path: 'monitoring/hw/models', element: <Guard permission="records.view"><HardwareModelsPage /></Guard> },
+              { path: 'monitoring/hw-models', element: <Navigate to="/monitoring/hw/models" replace /> },
+              { path: 'monitoring/patching', element: <Guard permission="patching.view"><PatchingPage /></Guard> },
+              { path: 'monitoring/patching/:id', element: <Guard permission="patching.view"><PatchingDetailPage /></Guard> },
+              { path: 'records/:id', element: <Guard permission="records.view"><RecordDetailPage /></Guard> },
+              { path: 'inventory', element: <Navigate to="/inventory/os" replace /> },
+              { path: 'inventory/os', element: <Guard permission="records.view"><InventoryPage key="server" view="server" /></Guard> },
+              { path: 'inventory/server', element: <Navigate to="/inventory/os" replace /> },
+              { path: 'inventory/db', element: <Guard permission="records.view"><InventoryPage key="db" view="db" /></Guard> },
+              { path: 'inventory/hardware', element: <Guard permission="records.view"><InventoryPage key="hardware" view="hardware" /></Guard> },
+              { path: 'inventory/:id', element: <Guard permission="records.view"><InventoryDetailPage /></Guard> },
+              { path: 'recommendations', element: <Guard permission={['records.view', 'recommendations.view']}><RecommendationsPage key="eos" /></Guard> },
+              { path: 'recommendations/patching', element: <Guard permission={['patching.view', 'recommendations.view']}><RecommendationsPage key="patching" tab="patching" /></Guard> },
+              // Follow-up Management was removed (2026-11-25); old links open the dashboard.
+              { path: 'follow-up', element: <Navigate to="/" replace /> },
+              { path: 'reports', element: <Navigate to="/monitoring/os" replace /> },
+              { path: 'import/*', element: <Guard permission="import.view"><ImportPage /></Guard> },
+              { path: 'users', element: <Guard permission="users.manage"><UsersPage /></Guard> },
+              { path: 'settings', element: <Guard permission="settings.manage"><SettingsPage /></Guard> },
+              { path: 'audit', element: <Guard permission="audit.view"><AuditPage /></Guard> },
+              { path: '*', element: <EmptyState title="Page not found" description="The address does not match any page in PAC-MAN Monitoring." /> },
+            ],
+          },
         ],
       },
     ],
