@@ -52,7 +52,7 @@ function Tile({ label, value, sub, b, categories, tone, onOpen }) {
   return (
     <div className="flex flex-col rounded-lg border bg-card px-4 py-3">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {tone && <span className={cn('size-1.5 rounded-full', tone === 'critical' ? 'bg-sev-critical' : tone === 'warning' ? 'bg-sev-medium' : 'bg-st-completed')} aria-hidden />}
+        {tone && <span className={cn('size-1.5 rounded-full', tone === 'critical' ? 'bg-sev-critical-fill' : tone === 'warning' ? 'bg-sev-medium-fill' : 'bg-st-completed')} aria-hidden />}
         {label}
       </div>
       <div className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.01em]">{value.toLocaleString('en-US')}</div>

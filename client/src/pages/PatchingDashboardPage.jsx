@@ -17,26 +17,26 @@ import { cn } from '@/lib/utils';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthLabel = (ym, withYear) => MONTHS[Number(ym.slice(5)) - 1] + (withYear ? ' ' + ym.slice(0, 4) : '');
 
-/** Colours of the status tokens (index.css), as hex for the SVG charts. */
+/** Bar colours (the --sev-*-fill and status tokens in index.css), as hex for the SVG charts. */
 const SLA_ROWS = [
-  { key: 'PASSED', color: '#b42318' },
-  { key: 'WITHIN_30', color: '#c2410c' },
+  { key: 'PASSED', color: '#9f1239' },
+  { key: 'WITHIN_30', color: '#ea580c' },
   { key: 'LATER', color: '#2f6f62' },
   { key: 'NO_DATE', color: '#9aa5b4' },
   { key: 'RESOLVED', color: '#1d7a4b' },
 ];
 const ACTION_ROWS = [
-  { key: 'SLA_OVERDUE', color: '#b42318' },
-  { key: 'OVERDUE', color: '#c2410c' },
+  { key: 'SLA_OVERDUE', color: '#9f1239' },
+  { key: 'OVERDUE', color: '#ea580c' },
   { key: 'NOT_STARTED', color: '#55657a' },
   { key: 'IN_PROGRESS', color: '#1d5fa8' },
   { key: 'UNMAPPED', color: '#7b5a93' },
   { key: 'COMPLETED', color: '#1d7a4b' },
 ];
 const PRIORITY_ROWS = [
-  { key: 'CRITICAL', color: '#b42318' },
-  { key: 'HIGH', color: '#c2410c' },
-  { key: 'MEDIUM', color: '#a16207' },
+  { key: 'CRITICAL', color: '#9f1239' },
+  { key: 'HIGH', color: '#ea580c' },
+  { key: 'MEDIUM', color: '#ca8a04' },
   { key: 'LOW', color: '#2f6f62' },
 ];
 /** SLA statuses of a finding that is not completed. */
@@ -62,7 +62,7 @@ function Tile({ label, value, sub, tone, to }) {
       className="group flex flex-col rounded-lg border bg-card px-4 py-3 outline-none transition-colors hover:border-primary/30 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {tone && <span className={cn('size-1.5 rounded-full', tone === 'critical' ? 'bg-sev-critical' : tone === 'warning' ? 'bg-sev-medium' : 'bg-st-completed')} aria-hidden />}
+        {tone && <span className={cn('size-1.5 rounded-full', tone === 'critical' ? 'bg-sev-critical-fill' : tone === 'warning' ? 'bg-sev-medium-fill' : 'bg-st-completed')} aria-hidden />}
         {label}
         <ArrowRight className="ml-auto size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />
       </div>

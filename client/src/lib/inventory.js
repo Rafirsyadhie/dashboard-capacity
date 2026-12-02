@@ -73,10 +73,10 @@ export const EOS_STATUS_TEXT = {
   NO_DATE: 'text-muted-foreground',
 };
 export const EOS_STATUS_DOT = {
-  REACHED: 'bg-sev-critical',
-  WITHIN_6: 'bg-sev-high',
-  WITHIN_12: 'bg-sev-medium',
-  WITHIN_24: 'bg-sev-low',
+  REACHED: 'bg-sev-critical-fill',
+  WITHIN_6: 'bg-sev-high-fill',
+  WITHIN_12: 'bg-sev-medium-fill',
+  WITHIN_24: 'bg-sev-low-fill',
   LATER: 'bg-muted-foreground/40',
   NO_DATE: 'bg-transparent border border-muted-foreground/50',
 };

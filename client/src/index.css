@@ -54,6 +54,12 @@
   --sev-medium-soft: #fcf5dc;
   --sev-low: #2f6f62;
   --sev-low-soft: #e5f2ef;
+  /* Bar / dot fills (2026-12-02): brighter and further apart than the text colours above,
+     so neighbouring bars never look alike. Text and badges keep the darker colours. */
+  --sev-critical-fill: #9f1239;
+  --sev-high-fill: #ea580c;
+  --sev-medium-fill: #ca8a04;
+  --sev-low-fill: #2f6f62;
 
   /* Follow-up status */
   --st-completed: #1d7a4b;
@@ -131,6 +137,10 @@
   --color-sev-medium-soft: var(--sev-medium-soft);
   --color-sev-low: var(--sev-low);
   --color-sev-low-soft: var(--sev-low-soft);
+  --color-sev-critical-fill: var(--sev-critical-fill);
+  --color-sev-high-fill: var(--sev-high-fill);
+  --color-sev-medium-fill: var(--sev-medium-fill);
+  --color-sev-low-fill: var(--sev-low-fill);
 
   --color-st-completed: var(--st-completed);
   --color-st-completed-soft: var(--st-completed-soft);

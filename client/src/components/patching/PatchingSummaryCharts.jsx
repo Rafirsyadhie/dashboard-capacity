@@ -8,15 +8,15 @@ import { cn } from '@/lib/utils';
  * The groups overlap (a finding can be SLA overdue and Timeline missed), so there is no stacked bar.
  */
 const TAB_ITEMS = [
-  { tab: 'slaPassed', label: 'SLA overdue', dot: 'bg-sev-critical', hint: 'SLA due (First Seen + SLA CISO days) has passed and Status is not Done.' },
+  { tab: 'slaPassed', label: 'SLA overdue', dot: 'bg-sev-critical-fill', hint: 'SLA due (First Seen + SLA CISO days) has passed and Status is not Done.' },
   { tab: 'overdue', label: 'Timeline missed', dot: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
   { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the Timeline has not passed.' },
   { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'Status is Done.' },
 ];
 const SLA_ORDER = [
-  { key: 'PASSED', bar: 'bg-sev-critical', label: 'SLA overdue' },
-  { key: 'WITHIN_30', bar: 'bg-sev-high', label: 'Within 30 days' },
-  { key: 'LATER', bar: 'bg-sev-low', label: 'Later' },
+  { key: 'PASSED', bar: 'bg-sev-critical-fill', label: 'SLA overdue' },
+  { key: 'WITHIN_30', bar: 'bg-sev-high-fill', label: 'Within 30 days' },
+  { key: 'LATER', bar: 'bg-sev-low-fill', label: 'Later' },
   { key: 'NO_DATE', bar: 'bg-muted-foreground/40', label: 'No SLA date' },
   { key: 'RESOLVED', bar: 'bg-st-completed', label: 'Completed' },
 ];

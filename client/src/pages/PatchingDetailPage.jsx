@@ -233,7 +233,7 @@ export function PatchingDetailPage() {
     ...(d.suggestedStart && d.slaStatus !== 'RESOLVED' ? [{ date: d.suggestedStart, label: 'Suggested start', tone: 'bg-foreground' }] : []),
     ...(d.timeline ? [{ date: d.timeline, label: 'Timeline', tone: 'bg-st-progress' }] : []),
     ...(d.recommendedFinish && d.slaStatus !== 'RESOLVED' ? [{ date: d.recommendedFinish, label: 'Finish by', tone: 'bg-blue-600' }] : []),
-    ...(d.slaDue ? [{ date: d.slaDue, label: 'SLA due', tone: 'bg-sev-critical' }] : []),
+    ...(d.slaDue ? [{ date: d.slaDue, label: 'SLA due', tone: 'bg-sev-critical-fill' }] : []),
     { date: new Date().toISOString().slice(0, 10), label: 'Today', tone: 'bg-primary', square: true },
   ];
 

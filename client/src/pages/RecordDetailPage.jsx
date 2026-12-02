@@ -67,7 +67,7 @@ function Timeline({ detail }) {
   const points = [];
   if (rec.suggestedStartDate) points.push({ date: rec.suggestedStartDate, label: 'Suggested start', tone: 'bg-muted-foreground' });
   for (const a of detail.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Timeline' : (a.title ?? 'Action target'), tone: 'bg-st-progress' });
-  if (eos) points.push({ date: eos, label: `EOS ${detail.category} Date`, tone: 'bg-sev-critical' });
+  if (eos) points.push({ date: eos, label: `EOS ${detail.category} Date`, tone: 'bg-sev-critical-fill' });
   points.push({ date: today, label: 'Today', tone: 'bg-primary', square: true });
   if (points.length < 2) return null;
   return (
@@ -154,7 +154,7 @@ function HistoryList({ entries }) {
   );
 }
 
-const SEVERITY_DOT = { high: 'bg-sev-critical', medium: 'bg-sev-medium', low: 'bg-sev-low', info: 'bg-muted-foreground' };
+const SEVERITY_DOT = { high: 'bg-sev-critical-fill', medium: 'bg-sev-medium-fill', low: 'bg-sev-low-fill', info: 'bg-muted-foreground' };
 
 function NotesPanel({ detail, canEdit }) {
   const qc = useQueryClient();

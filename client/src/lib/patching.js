@@ -50,9 +50,9 @@ export const SLA_STATUS_TEXT = {
   RESOLVED: 'text-muted-foreground',
 };
 export const SLA_STATUS_DOT = {
-  PASSED: 'bg-sev-critical',
-  WITHIN_30: 'bg-sev-high',
-  LATER: 'bg-sev-low',
+  PASSED: 'bg-sev-critical-fill',
+  WITHIN_30: 'bg-sev-high-fill',
+  LATER: 'bg-sev-low-fill',
   NO_DATE: 'bg-transparent border border-muted-foreground/50',
   RESOLVED: 'bg-st-completed',
 };

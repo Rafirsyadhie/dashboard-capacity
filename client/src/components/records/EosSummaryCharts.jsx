@@ -3,15 +3,15 @@ import { PRIORITY_LABEL } from '@/lib/format';
 import { PROGRESS_STATES } from '@/lib/progress';
 
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
-export const PRIORITY_BAR = { CRITICAL: 'bg-sev-critical', HIGH: 'bg-sev-high', MEDIUM: 'bg-sev-medium', LOW: 'bg-sev-low' };
+export const PRIORITY_BAR = { CRITICAL: 'bg-sev-critical-fill', HIGH: 'bg-sev-high-fill', MEDIUM: 'bg-sev-medium-fill', LOW: 'bg-sev-low-fill' };
 
 /** EOS year colours: passed years red, this year orange, later years neutral. */
 /** Action status card: most urgent first (Overdue → Completed). */
 const STATUS_ORDER = [...PROGRESS_STATES].reverse();
 
 const YEAR_TONE = {
-  passed: { bar: 'bg-sev-critical/70', label: 'EOS passed' },
-  current: { bar: 'bg-sev-high', label: 'This year' },
+  passed: { bar: 'bg-sev-critical-fill', label: 'EOS passed' },
+  current: { bar: 'bg-sev-high-fill', label: 'This year' },
   upcoming: { bar: 'bg-primary/60', label: 'Upcoming' },
 };
 

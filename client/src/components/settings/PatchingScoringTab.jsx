@@ -121,7 +121,7 @@ const PHASE_TONE = {
   PLANNED: 'bg-sev-low-soft text-sev-low',
   UPCOMING: 'bg-sev-medium-soft text-sev-medium',
   URGENT: 'bg-sev-high-soft text-sev-high',
-  PASSED: 'bg-sev-critical text-white',
+  PASSED: 'bg-sev-critical-fill text-white',
 };
 const PHASE_TEXT = { PLANNED: 'text-sev-low', UPCOMING: 'text-sev-medium', URGENT: 'text-sev-high', PASSED: 'text-sev-critical' };
 

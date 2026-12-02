@@ -29,24 +29,24 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** Labels and colours as on the Patching dashboard (client/src/pages/PatchingDashboardPage.jsx). */
 const SLA = [
-  { key: 'PASSED', label: 'SLA overdue', color: '#b42318' },
-  { key: 'WITHIN_30', label: 'Due within 30 days', color: '#c2410c' },
+  { key: 'PASSED', label: 'SLA overdue', color: '#9f1239' },
+  { key: 'WITHIN_30', label: 'Due within 30 days', color: '#ea580c' },
   { key: 'LATER', label: 'Due later', color: '#2f6f62' },
   { key: 'NO_DATE', label: 'No SLA date', color: '#9aa5b4' },
   { key: 'RESOLVED', label: 'Completed', color: '#1d7a4b' },
 ];
 const ACTION = [
-  { key: 'SLA_OVERDUE', label: 'SLA overdue', color: '#b42318' },
-  { key: 'OVERDUE', label: 'Timeline missed', color: '#c2410c' },
+  { key: 'SLA_OVERDUE', label: 'SLA overdue', color: '#9f1239' },
+  { key: 'OVERDUE', label: 'Timeline missed', color: '#ea580c' },
   { key: 'NOT_STARTED', label: 'Not started', color: '#55657a' },
   { key: 'IN_PROGRESS', label: 'In progress', color: '#1d5fa8' },
   { key: 'UNMAPPED', label: 'Unmapped status', color: '#7b5a93' },
   { key: 'COMPLETED', label: 'Completed', color: '#1d7a4b' },
 ];
 const PRIORITY = [
-  { key: 'CRITICAL', label: 'Critical', color: '#b42318' },
-  { key: 'HIGH', label: 'High', color: '#c2410c' },
-  { key: 'MEDIUM', label: 'Medium', color: '#a16207' },
+  { key: 'CRITICAL', label: 'Critical', color: '#9f1239' },
+  { key: 'HIGH', label: 'High', color: '#ea580c' },
+  { key: 'MEDIUM', label: 'Medium', color: '#ca8a04' },
   { key: 'LOW', label: 'Low', color: '#2f6f62' },
 ];
 const OPEN_RESOLVED = { open: '#2f5d9e', resolved: '#b8c4d4' };

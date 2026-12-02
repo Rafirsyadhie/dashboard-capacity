@@ -58,7 +58,7 @@ function layout(t) {
     { key: 'MEDIUM_TERM', label: 'Medium-term', from: med, to: imm, className: 'bg-sev-medium-soft text-sev-medium' },
     { key: 'IMMEDIATE', label: 'Immediate', from: imm, to: 0, className: 'bg-sev-high-soft text-sev-high' },
     // Months after EOS are negative. No setting: the EOS date itself is the boundary.
-    { key: 'REACHED', label: 'EOS reached', from: 0, to: -REACHED_SPAN, className: 'bg-sev-critical text-white' },
+    { key: 'REACHED', label: 'EOS reached', from: 0, to: -REACHED_SPAN, className: 'bg-sev-critical-fill text-white' },
   ];
   const raw = bands.map((b) => b.from - b.to);
   const sum = raw.reduce((a, b) => a + b, 0) || 1;
@@ -198,16 +198,16 @@ export function PhaseRulesCard({ category, value, defaults, points, exampleEos, 
           </div>
 
           <ul className="divide-y rounded-md border text-sm">
-            <PhaseRow dot="bg-sev-critical" name="EOS reached" points={points.REACHED}>
+            <PhaseRow dot="bg-sev-critical-fill" name="EOS reached" points={points.REACHED}>
               EOS date already passed
             </PhaseRow>
-            <PhaseRow dot="bg-sev-high" name="Immediate" points={points.IMMEDIATE}>
+            <PhaseRow dot="bg-sev-high-fill" name="Immediate" points={points.IMMEDIATE}>
               EOS within {field('immediateMonths', 'Immediate window', orderBad)} months{hint('immediateMonths')}
             </PhaseRow>
-            <PhaseRow dot="bg-sev-medium" name="Medium-term" points={points.MEDIUM_TERM}>
+            <PhaseRow dot="bg-sev-medium-fill" name="Medium-term" points={points.MEDIUM_TERM}>
               more than {t.immediateMonths}, up to {field('mediumTermMonths', 'Medium-term window', orderBad)} months{hint('mediumTermMonths')}
             </PhaseRow>
-            <PhaseRow dot="bg-sev-low" name="Long-term" points={points.LONG_TERM}>
+            <PhaseRow dot="bg-sev-low-fill" name="Long-term" points={points.LONG_TERM}>
               more than {t.mediumTermMonths}, up to {field('longTermMonths', 'Long-term window', orderBad)} months{hint('longTermMonths')}
             </PhaseRow>
             <PhaseRow dot="bg-muted-foreground/50" name="Monitor" points={points.MONITOR}>
