@@ -2,6 +2,7 @@ import { Prisma, type EosCategory } from '@prisma/client';
 import { z } from 'zod';
 import { addDaysUtc, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates';
 import { prisma } from '../../lib/prisma';
+import { escapeLike, fieldOrderSql } from '../../lib/sql';
 import { shortHostname } from '../../lib/text';
 
 /**
@@ -86,7 +87,7 @@ export const FROM_SQL = Prisma.sql`
   LEFT JOIN applications app ON app.id = r.application_id
   LEFT JOIN os_details od ON od.eos_record_id = r.id
   LEFT JOIN database_details dd ON dd.eos_record_id = r.id
-  LEFT JOIN eos_actions pa ON pa.eos_record_id = r.id AND pa.is_primary = 1
+  LEFT JOIN eos_actions pa ON pa.eos_record_id = r.id AND pa.is_primary
   LEFT JOIN eos_recommendations rec ON rec.eos_record_id = r.id`;
 
 /**
@@ -100,7 +101,7 @@ export function displayStatusSql(today: Date, alias: 'pa' | 'act' = 'pa') {
     WHEN ${t}.status = 'COMPLETED' THEN 'COMPLETED'
     WHEN ${t}.target_date IS NOT NULL AND ${t}.target_date < ${today} THEN 'OVERDUE'
     WHEN ${t}.id IS NULL OR ${t}.status = 'UNMAPPED' OR ${t}.mitigation_type = 'UNDECIDED' OR ${t}.target_date IS NULL THEN 'REQUIRES_ATTENTION'
-    ELSE ${t}.status END)`;
+    ELSE ${t}.status::text END)`;
 }
 
 /** Condition of one tab, on the record's primary follow-up. */
@@ -123,33 +124,36 @@ export function tabConditionSql(tab: RecordTab, today: Date): Prisma.Sql | null 
   }
 }
 
-const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-
+/**
+ * `column` is one of `values` (EMPTY_TOKEN = blank). Compared as text, so it works the same for
+ * text, enum and number columns (filter values arrive as text).
+ */
 export function inList(column: Prisma.Sql, values: (string | number)[]): Prisma.Sql | null {
   if (values.length === 0) return null;
-  const real = values.filter((v) => v !== EMPTY_TOKEN);
+  const real = values.filter((v) => v !== EMPTY_TOKEN).map(String);
   const parts: Prisma.Sql[] = [];
-  if (real.length) parts.push(Prisma.sql`${column} IN (${Prisma.join(real)})`);
-  if (real.length !== values.length) parts.push(Prisma.sql`(${column} IS NULL OR ${column} = '')`);
+  if (real.length) parts.push(Prisma.sql`(${column})::text IN (${Prisma.join(real)})`);
+  if (real.length !== values.length) parts.push(Prisma.sql`(${column} IS NULL OR (${column})::text = '')`);
   return parts.length === 1 ? parts[0] : Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
 }
 
 export function buildWhere(f: RecordFilters, today = todayUtc()): Prisma.Sql {
   const c: (Prisma.Sql | null)[] = [];
   c.push(inList(Prisma.sql`r.category`, f.category));
+  // ILIKE: searches ignore case, as they did on MySQL.
   if (f.q) {
     const like = escapeLike(f.q);
-    c.push(Prisma.sql`(a.asset_name LIKE ${like} OR a.ip_address LIKE ${like} OR a.ip_address_normalized LIKE ${like}
-      OR r.serial_number LIKE ${like} OR dd.db_name LIKE ${like} OR app.name LIKE ${like} OR od.os_normalized LIKE ${like}
-      OR r.pic LIKE ${like} OR r.hardware_model LIKE ${like})`);
+    c.push(Prisma.sql`(a.asset_name ILIKE ${like} OR a.ip_address ILIKE ${like} OR a.ip_address_normalized ILIKE ${like}
+      OR r.serial_number ILIKE ${like} OR dd.db_name ILIKE ${like} OR app.name ILIKE ${like} OR od.os_normalized ILIKE ${like}
+      OR r.pic ILIKE ${like} OR r.hardware_model ILIKE ${like})`);
   }
-  if (f.assetName) c.push(Prisma.sql`a.asset_name LIKE ${escapeLike(f.assetName)}`);
+  if (f.assetName) c.push(Prisma.sql`a.asset_name ILIKE ${escapeLike(f.assetName)}`);
   if (f.ipAddress) {
     const like = escapeLike(f.ipAddress);
-    c.push(Prisma.sql`(a.ip_address LIKE ${like} OR a.ip_address_normalized LIKE ${like})`);
+    c.push(Prisma.sql`(a.ip_address ILIKE ${like} OR a.ip_address_normalized ILIKE ${like})`);
   }
-  if (f.serialNumber) c.push(Prisma.sql`r.serial_number LIKE ${escapeLike(f.serialNumber)}`);
-  if (f.dbName) c.push(Prisma.sql`dd.db_name LIKE ${escapeLike(f.dbName)}`);
+  if (f.serialNumber) c.push(Prisma.sql`r.serial_number ILIKE ${escapeLike(f.serialNumber)}`);
+  if (f.dbName) c.push(Prisma.sql`dd.db_name ILIKE ${escapeLike(f.dbName)}`);
 
   c.push(inList(Prisma.sql`r.application_id`, f.application));
   c.push(inList(Prisma.sql`r.criticality`, f.criticality));
@@ -191,9 +195,9 @@ export function buildWhere(f: RecordFilters, today = todayUtc()): Prisma.Sql {
 
 export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
   assetName: () => Prisma.sql`a.asset_name`,
-  ipAddress: () => Prisma.sql`INET_ATON(a.ip_address_normalized)`,
+  ipAddress: () => Prisma.sql`inet_aton(a.ip_address_normalized)`,
   application: () => Prisma.sql`app.name`,
-  criticality: () => Prisma.sql`FIELD(r.criticality, 'Critical', 'Moderate', 'Non Critical')`,
+  criticality: () => fieldOrderSql(Prisma.sql`r.criticality`, ['Critical', 'Moderate', 'Non Critical']),
   supportGroup: () => Prisma.sql`r.support_group`,
   pic: () => Prisma.sql`r.pic`,
   serverLocation: () => Prisma.sql`r.server_location`,
@@ -234,7 +238,7 @@ export function selectListSql(today: Date) {
     app.name AS application, r.criticality, r.support_group, r.pic, r.server_location, r.environment,
     r.system_environment, r.hardware_vendor, r.hardware_model, r.serial_number, r.network_type,
     r.eos_date, r.eos_year, r.eos_quarter, r.tahun_eos, r.kategori_nota_tahun, r.eos_near_status,
-    DATEDIFF(r.eos_date, ${today}) AS days_to_eos,
+    (r.eos_date - ${today}::date) AS days_to_eos,
     od.os_normalized, od.os_name, od.os_version, od.eos_action,
     od.eos_action_target_date, od.eos_remarks,
     dd.db_name, dd.db_technology, dd.db_version,
@@ -386,6 +390,6 @@ export async function attachSnapshots(rows: ListRow[]): Promise<void> {
 export async function snapshotHeaders(category: EosCategory): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ h: string }[]>`
     SELECT s.source_column AS h FROM eos_status_snapshots s JOIN eos_records r ON r.id = s.eos_record_id
-    WHERE r.category = ${category} GROUP BY s.source_column ORDER BY MIN(s.snapshot_date), s.source_column`;
+    WHERE r.category::text = ${category} GROUP BY s.source_column ORDER BY MIN(s.snapshot_date), s.source_column`;
   return rows.map((r) => r.h);
 }

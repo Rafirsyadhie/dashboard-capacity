@@ -1,8 +1,8 @@
-# Shared helpers for the local-laptop scripts (start, stop, backup, restore, clear-data).
+# Shared helpers for the local-laptop scripts (start, stop, backup, restore, clear-data, pg-setup).
 # Dot-source it:  . "$PSScriptRoot\lib\common.ps1"
 #
 # Locations can be overridden with environment variables:
-#   EOS_MYSQL_HOME   portable MySQL folder (default D:\mysql-server)
+#   EOS_PG_HOME      PostgreSQL install folder (default: the newest C:\Program Files\PostgreSQL\<version>)
 #   EOS_BACKUP_DIR   where backups are written (default D:\eos-backups, or <repo>\backups without a D: drive)
 #   DATABASE_URL     database to use (default: the value in server\.env)
 
@@ -13,21 +13,23 @@ function Write-Ok([string]$Text) { Write-Host "    $Text" -ForegroundColor Green
 function Write-Note([string]$Text) { Write-Host "    $Text" -ForegroundColor DarkGray }
 function Write-Problem([string]$Text) { Write-Host "    $Text" -ForegroundColor Red }
 
-function Get-MySqlHome {
-  if ($env:EOS_MYSQL_HOME) { return $env:EOS_MYSQL_HOME }
-  return 'D:\mysql-server'
+function Get-PgHome {
+  if ($env:EOS_PG_HOME) { return $env:EOS_PG_HOME }
+  $root = Join-Path $env:ProgramFiles 'PostgreSQL'
+  $dir = Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^\d+$' -and (Test-Path (Join-Path $_.FullName 'bin\psql.exe')) } |
+    Sort-Object { [int]$_.Name } -Descending | Select-Object -First 1
+  if (-not $dir) { throw "PostgreSQL was not found in $root (set EOS_PG_HOME to its folder, e.g. C:\Program Files\PostgreSQL\19)." }
+  return $dir.FullName
 }
 
-function Get-MySqlBin([string]$Name) {
-  $home_ = Get-MySqlHome
-  $dir = Get-ChildItem -Path $home_ -Directory -Filter 'mysql-8*' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $dir) { throw "MySQL was not found in $home_ (set EOS_MYSQL_HOME if it lives elsewhere)." }
-  $exe = Join-Path $dir.FullName "bin\$Name.exe"
-  if (-not (Test-Path $exe)) { throw "$Name.exe was not found in $($dir.FullName)\bin." }
+function Get-PgBin([string]$Name) {
+  $exe = Join-Path (Get-PgHome) "bin\$Name.exe"
+  if (-not (Test-Path $exe)) { throw "$Name.exe was not found in $(Get-PgHome)\bin." }
   return $exe
 }
 
-function Test-MySqlUp {
+function Test-DbUp {
   return [bool](Get-NetTCPConnection -LocalPort (Get-DbConfig).Port -State Listen -ErrorAction SilentlyContinue)
 }
 
@@ -36,7 +38,7 @@ function Get-DbConfig {
   $url = $env:DATABASE_URL
   if (-not $url) {
     $envFile = Join-Path $RepoRoot 'server\.env'
-    if (-not (Test-Path $envFile)) { throw 'server\.env is missing. Copy server\.env.example to server\.env first (see docs\SETUP.md).' }
+    if (-not (Test-Path $envFile)) { throw 'server\.env is missing. Run scripts\pg-setup.ps1 first (see docs\SETUP.md).' }
     $line = Get-Content $envFile | Where-Object { $_ -match '^\s*DATABASE_URL\s*=' } | Select-Object -First 1
     if (-not $line) { throw 'DATABASE_URL is not set in server\.env.' }
     $url = ($line -replace '^\s*DATABASE_URL\s*=\s*', '').Trim().Trim('"').Trim("'")
@@ -46,23 +48,30 @@ function Get-DbConfig {
   $sep = $userInfo.IndexOf(':')
   return [pscustomobject]@{
     Host     = $uri.Host
-    Port     = $(if ($uri.Port -gt 0) { $uri.Port } else { 3306 })
+    Port     = $(if ($uri.Port -gt 0) { $uri.Port } else { 5432 })
     User     = [Uri]::UnescapeDataString($(if ($sep -ge 0) { $userInfo.Substring(0, $sep) } else { $userInfo }))
     Password = [Uri]::UnescapeDataString($(if ($sep -ge 0) { $userInfo.Substring($sep + 1) } else { '' }))
     Database = $uri.AbsolutePath.TrimStart('/')
   }
 }
 
-# Writes a temporary MySQL option file so the password never appears on a command line.
-# The caller deletes it (Remove-Item) in a finally block.
-function New-ClientOptionFile($Config, [string]$User, [string]$Password) {
-  $u = $(if ($User) { $User } else { $Config.User })
-  $p = $(if ($PSBoundParameters.ContainsKey('Password')) { $Password } else { $Config.Password })
-  $escaped = $p.Replace('\', '\\').Replace('"', '\"')
-  $text = "[client]`r`nhost=$($Config.Host)`r`nport=$($Config.Port)`r`nuser=$u`r`npassword=`"$escaped`"`r`ndefault-character-set=utf8mb4`r`n"
-  $path = Join-Path ([IO.Path]::GetTempPath()) ("eos-mysql-{0}.cnf" -f [Guid]::NewGuid().ToString('N'))
-  [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))
-  return $path
+# Connection arguments for psql / pg_dump. The password goes through PGPASSWORD (set by
+# Set-PgPassword, cleared by Clear-PgPassword), so it never appears on a command line.
+function Get-PgArgs($Config) {
+  return @('-h', $Config.Host, '-p', "$($Config.Port)", '-U', $Config.User)
+}
+function Set-PgPassword($Config) { $env:PGPASSWORD = $Config.Password }
+function Clear-PgPassword { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue }
+
+# Starts the PostgreSQL Windows service when it is not running (needs administrator rights;
+# the service normally starts with Windows by itself).
+function Start-PgService {
+  if (Test-DbUp) { return $true }
+  $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+  if (-not $svc) { return $false }
+  try { Start-Service -InputObject $svc -ErrorAction Stop } catch { return $false }
+  for ($i = 0; $i -lt 30 -and -not (Test-DbUp); $i++) { Start-Sleep -Milliseconds 500 }
+  return (Test-DbUp)
 }
 
 function Get-BackupDir {
@@ -83,7 +92,7 @@ function Get-ListeningProcess([int]$Port) {
 function Test-IsEosServer($Process) {
   if (-not $Process) { return $false }
   $cmd = [string]$Process.CommandLine
-  return ($cmd -match 'server[\\/]dist[\\/]index\.js') -or ($cmd -match 'src[\\/]index\.ts')
+  return ($cmd -match 'server[\\/]dist[\\/]index\.js') -or ($cmd -match 'src[\\/]index\.(ts|js)')
 }
 
 # Marker that tells start.ps1 the app was stopped on purpose (by stop.ps1), not by a crash.

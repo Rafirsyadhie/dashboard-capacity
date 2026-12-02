@@ -44,8 +44,10 @@ async function teamIdFor(name: string | null | undefined, teamId: number | null 
   if (name === undefined) return teamId;
   const clean = (name ?? '').replace(/\s+/g, ' ').trim();
   if (!clean) return null;
-  // MySQL compares names case-insensitively, so "infra ops" reuses "Infra Ops".
-  const team = await prisma.team.upsert({ where: { name: clean }, update: {}, create: { name: clean } });
+  // Case is ignored, so "infra ops" reuses "Infra Ops".
+  const existing = await prisma.team.findFirst({ where: { name: { equals: clean, mode: 'insensitive' } }, select: { id: true } });
+  if (existing) return existing.id;
+  const team = await prisma.team.create({ data: { name: clean } });
   return team.id;
 }
 
@@ -63,8 +65,9 @@ usersRouter.post('/', async (req, res) => {
   const body = parse(createSchema, req.body);
   const policy = passwordPolicyError(body.password);
   if (policy) throw badRequest('Validation failed', [{ path: 'password', message: policy }]);
-  if (await prisma.user.findUnique({ where: { username: body.username } })) throw conflict('That username is already taken.');
-  if (body.email && (await prisma.user.findUnique({ where: { email: body.email } }))) throw conflict('That email address is already used.');
+  // Usernames and e-mail addresses ignore case: "Admin" is the same user as "admin".
+  if (await prisma.user.findFirst({ where: { username: { equals: body.username, mode: 'insensitive' } } })) throw conflict('That username is already taken.');
+  if (body.email && (await prisma.user.findFirst({ where: { email: { equals: body.email, mode: 'insensitive' } } }))) throw conflict('That email address is already used.');
   const role = await prisma.role.findUnique({ where: { id: body.roleId } });
   if (!role) throw badRequest('Unknown role');
   const teamId = (await teamIdFor(body.teamName, body.teamId)) ?? null;
@@ -118,7 +121,7 @@ usersRouter.patch('/:id', async (req, res) => {
     const policy = passwordPolicyError(body.password);
     if (policy) throw badRequest('Validation failed', [{ path: 'password', message: policy }]);
   }
-  if (body.email && body.email !== existing.email && (await prisma.user.findUnique({ where: { email: body.email } }))) throw conflict('That email address is already used.');
+  if (body.email && body.email !== existing.email && (await prisma.user.findFirst({ where: { email: { equals: body.email, mode: 'insensitive' }, id: { not: id } } }))) throw conflict('That email address is already used.');
 
   if (teamName !== undefined) body.teamId = await teamIdFor(teamName, undefined);
   const newTeam = body.teamId === undefined ? existing.team : body.teamId === null ? null : await prisma.team.findUnique({ where: { id: body.teamId } });

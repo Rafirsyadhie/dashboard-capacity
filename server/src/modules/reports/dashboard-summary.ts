@@ -52,7 +52,7 @@ export async function dashboardSummary(filters: RecordFilters, today: Date): Pro
 
   const [kpis, byMonth, byApplication, bySupportGroup, appNames, byYear, byCriticality] = await Promise.all([
     loadKpis(cte, today, approachEnd),
-    grouped(cte, Prisma.sql`DATE_FORMAT(eos_date, '%Y-%m')`, Prisma.sql`WHERE eos_date >= ${from} AND eos_date < ${to}`),
+    grouped(cte, Prisma.sql`to_char(eos_date, 'YYYY-MM')`, Prisma.sql`WHERE eos_date >= ${from} AND eos_date < ${to}`),
     grouped(cte, Prisma.sql`application_id`),
     grouped(cte, Prisma.sql`support_group`),
     prisma.application.findMany({ select: { id: true, name: true } }),

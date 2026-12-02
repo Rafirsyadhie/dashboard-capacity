@@ -1,6 +1,6 @@
 # Deployment
 
-The production build is one Node.js process: the Express API also serves the built React app. MySQL 8.x runs separately.
+The production build is one Node.js process: the Express API also serves the built React app. PostgreSQL runs separately.
 
 > **Current setup: local use on one laptop.** That is covered by [LOCAL_USE.md](LOCAL_USE.md) (`start-eos.cmd`, backups, restore). This page is for a later move to a server.
 
@@ -16,7 +16,7 @@ npm run build          # prisma generate + server TypeScript → server/dist, cl
 | Variable | Production value |
 |---|---|
 | `NODE_ENV` | `production` (enables the content-security policy and serving `client/dist`) |
-| `DATABASE_URL` | `mysql://eos_app:<password>@<db-host>:3306/eos_monitoring` |
+| `DATABASE_URL` | `postgresql://eos_app:<password>@<db-host>:5432/eos_monitoring` |
 | `SHADOW_DATABASE_URL` | not needed in production |
 | `PORT` | e.g. `4000` (the server listens on 127.0.0.1 — put a reverse proxy in front) |
 | `APP_TIMEZONE` | `Asia/Jakarta` |
@@ -28,7 +28,7 @@ npm run build          # prisma generate + server TypeScript → server/dist, cl
 ## 3. Database
 
 ```bash
-# once, as MySQL admin: database/01_create_database.sql (without the shadow database)
+# once, as the PostgreSQL superuser: database/01_create_database.sql (without the shadow database)
 npm run db:deploy      # applies server/prisma/migrations; safe to run on every release
 ```
 
@@ -51,7 +51,7 @@ Keep it running with a service manager (Windows: NSSM or a scheduled task; Linux
 
 ## 5. Backups
 
-- Daily `mysqldump --single-transaction --routines eos_monitoring > eos_monitoring_YYYYMMDD.sql`.
+- Daily `pg_dump --clean --if-exists --no-owner -f eos_monitoring_YYYYMMDD.sql eos_monitoring` (as `eos_app`; the password via `PGPASSWORD` or a `pgpass.conf` file).
 - Imported files are deleted after each import; the original cell values live in the database (`eos_record_source_values`), so the database backup is sufficient.
 
 ## 6. Go-live checklist

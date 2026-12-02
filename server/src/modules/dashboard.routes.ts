@@ -69,17 +69,17 @@ export async function loadKpis(cte: Prisma.Sql, today: Date, approachEnd: Date):
   const kpiRows = await prisma.$queryRaw<Record<string, unknown>[]>`${cte}
           SELECT category,
             COUNT(*) AS total,
-            SUM(eos_date < ${today}) AS eosReached,
-            SUM(eos_date < ${today} AND ds <> 'COMPLETED') AS eosReachedOpen,
-            SUM(eos_date >= ${today} AND eos_date <= ${approachEnd}) AS approaching,
-            SUM(eos_date IS NULL) AS noDate,
-            SUM(priority IN ('CRITICAL', 'HIGH') AND ds <> 'COMPLETED') AS immediate,
-            SUM(priority = 'CRITICAL' AND ds <> 'COMPLETED') AS critical,
-            SUM(ds = 'COMPLETED') AS completed,
-            SUM(ds IN ('IN_PROGRESS', 'PENDING', 'ON_HOLD')) AS ongoing,
-            SUM(ds = 'NOT_STARTED') AS notStarted,
-            SUM(ds = 'OVERDUE') AS overdue,
-            SUM(ds = 'REQUIRES_ATTENTION') AS attention
+            COUNT(*) FILTER (WHERE eos_date < ${today}) AS "eosReached",
+            COUNT(*) FILTER (WHERE eos_date < ${today} AND ds <> 'COMPLETED') AS "eosReachedOpen",
+            COUNT(*) FILTER (WHERE eos_date >= ${today} AND eos_date <= ${approachEnd}) AS approaching,
+            COUNT(*) FILTER (WHERE eos_date IS NULL) AS "noDate",
+            COUNT(*) FILTER (WHERE priority IN ('CRITICAL', 'HIGH') AND ds <> 'COMPLETED') AS immediate,
+            COUNT(*) FILTER (WHERE priority = 'CRITICAL' AND ds <> 'COMPLETED') AS critical,
+            COUNT(*) FILTER (WHERE ds = 'COMPLETED') AS completed,
+            COUNT(*) FILTER (WHERE ds IN ('IN_PROGRESS', 'PENDING', 'ON_HOLD')) AS ongoing,
+            COUNT(*) FILTER (WHERE ds = 'NOT_STARTED') AS "notStarted",
+            COUNT(*) FILTER (WHERE ds = 'OVERDUE') AS overdue,
+            COUNT(*) FILTER (WHERE ds = 'REQUIRES_ATTENTION') AS attention
           FROM base GROUP BY category`;
   const kpis = Object.fromEntries(KPI_KEYS.map((k) => [k, zero()])) as Kpis;
   for (const row of kpiRows) {
@@ -110,7 +110,7 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
         loadKpis(cte, today, approachEnd),
         grouped(
           cte,
-          Prisma.sql`DATE_FORMAT(eos_date, '%Y-%m')`,
+          Prisma.sql`to_char(eos_date, 'YYYY-MM')`,
           Prisma.sql`WHERE eos_date >= ${monthStart} AND eos_date < ${addMonthsUtc(monthStart, REPORT_HORIZON_MONTHS.EOS)}`,
         ),
         grouped(cte, Prisma.sql`eos_year`),
@@ -187,16 +187,16 @@ dashboardRouter.get('/timeline', requirePermission(PERMISSIONS.DASHBOARD_VIEW), 
     const and = where.sql ? Prisma.sql`${where} AND` : Prisma.sql`WHERE`;
     const [months, events, deadlines] = await Promise.all([
       prisma.$queryRaw<{ m: string; category: Cat; n: bigint; open: bigint }[]>`
-        SELECT DATE_FORMAT(r.eos_date, '%Y-%m') AS m, r.category, COUNT(*) AS n, SUM(${ds} <> 'COMPLETED') AS open
+        SELECT to_char(r.eos_date, 'YYYY-MM') AS m, r.category, COUNT(*) AS n, COUNT(*) FILTER (WHERE ${ds} <> 'COMPLETED') AS open
         ${FROM_SQL} ${and} r.eos_date >= ${today} AND r.eos_date < ${horizon}
         GROUP BY m, r.category ORDER BY m`,
       prisma.$queryRaw<Record<string, unknown>[]>`
-        SELECT r.id, r.category, a.asset_name, a.ip_address_normalized, r.eos_date, DATEDIFF(r.eos_date, ${today}) AS days, rec.priority, ${ds} AS ds,
+        SELECT r.id, r.category, a.asset_name, a.ip_address_normalized, r.eos_date, (r.eos_date - ${today}::date) AS days, rec.priority, ${ds} AS ds,
           COALESCE(od.os_normalized, dd.db_name, CONCAT_WS(' ', r.hardware_vendor, r.hardware_model)) AS subject
         ${FROM_SQL} ${and} r.eos_date >= ${today} AND r.eos_date < ${horizon} AND ${ds} <> 'COMPLETED'
         ORDER BY r.eos_date ASC, rec.score DESC LIMIT 8`,
       prisma.$queryRaw<Record<string, unknown>[]>`
-        SELECT r.id, r.category, a.asset_name, a.ip_address_normalized, pa.target_date, DATEDIFF(pa.target_date, ${today}) AS days, pa.mitigation_type, rec.priority,
+        SELECT r.id, r.category, a.asset_name, a.ip_address_normalized, pa.target_date, (pa.target_date - ${today}::date) AS days, pa.mitigation_type, rec.priority,
           COALESCE(od.os_normalized, dd.db_name, CONCAT_WS(' ', r.hardware_vendor, r.hardware_model)) AS subject
         ${FROM_SQL} ${and} pa.status <> 'COMPLETED' AND pa.target_date >= ${today} AND pa.target_date <= ${addDaysUtc(today, 90)}
         ORDER BY pa.target_date ASC LIMIT 8`,

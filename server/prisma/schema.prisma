@@ -1,5 +1,5 @@
 // =============================================================================
-// EOS Monitoring System — relational schema (MySQL 8.x)
+// EOS Monitoring System — relational schema (PostgreSQL)
 //
 // Design notes (see docs/DATA_MODEL.md for the full ERD and column mapping):
 // * One EOS record = one row of an EOS worksheet (OS / DB / HW). It describes the
@@ -18,7 +18,7 @@ generator client {
 }
 
 datasource db {
-  provider          = "mysql"
+  provider          = "postgresql"
   url               = env("DATABASE_URL")
   shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
@@ -284,7 +284,7 @@ model EosRecord {
   /// Derived from eos_date (not from the "Tahun EOS" label).
   eosYear           Int?      @map("eos_year") @db.SmallInt
   /// Derived calendar quarter (1-4) of eos_date.
-  eosQuarter        Int?      @map("eos_quarter") @db.TinyInt
+  eosQuarter        Int?      @map("eos_quarter") @db.SmallInt
   tahunEos          String?   @map("tahun_eos") @db.VarChar(50)
   kategoriNotaTahun String?   @map("kategori_nota_tahun") @db.VarChar(50)
   eosNearStatus     String?   @map("eos_near_status") @db.VarChar(50)
@@ -384,7 +384,7 @@ model EosAction {
   status                     ActionStatus   @default(NOT_STARTED)
   statusOrigin               ValueOrigin    @default(MANUAL) @map("status_origin")
   sourceStatus               String?        @map("source_status") @db.VarChar(100)
-  progressPercent            Int            @default(0) @map("progress_percent") @db.TinyInt
+  progressPercent            Int            @default(0) @map("progress_percent") @db.SmallInt
   responsiblePic             String?        @map("responsible_pic") @db.VarChar(150)
   responsibleTeam            String?        @map("responsible_team") @db.VarChar(100)
   remark                     String?        @db.Text
@@ -547,7 +547,7 @@ model SourceColumnMapping {
   id           Int         @id @default(autoincrement())
   category     EosCategory
   sourceHeader String      @map("source_header") @db.VarChar(255)
-  occurrence   Int         @default(1) @db.TinyInt
+  occurrence   Int         @default(1) @db.SmallInt
   targetField  String      @map("target_field") @db.VarChar(64)
   updatedById  Int?        @map("updated_by")
   updatedAt    DateTime    @updatedAt @map("updated_at")
@@ -831,7 +831,7 @@ model PatchingItem {
   pluginName          String?     @map("plugin_name") @db.VarChar(500)
   solution            String?     @db.Text
   /// Sheet column "First Seen", e.g. "Oct 29, 2026 @ 05:20:17.000" (wall-clock time kept in UTC).
-  firstSeen           DateTime?   @map("first_seen") @db.DateTime(0)
+  firstSeen           DateTime?   @map("first_seen") @db.Timestamp(0)
   firstSeenRaw        String?     @map("first_seen_raw") @db.VarChar(100)
   pic                 String?     @db.VarChar(150)
   /// Sheet column "Dept", shown as "Department".

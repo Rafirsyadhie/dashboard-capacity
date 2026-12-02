@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-Browser (React SPA) ──/api──▶ Express API ──Prisma──▶ MySQL 8 (eos_monitoring)
+Browser (React SPA) ──/api──▶ Express API ──Prisma──▶ PostgreSQL (eos_monitoring)
                                    │                        ▲
                                    ├─ ExcelJS / pdfmake      └── DBeaver (inspection)
                                    └─ in-process cache (30–60 s, cleared on every write)

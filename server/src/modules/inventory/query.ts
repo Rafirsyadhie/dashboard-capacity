@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { INVENTORY_COLUMNS, INVENTORY_VIEWS, type InventoryView } from '../../domain/inventory';
 import { addMonthsUtc, toIsoDate } from '../../lib/dates';
+import { escapeLike, fieldOrderSql } from '../../lib/sql';
 import { shortHostname } from '../../lib/text';
 
 /**
@@ -89,8 +90,8 @@ export const FROM_SQL = Prisma.sql`
     JOIN applications app ON app.id = r.application_id
     LEFT JOIN database_details dd ON dd.eos_record_id = r.id
     WHERE ${EOS_MATCH}
-    ORDER BY COALESCE(i.database_type IS NOT NULL AND (LOCATE(i.database_type, dd.db_name) > 0 OR LOCATE(dd.db_technology, i.database_type) > 0), 0) DESC,
-      COALESCE(i.database_version IS NOT NULL AND LOCATE(i.database_version, dd.db_name) > 0, 0) DESC,
+    ORDER BY COALESCE(i.database_type IS NOT NULL AND (strpos(LOWER(dd.db_name), LOWER(i.database_type)) > 0 OR strpos(LOWER(i.database_type), LOWER(dd.db_technology)) > 0), FALSE) DESC,
+      COALESCE(i.database_version IS NOT NULL AND strpos(LOWER(dd.db_name), LOWER(i.database_version)) > 0, FALSE) DESC,
       r.eos_date IS NULL, r.eos_date, r.id
     LIMIT 1
   ) edb ON TRUE
@@ -108,9 +109,10 @@ export const FROM_SQL = Prisma.sql`
 export function viewCondition(view: InventoryView): Prisma.Sql | null {
   switch (view) {
     case 'db':
-      return Prisma.sql`(i.server_function = 'Database' OR (i.database_type IS NOT NULL AND i.database_type <> ''))`;
+      // LOWER(): the sheet values are matched ignoring case, as they were on MySQL.
+      return Prisma.sql`(LOWER(i.server_function) = 'database' OR (i.database_type IS NOT NULL AND i.database_type <> ''))`;
     case 'hardware':
-      return Prisma.sql`i.is_virtual IN ('Physic', 'Physical', 'Fisik')`;
+      return Prisma.sql`LOWER(i.is_virtual) IN ('physic', 'physical', 'fisik')`;
     default:
       return null;
   }
@@ -140,14 +142,13 @@ export function eosStatusSql(expr: Prisma.Sql, today: Date): Prisma.Sql {
     ELSE 'LATER' END)`;
 }
 
-const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-
 function inList(column: Prisma.Sql, values: (string | number)[]): Prisma.Sql | null {
   if (values.length === 0) return null;
-  const real = values.filter((v) => v !== EMPTY_TOKEN);
+  // Compared as text: works the same for text and number columns (filter values arrive as text).
+  const real = values.filter((v) => v !== EMPTY_TOKEN).map(String);
   const parts: Prisma.Sql[] = [];
-  if (real.length) parts.push(Prisma.sql`${column} IN (${Prisma.join(real)})`);
-  if (real.length !== values.length) parts.push(Prisma.sql`(${column} IS NULL OR ${column} = '')`);
+  if (real.length) parts.push(Prisma.sql`(${column})::text IN (${Prisma.join(real)})`);
+  if (real.length !== values.length) parts.push(Prisma.sql`(${column} IS NULL OR (${column})::text = '')`);
   return parts.length === 1 ? parts[0] : Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
 }
 
@@ -155,15 +156,15 @@ export function buildWhere(f: InventoryFilters, today: Date, opts: { skipEosStat
   const c: (Prisma.Sql | null)[] = [viewCondition(f.view)];
   if (f.q) {
     const like = escapeLike(f.q);
-    c.push(Prisma.sql`(i.hostname LIKE ${like} OR i.ip_address LIKE ${like} OR i.ip_address_normalized LIKE ${like}
-      OR i.application LIKE ${like} OR i.operating_system LIKE ${like} OR i.database_type LIKE ${like}
-      OR i.pic LIKE ${like} OR i.hardware_model LIKE ${like} OR i.vendor_hardware LIKE ${like})`);
+    c.push(Prisma.sql`(i.hostname ILIKE ${like} OR i.ip_address ILIKE ${like} OR i.ip_address_normalized ILIKE ${like}
+      OR i.application ILIKE ${like} OR i.operating_system ILIKE ${like} OR i.database_type ILIKE ${like}
+      OR i.pic ILIKE ${like} OR i.hardware_model ILIKE ${like} OR i.vendor_hardware ILIKE ${like})`);
   }
   for (const [key, column] of Object.entries(VALUE_FILTERS) as [ValueFilterKey, string][]) {
     c.push(inList(Prisma.raw(column), f[key]));
   }
   const eos = viewEosSql(f.view);
-  if (f.eosYear.length) c.push(inList(Prisma.sql`YEAR(${eos})`, f.eosYear));
+  if (f.eosYear.length) c.push(inList(Prisma.sql`EXTRACT(YEAR FROM ${eos})::int`, f.eosYear));
   if (!opts.skipEosStatus && f.eosStatus.length) c.push(Prisma.sql`${eosStatusSql(eos, today)} IN (${Prisma.join(f.eosStatus)})`);
   const conditions = c.filter((x): x is Prisma.Sql => x !== null);
   return conditions.length ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
@@ -177,11 +178,11 @@ const COLUMN_SQL: Record<string, string> = Object.fromEntries(
   INVENTORY_COLUMNS.map((c) => [c.key, `i.${c.key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`]),
 );
 // Columns whose database name differs from the camel-case key.
-COLUMN_SQL.ipAddress = 'INET_ATON(i.ip_address_normalized)';
-COLUMN_SQL.criticality = "FIELD(i.criticality, 'Critical', 'Moderate', 'Non Critical')";
+COLUMN_SQL.ipAddress = 'inet_aton(i.ip_address_normalized)';
 
 export const SORTS: Record<string, Prisma.Sql> = {
   ...Object.fromEntries(Object.entries(COLUMN_SQL).map(([k, v]) => [k, Prisma.raw(v)])),
+  criticality: fieldOrderSql(Prisma.sql`i.criticality`, ['Critical', 'Moderate', 'Non Critical']),
   eosOs: EOS_OS_SQL,
   eosDb: Prisma.sql`edb.eos_date`,
   eosHw: Prisma.sql`ehw.eos_date`,

@@ -64,7 +64,7 @@ async function summaryFor(filters: PatchingFilters, today: Date) {
       SELECT p.${Prisma.raw(column)} AS v, COUNT(*) AS n ${FROM_SQL} ${buildWhere(filters, today, { skip })} GROUP BY v ORDER BY n DESC`;
     return rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), count: Number(r.n) }));
   };
-  const tabParts = PATCHING_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`SUM(${tabConditionSql(t, today)}) AS ${Prisma.raw(t)}`);
+  const tabParts = PATCHING_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`COUNT(*) FILTER (WHERE ${tabConditionSql(t, today)}) AS ${Prisma.raw(`"${t}"`)}`);
   // Summary charts (action status, priority, SLA due): every filter except the tab, like the tab counts.
   const chartWhere = buildWhere(filters, today, { skip: 'tab' });
   const countBy = async (expr: Prisma.Sql) => {
@@ -78,7 +78,7 @@ async function summaryFor(filters: PatchingFilters, today: Date) {
     by('vuln_status', 'vulnStatus'),
     prisma.$queryRaw<{ s: string; n: bigint }[]>`SELECT ${slaStatusSql(today)} AS s, COUNT(*) AS n ${FROM_SQL} ${buildWhere(filters, today, { skip: 'slaStatus' })} GROUP BY s`,
     // Tab counts: every filter except the tab itself.
-    prisma.$queryRaw<Record<string, bigint | null>[]>`SELECT COUNT(*) AS ${Prisma.raw('`all`')}, ${Prisma.join(tabParts)} ${FROM_SQL} ${buildWhere(filters, today, { skip: 'tab' })}`,
+    prisma.$queryRaw<Record<string, bigint | null>[]>`SELECT COUNT(*) AS "all", ${Prisma.join(tabParts)} ${FROM_SQL} ${buildWhere(filters, today, { skip: 'tab' })}`,
   ]);
   const tabs = Object.fromEntries(Object.entries(tabRows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])) as Record<(typeof PATCHING_TABS)[number], number>;
   const slaStatus = Object.fromEntries(SLA_STATUSES.map((s) => [s, 0])) as Record<(typeof SLA_STATUSES)[number], number>;
@@ -112,16 +112,16 @@ patchingRouter.get('/filter-options', view, async (_req, res) => {
     await Promise.all(
       Object.entries(VALUE_FILTERS).map(async ([key, column]) => {
         const rows = await prisma.$queryRaw<{ v: unknown; n: bigint }[]>`
-          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n FROM patching_items p GROUP BY v ORDER BY v IS NULL, v`;
+          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n FROM patching_items p GROUP BY v ORDER BY v NULLS LAST`;
         out[key] = rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
       }),
     );
     const ips = await prisma.$queryRaw<{ v: string | null; n: bigint }[]>`
-      SELECT COALESCE(p.ip_address_normalized, p.ip_address) AS v, COUNT(*) AS n FROM patching_items p GROUP BY v ORDER BY INET_ATON(v) IS NULL, INET_ATON(v), v LIMIT 2000`;
+      SELECT COALESCE(p.ip_address_normalized, p.ip_address) AS v, COUNT(*) AS n FROM patching_items p GROUP BY v ORDER BY inet_aton(COALESCE(p.ip_address_normalized, p.ip_address)) NULLS LAST, v LIMIT 2000`;
     out.ip = ips.filter((r) => r.v).map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
-    const years = await prisma.$queryRaw<{ y: number | null; n: bigint }[]>`SELECT YEAR(p.first_seen) AS y, COUNT(*) AS n FROM patching_items p GROUP BY y ORDER BY y`;
+    const years = await prisma.$queryRaw<{ y: number | null; n: bigint }[]>`SELECT EXTRACT(YEAR FROM p.first_seen)::int AS y, COUNT(*) AS n FROM patching_items p GROUP BY y ORDER BY y`;
     out.firstSeenYear = years.filter((r) => r.y !== null).map((r) => ({ value: String(r.y), label: String(r.y), count: Number(r.n) }));
-    const slaMonths = await prisma.$queryRaw<{ m: string | null; n: bigint }[]>`SELECT DATE_FORMAT(${SLA_DUE_SQL}, '%Y-%m') AS m, COUNT(*) AS n FROM patching_items p GROUP BY m ORDER BY m`;
+    const slaMonths = await prisma.$queryRaw<{ m: string | null; n: bigint }[]>`SELECT to_char(${SLA_DUE_SQL}, 'YYYY-MM') AS m, COUNT(*) AS n FROM patching_items p GROUP BY m ORDER BY m`;
     out.slaDueMonth = slaMonths.filter((r) => r.m).map((r) => ({ value: r.m!, label: monthLabel(r.m!), count: Number(r.n) }));
     return out;
   });

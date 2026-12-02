@@ -71,12 +71,12 @@ inventoryRouter.get('/filter-options', view, async (req, res) => {
     await Promise.all(
       Object.entries(VALUE_FILTERS).map(async ([key, column]) => {
         const rows = await prisma.$queryRaw<{ v: unknown; n: bigint }[]>`
-          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n FROM inventory_items i ${where} GROUP BY v ORDER BY v IS NULL, v`;
+          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n FROM inventory_items i ${where} GROUP BY v ORDER BY v NULLS LAST`;
         out[key] = rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
       }),
     );
     const years = await prisma.$queryRaw<{ y: number | null; n: bigint }[]>`
-      SELECT YEAR(${viewEosSql(v)}) AS y, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY y ORDER BY y`;
+      SELECT EXTRACT(YEAR FROM ${viewEosSql(v)})::int AS y, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY y ORDER BY y`;
     out.eosYear = years.filter((r) => r.y !== null).map((r) => ({ value: String(r.y), label: String(r.y), count: Number(r.n) }));
     return out;
   });
@@ -274,7 +274,7 @@ inventoryRouter.get('/:id', view, async (req, res) => {
         LEFT JOIN database_details dd ON dd.eos_record_id = r.id
         LEFT JOIN eos_recommendations rec ON rec.eos_record_id = r.id
         WHERE i.id = ${id}
-        ORDER BY FIELD(r.category, 'OS', 'DB', 'HW'), r.eos_date IS NULL, r.eos_date, r.id
+        ORDER BY r.category, r.eos_date IS NULL, r.eos_date, r.id -- the enum sorts in its declared order: OS, DB, HW
         LIMIT 60`
     : [];
 

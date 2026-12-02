@@ -261,17 +261,18 @@ async function reapplyMappings(type: MappingType, sourceValue: string): Promise<
   invalidateValueMaps();
   const maps = await getValueMaps();
   if (type === 'ACTION_STATUS') {
-    const rows = await prisma.eosAction.findMany({ where: { sourceStatus: sourceValue, OR: [{ statusOrigin: { not: 'MANUAL' } }, { status: 'UNMAPPED' }] }, select: { id: true, eosRecordId: true } });
+    // Source values are matched ignoring case (as the mappings themselves are).
+    const rows = await prisma.eosAction.findMany({ where: { sourceStatus: { equals: sourceValue, mode: 'insensitive' }, OR: [{ statusOrigin: { not: 'MANUAL' } }, { status: 'UNMAPPED' }] }, select: { id: true, eosRecordId: true } });
     const status = mapActionStatus(maps, sourceValue);
     if (rows.length) await prisma.eosAction.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { status, completedAt: status === 'COMPLETED' ? new Date() : null } });
     return rows.map((r) => r.eosRecordId);
   }
   if (type === 'MITIGATION_TYPE') {
-    const rows = await prisma.eosAction.findMany({ where: { tindakLanjutRaw: sourceValue }, select: { id: true, eosRecordId: true } });
+    const rows = await prisma.eosAction.findMany({ where: { tindakLanjutRaw: { equals: sourceValue, mode: 'insensitive' } }, select: { id: true, eosRecordId: true } });
     if (rows.length) await prisma.eosAction.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { mitigationType: mapMitigation(maps, sourceValue) } });
     return rows.map((r) => r.eosRecordId);
   }
-  const rows = await prisma.eosRecord.findMany({ where: { criticality: sourceValue }, select: { id: true } });
+  const rows = await prisma.eosRecord.findMany({ where: { criticality: { equals: sourceValue, mode: 'insensitive' } }, select: { id: true } });
   return rows.map((r) => r.id);
 }
 
@@ -279,12 +280,11 @@ settingsRouter.put('/value-mappings', manage, async (req, res) => {
   const user = currentUser(req);
   const body = parse(mappingSchema, req.body);
   if (!STANDARD[body.mappingType].includes(body.standardValue)) throw badRequest(`Standard value must be one of ${STANDARD[body.mappingType].join(', ')}`);
-  const existing = await prisma.valueMapping.findUnique({ where: { mappingType_sourceValue: { mappingType: body.mappingType, sourceValue: body.sourceValue } } });
-  const saved = await prisma.valueMapping.upsert({
-    where: { mappingType_sourceValue: { mappingType: body.mappingType, sourceValue: body.sourceValue } },
-    update: { standardValue: body.standardValue, updatedById: user.id },
-    create: { ...body, updatedById: user.id },
-  });
+  // One mapping per source value, case ignored ("done" updates the mapping of "Done").
+  const existing = await prisma.valueMapping.findFirst({ where: { mappingType: body.mappingType, sourceValue: { equals: body.sourceValue, mode: 'insensitive' } } });
+  const saved = existing
+    ? await prisma.valueMapping.update({ where: { id: existing.id }, data: { standardValue: body.standardValue, updatedById: user.id } })
+    : await prisma.valueMapping.create({ data: { ...body, updatedById: user.id } });
   await writeAudit(prisma, auditContext(req), {
     action: 'VALUE_MAPPING_UPDATE',
     entityType: 'value_mapping',

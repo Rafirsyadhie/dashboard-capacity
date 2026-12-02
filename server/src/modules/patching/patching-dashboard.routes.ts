@@ -42,7 +42,7 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
   /** Open vs Resolved per value of a column; the top `limit` values by total, the rest folded into "Other". */
   const split = async (column: string, limit?: number): Promise<Split[]> => {
     const rows = await prisma.$queryRaw<{ k: string | null; open: bigint; resolved: bigint }[]>`${cte}
-      SELECT ${Prisma.raw(column)} AS k, SUM(sla <> 'RESOLVED') AS open, SUM(sla = 'RESOLVED') AS resolved FROM base GROUP BY k`;
+      SELECT ${Prisma.raw(column)} AS k, COUNT(*) FILTER (WHERE sla <> 'RESOLVED') AS open, COUNT(*) FILTER (WHERE sla = 'RESOLVED') AS resolved FROM base GROUP BY k`;
     const all = rows
       .map((r) => {
         const empty = r.k === null || String(r.k).trim() === '';
@@ -58,19 +58,19 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const horizon = addMonthsUtc(monthStart, REPORT_HORIZON_MONTHS.PATCHING);
   const firstSeenFrom = addMonthsUtc(monthStart, -11);
-  const listCols = Prisma.sql`id, plugin_name, ip_address, app_name, sla_due, DATEDIFF(sla_due, ${today}) AS days, priority`;
+  const listCols = Prisma.sql`id, plugin_name, ip_address, app_name, sla_due, (sla_due - ${today}::date) AS days, priority`;
 
   const [kpiRows, sla, action, priority, slaMonths, firstSeenMonths, pastSla, nextSla, byTindakLanjut, byDepartment, byVulnStatus, byPriorityCiso, byApplication, byPlugin] = await Promise.all([
     prisma.$queryRaw<Record<string, unknown>[]>`${cte} SELECT
         COUNT(*) AS total,
         COUNT(DISTINCT COALESCE(ip_address_normalized, ip_address)) AS hosts,
-        SUM(sla = 'RESOLVED') AS resolved,
-        SUM(sla = 'PASSED') AS slaPassed,
-        SUM(sla = 'WITHIN_30') AS dueSoon,
-        SUM(timeline_missed) AS overdue,
-        SUM(priority IN ('CRITICAL', 'HIGH')) AS immediate,
-        SUM(priority = 'CRITICAL') AS critical,
-        SUM(action = 'NOT_STARTED') AS notStarted
+        COUNT(*) FILTER (WHERE sla = 'RESOLVED') AS resolved,
+        COUNT(*) FILTER (WHERE sla = 'PASSED') AS "slaPassed",
+        COUNT(*) FILTER (WHERE sla = 'WITHIN_30') AS "dueSoon",
+        COUNT(*) FILTER (WHERE timeline_missed) AS overdue,
+        COUNT(*) FILTER (WHERE priority IN ('CRITICAL', 'HIGH')) AS immediate,
+        COUNT(*) FILTER (WHERE priority = 'CRITICAL') AS critical,
+        COUNT(*) FILTER (WHERE action = 'NOT_STARTED') AS "notStarted"
       FROM base`,
     countBy(Prisma.sql`sla`),
     countBy(Prisma.sql`action`),
@@ -78,10 +78,10 @@ export async function patchingDashboardData(filters: PatchingFilters, today: Dat
     countBy(Prisma.sql`CASE WHEN sla = 'RESOLVED' THEN NULL ELSE priority END`),
     // Open findings per SLA due month and priority (the heatmap; the month totals feed the column chart).
     prisma.$queryRaw<{ m: string; priority: string; c: bigint }[]>`${cte}
-      SELECT DATE_FORMAT(sla_due, '%Y-%m') AS m, priority, COUNT(*) AS c FROM base
+      SELECT to_char(sla_due, 'YYYY-MM') AS m, priority, COUNT(*) AS c FROM base
       WHERE sla <> 'RESOLVED' AND sla_due >= ${monthStart} AND sla_due < ${horizon} GROUP BY m, priority`,
     prisma.$queryRaw<{ m: string; open: bigint; resolved: bigint }[]>`${cte}
-      SELECT DATE_FORMAT(first_seen, '%Y-%m') AS m, SUM(sla <> 'RESOLVED') AS open, SUM(sla = 'RESOLVED') AS resolved FROM base WHERE first_seen >= ${firstSeenFrom} GROUP BY m`,
+      SELECT to_char(first_seen, 'YYYY-MM') AS m, COUNT(*) FILTER (WHERE sla <> 'RESOLVED') AS open, COUNT(*) FILTER (WHERE sla = 'RESOLVED') AS resolved FROM base WHERE first_seen >= ${firstSeenFrom} GROUP BY m`,
     prisma.$queryRaw<Record<string, unknown>[]>`${cte} SELECT ${listCols} FROM base WHERE sla = 'PASSED' ORDER BY sla_due ASC, score DESC, id LIMIT 6`,
     prisma.$queryRaw<Record<string, unknown>[]>`${cte} SELECT ${listCols} FROM base WHERE sla IN ('WITHIN_30', 'LATER') ORDER BY sla_due ASC, score DESC, id LIMIT 6`,
     split('tindak_lanjut'),

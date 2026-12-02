@@ -68,11 +68,11 @@ recordsRouter.get('/summary', view, async (req, res) => {
   const filters = { ...parse(filterSchema, req.query), tab: undefined };
   const today = todayUtc();
   const where = buildWhere(filters, today);
-  const parts = RECORD_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`SUM(${tabConditionSql(t, today)}) AS ${Prisma.raw(t)}`);
+  const parts = RECORD_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`COUNT(*) FILTER (WHERE ${tabConditionSql(t, today)}) AS ${Prisma.raw(`"${t}"`)}`);
   const [rows, priorities, years] = await Promise.all([
     prisma.$queryRaw<Record<string, bigint | null>[]>`SELECT COUNT(*) AS total, ${Prisma.join(parts)} ${FROM_SQL} ${where}`,
     prisma.$queryRaw<{ p: string | null; n: bigint }[]>`SELECT rec.priority AS p, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY p`,
-    prisma.$queryRaw<{ y: number | null; n: bigint }[]>`SELECT r.eos_year AS y, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY y ORDER BY y IS NULL, y`,
+    prisma.$queryRaw<{ y: number | null; n: bigint }[]>`SELECT r.eos_year AS y, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY y ORDER BY y NULLS LAST`,
   ]);
   res.json({
     ...Object.fromEntries(Object.entries(rows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])),
@@ -87,9 +87,9 @@ recordsRouter.get('/summary', view, async (req, res) => {
 type Opt = { value: string; label: string; count: number };
 
 async function distinct(category: EosCategory | null, column: Prisma.Sql, join: Prisma.Sql = Prisma.empty): Promise<Opt[]> {
-  const where = category ? Prisma.sql`WHERE r.category = ${category}` : Prisma.empty;
+  const where = category ? Prisma.sql`WHERE r.category::text = ${category}` : Prisma.empty;
   const rows = await prisma.$queryRaw<{ v: unknown; n: bigint }[]>`
-    SELECT ${column} AS v, COUNT(*) AS n FROM eos_records r ${join} ${where} GROUP BY v ORDER BY v IS NULL, v`;
+    SELECT ${column} AS v, COUNT(*) AS n FROM eos_records r ${join} ${where} GROUP BY v ORDER BY v NULLS LAST`;
   return rows
     .filter((r) => r.v !== null && r.v !== '')
     .map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
@@ -100,8 +100,8 @@ recordsRouter.get('/filter-options', view, async (req, res) => {
   const data = await cached(`filters:${category ?? 'ALL'}`, 60_000, async () => {
     const apps = await prisma.$queryRaw<{ id: number; name: string; n: bigint }[]>`
       SELECT app.id, app.name, COUNT(*) AS n FROM eos_records r JOIN applications app ON app.id = r.application_id
-      ${category ? Prisma.sql`WHERE r.category = ${category}` : Prisma.empty} GROUP BY app.id, app.name ORDER BY app.name`;
-    const paJoin = Prisma.sql`LEFT JOIN eos_actions pa ON pa.eos_record_id = r.id AND pa.is_primary = 1`;
+      ${category ? Prisma.sql`WHERE r.category::text = ${category}` : Prisma.empty} GROUP BY app.id, app.name ORDER BY app.name`;
+    const paJoin = Prisma.sql`LEFT JOIN eos_actions pa ON pa.eos_record_id = r.id AND pa.is_primary`;
     const odJoin = Prisma.sql`LEFT JOIN os_details od ON od.eos_record_id = r.id`;
     const ddJoin = Prisma.sql`LEFT JOIN database_details dd ON dd.eos_record_id = r.id`;
     const [criticality, supportGroup, pic, serverLocation, environment, systemEnvironment, networkType, eosYear, kategoriNotaTahun, eosNearStatus, escalationTrigger] =

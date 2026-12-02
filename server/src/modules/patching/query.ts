@@ -11,6 +11,7 @@ import {
 } from '../../domain/patching';
 import { patchingScoring, type PatchingScoring } from '../../domain/patching-scoring';
 import { addDaysUtc, toIsoDate } from '../../lib/dates';
+import { escapeLike, fieldOrderSql } from '../../lib/sql';
 
 /**
  * Patching list queries. Filters are bound parameters (Prisma.sql), never concatenated.
@@ -72,11 +73,12 @@ export type PatchingFilters = z.infer<typeof filterSchema>;
 
 export const FROM_SQL = Prisma.sql`FROM patching_items p`;
 
-export const SLA_DUE_SQL = Prisma.sql`(CASE WHEN p.first_seen IS NULL OR p.sla_ciso IS NULL THEN NULL ELSE DATE_ADD(DATE(p.first_seen), INTERVAL p.sla_ciso DAY) END)`;
+/** date + integer = that many days later (PostgreSQL). */
+export const SLA_DUE_SQL = Prisma.sql`(CASE WHEN p.first_seen IS NULL OR p.sla_ciso IS NULL THEN NULL ELSE p.first_seen::date + p.sla_ciso END)`;
 
 /** The sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (§5 Q13, decided 2026-11-25). */
 export function countDaysSql(today: Date): Prisma.Sql {
-  return Prisma.sql`(CASE WHEN p.timeline IS NULL THEN NULL ELSE ABS(DATEDIFF(p.timeline, ${today})) END)`;
+  return Prisma.sql`(CASE WHEN p.timeline IS NULL THEN NULL ELSE ABS(p.timeline - ${today}::date) END)`;
 }
 
 const blank = (column: Prisma.Sql) => Prisma.sql`(${column} IS NULL OR TRIM(${column}) = '')`;
@@ -117,7 +119,7 @@ const CISO_CRITICAL_SQL = Prisma.sql`(${CISO_SQL} LIKE '%critical%' OR ${CISO_SQ
  * once the SLA due has passed. Resolved findings and findings without an SLA due are kept apart.
  */
 export function slaPhaseSql(today: Date, scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
-  const since = Prisma.sql`DATEDIFF(${today}, DATE(p.first_seen))`;
+  const since = Prisma.sql`(${today}::date - p.first_seen::date)`;
   const ph = scoring.phases;
   return Prisma.sql`(CASE
     WHEN ${RESOLVED_SQL} THEN 'RESOLVED'
@@ -133,12 +135,12 @@ export function suggestedStartSql(scoring: PatchingScoring = patchingScoring()):
   const t = scoring.timing;
   const early = Math.max(0, t.startMonths - t.criticalEarlierMonths);
   return Prisma.sql`(CASE WHEN p.first_seen IS NULL THEN NULL
-    ELSE DATE_ADD(DATE(p.first_seen), INTERVAL (CASE WHEN ${CISO_CRITICAL_SQL} THEN ${early} ELSE ${t.startMonths} END) MONTH) END)`;
+    ELSE (p.first_seen::date + make_interval(months => (CASE WHEN ${CISO_CRITICAL_SQL} THEN ${early}::int ELSE ${t.startMonths}::int END)))::date END)`;
 }
 
 /** Recommended finish (action timing): the SLA due minus the finish buffer. */
 export function recommendedFinishSql(scoring: PatchingScoring = patchingScoring()): Prisma.Sql {
-  return Prisma.sql`(CASE WHEN ${SLA_DUE_SQL} IS NULL THEN NULL ELSE DATE_SUB(${SLA_DUE_SQL}, INTERVAL ${scoring.timing.finishBufferDays} DAY) END)`;
+  return Prisma.sql`(CASE WHEN ${SLA_DUE_SQL} IS NULL THEN NULL ELSE ${SLA_DUE_SQL} - ${scoring.timing.finishBufferDays}::int END)`;
 }
 
 /** Suggested start passed while the work has not started (Status blank or not recognised), SLA not yet passed. */
@@ -203,14 +205,13 @@ export function tabConditionSql(tab: PatchingTab, today: Date): Prisma.Sql | nul
   }
 }
 
-const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-
 function inList(column: Prisma.Sql, values: (string | number)[]): Prisma.Sql | null {
   if (values.length === 0) return null;
-  const real = values.filter((v) => v !== EMPTY_TOKEN);
+  // Compared as text: works the same for text and number columns (filter values arrive as text).
+  const real = values.filter((v) => v !== EMPTY_TOKEN).map(String);
   const parts: Prisma.Sql[] = [];
-  if (real.length) parts.push(Prisma.sql`${column} IN (${Prisma.join(real)})`);
-  if (real.length !== values.length) parts.push(Prisma.sql`(${column} IS NULL OR ${column} = '')`);
+  if (real.length) parts.push(Prisma.sql`(${column})::text IN (${Prisma.join(real)})`);
+  if (real.length !== values.length) parts.push(Prisma.sql`(${column} IS NULL OR (${column})::text = '')`);
   return parts.length === 1 ? parts[0] : Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
 }
 
@@ -219,16 +220,16 @@ export function buildWhere(f: PatchingFilters, today: Date, opts: { skip?: 'agin
   const c: (Prisma.Sql | null)[] = [];
   if (f.q) {
     const like = escapeLike(f.q);
-    c.push(Prisma.sql`(p.ip_address LIKE ${like} OR p.ip_address_normalized LIKE ${like} OR p.app_name LIKE ${like}
-      OR p.plugin_name LIKE ${like} OR p.pic LIKE ${like} OR p.remark LIKE ${like} OR p.solution LIKE ${like})`);
+    c.push(Prisma.sql`(p.ip_address ILIKE ${like} OR p.ip_address_normalized ILIKE ${like} OR p.app_name ILIKE ${like}
+      OR p.plugin_name ILIKE ${like} OR p.pic ILIKE ${like} OR p.remark ILIKE ${like} OR p.solution ILIKE ${like})`);
   }
   c.push(inList(Prisma.sql`COALESCE(p.ip_address_normalized, p.ip_address)`, f.ip));
   for (const [key, column] of Object.entries(VALUE_FILTERS) as [ValueFilterKey, string][]) {
     if (key === opts.skip) continue;
     c.push(inList(Prisma.raw(column), f[key]));
   }
-  if (f.firstSeenYear.length) c.push(inList(Prisma.sql`YEAR(p.first_seen)`, f.firstSeenYear));
-  if (f.slaDueMonth.length) c.push(Prisma.sql`DATE_FORMAT(${SLA_DUE_SQL}, '%Y-%m') IN (${Prisma.join(f.slaDueMonth)})`);
+  if (f.firstSeenYear.length) c.push(inList(Prisma.sql`EXTRACT(YEAR FROM p.first_seen)::int`, f.firstSeenYear));
+  if (f.slaDueMonth.length) c.push(Prisma.sql`to_char(${SLA_DUE_SQL}, 'YYYY-MM') IN (${Prisma.join(f.slaDueMonth)})`);
   if (opts.skip !== 'slaStatus' && f.slaStatus.length) c.push(Prisma.sql`${slaStatusSql(today)} IN (${Prisma.join(f.slaStatus)})`);
   if (f.priority.length) c.push(Prisma.sql`${prioritySql(today)} IN (${Prisma.join(f.priority)})`);
   if (f.actionStatus.length) c.push(Prisma.sql`${actionStatusSql(today)} IN (${Prisma.join(f.actionStatus)})`);
@@ -244,7 +245,7 @@ export function buildWhere(f: PatchingFilters, today: Date, opts: { skip?: 'agin
 const COLUMN_SQL: Record<string, string> = Object.fromEntries(
   PATCHING_STORED_COLUMNS.map((c) => [c.key, `p.${c.key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`]),
 );
-COLUMN_SQL.ipAddress = 'INET_ATON(p.ip_address_normalized)';
+COLUMN_SQL.ipAddress = 'inet_aton(p.ip_address_normalized)';
 COLUMN_SQL.progressPercent = 'p.progress_percent';
 // Long text columns sort by their first characters.
 for (const k of ['solution', 'remark', 'note']) COLUMN_SQL[k] = `LEFT(p.${k}, 100)`;
@@ -256,7 +257,7 @@ export const SORTS: Record<string, (today: Date) => Prisma.Sql> = {
   slaDue: () => SLA_DUE_SQL,
   priority: priorityScoreSql,
   // Most urgent first when ascending.
-  actionStatus: (today) => Prisma.sql`FIELD(${actionStatusSql(today)}, 'SLA_OVERDUE', 'OVERDUE', 'UNMAPPED', 'NOT_STARTED', 'IN_PROGRESS', 'COMPLETED')`,
+  actionStatus: (today) => fieldOrderSql(actionStatusSql(today), ['SLA_OVERDUE', 'OVERDUE', 'UNMAPPED', 'NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']),
   updatedAt: () => Prisma.sql`p.updated_at`,
 };
 
@@ -276,7 +277,7 @@ export function orderBySql(sort: string | undefined, dir: 'asc' | 'desc' | undef
   const expr = SORTS[key](today);
   const d = (dir ?? (DESC_FIRST.has(key) ? 'desc' : 'asc')) === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
   // NULLs always last, then a stable tie-breaker.
-  return Prisma.sql`ORDER BY (${expr}) IS NULL, ${expr} ${d}, INET_ATON(p.ip_address_normalized), p.id ASC`;
+  return Prisma.sql`ORDER BY (${expr}) IS NULL, ${expr} ${d}, inet_aton(p.ip_address_normalized), p.id ASC`;
 }
 
 // ---------------------------------------------------------------------------

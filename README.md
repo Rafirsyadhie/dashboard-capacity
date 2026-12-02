@@ -36,7 +36,7 @@ Internal web application for the **Capacity Management** team to monitor, analys
 
 ## Technology
 
-The whole application is written in **TypeScript** and runs as a single Node.js process in production: the Express API also serves the built React app. MySQL runs separately.
+The whole application is written in **TypeScript** and runs as a single Node.js process in production: the Express API also serves the built React app. PostgreSQL runs separately.
 
 ### Frontend (`client/`)
 
@@ -76,7 +76,7 @@ Passwords are hashed with Node's built-in `crypto.scrypt`; no extra auth library
 
 | Software | Version | Used for |
 |---|---|---|
-| MySQL Server | 8.x (developed on 8.4 LTS) | Application database `eos_monitoring` |
+| PostgreSQL | any supported version (developed on 19) | Application database `eos_monitoring` |
 | DBeaver Community | any recent | Inspecting and managing the database (optional, client only) |
 
 ### Development tools
@@ -99,7 +99,7 @@ Every library in the tables above is installed by `npm install` (development) or
 | Software | Version | Notes |
 |---|---|---|
 | **Node.js** (includes npm) | 20.19 or newer, LTS 22/24 recommended | <https://nodejs.org> |
-| **MySQL Server** | 8.x | Installer (Windows service) or the portable ZIP. See [docs/SETUP.md](docs/SETUP.md) |
+| **PostgreSQL** | any supported version | Windows installer (service). See [docs/SETUP.md](docs/SETUP.md) |
 | **Git** | any recent | To clone and commit |
 | DBeaver Community | any recent | Optional, to look at the database |
 | Visual Studio Code | any recent | Optional, any editor works |
@@ -109,18 +109,18 @@ Every library in the tables above is installed by `npm install` (development) or
 | Software | Notes |
 |---|---|
 | **Node.js** 20.19+ (LTS 22 recommended) | Runs the app (`npm start`) |
-| **MySQL Server** 8.x | On the same server or a separate database server. Create a dedicated user such as `eos_app` and do not use root |
+| **PostgreSQL** | On the same server or a separate database server. Create a dedicated user such as `eos_app` and do not use `postgres` |
 | **Reverse proxy**: IIS with URL Rewrite + ARR (Windows) or nginx (Linux) | The app only listens on `127.0.0.1:4000`, so other PCs reach it through the proxy. The proxy also provides HTTPS |
 | **Service manager**: NSSM or Task Scheduler (Windows), systemd or PM2 (Linux) | Keeps the app running after a crash or reboot |
 | **HTTPS certificate** (from the infrastructure team or the internal CA) | Required; set `COOKIE_SECURE=true` |
-| `mysqldump` (installed with MySQL) | Daily database backups |
+| `pg_dump` (installed with PostgreSQL) | Daily database backups |
 | Git | Only if the code is pulled from GitHub on the server |
 
 Check these with the infrastructure team before installing:
 
 - **Internet access.** `npm ci` downloads packages from npm and the Prisma engine files. Without internet access, use an internal npm mirror/proxy, or build on a laptop and copy `node_modules`, `server/dist` and `client/dist` to the server.
 - **Server OS.** If the server runs Linux but the build is made on Windows, add the Linux target to `binaryTargets` in `server/prisma/schema.prisma`. Building on the server itself avoids this.
-- **Ports.** 443 open for the proxy; 4000 stays local; 3306 open between the servers only if MySQL is on another machine.
+- **Ports.** 443 open for the proxy; 4000 stays local; 5432 open between the servers only if PostgreSQL is on another machine.
 
 Build, configuration and go-live steps: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
@@ -147,11 +147,11 @@ Build, configuration and go-live steps: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.m
 
 ## Daily use on this laptop
 
-Double-click **`start-eos.cmd`** in the project folder: it starts MySQL and the app at http://localhost:4000 and opens the browser. **`stop-eos.cmd`** stops both, **`backup-eos.cmd`** makes a backup (one is also made automatically each day). Before importing the real workbook, clear the demo data once (see below). Details: **[docs/LOCAL_USE.md](docs/LOCAL_USE.md)**.
+Double-click **`start-eos.cmd`** in the project folder: it checks PostgreSQL, starts the app at http://localhost:4000 and opens the browser. **`stop-eos.cmd`** stops the app, **`backup-eos.cmd`** makes a backup (one is also made automatically each day). Before importing the real workbook, clear the demo data once (see below). Details: **[docs/LOCAL_USE.md](docs/LOCAL_USE.md)**.
 
 ## Switching from demo data to real data
 
-**1. Clear the demo data.** With MySQL running (start it with `start-eos.cmd`), run from the project folder:
+**1. Clear the demo data.** With PostgreSQL running (it starts with Windows), run from the project folder:
 
 ```powershell
 npm run local:clear-data
@@ -196,18 +196,16 @@ npm run local:start
 
 ## Quick start (development)
 
-Prerequisites: Node.js 20.19+ and a running MySQL 8.x server. Full instructions, including DBeaver: **[docs/SETUP.md](docs/SETUP.md)**.
+Prerequisites: Node.js 20.19+ and a running PostgreSQL server. Full instructions, including DBeaver: **[docs/SETUP.md](docs/SETUP.md)**.
 
 ```powershell
-# 1. Create the database and user (run as MySQL root, e.g. in DBeaver)
-#    database/01_create_database.sql   (replace CHANGE_ME)
-# 2. Configure
-copy server\.env.example server\.env      # set DATABASE_URL / SHADOW_DATABASE_URL
 npm install
-# 3. Schema and dummy data
+# 1. Create the database and user, and write server\.env (asks for the postgres password)
+npm run local:pg-setup                    # or: database/01_create_database.sql as postgres, then copy server\.env.example
+# 2. Schema and dummy data
 npm run db:deploy
 npm run db:seed
-# 4. Run
+# 3. Run
 npm run dev                               # http://localhost:5173 (API on :4000)
 ```
 
@@ -217,7 +215,8 @@ Demo accounts are created by the seed (`admin`, `cm.rina`, `cm.bayu`, `viewer.op
 
 | Command | Purpose |
 |---|---|
-| `npm run local:start` / `local:stop` | Run / stop the production build with MySQL on this laptop (same as the `.cmd` files) |
+| `npm run local:start` / `local:stop` | Run / stop the production build on this laptop (same as the `.cmd` files) |
+| `npm run local:pg-setup` | Create the PostgreSQL user and databases and write `server/.env` (once) |
 | `npm run local:backup` / `local:restore -- -File <f>` | Back up / restore the database (`D:\eos-backups`) |
 | `npm run local:clear-data` | Remove all EOS data (keeps users and settings) after a backup |
 | `npm run dev` | API (watch mode) + web app |
@@ -233,7 +232,7 @@ Demo accounts are created by the seed (`admin`, `cm.rina`, `cm.bayu`, `viewer.op
 ## Documentation
 
 - [docs/LOCAL_USE.md](docs/LOCAL_USE.md) — daily use on the laptop: start/stop, clearing demo data, backups, restore
-- [docs/SETUP.md](docs/SETUP.md) — install MySQL, connect DBeaver, migrate, seed, run
+- [docs/SETUP.md](docs/SETUP.md) — install PostgreSQL, connect DBeaver, migrate, seed, run
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — ERD and design decisions
 - [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) — every workbook column → database column
 - [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) — recommendation, status, matching and import rules; open questions

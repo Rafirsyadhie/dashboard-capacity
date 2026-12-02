@@ -1,4 +1,4 @@
-# Starts the EOS Monitoring System on this laptop: MySQL, then the production build of the
+# Starts the EOS Monitoring System on this laptop: checks PostgreSQL, then runs the production build of the
 # app on http://localhost:4000. Keep the window open while you use the app; Ctrl+C stops it.
 #   start-eos.cmd                 (double-click), or
 #   .\scripts\start.ps1 [-NoBrowser] [-Rebuild] [-Port 4000]
@@ -38,10 +38,14 @@ if ($listener) {
   exit 1
 }
 
-# 2. MySQL
-Write-Step 'Starting MySQL'
-& "$PSScriptRoot\mysql-start.ps1"
-if (-not (Test-MySqlUp)) { Write-Problem 'MySQL did not start. See D:\mysql-server\mysqld.err.'; exit 1 }
+# 2. PostgreSQL (a Windows service that normally starts with Windows)
+Write-Step 'Checking PostgreSQL'
+if (-not (Start-PgService)) {
+  Write-Problem "PostgreSQL is not running on port $((Get-DbConfig).Port)."
+  Write-Problem 'Start the service "postgresql-x64-..." in Windows Services (services.msc), then run this again.'
+  exit 1
+}
+Write-Ok 'PostgreSQL is running'
 
 # 3. Packages
 $lock = Join-Path $RepoRoot 'package-lock.json'

@@ -28,7 +28,8 @@ const loginSchema = z.object({
 
 authRouter.post('/login', loginLimiter, async (req, res) => {
   const { username, password } = parse(loginSchema, req.body);
-  const user = await prisma.user.findUnique({ where: { username } });
+  // Usernames ignore case ("Admin" signs in as admin), as they did on MySQL.
+  const user = await prisma.user.findFirst({ where: { username: { equals: username, mode: 'insensitive' } } });
   const ctx = { ...auditContext(req), username };
   const invalid = new HttpError(401, 'Invalid username or password');
 

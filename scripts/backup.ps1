@@ -11,8 +11,8 @@ param(
 . "$PSScriptRoot\lib\common.ps1"
 
 $cfg = Get-DbConfig
-if (-not (Test-MySqlUp)) {
-  Write-Problem "MySQL is not running on port $($cfg.Port). Start it with scripts\mysql-start.ps1 (or start-eos.cmd)."
+if (-not (Test-DbUp)) {
+  Write-Problem "PostgreSQL is not running on port $($cfg.Port). Start the PostgreSQL service (or run start-eos.cmd)."
   exit 1
 }
 
@@ -22,24 +22,28 @@ $name = '{0}-{1}{2}.sql' -f $cfg.Database, (Get-Date -Format 'yyyyMMdd-HHmmss'),
 $file = Join-Path $dir $name
 if (-not $Quiet) { Write-Step "Backing up database '$($cfg.Database)'" }
 
-$cnf = New-ClientOptionFile $cfg
+Set-PgPassword $cfg
 try {
-  # --result-file writes the dump byte-for-byte (redirecting through PowerShell would re-encode it).
-  & (Get-MySqlBin 'mysqldump') "--defaults-file=$cnf" --single-transaction --quick --no-tablespaces --add-drop-table "--result-file=$file" $cfg.Database
+  # Plain SQL that drops and recreates every object, so restore.ps1 can load it into the same database.
+  # -f writes the dump byte-for-byte (redirecting through PowerShell would re-encode it).
+  & (Get-PgBin 'pg_dump') @(Get-PgArgs $cfg) --format=plain --clean --if-exists --no-owner --no-privileges --encoding=UTF8 -f $file $cfg.Database
   $code = $LASTEXITCODE
 } finally {
-  Remove-Item -LiteralPath $cnf -Force -ErrorAction SilentlyContinue
+  Clear-PgPassword
 }
 
-# mysqldump writes this footer only when the dump finished.
-$complete = (Test-Path $file) -and ((Get-Content -LiteralPath $file -Tail 3) -match 'Dump completed')
+# pg_dump writes this footer only when the dump finished.
+$complete = (Test-Path $file) -and ((Get-Content -LiteralPath $file -Tail 5) -match 'dump complete')
 if ($code -ne 0 -or -not $complete) {
   Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
   Write-Problem 'The backup failed; no file was kept.'
   exit 1
 }
 
-$old = Get-ChildItem -Path $dir -Filter "$($cfg.Database)-*.sql" | Sort-Object LastWriteTime -Descending | Select-Object -Skip $Keep
+# Only PostgreSQL dumps count: backups from the earlier MySQL version of the app are never removed.
+$old = Get-ChildItem -Path $dir -Filter "$($cfg.Database)-*.sql" |
+  Where-Object { (Get-Content -LiteralPath $_.FullName -TotalCount 5) -match 'PostgreSQL database dump' } |
+  Sort-Object LastWriteTime -Descending | Select-Object -Skip $Keep
 $old | Remove-Item -Force -ErrorAction SilentlyContinue
 
 $sizeMb = [math]::Round((Get-Item -LiteralPath $file).Length / 1MB, 2)

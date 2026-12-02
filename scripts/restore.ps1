@@ -17,11 +17,15 @@ $isAppDatabase = $target -eq $cfg.Database
 
 if (-not (Test-Path -LiteralPath $File)) { Write-Problem "Backup file not found: $File"; exit 1 }
 $File = (Resolve-Path -LiteralPath $File).Path
-if (-not ((Get-Content -LiteralPath $File -Tail 3) -match 'Dump completed')) {
-  Write-Problem 'This file does not end with "Dump completed"; it is incomplete or not a backup made by backup.ps1.'
+if (-not ((Get-Content -LiteralPath $File -TotalCount 5) -match 'PostgreSQL database dump')) {
+  Write-Problem 'This file is not a PostgreSQL backup made by backup.ps1 (backups from the earlier MySQL version cannot be restored).'
   exit 1
 }
-if (-not (Test-MySqlUp)) { Write-Problem "MySQL is not running on port $($cfg.Port). Start it with scripts\mysql-start.ps1."; exit 1 }
+if (-not ((Get-Content -LiteralPath $File -Tail 5) -match 'dump complete')) {
+  Write-Problem 'This file does not end with "dump complete"; it is incomplete.'
+  exit 1
+}
+if (-not (Test-DbUp)) { Write-Problem "PostgreSQL is not running on port $($cfg.Port). Start the PostgreSQL service."; exit 1 }
 if ($isAppDatabase -and (Test-IsEosServer (Get-ListeningProcess $Port))) {
   Write-Problem 'The EOS application is running. Stop it first (stop-eos.cmd), then restore.'
   exit 1
@@ -39,22 +43,23 @@ if ($isAppDatabase) {
   if ($LASTEXITCODE -ne 0) { Write-Problem 'Could not back up the current data, so the restore was not started.'; exit 1 }
 }
 
-$cnf = New-ClientOptionFile $cfg
 $errFile = [IO.Path]::GetTempFileName()
+$outFile = [IO.Path]::GetTempFileName()
+Set-PgPassword $cfg
 try {
-  # Feed the file to mysql as stdin, byte-for-byte.
-  $proc = Start-Process -FilePath (Get-MySqlBin 'mysql') -ArgumentList "--defaults-file=`"$cnf`"", $target `
-    -RedirectStandardInput $File -RedirectStandardError $errFile -NoNewWindow -Wait -PassThru
+  # One transaction (-1): on any error nothing is changed.
+  $pgArgs = @(Get-PgArgs $cfg) + @('-d', $target, '-X', '-q', '-1', '-v', 'ON_ERROR_STOP=1', '-f', "`"$File`"")
+  $proc = Start-Process -FilePath (Get-PgBin 'psql') -ArgumentList $pgArgs -RedirectStandardError $errFile -RedirectStandardOutput $outFile -NoNewWindow -Wait -PassThru
   $code = $proc.ExitCode
-  $errors = Get-Content -LiteralPath $errFile -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'Using a password' }
+  $errors = Get-Content -LiteralPath $errFile -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^\s*$|NOTICE' }
 } finally {
-  Remove-Item -LiteralPath $cnf, $errFile -Force -ErrorAction SilentlyContinue
+  Clear-PgPassword
+  Remove-Item -LiteralPath $errFile, $outFile -Force -ErrorAction SilentlyContinue
 }
 
 if ($code -ne 0) {
-  Write-Problem 'The restore failed:'
+  Write-Problem 'The restore failed; the database was left unchanged:'
   $errors | ForEach-Object { Write-Problem $_ }
-  if ($isAppDatabase) { Write-Problem 'Restore the "pre-restore" backup just made to return to the previous state.' }
   exit 1
 }
 Write-Ok "Restored '$target'. Start the application again with start-eos.cmd."

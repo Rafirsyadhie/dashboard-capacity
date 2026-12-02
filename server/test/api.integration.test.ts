@@ -316,8 +316,8 @@ describe('data integrity', () => {
 
   it('every record has exactly one primary follow-up and a recommendation', async () => {
     const [noPrimary, multiPrimary, noRec] = await Promise.all([
-      prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM eos_records r WHERE NOT EXISTS (SELECT 1 FROM eos_actions a WHERE a.eos_record_id = r.id AND a.is_primary = 1)`,
-      prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM (SELECT eos_record_id FROM eos_actions WHERE is_primary = 1 GROUP BY eos_record_id HAVING COUNT(*) > 1) x`,
+      prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM eos_records r WHERE NOT EXISTS (SELECT 1 FROM eos_actions a WHERE a.eos_record_id = r.id AND a.is_primary)`,
+      prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM (SELECT eos_record_id FROM eos_actions WHERE is_primary GROUP BY eos_record_id HAVING COUNT(*) > 1) x`,
       prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM eos_records r LEFT JOIN eos_recommendations rec ON rec.eos_record_id = r.id WHERE rec.eos_record_id IS NULL`,
     ]);
     expect(Number(noPrimary[0].n)).toBe(0);
@@ -333,7 +333,7 @@ describe('data integrity', () => {
     expect(Number(dbWrong[0].n)).toBe(0);
   });
   it('derived year and quarter always agree with the EOS date', async () => {
-    const rows = await prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM eos_records WHERE eos_date IS NOT NULL AND (eos_year <> YEAR(eos_date) OR eos_quarter <> QUARTER(eos_date))`;
+    const rows = await prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM eos_records WHERE eos_date IS NOT NULL AND (eos_year <> EXTRACT(YEAR FROM eos_date) OR eos_quarter <> EXTRACT(QUARTER FROM eos_date))`;
     expect(Number(rows[0].n)).toBe(0);
   });
   it('no stored status is ever "overdue": it is derived', async () => {

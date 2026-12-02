@@ -32,7 +32,7 @@ function whereFrom(f: z.infer<typeof querySchema>): Prisma.AuditLogWhereInput {
     ...(f.from || f.to
       ? { createdAt: { ...(f.from ? { gte: new Date(`${f.from}T00:00:00+07:00`) } : {}), ...(f.to ? { lte: new Date(`${f.to}T23:59:59.999+07:00`) } : {}) } }
       : {}),
-    ...(f.q ? { OR: [{ summary: { contains: f.q } }, { username: { contains: f.q } }, { entityId: f.q }] } : {}),
+    ...(f.q ? { OR: [{ summary: { contains: f.q, mode: 'insensitive' } }, { username: { contains: f.q, mode: 'insensitive' } }, { entityId: f.q }] } : {}),
   };
 }
 

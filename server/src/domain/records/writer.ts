@@ -167,7 +167,10 @@ async function resolveApplicationId(tx: Tx, name: string | null, cache: WriterCa
   const key = name.toLowerCase();
   const cached = cache.applications.get(key);
   if (cached) return cached;
-  const app = await tx.application.upsert({ where: { name }, update: {}, create: { name } });
+  // Case is ignored: "core banking" is the same application as "Core Banking".
+  const app =
+    (await tx.application.findFirst({ where: { name: { equals: name, mode: 'insensitive' } }, select: { id: true } })) ??
+    (await tx.application.create({ data: { name }, select: { id: true } }));
   cache.applications.set(key, app.id);
   return app.id;
 }

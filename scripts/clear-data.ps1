@@ -7,7 +7,7 @@ param([switch]$Yes)
 . "$PSScriptRoot\lib\common.ps1"
 Set-Location $RepoRoot
 
-if (-not (Test-MySqlUp)) { Write-Problem 'MySQL is not running. Start it with scripts\mysql-start.ps1 (or start-eos.cmd).'; exit 1 }
+if (-not (Test-DbUp)) { Write-Problem 'PostgreSQL is not running. Start the PostgreSQL service (or run start-eos.cmd).'; exit 1 }
 
 Write-Step 'Checking what would be removed'
 & npm.cmd run --silent db:clear-data -w server

@@ -1,6 +1,6 @@
 # Data model and ERD
 
-Database: **MySQL 8.x**, schema `eos_monitoring`, character set `utf8mb4` / collation `utf8mb4_0900_ai_ci` (case- and accent-insensitive search).
+Database: **PostgreSQL** (MySQL 8.4 until 2026-12-01), database `eos_monitoring`, schema `public`, encoding UTF-8, session time zone UTC. Text comparisons are case-sensitive in PostgreSQL; the app ignores case where the old MySQL collation did (searches, user names, teams, applications, value mappings; see [SETUP.md](SETUP.md#notes-for-developers)).
 Schema source of truth: [`server/prisma/schema.prisma`](../server/prisma/schema.prisma); SQL migrations in [`server/prisma/migrations`](../server/prisma/migrations); consolidated SQL in [`database/02_schema.sql`](../database/02_schema.sql).
 Column-by-column mapping from the workbook: [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
