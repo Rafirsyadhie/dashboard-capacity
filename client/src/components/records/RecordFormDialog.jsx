@@ -168,7 +168,8 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
       const choices = [...new Set([...COMBO_CHOICES[key], ...(options.data?.[key] ?? []).map((o) => o.value)].filter((c) => c.trim()))];
       return <ComboInput id={common.id} value={v} onChange={(next) => set(key, next)} options={choices} maxLength={f.maxLength ?? undefined} invalid={!!errors[key]} />;
     }
-    if (f.type === 'datetime') return <Input {...common} type="datetime-local" value={v.replace(' ', 'T').slice(0, 16)} onChange={(e) => set(key, e.target.value.replace('T', ' '))} />;
+    // Date-and-time fields take a date only (Rafi 2026-12-02); an untouched value keeps its time.
+    if (f.type === 'datetime') return <Input {...common} type="date" value={v.slice(0, 10)} onChange={(e) => set(key, e.target.value)} />;
     return (
       <>
         <Input {...common} value={v} maxLength={f.maxLength ?? undefined} onChange={(e) => set(key, e.target.value)} className={key === 'ipAddress' || key === 'serialNumber' ? 'font-mono' : undefined} />

@@ -105,8 +105,10 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }) {
                   ) : (
                     <Input
                       {...common}
-                      type={f.type === 'date' ? 'date' : f.type === 'datetime' ? 'datetime-local' : f.type === 'int' ? 'number' : 'text'}
-                      step={f.type === 'int' ? 1 : f.type === 'datetime' ? 1 : undefined}
+                      // Date-and-time fields take a date only (Rafi 2026-12-02); an untouched value keeps its time.
+                      {...(f.type === 'datetime' && { value: (values[f.key] ?? '').slice(0, 10) })}
+                      type={f.type === 'date' || f.type === 'datetime' ? 'date' : f.type === 'int' ? 'number' : 'text'}
+                      step={f.type === 'int' ? 1 : undefined}
                       inputMode={f.type === 'int' ? 'numeric' : undefined}
                       onChange={(e) => set(f.key, e.target.value)}
                       className={f.type === 'ip' ? 'font-mono' : undefined}
