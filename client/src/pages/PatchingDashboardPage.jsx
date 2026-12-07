@@ -98,7 +98,7 @@ export function PatchingDashboardPage() {
     <>
       <PageHeader
         title="Patching Dashboard"
-        description="Vulnerability findings and their SLA (First Seen + SLA CISO days). Completed = Status Done."
+        description="Vulnerability findings across all hosts and their SLA status."
       />
 
       {!(noData && unfiltered) && (
