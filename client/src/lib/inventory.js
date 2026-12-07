@@ -44,7 +44,7 @@ export const VIEW_PATH = { server: '/inventory/os', db: '/inventory/db', hardwar
 export const VIEW_TITLE = { server: 'Operating System', db: 'Database', hardware: 'Hardware' };
 export const VIEW_NAV = { server: 'Operating System', db: 'DB', hardware: 'Hardware' };
 export const VIEW_DESCRIPTION = {
-  server: 'Operating system (every server), with the EOS date of the operating system.',
+  server: 'Operating system, with the EOS date of the operating system.',
   db: 'Database (Function = Database, or a Database Type is filled), with the EOS date of the database.',
   hardware: 'Hardware (Is Virtual = Physic), with the EOS date of the hardware.',
 };
