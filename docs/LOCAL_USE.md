@@ -11,7 +11,7 @@ Double-click these files in the project folder (or run the `npm run local:*` equ
 | `start-eos.cmd` | `npm run local:start` | Checks that PostgreSQL is running, rebuilds the app if the code changed, applies database migrations, makes the first backup of the day, starts the app and opens the browser. **Keep the window open** while you use the app. |
 | `stop-eos.cmd` | `npm run local:stop` | Stops the app. PostgreSQL keeps running (it is a Windows service). Closing the start window or pressing Ctrl+C there also stops the app. |
 | `backup-eos.cmd` | `npm run local:backup` | Makes a backup now. |
-| — | `npm run local:clear-data` | Empties the EOS data before loading the real workbook (see below). The same is in the app under **Settings → Data**. |
+| — | `npm run local:clear-data` | Empties the EOS data before loading the real workbook (see below). The same, per module and per EOS category, is in the app under **Settings → Empty data**. |
 | — | `npm run local:restore -- -File <backup>` | Restores a backup. |
 
 PostgreSQL starts with Windows by itself. If it is not running, `start-eos.cmd` tries to start it and otherwise tells you to start the service `postgresql-x64-19` in *Services* (services.msc).
@@ -20,7 +20,7 @@ PostgreSQL starts with Windows by itself. If it is not running, `start-eos.cmd` 
 
 The database currently holds fictional demo data. Empty it in the app or with the script.
 
-**In the app (administrators):** **Settings → Data**. Tick the modules to empty (EOS, Inventory, Patching; each shows what it holds and whether it is demo or real data), click **Empty selected data…**, check the list and type `DELETE`. The app backs the database up first (same folder as below, label `pre-clear`) and removes nothing if the backup fails; the toast shows the backup file. EOS removes the records with their follow-up, notes and recommendations, the assets, applications, EOS import and report history and the demo hardware models; Inventory removes the inventory rows; Patching removes the findings with their notes and the Patching report history. The filtered-export history goes only when all three are emptied.
+**In the app (administrators):** **Settings → Empty data**. Tick what to empty: EOS Operating System, EOS DB and EOS Hardware one by one (or all three with the EOS box), Inventory, Patching. Each shows what it holds and whether it is demo or real data. Click **Empty selected data…**, check the list and type `DELETE`. The app backs the database up first (same folder as below, label `pre-clear`) and removes nothing if the backup fails; the toast shows the backup file. An EOS category removes its records with their follow-up, notes and recommendations, and its import and report history; EOS Hardware also removes the demo hardware models. Assets and applications go once no record of any category uses them. Inventory removes the inventory rows; Patching removes the findings with their notes and the Patching report history. The filtered-export history goes only when everything is emptied.
 
 **With the script:** run once:
 

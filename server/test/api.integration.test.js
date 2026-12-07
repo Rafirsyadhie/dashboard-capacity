@@ -185,7 +185,7 @@ describe('role-based authorisation (enforced by the API)', () => {
     ['PUT', '/settings/value-mappings', { mappingType: 'ACTION_STATUS', sourceValue: 'x', standardValue: 'COMPLETED' }],
     ['PUT', '/settings/access', { permission: 'reports.export', enabled: false }],
     // Never 'DELETE' here: a broken permission check must not empty the development database.
-    ['POST', '/settings/data/clear', { scopes: ['eos'], confirm: 'not confirmed' }],
+    ['POST', '/settings/data/clear', { scopes: ['os'], confirm: 'not confirmed' }],
     ['POST', '/users', {}],
     ['PATCH', '/users/1', { isActive: false }],
   ];
@@ -246,25 +246,26 @@ describe('role-based authorisation (enforced by the API)', () => {
  * Settings → Data (2026-12-07). Only the refusals are tested here, never an actual clear: these
  * tests run against the development database. The removal itself was checked on a copy.
  */
-describe('emptying data (Settings → Data)', () => {
+describe('emptying data (Settings → Empty data)', () => {
   it('shows administrators what each module would remove', async () => {
     const r = await call('GET', '/settings/data', { as: 'admin' });
     expect(r.status).toBe(200);
-    expect(r.json.eos.total).toBe(await prisma.eosRecord.count());
+    for (const c of ['OS', 'DB', 'HW']) expect(r.json[c.toLowerCase()].total, c).toBe(await prisma.eosRecord.count({ where: { category: c } }));
     expect(r.json.inventory.total).toBe(await prisma.inventoryItem.count());
     expect(r.json.patching.total).toBe(await prisma.patchingItem.count());
-    expect(r.json.eos.byCategory.OS + r.json.eos.byCategory.DB + r.json.eos.byCategory.HW).toBe(r.json.eos.total);
+    expect(r.json.hw.demoHardwareModels).toBe(await prisma.hardwareModelEos.count({ where: { origin: 'SEED' } }));
   });
   it('is for administrators only', async () => {
     expect((await call('GET', '/settings/data', { as: 'cm.rina' })).status).toBe(403);
-    expect((await call('POST', '/settings/data/clear', { as: 'cm.rina', body: { scopes: ['eos'], confirm: 'not confirmed' } })).status).toBe(403);
+    expect((await call('POST', '/settings/data/clear', { as: 'cm.rina', body: { scopes: ['os'], confirm: 'not confirmed' } })).status).toBe(403);
   });
   it('refuses without the typed DELETE or with an unknown module, and removes nothing', async () => {
     const before = await prisma.eosRecord.count();
-    const noConfirm = await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['eos'], confirm: 'delete' } });
+    const noConfirm = await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['os'], confirm: 'delete' } });
     expect(noConfirm.status).toBe(400);
     expect(noConfirm.json.error).toContain('DELETE');
     expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['users'], confirm: 'not confirmed' } })).status).toBe(400);
+    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['eos'], confirm: 'not confirmed' } })).status).toBe(400);
     expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: [], confirm: 'not confirmed' } })).status).toBe(400);
     expect(await prisma.eosRecord.count()).toBe(before);
   });

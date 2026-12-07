@@ -402,7 +402,7 @@ export function SettingsPage() {
           <TabsTrigger value="mappings">Value mappings</TabsTrigger>
           <TabsTrigger value="columns">Column mappings</TabsTrigger>
           <TabsTrigger value="access">Viewer access</TabsTrigger>
-          <TabsTrigger value="data">Data</TabsTrigger>
+          <TabsTrigger value="data">Empty data</TabsTrigger>
         </TabsList>
         <TabsContent value="recommendations" forceMount className="data-[state=inactive]:hidden">
           <Tabs value={type} onValueChange={(v) => go({ type: v })}>
