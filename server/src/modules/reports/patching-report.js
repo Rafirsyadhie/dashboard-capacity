@@ -74,11 +74,11 @@ function summaryContent(data) {
   const k = data.kpis;
   const tiles = [
     ['Patching findings', k.total, `on ${k.hosts.toLocaleString('en-US')} ${k.hosts === 1 ? 'host' : 'hosts'}`],
-    ['SLA overdue', k.slaPassed, 'SLA due date has passed, not completed'],
+    ['SLA overdue', k.slaPassed, 'SLA due date is overdue, not completed'],
     ['SLA due within 30 days', k.dueSoon, 'SLA falls due in the next 30 days'],
     ['Need immediate attention', k.immediate, 'Critical or High priority, not completed'],
-    ['Timeline missed', k.overdue, 'Timeline passed, Status not Done'],
-    ['Not started', k.notStarted, 'No Status yet, Timeline not passed'],
+    ['Timeline missed', k.overdue, 'Timeline overdue, Status not Done'],
+    ['Not started', k.notStarted, 'No Status yet, Timeline not overdue yet'],
     ['Completed', k.resolved, 'Status Done'],
   ];
   const tileRow = {

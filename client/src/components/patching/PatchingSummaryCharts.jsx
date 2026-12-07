@@ -8,9 +8,9 @@ import { cn } from '@/lib/utils';
  * The groups overlap (a finding can be SLA overdue and Timeline missed), so there is no stacked bar.
  */
 const TAB_ITEMS = [
-  { tab: 'slaPassed', label: 'SLA overdue', dot: 'bg-sev-critical-fill', hint: 'SLA due (First Seen + SLA CISO days) has passed and Status is not Done.' },
-  { tab: 'overdue', label: 'Timeline missed', dot: 'bg-st-overdue', hint: 'Timeline passed and Status is not Done.' },
-  { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the Timeline has not passed.' },
+  { tab: 'slaPassed', label: 'SLA overdue', dot: 'bg-sev-critical-fill', hint: 'SLA due (First Seen + SLA CISO days) is overdue and Status is not Done.' },
+  { tab: 'overdue', label: 'Timeline missed', dot: 'bg-st-overdue', hint: 'Timeline overdue and Status is not Done.' },
+  { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the Timeline is not overdue yet.' },
   { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'Status is Done.' },
 ];
 const SLA_ORDER = [

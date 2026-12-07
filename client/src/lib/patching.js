@@ -36,7 +36,7 @@ export const SLA_STATUS_LABEL = {
 };
 /** What each SLA status means (tooltips). */
 export const SLA_STATUS_HINT = {
-  PASSED: 'SLA due (First Seen + SLA CISO days) has passed and Status is not Done.',
+  PASSED: 'SLA due (First Seen + SLA CISO days) is overdue and Status is not Done.',
   WITHIN_30: 'SLA due falls in the next 30 days and the finding is not completed.',
   LATER: 'SLA due is more than 30 days away and the finding is not completed.',
   NO_DATE: 'First Seen or SLA CISO is empty and the finding is not completed.',
@@ -64,7 +64,7 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 export const APP_COLUMN_HINT = {
   slaDue: 'Computed by the app: First Seen + SLA CISO days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
   priority: 'Computed by the app from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
-  actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due has passed, then Timeline missed when the Timeline has passed',
+  actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due is overdue, then Timeline missed when the Timeline is overdue',
 };
 
 const opts = (rec) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));

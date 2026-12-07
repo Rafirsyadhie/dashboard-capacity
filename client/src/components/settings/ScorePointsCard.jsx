@@ -7,7 +7,7 @@ const GROUPS = [
   {
     title: 'EOS phase',
     rows: [
-      { path: 'phase.REACHED', label: 'EOS date already passed' },
+      { path: 'phase.REACHED', label: 'EOS date already overdue' },
       { path: 'phase.IMMEDIATE', label: 'Inside the immediate window' },
       { path: 'phase.MEDIUM_TERM', label: 'Inside the medium-term window' },
       { path: 'phase.LONG_TERM', label: 'Inside the long-term window' },
@@ -28,10 +28,10 @@ const GROUPS = [
   {
     title: 'Follow-up',
     rows: [
-      { path: 'noDecisionNear', label: 'No mitigation decision, EOS near', note: 'EOS passed, immediate, medium-term or no date' },
+      { path: 'noDecisionNear', label: 'No mitigation decision, EOS near', note: 'EOS overdue, immediate, medium-term or no date' },
       { path: 'noDecisionFar', label: 'No mitigation decision, EOS far', note: 'Long-term or monitor' },
       { path: 'noTargetDate', label: 'Decision recorded but no Timeline' },
-      { path: 'overdue', label: 'Timeline overdue', note: 'Timeline passed, follow-up not completed' },
+      { path: 'overdue', label: 'Timeline overdue', note: 'Timeline overdue, follow-up not completed' },
       { path: 'targetAfterEos', label: 'Timeline after the EOS date' },
       { path: 'startPassedNotStarted', label: 'Start overdue, work not started' },
       { path: 'unmappedStatus', label: 'Status value not mapped' },

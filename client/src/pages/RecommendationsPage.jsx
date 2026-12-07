@@ -30,7 +30,7 @@ function RulesDialog({ open, onOpenChange, rules }) {
   if (!rules) return null;
   const p = rules.points;
   const rows = [
-    ['EOS date already passed', `+${p.phase.REACHED}`],
+    ['EOS date already overdue', `+${p.phase.REACHED}`],
     ['EOS inside the immediate window', `+${p.phase.IMMEDIATE}`],
     ['EOS inside the medium-term window', `+${p.phase.MEDIUM_TERM}`],
     ['EOS inside the long-term window', `+${p.phase.LONG_TERM}`],

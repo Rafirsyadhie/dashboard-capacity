@@ -40,7 +40,7 @@ describe('computeRecommendation', () => {
     expect(r.recommendedTargetDate?.toISOString().slice(0, 10)).toBe('2026-12-13');
   });
 
-  it('escalates to Critical when EOS has passed and nothing is decided', () => {
+  it('escalates to Critical when EOS is overdue and nothing is decided', () => {
     const r = computeRecommendation(
       input({ eosDate: day('2024-06-30'), mitigationType: 'UNDECIDED', tindakLanjutRaw: null, actionStatus: 'NOT_STARTED', sourceStatus: null, targetDate: null }),
       config,
@@ -49,7 +49,7 @@ describe('computeRecommendation', () => {
     expect(r.phase).toBe('REACHED');
     expect(r.priority).toBe('CRITICAL');
     expect(r.recommendedAction).toBe('UNDECIDED');
-    expect(r.nextStep).toMatch(/^EOS has passed/);
+    expect(r.nextStep).toMatch(/^EOS is overdue/);
     expect(r.reasons.some((x) => x.includes('No mitigation decision'))).toBe(true);
   });
 

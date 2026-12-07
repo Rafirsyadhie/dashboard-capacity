@@ -46,7 +46,7 @@ export function assessRisk(input, rec) {
   const completed = input.actionStatus === 'COMPLETED';
 
   if (rec.daysToEos === null) facts.push({ severity: 'medium', text: 'No EOS date is recorded, so the exposure window is unknown.' });
-  else if (rec.daysToEos < 0) facts.push({ severity: completed ? 'info' : 'high', text: `EOS date ${formatDisplayDate(input.eosDate)} has passed (${-rec.daysToEos} days ago).` });
+  else if (rec.daysToEos < 0) facts.push({ severity: completed ? 'info' : 'high', text: `EOS date ${formatDisplayDate(input.eosDate)} is overdue by ${-rec.daysToEos} days.` });
   else facts.push({ severity: rec.phase === 'IMMEDIATE' ? 'high' : 'low', text: `EOS date ${formatDisplayDate(input.eosDate)} is ${rec.daysToEos} days away.` });
 
   if (input.criticalityLevel === 'HIGH') facts.push({ severity: 'high', text: `The asset is classified "${input.criticalityRaw}", so an incident would have high business impact.` });

@@ -205,7 +205,7 @@ function eosReport(d, req) {
           kind: 'kv',
           items: [
             ['Decision (Tindak Lanjut)', MITIGATION[rec.recommendedAction] ?? rec.recommendedAction],
-            ['Suggested action start', joinParts(fmtDate(advice.suggestedStartDate), startPassed && 'Start overdue: the suggested start has passed and work has not started')],
+            ['Suggested action start', joinParts(fmtDate(advice.suggestedStartDate), startPassed && 'Start overdue: the suggested start is overdue and work has not started')],
             ['Recommended completion target', advice.recommendedTargetDate ? fmtDate(advice.recommendedTargetDate) : rec.phase === 'REACHED' ? 'As soon as possible' : null],
           ],
         },
@@ -409,7 +409,7 @@ function patchingReport(d, req) {
             ['Timeline', d.timeline ? joinParts(fmtDate(d.timeline), timelineMissed && 'Timeline missed', timelineAfterSla && 'After the SLA due') : 'Not set'],
             ['SLA due (deadline)', d.slaDue ? joinParts(fmtShort(d.slaDue), !resolved && relDays(slaDays)) : null],
             ['SLA phase', PATCHING_SLA_PHASE_LABEL[d.slaPhase] ?? d.slaPhase],
-            ...(!resolved && d.suggestedStart ? [['Suggested start', joinParts(fmtDate(d.suggestedStart), startPassed && 'Start overdue: the suggested start has passed and work has not started')]] : []),
+            ...(!resolved && d.suggestedStart ? [['Suggested start', joinParts(fmtDate(d.suggestedStart), startPassed && 'Start overdue: the suggested start is overdue and work has not started')]] : []),
             ...(!resolved && d.recommendedFinish ? [['Finish by', `${fmtDate(d.recommendedFinish)} (before the SLA due)`]] : []),
           ],
         },

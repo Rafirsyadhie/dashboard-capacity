@@ -341,7 +341,7 @@ export function PatchingDetailPage() {
                 <div>
                   <dt className="text-xs text-muted-foreground">Suggested start</dt>
                   <dd className="num mt-1 font-medium">{formatDate(d.suggestedStart)}</dd>
-                  {startPassed && <dd className="mt-0.5 text-xs text-sev-high">Start overdue: the suggested start has passed and work has not started</dd>}
+                  {startPassed && <dd className="mt-0.5 text-xs text-sev-high">Start overdue: the suggested start is overdue and work has not started</dd>}
                 </div>
               )}
               {d.slaStatus !== 'RESOLVED' && d.recommendedFinish && (

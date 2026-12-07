@@ -138,7 +138,7 @@ export function PhaseRulesCard({ category, value, defaults, points, exampleEos, 
     const start = iso(addMonthsUtc(eos, -t.baseLeadMonths));
     const startHigh = iso(addMonthsUtc(eos, -highLead));
     const finish = iso(new Date(eos.getTime() - t.completionBufferDays * DAY));
-    const passed = (d) => (d < todayIso() ? <span className="text-sev-high"> (already passed)</span> : null);
+    const passed = (d) => (d < todayIso() ? <span className="text-sev-high"> (already overdue)</span> : null);
     example = (
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Phase today</dt>
@@ -199,7 +199,7 @@ export function PhaseRulesCard({ category, value, defaults, points, exampleEos, 
 
           <ul className="divide-y rounded-md border text-sm">
             <PhaseRow dot="bg-sev-critical-fill" name="EOS reached" points={points.REACHED}>
-              EOS date already passed
+              EOS date already overdue
             </PhaseRow>
             <PhaseRow dot="bg-sev-high-fill" name="Immediate" points={points.IMMEDIATE}>
               EOS within {field('immediateMonths', 'Immediate window', orderBad)} months{hint('immediateMonths')}

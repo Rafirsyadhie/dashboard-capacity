@@ -115,7 +115,7 @@ export function computeRecommendation(input, config, today) {
     recommendedAction = 'UNDECIDED';
     nextStep = nextStepFor('UNDECIDED', input.category);
   }
-  if (!completed && phase === 'REACHED') nextStep = `EOS has passed — act as soon as possible. ${nextStep}`;
+  if (!completed && phase === 'REACHED') nextStep = `EOS is overdue — act as soon as possible. ${nextStep}`;
 
   // --- Score ----------------------------------------------------------------------
   if (completed) {
@@ -129,7 +129,7 @@ export function computeRecommendation(input, config, today) {
   const label = CATEGORY_LABEL[input.category];
   switch (phase) {
     case 'REACHED':
-      add(POINTS.phase.REACHED, `EOS date ${formatDisplayDate(input.eosDate)} passed ${pluralDays(-daysToEos)} ago`);
+      add(POINTS.phase.REACHED, `EOS date ${formatDisplayDate(input.eosDate)} overdue by ${pluralDays(-daysToEos)}`);
       break;
     case 'IMMEDIATE':
       add(POINTS.phase.IMMEDIATE, `EOS in ${pluralDays(daysToEos)} — inside the ${t.immediateMonths}-month immediate window for ${label}`);

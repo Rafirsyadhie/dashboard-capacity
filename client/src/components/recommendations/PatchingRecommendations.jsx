@@ -47,7 +47,7 @@ function RulesDialog({ open, onOpenChange, rules }) {
     ['Priority CISO Critical / High / Medium / Low / other or blank', `+${p.ciso.critical} / +${p.ciso.high} / +${p.ciso.medium} / +${p.ciso.low} / +${p.ciso.other}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
     ['Timeline missed', `+${p.timelinePassed}`],
-    ['Start overdue: the suggested start has passed and work has not started', `+${p.startPassedNotStarted}`],
+    ['Start overdue: the suggested start is overdue and work has not started', `+${p.startPassedNotStarted}`],
     ['Status value not recognised', `+${p.unmappedStatus}`],
   ];
   return (

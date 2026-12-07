@@ -46,9 +46,9 @@ const TABS = [
 ];
 const TAB_HELP = {
   all: 'Every record of this sheet.',
-  overdue: 'Timeline passed and the follow-up is not completed. Overdue is derived from the date — statuses are never changed automatically.',
+  overdue: 'Timeline overdue and the follow-up is not completed. Overdue is derived from the date — statuses are never changed automatically.',
   attention: 'Open follow-ups without a clear action plan: no decision, no Timeline, or an unmapped status.',
-  onTrack: 'In progress, pending, on hold or not started, and the Timeline has not passed. The same records as "On track" on the dashboard.',
+  onTrack: 'In progress, pending, on hold or not started, and the Timeline is not overdue yet. The same records as "On track" on the dashboard.',
   dueSoon: 'Open follow-ups whose Timeline falls in the next 30 days (a reminder; they are also counted in On track).',
   completed: 'Follow-ups recorded as completed.',
 };

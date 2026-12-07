@@ -4,7 +4,7 @@ export const CATEGORY_PATH = { OS: '/monitoring/os', DB: '/monitoring/db', HW: '
 
 export const PRIORITY_LABEL = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
 
-/** OVERDUE = the Timeline has passed: "Overdue" on the EOS pages, "Timeline missed" in Patching (PATCHING_STATUS_LABEL). */
+/** OVERDUE = the Timeline is overdue: "Overdue" on the EOS pages, "Timeline missed" in Patching (PATCHING_STATUS_LABEL). */
 export const STATUS_LABEL = {
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
@@ -38,7 +38,7 @@ export const EOS_DUE_LABEL = {
   COMPLETED: 'Completed',
 };
 export const EOS_DUE_HINT = {
-  PASSED: 'EOS date has passed and the follow-up is not completed.',
+  PASSED: 'EOS date is overdue and the follow-up is not completed.',
   WITHIN_6: 'EOS date falls in the next 6 months and the follow-up is not completed.',
   LATER: 'EOS date is more than 6 months away and the follow-up is not completed.',
   NO_DATE: 'EOS date is empty and the follow-up is not completed.',

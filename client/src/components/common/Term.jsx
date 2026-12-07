@@ -18,10 +18,10 @@ export const GLOSSARY = {
   Priority: 'Rule-based priority from the recommendation engine. Administrators and Capacity Management see every rule that contributed on the record.',
   Phase: 'Time window until EOS, using the thresholds configured in Settings.',
   'Requires attention': 'Open follow-up without a clear plan: no decision, no Timeline, or an unmapped status.',
-  Overdue: 'EOS: the Timeline has passed and the follow-up is not completed. Derived from the date — never stored.',
-  'Timeline missed': 'Patching: the Timeline has passed and Status is not Done. Derived from the date — never stored.',
-  'SLA overdue': 'The SLA due date (First Seen + SLA CISO days) has passed and the finding is not Done.',
-  'Start overdue': 'The start date suggested by the app has passed, but the work has not started yet.',
+  Overdue: 'EOS: the Timeline is overdue and the follow-up is not completed. Derived from the date — never stored.',
+  'Timeline missed': 'Patching: the Timeline is overdue and Status is not Done. Derived from the date — never stored.',
+  'SLA overdue': 'The SLA due date (First Seen + SLA CISO days) is overdue and the finding is not Done.',
+  'Start overdue': 'The start date suggested by the app is overdue, but the work has not started yet.',
 };
 
 export function Term({ term, children }) {

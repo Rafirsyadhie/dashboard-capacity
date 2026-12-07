@@ -263,10 +263,10 @@ export function DashboardPage() {
                 {d.noDate.total > 0 && <p className="mt-3 text-xs text-muted-foreground">{d.noDate.total} without an EOS date</p>}
               </div>
             </div>
-            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub="EOS date has already passed" b={d.kpis.eosReached} categories={categories} tone="critical" onOpen={(c) => open(c, { eosTo: dayBefore(d.asOf) })} />
+            <Tile label="Already past EOS" value={d.kpis.eosReached.total} sub="EOS date is already overdue" b={d.kpis.eosReached} categories={categories} tone="critical" onOpen={(c) => open(c, { eosTo: dayBefore(d.asOf) })} />
             <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" onOpen={(c) => open(c, { eosFrom: d.asOf, eosTo: d.approachingUntil })} />
             <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub="Critical or High priority, not completed" b={d.kpis.immediate} categories={categories} tone="critical" onOpen={(c) => open(c, { priority: ['CRITICAL', 'HIGH'], actionStatus: OPEN_STATUSES })} />
-            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Timeline passed, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
+            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Timeline overdue, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
             <Tile label="Follow-up ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} onOpen={(c) => open(c, { actionStatus: ['IN_PROGRESS', 'PENDING', 'ON_HOLD'] })} />
             <Tile label="Follow-up completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" onOpen={(c) => open(c, { tab: 'completed' })} />
           </section>

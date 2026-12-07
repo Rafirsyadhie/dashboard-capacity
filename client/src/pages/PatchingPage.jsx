@@ -118,10 +118,10 @@ const TABS = [
 ];
 const TAB_HELP = {
   all: 'Every finding of the patching sheet.',
-  overdue: 'Timeline passed and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
-  slaPassed: 'SLA due (First Seen + SLA CISO days) has passed and Status is not Done.',
+  overdue: 'Timeline overdue and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
+  slaPassed: 'SLA due (First Seen + SLA CISO days) is overdue and Status is not Done.',
   dueSoon: 'SLA due falls in the next 30 days and Status is not Done.',
-  notStarted: 'Status is blank and the Timeline has not passed.',
+  notStarted: 'Status is blank and the Timeline is not overdue yet.',
   completed: 'Status is Done.',
 };
 

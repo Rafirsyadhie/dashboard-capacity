@@ -177,5 +177,5 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin N
 | Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
 | SLA due (not stored) | First Seen + SLA CISO days | SLA column, filter and summary on the Patching page |
 | Priority (not stored) | Score from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
-| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due has passed, else Timeline missed when Timeline has passed | Action status column and filter on the Patching page, detail page, exports |
+| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due is overdue, else Timeline missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |
 | Progress (`progress_percent`, stored) | 0–100; Status becoming Done sets 100 (BUSINESS_RULES §7) | Not shown since 2026-11-30 (kept in the database) |

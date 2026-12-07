@@ -142,10 +142,10 @@ describe('patching recommendations', () => {
     expect(points({ slaPhase: 'PLANNED' })).toEqual([5, 30]);
     expect(points({ slaPhase: 'UPCOMING' })).toEqual([10, 30]);
     expect(points({ slaPhase: 'URGENT' })).toEqual([20, 30]);
-    // Not started (Status blank) and the suggested start has passed: +10, and a next step says so.
+    // Not started (Status blank) and the suggested start is overdue: +10, and a next step says so.
     expect(points({ status: null, actionStatus: 'NOT_STARTED' })).toEqual([10, 30, 10]);
     const rec = recommendFinding(finding({ status: null, actionStatus: 'NOT_STARTED' }), TODAY);
-    expect(rec.nextSteps[0]).toBe('Start patching: the suggested start (1 Oct 2026) has passed and work has not started (Start overdue).');
+    expect(rec.nextSteps[0]).toBe('Start patching: the suggested start (1 Oct 2026) is overdue and work has not started (Start overdue).');
     // Not started but the suggested start is still ahead: no points, and the step says when to start.
     const ahead = finding({ status: null, actionStatus: 'NOT_STARTED', suggestedStart: '2026-12-15' });
     expect(findingReasons(ahead, TODAY).map((x) => x.points)).toEqual([10, 30]);
