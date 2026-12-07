@@ -17,37 +17,22 @@ const SCOPE_LABEL = { os: 'EOS Operating System', db: 'EOS DB', hw: 'EOS Hardwar
 const SHORT_LABEL = { os: 'Operating System', db: 'DB', hw: 'Hardware' };
 const n = (count, word, plural = `${word}s`) => `${formatNumber(count)} ${count === 1 ? word : plural}`;
 
-/** Headline and the smaller lines under it, per scope. */
+/** Main count per scope; "empty" also covers the history and preloaded entries a scope removes. */
 function describe(scope, d) {
   const c = d[scope];
-  if (EOS_SCOPES.includes(scope)) {
-    return {
-      headline: n(c.total, 'record'),
-      details: [
-        `with ${n(c.actions, 'follow-up action')} and ${n(c.notes, 'note')} · ${n(c.imports, 'import')} in the import history · ${n(c.reports, 'report')} in the report history`,
-        scope === 'hw' && c.demoHardwareModels > 0 && `${n(c.demoHardwareModels, 'preloaded hardware model')} in the model EOS reference (models added by the team are kept)`,
-      ].filter(Boolean),
-      empty: c.total + c.imports + c.reports + (c.demoHardwareModels ?? 0) === 0,
-    };
-  }
-  if (scope === 'inventory') return { headline: n(c.total, 'row'), details: [], empty: c.total === 0 };
-  return { headline: n(c.total, 'finding'), details: [`with ${n(c.notes, 'note')} · ${n(c.reports, 'report')} in the report history`], empty: c.total + c.reports === 0 };
+  if (EOS_SCOPES.includes(scope)) return { headline: n(c.total, 'record'), empty: c.total + c.imports + c.reports + (c.demoHardwareModels ?? 0) === 0 };
+  if (scope === 'inventory') return { headline: n(c.total, 'row'), empty: c.total === 0 };
+  return { headline: n(c.total, 'finding'), empty: c.total + c.reports === 0 };
 }
 
 function ScopeRow({ row, label, checked, disabled, onChange, nested }) {
   const id = `clear-${row.scope}`;
   return (
-    <li className={cn('flex items-start gap-3 py-3 pr-4', nested ? 'pl-11' : 'pl-4', row.empty && 'opacity-60')}>
-      <Checkbox id={id} className="mt-0.5" checked={checked} disabled={row.empty || disabled} onCheckedChange={(v) => onChange(v === true)} />
+    <li className={cn('flex items-center gap-3 py-3 pr-4', nested ? 'pl-11' : 'pl-4', row.empty && 'opacity-60')}>
+      <Checkbox id={id} checked={checked} disabled={row.empty || disabled} onCheckedChange={(v) => onChange(v === true)} />
       <label htmlFor={id} className="min-w-0 flex-1 text-sm">
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground"> · {row.empty ? 'no data' : row.headline}</span>
-        {!row.empty &&
-          row.details.map((line) => (
-            <span key={line} className="block text-xs text-muted-foreground">
-              {line}
-            </span>
-          ))}
       </label>
     </li>
   );
@@ -80,7 +65,6 @@ export function DataTab() {
   const d = q.data;
   const rows = Object.fromEntries(SCOPES.map((s) => [s, { scope: s, ...describe(s, d) }]));
   const chosen = SCOPES.filter((s) => selected.includes(s) && !rows[s].empty).map((s) => rows[s]);
-  const all = SCOPES.every((s) => selected.includes(s) || rows[s].empty);
   const toggle = (scopes, on) => setSelected((cur) => (on ? [...new Set([...cur, ...scopes])] : cur.filter((x) => !scopes.includes(x))));
 
   const eosAvailable = EOS_SCOPES.filter((s) => !rows[s].empty);
@@ -90,18 +74,15 @@ export function DataTab() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Permanently removes the selected data. A full database backup is made first and can be restored with <span className="font-mono text-xs">npm run local:restore</span>. Users, roles, settings, value and column mappings, hardware models added by the team and the audit log are kept.
-      </p>
-      <Panel title="Empty data" description="Select the data to remove. Data that is not selected is not changed." bodyClassName="p-0">
+      <p className="text-sm text-muted-foreground">Permanently removes the selected data. A database backup is made first. Users, settings and the audit log are kept.</p>
+      <Panel title="Empty data" description="Select the data to remove." bodyClassName="p-0">
         <ul className="divide-y">
           <li>
-            <div className={cn('flex items-start gap-3 px-4 py-3', !eosAvailable.length && 'opacity-60')}>
-              <Checkbox id="clear-eos" className="mt-0.5" checked={eosChecked} disabled={!eosAvailable.length || clear.isPending} onCheckedChange={() => toggle(eosAvailable, eosChecked !== true)} />
+            <div className={cn('flex items-center gap-3 px-4 py-3', !eosAvailable.length && 'opacity-60')}>
+              <Checkbox id="clear-eos" checked={eosChecked} disabled={!eosAvailable.length || clear.isPending} onCheckedChange={() => toggle(eosAvailable, eosChecked !== true)} />
               <label htmlFor="clear-eos" className="min-w-0 flex-1 text-sm">
                 <span className="font-medium">EOS</span>
-                <span className="text-muted-foreground"> · {eosAvailable.length ? `${n(eosTotal, 'record')} in all categories` : 'no data'}</span>
-                <span className="block text-xs text-muted-foreground">Select all categories, or choose them individually below. Assets and applications are removed when no remaining record uses them.</span>
+                <span className="text-muted-foreground"> · {eosAvailable.length ? n(eosTotal, 'record') : 'no data'}</span>
               </label>
             </div>
             <ul className="divide-y border-t">
@@ -114,8 +95,7 @@ export function DataTab() {
             <ScopeRow key={s} row={rows[s]} label={SCOPE_LABEL[s]} checked={selected.includes(s)} disabled={clear.isPending} onChange={(on) => toggle([s], on)} />
           ))}
         </ul>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
-          <p className="text-xs text-muted-foreground">{all && chosen.length ? 'The filtered-export history is also removed.' : 'The filtered-export history is removed only when all data is selected.'}</p>
+        <div className="flex justify-end border-t px-4 py-3">
           <Button variant="destructive" disabled={!chosen.length || clear.isPending} onClick={() => setOpen(true)}>
             <Trash2 />
             Empty selected data…
@@ -134,18 +114,13 @@ export function DataTab() {
         <AlertDialogContent className="sm:max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Empty {chosen.map((r) => SCOPE_LABEL[r.scope]).join(', ')}?</AlertDialogTitle>
-            <AlertDialogDescription>The following data is permanently removed for all users. A database backup is made first; if the backup fails, nothing is removed.</AlertDialogDescription>
+            <AlertDialogDescription>This data is removed for all users. A database backup is made first.</AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="divide-y rounded-md border text-sm">
             {chosen.map((r) => (
               <li key={r.scope} className="px-3 py-2">
                 <span className="font-medium">{SCOPE_LABEL[r.scope]}</span>
                 <span className="text-muted-foreground"> · {r.headline}</span>
-                {r.details.map((line) => (
-                  <span key={line} className="block text-xs text-muted-foreground">
-                    {line}
-                  </span>
-                ))}
               </li>
             ))}
           </ul>
