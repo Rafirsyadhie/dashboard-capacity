@@ -25,7 +25,7 @@ function describe(scope, d) {
       headline: n(c.total, 'record'),
       details: [
         `with ${n(c.actions, 'follow-up action')} and ${n(c.notes, 'note')} · ${n(c.imports, 'import')} in the import history · ${n(c.reports, 'report')} in the report history`,
-        scope === 'hw' && c.demoHardwareModels > 0 && `${n(c.demoHardwareModels, 'demo hardware model')} (models the team added are kept)`,
+        scope === 'hw' && c.demoHardwareModels > 0 && `${n(c.demoHardwareModels, 'preloaded hardware model')} in the model EOS reference (models added by the team are kept)`,
       ].filter(Boolean),
       empty: c.total + c.imports + c.reports + (c.demoHardwareModels ?? 0) === 0,
     };
@@ -34,36 +34,28 @@ function describe(scope, d) {
   return { headline: n(c.total, 'finding'), details: [`with ${n(c.notes, 'note')} · ${n(c.reports, 'report')} in the report history`], empty: c.total + c.reports === 0 };
 }
 
-function originNote(c) {
-  if (!c.total) return null;
-  if (!c.real) return 'All demo data.';
-  return c.demo ? `${formatNumber(c.real)} imported or entered by hand, ${formatNumber(c.demo)} demo.` : 'Imported or entered by hand: this is real data.';
-}
-
 function ScopeRow({ row, label, checked, disabled, onChange, nested }) {
   const id = `clear-${row.scope}`;
-  const note = originNote(row.counts);
   return (
     <li className={cn('flex items-start gap-3 py-3 pr-4', nested ? 'pl-11' : 'pl-4', row.empty && 'opacity-60')}>
       <Checkbox id={id} className="mt-0.5" checked={checked} disabled={row.empty || disabled} onCheckedChange={(v) => onChange(v === true)} />
       <label htmlFor={id} className="min-w-0 flex-1 text-sm">
         <span className="font-medium">{label}</span>
-        <span className="text-muted-foreground"> · {row.empty ? 'already empty' : row.headline}</span>
+        <span className="text-muted-foreground"> · {row.empty ? 'no data' : row.headline}</span>
         {!row.empty &&
           row.details.map((line) => (
             <span key={line} className="block text-xs text-muted-foreground">
               {line}
             </span>
           ))}
-        {!row.empty && note && <span className="mt-0.5 block text-xs text-muted-foreground">{note}</span>}
       </label>
     </li>
   );
 }
 
 /**
- * Settings → Empty data: empties EOS categories, Inventory and/or Patching after a backup, e.g. to
- * load the real workbook after a demo. Admins only; the server checks the typed DELETE and makes the backup.
+ * Settings → Empty data: permanently removes EOS categories, Inventory and/or Patching after a backup.
+ * Admins only; the server checks the typed DELETE and makes the backup.
  */
 export function DataTab() {
   const qc = useQueryClient();
@@ -78,7 +70,7 @@ export function DataTab() {
       setSelected([]);
       setTyped('');
       await qc.invalidateQueries();
-      toast.success(`${r.scopes.map((s) => SCOPE_LABEL[s]).join(', ')} emptied`, { description: r.backupFile ? `Backup saved: ${r.backupFile}` : undefined, duration: 15000 });
+      toast.success(`Data removed: ${r.scopes.map((s) => SCOPE_LABEL[s]).join(', ')}`, { description: r.backupFile ? `Backup saved: ${r.backupFile}` : undefined, duration: 15000 });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -86,7 +78,7 @@ export function DataTab() {
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <p className="p-4 text-sm text-muted-foreground">Loading…</p>;
   const d = q.data;
-  const rows = Object.fromEntries(SCOPES.map((s) => [s, { scope: s, counts: d[s], ...describe(s, d) }]));
+  const rows = Object.fromEntries(SCOPES.map((s) => [s, { scope: s, ...describe(s, d) }]));
   const chosen = SCOPES.filter((s) => selected.includes(s) && !rows[s].empty).map((s) => rows[s]);
   const all = SCOPES.every((s) => selected.includes(s) || rows[s].empty);
   const toggle = (scopes, on) => setSelected((cur) => (on ? [...new Set([...cur, ...scopes])] : cur.filter((x) => !scopes.includes(x))));
@@ -99,17 +91,17 @@ export function DataTab() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Empty data before loading real data, for example after a demo. A backup of the whole database is made first, so the data can be brought back with <span className="font-mono text-xs">npm run local:restore</span>. Users, roles, settings, value and column mappings, hardware models the team added and the audit log are always kept.
+        Permanently removes the selected data. A full database backup is made first and can be restored with <span className="font-mono text-xs">npm run local:restore</span>. Users, roles, settings, value and column mappings, hardware models added by the team and the audit log are kept.
       </p>
-      <Panel title="Empty data" description="Choose what to empty. Each choice is removed completely; everything else is not touched." bodyClassName="p-0">
+      <Panel title="Empty data" description="Select the data to remove. Data that is not selected is not changed." bodyClassName="p-0">
         <ul className="divide-y">
           <li>
             <div className={cn('flex items-start gap-3 px-4 py-3', !eosAvailable.length && 'opacity-60')}>
               <Checkbox id="clear-eos" className="mt-0.5" checked={eosChecked} disabled={!eosAvailable.length || clear.isPending} onCheckedChange={() => toggle(eosAvailable, eosChecked !== true)} />
               <label htmlFor="clear-eos" className="min-w-0 flex-1 text-sm">
                 <span className="font-medium">EOS</span>
-                <span className="text-muted-foreground"> · {eosAvailable.length ? `${n(eosTotal, 'record')} in all categories` : 'already empty'}</span>
-                <span className="block text-xs text-muted-foreground">Choose all categories here, or one by one below. Assets and applications are removed once no record uses them any more.</span>
+                <span className="text-muted-foreground"> · {eosAvailable.length ? `${n(eosTotal, 'record')} in all categories` : 'no data'}</span>
+                <span className="block text-xs text-muted-foreground">Select all categories, or choose them individually below. Assets and applications are removed when no remaining record uses them.</span>
               </label>
             </div>
             <ul className="divide-y border-t">
@@ -123,7 +115,7 @@ export function DataTab() {
           ))}
         </ul>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
-          <p className="text-xs text-muted-foreground">{all && chosen.length ? 'The filtered-export history is emptied too, because those exports can come from any page.' : 'The filtered-export history is emptied only when everything is chosen.'}</p>
+          <p className="text-xs text-muted-foreground">{all && chosen.length ? 'The filtered-export history is also removed.' : 'The filtered-export history is removed only when all data is selected.'}</p>
           <Button variant="destructive" disabled={!chosen.length || clear.isPending} onClick={() => setOpen(true)}>
             <Trash2 />
             Empty selected data…
@@ -142,7 +134,7 @@ export function DataTab() {
         <AlertDialogContent className="sm:max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Empty {chosen.map((r) => SCOPE_LABEL[r.scope]).join(', ')}?</AlertDialogTitle>
-            <AlertDialogDescription>This removes the following data for everyone. A backup is made first; if the backup fails, nothing is removed.</AlertDialogDescription>
+            <AlertDialogDescription>The following data is permanently removed for all users. A database backup is made first; if the backup fails, nothing is removed.</AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="divide-y rounded-md border text-sm">
             {chosen.map((r) => (

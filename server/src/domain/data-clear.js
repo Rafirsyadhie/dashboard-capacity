@@ -82,11 +82,11 @@ export function scopeEmpty(counts, scope) {
 function describeScope(scope, counts) {
   const c = counts[scope];
   if (EOS_SCOPES.includes(scope)) {
-    const hw = scope === 'hw' ? `, ${c.demoHardwareModels} demo hardware models` : '';
-    return `${c.total} ${scope.toUpperCase()} records (${c.demo} demo), ${c.imports} imports, ${c.reports} report history entries${hw}`;
+    const hw = scope === 'hw' ? `, ${c.demoHardwareModels} preloaded hardware models` : '';
+    return `${c.total} ${scope.toUpperCase()} records, ${c.imports} imports, ${c.reports} report history entries${hw}`;
   }
-  if (scope === 'inventory') return `${c.total} inventory rows (${c.demo} demo)`;
-  return `${c.total} patching findings (${c.demo} demo), ${c.reports} Patching report history entries`;
+  if (scope === 'inventory') return `${c.total} inventory rows`;
+  return `${c.total} patching findings, ${c.reports} Patching report history entries`;
 }
 
 /**
