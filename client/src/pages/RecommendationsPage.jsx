@@ -252,7 +252,7 @@ function EosRecommendations() {
     <>
       <PageHeader
         title="Recommendations"
-        description="What to do next for each open EOS record, when to start, and why — from deterministic, configurable rules."
+        description="Next step for each open EOS record, with start date and reason."
         actions={
           <Button variant="outline" size="sm" onClick={() => setRulesOpen(true)}>
             <Info />

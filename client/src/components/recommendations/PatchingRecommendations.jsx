@@ -249,7 +249,7 @@ export function PatchingRecommendations() {
     <>
       <PageHeader
         title="Recommendations"
-        description="What to patch first on each host, by when, and why: one recommendation per IP Address, from the findings' own columns."
+        description="What to patch first on each host, with deadline and reason."
         actions={
           <Button variant="outline" size="sm" onClick={() => setRulesOpen(true)}>
             <Info />
