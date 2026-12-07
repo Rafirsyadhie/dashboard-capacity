@@ -52,11 +52,11 @@ export function LoginPage() {
           </div>
         </div>
         <div className="max-w-md">
-          <p className="text-2xl font-semibold leading-snug text-white">Operating systems, databases and hardware approaching End of Support — in one place.</p>
+          <p className="text-2xl font-semibold leading-snug text-white">End of Support and patching for every server, in one place.</p>
           <ul className="mt-6 space-y-2.5 text-sm">
-            <li>What is approaching or past EOS, and what needs attention first.</li>
-            <li>Which action to take, when to start it, and the risk of waiting.</li>
-            <li>How far each mitigation has progressed.</li>
+            <li>EOS dates for operating systems, databases and hardware.</li>
+            <li>Vulnerability findings and their SLA status.</li>
+            <li>Recommendations and follow-up progress.</li>
           </ul>
         </div>
         <p className="text-xs text-sidebar-foreground/70">Internal application. Access is logged.</p>
