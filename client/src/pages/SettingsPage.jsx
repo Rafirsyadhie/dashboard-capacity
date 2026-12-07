@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, errorMessage } from '@/lib/api';
+import { DataTab } from '@/components/settings/DataTab';
 import { PatchingScoringTab } from '@/components/settings/PatchingScoringTab';
 import { PhaseRulesCard, thresholdErrors } from '@/components/settings/PhaseRulesCard';
 import { pointsError, ScorePointsCard, setPoint } from '@/components/settings/ScorePointsCard';
@@ -373,7 +374,7 @@ function AccessTab() {
   );
 }
 
-const SETTINGS_TABS = ['recommendations', 'mappings', 'columns', 'access'];
+const SETTINGS_TABS = ['recommendations', 'mappings', 'columns', 'access', 'data'];
 
 /**
  * Settings. The tab and, under Recommendations, the EOS / Patching choice live in the URL
@@ -394,13 +395,14 @@ export function SettingsPage() {
   };
   return (
     <>
-      <PageHeader title="Settings" description="Recommendation rules for EOS and Patching, value mappings and access options. Every change is recorded in the audit log." />
+      <PageHeader title="Settings" description="Recommendation rules for EOS and Patching, value mappings, access options and emptying data. Every change is recorded in the audit log." />
       <Tabs value={tab} onValueChange={(v) => go({ tab: v })}>
         <TabsList className="mb-4">
           <TabsTrigger value="recommendations">Recommendations</TabsTrigger>
           <TabsTrigger value="mappings">Value mappings</TabsTrigger>
           <TabsTrigger value="columns">Column mappings</TabsTrigger>
           <TabsTrigger value="access">Viewer access</TabsTrigger>
+          <TabsTrigger value="data">Data</TabsTrigger>
         </TabsList>
         <TabsContent value="recommendations" forceMount className="data-[state=inactive]:hidden">
           <Tabs value={type} onValueChange={(v) => go({ type: v })}>
@@ -428,6 +430,9 @@ export function SettingsPage() {
         </TabsContent>
         <TabsContent value="access">
           <AccessTab />
+        </TabsContent>
+        <TabsContent value="data">
+          <DataTab />
         </TabsContent>
       </Tabs>
     </>

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -12,9 +13,11 @@ import { todayUtc } from '../lib/dates.js';
 import { GENERAL_RISKS, MITIGATION_RISKS, RISK_DISCLAIMER } from '../domain/recommendation/risk.js';
 import { DEFAULT_POINTS } from '../domain/recommendation/engine.js';
 import { loadRecommendationConfig, previewRulesChange, recomputeRecommendations } from '../domain/recommendation/service.js';
+import { clearData, DATA_SCOPES, dataCounts, scopeEmpty } from '../domain/data-clear.js';
 import { auditContext, writeAudit } from '../lib/audit.js';
+import { backupDatabase } from '../lib/backup.js';
 import { invalidateCache } from '../lib/cache.js';
-import { badRequest, notFound, parse } from '../lib/http.js';
+import { badRequest, conflict, notFound, parse } from '../lib/http.js';
 import { prisma } from '../lib/prisma.js';
 import { normKey } from '../lib/text.js';
 
@@ -374,6 +377,36 @@ settingsRouter.put('/access', manage, async (req, res) => {
     });
   }
   res.json({ permission, enabled });
+});
+
+// ---------------------------------------------------------------------------
+// Empty data (admins): backup first, then remove the chosen modules' data
+// ---------------------------------------------------------------------------
+settingsRouter.get('/data', manage, async (_req, res) => {
+  res.json(await dataCounts());
+});
+
+const clearSchema = z.object({
+  scopes: z.array(z.enum(DATA_SCOPES)).min(1, 'Choose at least one module to empty'),
+  confirm: z.string(),
+});
+let clearing = false;
+
+settingsRouter.post('/data/clear', manage, async (req, res) => {
+  const { scopes, confirm } = parse(clearSchema, req.body);
+  if (confirm !== 'DELETE') throw badRequest('Type DELETE to confirm.');
+  if (clearing) throw conflict('Data is already being emptied. Wait for it to finish.');
+  clearing = true;
+  try {
+    const counts = await dataCounts();
+    const wanted = scopes.filter((s) => !scopeEmpty(counts, s));
+    if (!wanted.length) throw badRequest('The chosen modules are already empty.');
+    const backupFile = await backupDatabase('pre-clear');
+    const result = await clearData(wanted, auditContext(req), backupFile ? ` (backup: ${path.basename(backupFile)})` : '');
+    res.json({ ...result, backupFile });
+  } finally {
+    clearing = false;
+  }
 });
 
 export { Prisma };

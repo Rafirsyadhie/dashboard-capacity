@@ -3,86 +3,47 @@
  * loaded on a laptop that ran with demo data. Demo entries of the hardware model reference go too;
  * entries the team added are kept. Kept: users, roles, teams, recommendation settings, value and
  * column mappings, the team's hardware model entries, and the audit log (which records this action).
+ * The same removal, per module, is in the application under Settings → Data (admins).
  *
  *   npm run db:clear-data -w server            dry run: shows what would be removed
  *   npm run db:clear-data -w server -- --yes   removes it
  *
  * Prefer scripts\clear-data.ps1: it asks for confirmation and makes a backup first.
  */
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { STORAGE_DIR } from '../config/env.js';
+import { clearData, DATA_SCOPES, dataCounts, scopeEmpty } from '../domain/data-clear.js';
+import { SYSTEM_AUDIT } from '../lib/audit.js';
 import { prisma } from '../lib/prisma.js';
 
 async function main() {
   const apply = process.argv.includes('--yes');
-  const [byCategory, byOrigin, assets, applications, actions, notes, batches, reports, inventoryByOrigin, patchingByOrigin, hwModelsDemo] = await Promise.all([
-    prisma.eosRecord.groupBy({ by: ['category'], _count: true }),
-    prisma.eosRecord.groupBy({ by: ['origin'], _count: true }),
-    prisma.infrastructureAsset.count(),
-    prisma.application.count(),
-    prisma.eosAction.count(),
-    prisma.eosRecordNote.count(),
-    prisma.importBatch.count(),
-    prisma.reportHistory.count(),
-    prisma.inventoryItem.groupBy({ by: ['origin'], _count: true }),
-    prisma.patchingItem.groupBy({ by: ['origin'], _count: true }),
-    prisma.hardwareModelEos.count({ where: { origin: 'SEED' } }),
-  ]);
-  const records = byCategory.reduce((n, c) => n + c._count, 0);
-  const count = (origin) => byOrigin.find((o) => o.origin === origin)?._count ?? 0;
-  const notDemo = count('IMPORT') + count('MANUAL');
-  const inventory = inventoryByOrigin.reduce((n, c) => n + c._count, 0);
-  const inventoryDemo = inventoryByOrigin.find((o) => o.origin === 'SEED')?._count ?? 0;
-  const patching = patchingByOrigin.reduce((n, c) => n + c._count, 0);
-  const patchingDemo = patchingByOrigin.find((o) => o.origin === 'SEED')?._count ?? 0;
+  const { eos, inventory, patching, sharedReports } = await dataCounts();
 
   console.log('Will be removed:');
-  console.log(`  EOS records         ${records}  (${byCategory.map((c) => `${c.category} ${c._count}`).join(', ') || 'none'})`);
-  console.log(`    of which demo     ${count('SEED')}`);
-  console.log(`    imported/manual   ${notDemo}`);
-  console.log(`  Follow-up actions   ${actions}   Notes ${notes}`);
-  console.log(`  Assets              ${assets}   Applications ${applications}`);
-  console.log(`  Inventory rows      ${inventory}  (demo ${inventoryDemo}, imported/manual ${inventory - inventoryDemo})`);
-  console.log(`  Patching findings   ${patching}  (demo ${patchingDemo}, imported/manual ${patching - patchingDemo})`);
-  console.log(`  Import history      ${batches}   Report history ${reports}`);
-  console.log(`  Demo HW models      ${hwModelsDemo}  (hardware model reference entries from the demo seed)`);
+  console.log(`  EOS records         ${eos.total}  (OS ${eos.byCategory.OS}, DB ${eos.byCategory.DB}, HW ${eos.byCategory.HW})`);
+  console.log(`    of which demo     ${eos.demo}`);
+  console.log(`    imported/manual   ${eos.real}`);
+  console.log(`  Follow-up actions   ${eos.actions}   Notes ${eos.notes}`);
+  console.log(`  Assets              ${eos.assets}   Applications ${eos.applications}`);
+  console.log(`  Inventory rows      ${inventory.total}  (demo ${inventory.demo}, imported/manual ${inventory.real})`);
+  console.log(`  Patching findings   ${patching.total}  (demo ${patching.demo}, imported/manual ${patching.real})`);
+  console.log(`  Import history      ${eos.imports}   Report history ${eos.reports + patching.reports + sharedReports}`);
+  console.log(`  Demo HW models      ${eos.demoHardwareModels}  (hardware model reference entries from the demo seed)`);
   console.log('Kept: users, roles, teams, recommendation settings, value/column mappings, hardware models the team added, audit log.');
 
-  if (records + assets + applications + batches + reports + inventory + patching + hwModelsDemo === 0) {
+  const counts = { eos, inventory, patching, sharedReports };
+  if (DATA_SCOPES.every((s) => scopeEmpty(counts, s)) && sharedReports === 0) {
     console.log('Nothing to remove.');
     return;
   }
-  if (notDemo > 0) {
-    console.warn(`WARNING: ${notDemo} record(s) were imported or entered by hand. They are not demo data and will be removed too.`);
-  }
-  if (inventory > inventoryDemo) {
-    console.warn(`WARNING: ${inventory - inventoryDemo} inventory row(s) were imported or entered by hand. They will be removed too.`);
-  }
-  if (patching > patchingDemo) {
-    console.warn(`WARNING: ${patching - patchingDemo} patching finding(s) were imported or entered by hand. They will be removed too.`);
-  }
+  if (eos.real > 0) console.warn(`WARNING: ${eos.real} record(s) were imported or entered by hand. They are not demo data and will be removed too.`);
+  if (inventory.real > 0) console.warn(`WARNING: ${inventory.real} inventory row(s) were imported or entered by hand. They will be removed too.`);
+  if (patching.real > 0) console.warn(`WARNING: ${patching.real} patching finding(s) were imported or entered by hand. They will be removed too.`);
   if (!apply) {
     console.log('Dry run: nothing was changed. Add --yes to remove.');
     return;
   }
 
-  const summary = `Cleared EOS data: ${records} records (${count('SEED')} demo, ${notDemo} imported/manual), ${assets} assets, ${applications} applications, ${inventory} inventory rows, ${patching} patching findings, ${batches} imports, ${reports} report history entries, ${hwModelsDemo} demo hardware models`;
-  // Deleting records cascades to details, actions, action history, source
-  // values, recommendations and notes; deleting batches cascades to their logs and results.
-  await prisma.$transaction([
-    prisma.eosRecord.deleteMany(),
-    prisma.inventoryItem.deleteMany(),
-    prisma.patchingItem.deleteMany(),
-    prisma.infrastructureAsset.deleteMany(),
-    prisma.application.deleteMany(),
-    prisma.importBatch.deleteMany(),
-    prisma.reportHistory.deleteMany(),
-    prisma.hardwareModelEos.deleteMany({ where: { origin: 'SEED' } }),
-    prisma.auditLog.create({ data: { username: 'system', action: 'DATA_CLEARED', entityType: 'database', summary: summary.slice(0, 500) } }),
-  ]);
-  // Uploaded files that belonged to unfinished imports are no longer referenced.
-  await fs.rm(path.join(STORAGE_DIR, 'imports'), { recursive: true, force: true });
+  const { summary } = await clearData(DATA_SCOPES, SYSTEM_AUDIT);
   console.log(`Done. ${summary}.`);
 }
 

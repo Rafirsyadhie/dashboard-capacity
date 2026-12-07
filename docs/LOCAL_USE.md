@@ -11,14 +11,18 @@ Double-click these files in the project folder (or run the `npm run local:*` equ
 | `start-eos.cmd` | `npm run local:start` | Checks that PostgreSQL is running, rebuilds the app if the code changed, applies database migrations, makes the first backup of the day, starts the app and opens the browser. **Keep the window open** while you use the app. |
 | `stop-eos.cmd` | `npm run local:stop` | Stops the app. PostgreSQL keeps running (it is a Windows service). Closing the start window or pressing Ctrl+C there also stops the app. |
 | `backup-eos.cmd` | `npm run local:backup` | Makes a backup now. |
-| — | `npm run local:clear-data` | Empties the EOS data before loading the real workbook (see below). |
+| — | `npm run local:clear-data` | Empties the EOS data before loading the real workbook (see below). The same is in the app under **Settings → Data**. |
 | — | `npm run local:restore -- -File <backup>` | Restores a backup. |
 
 PostgreSQL starts with Windows by itself. If it is not running, `start-eos.cmd` tries to start it and otherwise tells you to start the service `postgresql-x64-19` in *Services* (services.msc).
 
 ## Before the first real import: clear the demo data
 
-The database currently holds fictional demo data. Run once:
+The database currently holds fictional demo data. Empty it in the app or with the script.
+
+**In the app (administrators):** **Settings → Data**. Tick the modules to empty (EOS, Inventory, Patching; each shows what it holds and whether it is demo or real data), click **Empty selected data…**, check the list and type `DELETE`. The app backs the database up first (same folder as below, label `pre-clear`) and removes nothing if the backup fails; the toast shows the backup file. EOS removes the records with their follow-up, notes and recommendations, the assets, applications, EOS import and report history and the demo hardware models; Inventory removes the inventory rows; Patching removes the findings with their notes and the Patching report history. The filtered-export history goes only when all three are emptied.
+
+**With the script:** run once:
 
 ```powershell
 npm run local:clear-data
