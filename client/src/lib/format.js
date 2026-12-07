@@ -31,7 +31,7 @@ export const PHASE_LABEL = {
 
 /** EOS due groups of the EOS pages (server EOS_DUE); they never overlap. */
 export const EOS_DUE_LABEL = {
-  PASSED: 'EOS passed',
+  PASSED: 'EOS overdue',
   WITHIN_6: 'Within 6 months',
   LATER: 'Later',
   NO_DATE: 'No EOS date',
