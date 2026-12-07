@@ -215,7 +215,7 @@ export function UsersPage() {
     <>
       <PageHeader
         title="User Management"
-        description="Accounts and roles. Viewers (other internal teams) have read-only access that the API enforces."
+        description="Accounts and roles. Viewers have read-only access."
         actions={
           q.data && (
             <Button size="sm" onClick={() => setEditing('new')}>
