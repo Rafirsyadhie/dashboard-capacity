@@ -98,7 +98,7 @@ export function PatchingDashboardPage() {
     <>
       <PageHeader
         title="Patching Dashboard"
-        description={`Vulnerability findings and their SLA (First Seen + SLA CISO days). Completed = Status Done.${d ? ` Figures as of ${formatDate(d.asOf)}.` : ''}`}
+        description="Vulnerability findings and their SLA (First Seen + SLA CISO days). Completed = Status Done."
       />
 
       {!(noData && unfiltered) && (
