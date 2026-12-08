@@ -33,6 +33,20 @@ function Test-DbUp {
   return [bool](Get-NetTCPConnection -LocalPort (Get-DbConfig).Port -State Listen -ErrorAction SilentlyContinue)
 }
 
+# Reads one setting the way the application does: environment first, then server\.env.
+# Returns '' when it is not set.
+function Get-ServerSetting([string]$Name) {
+  $value = [Environment]::GetEnvironmentVariable($Name)
+  if ($value) { return $value.Trim() }
+  $envFile = Join-Path $RepoRoot 'server\.env'
+  if (-not (Test-Path $envFile)) { return '' }
+  $line = Get-Content $envFile | Where-Object { $_ -match "^\s*$Name\s*=" } | Select-Object -First 1
+  if (-not $line) { return '' }
+  $value = ($line -replace "^\s*$Name\s*=\s*", '').Trim()
+  if ($value -match '^["'']') { return $value.Trim('"').Trim("'") }
+  return ($value -replace '\s+#.*$', '')
+}
+
 # Reads DATABASE_URL (environment first, like the application does, then server\.env).
 function Get-DbConfig {
   $url = $env:DATABASE_URL

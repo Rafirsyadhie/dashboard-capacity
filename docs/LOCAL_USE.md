@@ -1,6 +1,6 @@
 # Daily use on this laptop
 
-The application runs locally: PostgreSQL as a Windows service (`postgresql-x64-19`, port 5432) and the app on **http://localhost:4000**. The app listens on `127.0.0.1` only, so it is not reachable from other computers.
+The application runs locally: PostgreSQL as a Windows service (`postgresql-x64-19`, port 5432) and the app on **http://localhost:4000**. The app listens on `127.0.0.1` only, so it is not reachable from other computers. That changes only when `server/.env` sets `HOST=0.0.0.0` (for HTTPS on a server, see [DEPLOYMENT.md](DEPLOYMENT.md) §4b).
 
 First time only (after installing PostgreSQL): run `npm run local:pg-setup`, then `npm run db:deploy` and `npm run db:seed`. See [SETUP.md](SETUP.md).
 

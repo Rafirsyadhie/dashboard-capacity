@@ -1,5 +1,5 @@
 # Starts the EOS Monitoring System on this laptop: checks PostgreSQL, then runs the production build of the
-# app on http://localhost:4000. Keep the window open while you use the app; Ctrl+C stops it.
+# app on http://localhost:4000 (https when server\.env sets TLS_CERT_FILE). Keep the window open while you use the app; Ctrl+C stops it.
 #   start-eos.cmd                 (double-click), or
 #   .\scripts\start.ps1 [-NoBrowser] [-Rebuild] [-Port 4000]
 # It installs packages and rebuilds only when the code changed (e.g. after git pull),
@@ -13,7 +13,36 @@ param(
 . "$PSScriptRoot\lib\common.ps1"
 Set-Location $RepoRoot
 if (Test-Path 'D:\npm-cache') { $env:npm_config_cache = 'D:\npm-cache' }
-$url = "http://localhost:$Port"
+
+# HTTPS when server\.env names a certificate (TLS_CERT_FILE); PUBLIC_URL is the address to open.
+$tls = [bool](Get-ServerSetting 'TLS_CERT_FILE')
+$scheme = $(if ($tls) { 'https' } else { 'http' })
+$publicUrl = Get-ServerSetting 'PUBLIC_URL'
+$url = $(if ($publicUrl) { $publicUrl.TrimEnd('/') } else { "${scheme}://localhost:$Port" })
+$bindHost = Get-ServerSetting 'HOST'
+$probeHost = $(if (-not $bindHost -or $bindHost -in @('0.0.0.0', '::', '127.0.0.1', 'localhost')) { '127.0.0.1' } else { $bindHost })
+if ($tls) {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  # The readiness check below talks to this computer by IP; the certificate is issued for the public
+  # name, so that one address skips verification. The browser still verifies it. (A C# delegate:
+  # PowerShell 5.1 cannot run a script block on the thread that checks certificates.)
+  if (-not ('EosReadinessProbe' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System.Net;
+using System.Net.Security;
+public static class EosReadinessProbe {
+  public static void TrustHost(string host) {
+    ServicePointManager.ServerCertificateValidationCallback = (sender, cert, chain, errors) => {
+      if (errors == SslPolicyErrors.None) return true;
+      var request = sender as HttpWebRequest;
+      return request != null && request.RequestUri.Host == host;
+    };
+  }
+}
+'@
+  }
+  [EosReadinessProbe]::TrustHost($probeHost)
+}
 
 function Get-NewestWrite([string[]]$Paths) {
   $files = foreach ($p in $Paths) {
@@ -99,7 +128,7 @@ $null = $node.Handle  # without touching Handle now, PowerShell loses the exit c
 $ready = $false
 for ($i = 0; $i -lt 60 -and -not $node.HasExited; $i++) {
   Start-Sleep -Milliseconds 500
-  try { if ((Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$Port/api/health" -TimeoutSec 2).StatusCode -eq 200) { $ready = $true; break } } catch { }
+  try { if ((Invoke-WebRequest -UseBasicParsing "${scheme}://${probeHost}:$Port/api/health" -TimeoutSec 2).StatusCode -eq 200) { $ready = $true; break } } catch { }
 }
 if (-not $ready) {
   Write-Problem 'The application did not start (see the messages above).'
