@@ -1,6 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
-import { env, tlsConfigured, tlsEnabled } from './config/env.js';
+import { env, reachableFromNetwork, tlsConfigured, tlsEnabled } from './config/env.js';
 import './routes.js';
 import { createApp } from './app.js';
 import { purgeExpiredSessions } from './auth/session.js';
@@ -31,11 +31,15 @@ function exitOnListenError(port) {
   };
 }
 
-// HOST=127.0.0.1 (the default) keeps the app on this computer; 0.0.0.0 opens it to the network.
+// HOST=127.0.0.1 keeps the app on this computer; 0.0.0.0 opens it to the network (see config/env.js).
 const server = createServer(app);
 server.on('error', exitOnListenError(env.PORT));
 server.listen(env.PORT, env.HOST, () => {
-  const where = ['127.0.0.1', 'localhost'].includes(env.HOST) ? 'this computer only' : `network address ${env.HOST}`;
+  const where = !reachableFromNetwork
+    ? 'this computer only'
+    : env.HOST === '0.0.0.0'
+      ? 'open to other computers'
+      : `open to other computers at ${env.HOST}`;
   console.log(`[server] EOS Monitoring API listening on ${scheme}://localhost:${env.PORT} (${where}, ${env.NODE_ENV})`);
 });
 // Windows tries ::1 first for "localhost" and waits ~2 s for a refused IPv6 connection before

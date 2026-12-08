@@ -20,7 +20,10 @@ $scheme = $(if ($tls) { 'https' } else { 'http' })
 $publicUrl = Get-ServerSetting 'PUBLIC_URL'
 $url = $(if ($publicUrl) { $publicUrl.TrimEnd('/') } else { "${scheme}://localhost:$Port" })
 $bindHost = Get-ServerSetting 'HOST'
-$probeHost = $(if (-not $bindHost -or $bindHost -in @('0.0.0.0', '::', '127.0.0.1', 'localhost')) { '127.0.0.1' } else { $bindHost })
+# Same default as server\src\config\env.js: with a certificate the app opens to the network.
+if (-not $bindHost) { $bindHost = $(if ($tls) { '0.0.0.0' } else { '127.0.0.1' }) }
+$network = $bindHost -notin @('127.0.0.1', 'localhost', '::1')
+$probeHost = $(if ($bindHost -in @('0.0.0.0', '::', '127.0.0.1', 'localhost')) { '127.0.0.1' } else { $bindHost })
 if ($tls) {
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   # The readiness check below talks to this computer by IP; the certificate is issued for the public
@@ -137,8 +140,19 @@ if (-not $ready) {
 }
 Write-Host ''
 Write-Host "  EOS Monitoring is running at $url" -ForegroundColor Green
+if ($network) {
+  # The addresses other computers type. With a certificate issued for a name, use that name instead.
+  $addresses = $(if ($bindHost -in @('0.0.0.0', '::')) { Get-LanAddresses } else { @($bindHost) })
+  foreach ($a in $addresses) { Write-Host "  From other computers: ${scheme}://${a}:$Port" -ForegroundColor Green }
+}
 Write-Host '  Keep this window open while you use it. Press Ctrl+C (or run stop-eos.cmd) to stop.' -ForegroundColor Green
 Write-Host ''
+if ($network -and -not (Test-FirewallAllowsPort $Port)) {
+  Write-Problem "Windows Firewall may block other computers: no inbound rule opens port $Port."
+  Write-Problem 'To open it, run once in PowerShell as administrator:'
+  Write-Problem "  New-NetFirewallRule -DisplayName 'EOS Monitoring (port $Port)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow"
+  Write-Host ''
+}
 if (-not $NoBrowser) { Start-Process $url }
 $node.WaitForExit()
 $flag = Get-StopFlagPath $Port

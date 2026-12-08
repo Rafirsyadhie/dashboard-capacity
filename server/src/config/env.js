@@ -16,7 +16,8 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   // 127.0.0.1 keeps the app on this computer; 0.0.0.0 (or this server's IP) lets other PCs reach it.
-  HOST: z.string().trim().min(1).default('127.0.0.1'),
+  // Unset: 0.0.0.0 when the app serves HTTPS itself, otherwise 127.0.0.1 (see below).
+  HOST: optionalText,
   // PEM files; relative paths are resolved from the server folder. Both set = HTTPS.
   TLS_CERT_FILE: optionalText,
   TLS_KEY_FILE: optionalText,
@@ -66,3 +67,9 @@ export const tlsEnabled = tlsConfigured && isProduction;
 export const resolveServerPath = (p) => path.resolve(SERVER_DIR, p);
 // Served over HTTPS means secure cookies and HSTS, whatever COOKIE_SECURE says.
 if (tlsEnabled) env.COOKIE_SECURE = true;
+// A certificate in the app means it is meant for other computers, so open it to the network unless
+// HOST says otherwise. Without one the app stays on this computer (or behind a local reverse proxy).
+env.HOST ??= tlsEnabled ? '0.0.0.0' : '127.0.0.1';
+const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '::1'];
+/** Other computers can connect (HOST is not a loopback address). */
+export const reachableFromNetwork = !LOOPBACK_HOSTS.includes(env.HOST);

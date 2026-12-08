@@ -47,6 +47,31 @@ function Get-ServerSetting([string]$Name) {
   return ($value -replace '\s+#.*$', '')
 }
 
+# This computer's IPv4 addresses on the local network (no loopback or self-assigned 169.254.x.x).
+function Get-LanAddresses {
+  return @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' -and $_.AddressState -eq 'Preferred' } |
+    Select-Object -ExpandProperty IPAddress)
+}
+
+# True when an enabled inbound Allow rule covers the TCP port or node.exe, or the firewall is off.
+# Read-only: it never changes the firewall.
+function Test-FirewallAllowsPort([int]$Port) {
+  try {
+    $active = @(Get-NetFirewallProfile -ErrorAction Stop | Where-Object { $_.Enabled -eq 'True' })
+    if ($active.Count -eq 0) { return $true }
+    $allow = { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' }
+    $byPort = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction Stop |
+      Where-Object { @($_.LocalPort) -contains "$Port" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object $allow
+    if ($byPort) { return $true }
+    $byProgram = Get-NetFirewallApplicationFilter -ErrorAction Stop |
+      Where-Object { $_.Program -match '\\node\.exe$' } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object $allow
+    return [bool]$byProgram
+  } catch {
+    return $true  # cannot read the firewall: do not warn on a guess
+  }
+}
+
 # Reads DATABASE_URL (environment first, like the application does, then server\.env).
 function Get-DbConfig {
   $url = $env:DATABASE_URL

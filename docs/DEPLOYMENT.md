@@ -19,7 +19,7 @@ npm run build          # prisma generate + client → client/dist (the server is
 | `DATABASE_URL` | `postgresql://eos_app:<password>@<db-host>:5432/eos_monitoring` |
 | `SHADOW_DATABASE_URL` | not needed in production |
 | `PORT` | e.g. `4000` behind a reverse proxy, or `443` with HTTPS in the app (4b) |
-| `HOST` | `127.0.0.1` behind a reverse proxy (default); `0.0.0.0` or the server's IP with HTTPS in the app |
+| `HOST` | leave unset: `127.0.0.1` behind a reverse proxy, `0.0.0.0` (open to the network) with HTTPS in the app. Set it to restrict the app to one address |
 | `APP_TIMEZONE` | `Asia/Jakarta` |
 | `COOKIE_SECURE` | `true` when served over HTTPS (required for production; automatic with `TLS_CERT_FILE`) |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | only for HTTPS in the app (4b) |
@@ -64,7 +64,6 @@ The app reads the certificate and serves `https://` directly.
 
    ```
    NODE_ENV=production
-   HOST=0.0.0.0
    PORT=443
    TLS_CERT_FILE=ssl/eos.cert   # relative to the server folder
    TLS_KEY_FILE=ssl/eos.key
@@ -73,8 +72,9 @@ The app reads the certificate and serves `https://` directly.
    PUBLIC_URL=https://eos.example.co.id   # optional: what start-eos.cmd opens
    ```
 
-3. Open ports 443 (and 80) in Windows Firewall, and point the certificate's name to this server in DNS.
-4. Start the app (`npm start` or `start-eos.cmd`). The console shows `listening on https://...`. A wrong path, a non-PEM file, a key that does not match the certificate or a wrong passphrase stops start-up with a message saying which.
+   With a certificate the app opens to the network on its own (`HOST` unset means `0.0.0.0`); set `HOST=127.0.0.1` to keep it on this computer.
+3. Open ports 443 (and 80) in Windows Firewall, and point the certificate's name to this server in DNS. `start-eos.cmd` warns when no firewall rule opens the port and shows the command to run as administrator.
+4. Start the app (`npm start` or `start-eos.cmd`). The console shows `listening on https://... (open to other computers, production)`, and `start-eos.cmd` lists the `https://<IP>:<port>` addresses other computers can use. A wrong path, a non-PEM file, a key that does not match the certificate or a wrong passphrase stops start-up with a message saying which.
 
 A renewed certificate takes effect after restarting the app. The certificate is used only with `NODE_ENV=production`; `npm run dev` and the tests read the same `server/.env` and stay on http.
 
