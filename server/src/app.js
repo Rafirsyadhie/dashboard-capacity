@@ -47,14 +47,11 @@ export function createApp() {
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Endpoint not found')));
 
-  // The API also serves the built React app whenever a build exists, whatever NODE_ENV says.
-  // Without a build (development), send the browser to the Vite dev server instead of a bare 404.
+  // In production the API also serves the built React app.
   const clientDist = path.resolve(import.meta.dirname, '../../client/dist');
-  if (fs.existsSync(path.join(clientDist, 'index.html'))) {
+  if (isProduction && fs.existsSync(clientDist)) {
     app.use(express.static(clientDist, { index: false, maxAge: '1h' }));
     app.get('/{*splat}', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
-  } else if (!isProduction) {
-    app.get('/{*splat}', (req, res) => res.redirect(`http://localhost:5173${req.originalUrl}`));
   }
 
   app.use(errorHandler);
