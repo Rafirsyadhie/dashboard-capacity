@@ -76,7 +76,7 @@ The app reads the certificate and serves `https://` directly.
 3. Open ports 443 (and 80) in Windows Firewall, and point the certificate's name to this server in DNS.
 4. Start the app (`npm start` or `start-eos.cmd`). The console shows `listening on https://...`. A wrong path, a non-PEM file, a key that does not match the certificate or a wrong passphrase stops start-up with a message saying which.
 
-A renewed certificate takes effect after restarting the app.
+A renewed certificate takes effect after restarting the app. The certificate is used only with `NODE_ENV=production`; `npm run dev` and the tests read the same `server/.env` and stay on http.
 
 ## 5. Backups
 

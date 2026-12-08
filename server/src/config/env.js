@@ -56,8 +56,13 @@ export const env = parsed.data;
 export const isProduction = env.NODE_ENV === 'production';
 export const STORAGE_DIR = path.join(SERVER_DIR, 'storage');
 
-/** The server itself terminates HTTPS (instead of a reverse proxy in front of it). */
-export const tlsEnabled = Boolean(env.TLS_CERT_FILE && env.TLS_KEY_FILE);
+/** Certificate files are named in the configuration (they may still be unused, see tlsEnabled). */
+export const tlsConfigured = Boolean(env.TLS_CERT_FILE && env.TLS_KEY_FILE);
+/**
+ * The server itself terminates HTTPS (instead of a reverse proxy in front of it). Production only:
+ * npm run dev (the Vite proxy calls http://) and the tests read the same server/.env and stay on HTTP.
+ */
+export const tlsEnabled = tlsConfigured && isProduction;
 export const resolveServerPath = (p) => path.resolve(SERVER_DIR, p);
 // Served over HTTPS means secure cookies and HSTS, whatever COOKIE_SECURE says.
 if (tlsEnabled) env.COOKIE_SECURE = true;

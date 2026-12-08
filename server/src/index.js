@@ -1,6 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
-import { env } from './config/env.js';
+import { env, tlsConfigured, tlsEnabled } from './config/env.js';
 import './routes.js';
 import { createApp } from './app.js';
 import { purgeExpiredSessions } from './auth/session.js';
@@ -10,6 +10,9 @@ import { loadTlsOptions } from './lib/tls.js';
 
 const app = createApp();
 const tlsOptions = loadTlsOptions();
+if (tlsConfigured && !tlsEnabled) {
+  console.log(`[server] TLS_CERT_FILE is set but only used with NODE_ENV=production; serving http (${env.NODE_ENV})`);
+}
 const scheme = tlsOptions ? 'https' : 'http';
 const createServer = (handler) => (tlsOptions ? https.createServer(tlsOptions, handler) : http.createServer(handler));
 
