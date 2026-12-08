@@ -59,15 +59,15 @@ Put IIS (URL Rewrite + ARR) or nginx in front, give it the certificate, and forw
 
 The app reads the certificate and serves `https://` directly.
 
-1. Copy the certificate and key to a folder outside the project, e.g. `D:\eos-ssl\eos.cert` and `D:\eos-ssl\eos.key`. Both must be PEM text files (they start with `-----BEGIN`). Paste any intermediate certificates into `eos.cert`, below the server certificate.
+1. Copy the certificate and key to `server/ssl/`, e.g. `server/ssl/eos.cert` and `server/ssl/eos.key`. Git ignores that folder, so the private key is never committed. Both must be PEM text files (they start with `-----BEGIN`). Paste any intermediate certificates into `eos.cert`, below the server certificate.
 2. In `server/.env`:
 
    ```
    NODE_ENV=production
    HOST=0.0.0.0
    PORT=443
-   TLS_CERT_FILE=D:/eos-ssl/eos.cert
-   TLS_KEY_FILE=D:/eos-ssl/eos.key
+   TLS_CERT_FILE=ssl/eos.cert   # relative to the server folder
+   TLS_KEY_FILE=ssl/eos.key
    TLS_KEY_PASSPHRASE=          # only if the key has a password
    HTTP_REDIRECT_PORT=80        # optional: http:// redirects to https://
    PUBLIC_URL=https://eos.example.co.id   # optional: what start-eos.cmd opens

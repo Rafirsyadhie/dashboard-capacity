@@ -10,6 +10,12 @@ dist/
 .env.*
 !.env.example
 
+# HTTPS certificate and private key (server/ssl/README.md says what goes there)
+server/ssl/*
+!server/ssl/README.md
+*.key
+*.pfx
+
 # Runtime storage (uploaded Excel files, generated exports) and local backups
 server/storage/
 backups/
