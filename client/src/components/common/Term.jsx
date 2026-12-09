@@ -7,7 +7,7 @@ export const GLOSSARY = {
   ESU: 'Extended Security Updates: a paid vendor programme that keeps security patches coming after EOS.',
   'Tindak Lanjut': 'Follow-up decision recorded in the workbook: Upgrade, Terminate or Manage (extend / exception).',
   Timeline: 'Target completion date of the follow-up (the Timeline column of the workbook).',
-  'Target completion date': 'Date by which the follow-up should be finished, recorded in the Timeline column of the workbook.',
+  'Target completion date': 'Recorded in the Timeline column of the workbook.',
   'Kategori Nota Tahun': 'Category based on the EOS year, as written in the workbook (e.g. "Mendekati", "EOES").',
   'Tahun EOS': 'EOS year label from the workbook, e.g. "3. EOES 2027". Kept exactly as written.',
   'Q EOES': 'Quarter of EOS OS Date, e.g. "27-Q1". Computed by the app, as the workbook formula does.',
