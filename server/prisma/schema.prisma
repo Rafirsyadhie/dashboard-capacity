@@ -31,7 +31,7 @@ enum EosCategory {
   HW
 }
 
-/// Standardised follow-up status. "Overdue" and "Requires attention" are derived
+/// Standardised follow-up status. "Target date missed" and "Requires attention" are derived
 /// at query time and never stored, so a passed target date can never silently
 /// change a stored status.
 enum ActionStatus {

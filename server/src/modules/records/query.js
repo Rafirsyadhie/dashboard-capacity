@@ -96,7 +96,7 @@ export const FROM_SQL = Prisma.sql`
   LEFT JOIN eos_recommendations rec ON rec.eos_record_id = r.id`;
 
 /**
- * Follow-up display status. Overdue (Timeline passed) and "requires attention" are derived here at
+ * Follow-up display status. Target date missed (code OVERDUE, Timeline passed) and "requires attention" are derived here at
  * query time and never written back, so a passed target date cannot change a
  * stored status (and nothing is ever auto-completed).
  */

@@ -368,7 +368,7 @@ export function RecordDetailPage() {
           </SummaryCell>
           <SummaryCell label={<Term term="Target completion date">Target completion date</Term>}>
             <div className="num text-sm font-medium">{formatDate(primary?.targetDate)}</div>
-            <div className={cn('text-xs lg:stuck:hidden', rec.isOverdue ? 'text-st-overdue' : 'text-muted-foreground')}>{rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded'}</div>
+            <div className={cn('text-xs lg:stuck:hidden', rec.isOverdue ? 'text-st-overdue' : 'text-muted-foreground')}>{rec.isOverdue ? 'Target date missed' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded'}</div>
           </SummaryCell>
         </div>
       </StickyDetailHeader>

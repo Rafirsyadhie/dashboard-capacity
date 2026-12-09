@@ -71,7 +71,7 @@ function recordStats(rows) {
       ['EOS overdue', count((r) => r.daysToEos !== null && r.daysToEos < 0)],
       ['EOS in 12 months', count((r) => r.daysToEos !== null && r.daysToEos >= 0 && r.daysToEos <= 365)],
       ['Critical / High open', count((r) => (r.priority === 'CRITICAL' || r.priority === 'HIGH') && r.displayStatus !== 'COMPLETED')],
-      ['Overdue follow-ups', count((r) => r.displayStatus === 'OVERDUE')],
+      ['Target date missed', count((r) => r.displayStatus === 'OVERDUE')],
       ['Completed', count((r) => r.displayStatus === 'COMPLETED')],
     ],
     byStatus: by((r) => r.displayStatus),
@@ -81,7 +81,7 @@ function recordStats(rows) {
   };
 }
 
-const STATUS_TEXT = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed', OVERDUE: 'Overdue', REQUIRES_ATTENTION: 'Requires attention' };
+const STATUS_TEXT = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed', OVERDUE: 'Target date missed', REQUIRES_ATTENTION: 'Requires attention' };
 const CATEGORY_TEXT = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };
 const title = (k) => STATUS_TEXT[k] ?? CATEGORY_TEXT[k] ?? (k.charAt(0) + k.slice(1).toLowerCase()).replace(/_/g, ' ');
 
@@ -203,7 +203,7 @@ async function sendWorkbook(res, fileName, reportTitle, meta, tiles, breakdowns,
   addDetail(wb);
   addInfoSheet(wb, 'About this report', [
     ['Source', 'MySQL database of the EOS Monitoring System.'],
-    ['Derived values', 'Action status (Overdue, Requires attention), priority, phase and recommendations are computed with the rules in force on the generation date.'],
+    ['Derived values', 'Action status (Target date missed, Requires attention), priority, phase and recommendations are computed with the rules in force on the generation date.'],
     ['Original values', 'Workbook values such as Summary Status and Tindak Lanjut are exported as written.'],
     ['Team notes (app)', 'Every note the team wrote on the record in the app, newest first ("date · name: note"), next to Remark.'],
   ]);

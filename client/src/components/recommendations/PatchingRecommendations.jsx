@@ -48,7 +48,7 @@ function RulesDialog({ open, onOpenChange, rules }) {
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
     ['Target date missed', `+${p.timelinePassed}`],
     ['Start overdue: the suggested start is overdue and work has not started', `+${p.startPassedNotStarted}`],
-    ['Status value not recognised', `+${p.unmappedStatus}`],
+    ['Status not in the list', `+${p.unmappedStatus}`],
   ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

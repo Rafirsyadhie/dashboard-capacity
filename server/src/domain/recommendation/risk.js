@@ -62,7 +62,7 @@ export function assessRisk(input, rec) {
   } else {
     facts.push({ severity: 'info', text: 'Mitigation is recorded as completed.' });
   }
-  if (input.actionStatus === 'UNMAPPED') facts.push({ severity: 'low', text: `Status "${input.sourceStatus}" is not mapped, so progress cannot be classified.` });
+  if (input.actionStatus === 'UNMAPPED') facts.push({ severity: 'low', text: `Summary Status "${input.sourceStatus}" is not in the list, so progress cannot be classified.` });
 
   return {
     general: GENERAL_RISKS[input.category],

@@ -75,7 +75,7 @@ function safeFilePart(text) {
 const PRIORITY = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
 const STATUS = {
   NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed',
-  OVERDUE: 'Overdue', SLA_OVERDUE: 'SLA overdue', REQUIRES_ATTENTION: 'Requires attention', UNMAPPED: 'Unmapped status',
+  OVERDUE: 'Target date missed', SLA_OVERDUE: 'SLA overdue', REQUIRES_ATTENTION: 'Requires attention', UNMAPPED: 'Unmapped status',
 };
 const PHASE = { REACHED: 'EOS reached', IMMEDIATE: 'Immediate action', MEDIUM_TERM: 'Medium-term preparation', LONG_TERM: 'Long-term preparation', MONITOR: 'Monitor', NO_DATE: 'No EOS date', COMPLETED: 'Completed' };
 const MITIGATION = { UPGRADE: 'Upgrade', MANAGE: 'Extend / Manage', TERMINATE: 'Terminate', UNDECIDED: 'Undecided' };
@@ -189,7 +189,7 @@ function eosReport(d, req) {
     { label: 'Phase', value: label(PHASE, rec.phase) },
     { label: 'Action status', value: label(STATUS, d.displayStatus), sub: primary?.sourceStatus ? `Summary Status: “${primary.sourceStatus}”` : null, danger: d.displayStatus === 'OVERDUE' },
     { label: 'Decision (Tindak Lanjut)', value: MITIGATION[rec.recommendedAction] ?? rec.recommendedAction, sub: rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan' },
-    { label: 'Target completion date', value: fmtDate(primary?.targetDate), sub: rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded', danger: rec.isOverdue },
+    { label: 'Target completion date', value: fmtDate(primary?.targetDate), sub: rec.isOverdue ? 'Target date missed' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded', danger: rec.isOverdue },
   ];
 
   const sections = [];
@@ -482,7 +482,7 @@ function patchingReport(d, req) {
     blocks: [
       { kind: 'text', label: 'Remark (sheet)', text: d.remark, empty: 'No remark recorded.' },
       { kind: 'text', label: 'Note (sheet)', text: d.note, empty: 'No note recorded.' },
-      teamNotesTable(d.notes, { ...STATUS, OVERDUE: 'Target date missed' }),
+      teamNotesTable(d.notes, STATUS),
     ],
   });
 

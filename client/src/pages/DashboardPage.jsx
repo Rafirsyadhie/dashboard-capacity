@@ -266,7 +266,7 @@ export function DashboardPage() {
             <Tile label="EOS overdue" value={d.kpis.eosReached.total} sub="EOS date is already overdue" b={d.kpis.eosReached} categories={categories} tone="critical" onOpen={(c) => open(c, { eosTo: dayBefore(d.asOf) })} />
             <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" onOpen={(c) => open(c, { eosFrom: d.asOf, eosTo: d.approachingUntil })} />
             <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub="Critical or High priority, not completed" b={d.kpis.immediate} categories={categories} tone="critical" onOpen={(c) => open(c, { priority: ['CRITICAL', 'HIGH'], actionStatus: OPEN_STATUSES })} />
-            <Tile label="Overdue follow-ups" value={d.kpis.overdue.total} sub="Target completion date overdue, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
+            <Tile label="Target date missed" value={d.kpis.overdue.total} sub="Target completion date overdue, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
             <Tile label="Follow-up ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} onOpen={(c) => open(c, { actionStatus: ['IN_PROGRESS', 'PENDING', 'ON_HOLD'] })} />
             <Tile label="Follow-up completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" onOpen={(c) => open(c, { tab: 'completed' })} />
           </section>
@@ -291,7 +291,7 @@ export function DashboardPage() {
                   ['Completed', d.kpis.completed],
                   ['On track', { OS: d.kpis.ongoing.OS + d.kpis.notStarted.OS, DB: d.kpis.ongoing.DB + d.kpis.notStarted.DB, HW: d.kpis.ongoing.HW + d.kpis.notStarted.HW, total: d.kpis.ongoing.total + d.kpis.notStarted.total }],
                   ['Requires attention', d.kpis.attention],
-                  ['Overdue', d.kpis.overdue],
+                  ['Target date missed', d.kpis.overdue],
                 ].map(([label, b]) => [label, ...categories.map((c) => b [c]), ...(categories.length > 1 ? [b.total] : [])]),
               }}
             >

@@ -171,7 +171,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
                 {st.kind === 'blank' ? 'Blank counts as Not started.' : st.kind === 'unknown' ? 'Not in the list, so it shows as Unmapped status.' : `Counts as ${countsAsLabel('EOS_STATUS', st.option.countsAs)}.`}
               </p>
               {err('summaryStatus')}
-              <p className="text-xs text-muted-foreground">Overdue is shown automatically when the target completion date passes; it is never set by hand.</p>
+              <p className="text-xs text-muted-foreground">Target date missed is shown automatically after the target completion date; it is never set by hand.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="a-pic">Responsible PIC</Label>

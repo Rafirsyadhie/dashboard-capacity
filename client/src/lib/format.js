@@ -4,21 +4,21 @@ export const CATEGORY_PATH = { OS: '/monitoring/os', DB: '/monitoring/db', HW: '
 
 export const PRIORITY_LABEL = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
 
-/** OVERDUE = the Timeline is overdue: "Overdue" on the EOS pages, "Target date missed" in Patching (PATCHING_STATUS_LABEL). */
+/** OVERDUE = the Timeline is overdue: "Target date missed" on the EOS pages and in Patching (EOS said "Overdue" until 2026-12-09). */
 export const STATUS_LABEL = {
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
   PENDING: 'Pending',
   ON_HOLD: 'On hold',
   COMPLETED: 'Completed',
-  OVERDUE: 'Overdue',
+  OVERDUE: 'Target date missed',
   SLA_OVERDUE: 'SLA overdue',
   REQUIRES_ATTENTION: 'Requires attention',
   UNMAPPED: 'Unmapped status',
 };
 
-/** Patching has two deadlines (Timeline and SLA), so a passed target completion date is named "Target date missed" there (2026-11-30; "Timeline missed" until 2026-12-09). */
-export const PATCHING_STATUS_LABEL = { ...STATUS_LABEL, OVERDUE: 'Target date missed' };
+/** Same words as STATUS_LABEL since 2026-12-09 (EOS now says "Target date missed" too); kept for the Patching callers. */
+export const PATCHING_STATUS_LABEL = STATUS_LABEL;
 
 export const PHASE_LABEL = {
   REACHED: 'EOS reached',

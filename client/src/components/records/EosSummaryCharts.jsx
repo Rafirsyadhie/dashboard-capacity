@@ -5,7 +5,7 @@ import { PROGRESS_STATES } from '@/lib/progress';
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 export const PRIORITY_BAR = { CRITICAL: 'bg-sev-critical-fill', HIGH: 'bg-sev-high-fill', MEDIUM: 'bg-sev-medium-fill', LOW: 'bg-sev-low-fill' };
 
-/** Action status card: most urgent first (Overdue → Completed). */
+/** Action status card: most urgent first (Target date missed → Completed). */
 const STATUS_ORDER = [...PROGRESS_STATES].reverse();
 
 /** EOS due card (replaced Records per EOS year on 2026-12-02), like Patching's SLA due. */

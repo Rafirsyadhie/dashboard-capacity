@@ -51,7 +51,7 @@ const STATUS_STYLE = {
   UNMAPPED: 'bg-st-unmapped-soft text-st-unmapped',
 };
 
-/** `patching` uses the Patching wording (OVERDUE = "Target date missed"); the EOS pages say "Overdue". */
+/** `patching` uses the Patching labels (the same words as EOS since 2026-12-09). */
 export function StatusBadge({ status, patching = false, className }) {
   if (!status) return <span className="text-muted-foreground">—</span>;
   return (

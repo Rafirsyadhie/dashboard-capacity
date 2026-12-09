@@ -62,7 +62,7 @@ describe('computeRecommendation', () => {
   it('flags overdue actions without changing their status', () => {
     const r = computeRecommendation(input({ targetDate: day('2026-10-01') }), config, today);
     expect(r.isOverdue).toBe(true);
-    expect(r.reasons.some((x) => x.includes('overdue by 50 days'))).toBe(true);
+    expect(r.reasons.some((x) => x.includes('Target date missed') && x.includes('50 days ago'))).toBe(true);
   });
 
   it('gives completed mitigations Low priority with an explanation', () => {

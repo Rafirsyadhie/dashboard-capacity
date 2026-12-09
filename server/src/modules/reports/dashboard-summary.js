@@ -66,7 +66,7 @@ export async function dashboardSummary(filters, today) {
     ['EOS overdue', kpis.eosReached, 'EOS date is already overdue'],
     ['Approaching EOS', kpis.approaching, `Within the next ${config.approachingWindowMonths} months`],
     ['Need immediate attention', kpis.immediate, 'Critical or High priority, not completed'],
-    ['Overdue follow-ups', kpis.overdue, 'Target completion date overdue, not completed'],
+    ['Target date missed', kpis.overdue, 'Target completion date overdue, not completed'],
     ['Follow-up ongoing', kpis.ongoing, 'In progress, pending or on hold'],
     ['Follow-up completed', kpis.completed, 'Follow-up marked as completed'],
   ];
@@ -103,7 +103,7 @@ export async function dashboardSummary(filters, today) {
     { label: 'Completed', value: kpis.completed.total, color: '#2e7d4f' },
     { label: 'On track', value: kpis.ongoing.total + kpis.notStarted.total, color: '#3f6fb5' },
     { label: 'Requires attention', value: kpis.attention.total, color: '#c7860a' },
-    { label: 'Overdue', value: kpis.overdue.total, color: '#c23a2b' },
+    { label: 'Target date missed', value: kpis.overdue.total, color: '#c23a2b' },
   ];
   const critOrder = ['Critical', 'Moderate', 'Non Critical'];
   const critKeys = [...critOrder.filter((k) => byCriticality.has(k)), ...[...byCriticality.keys()].filter((k) => !critOrder.includes(k))];

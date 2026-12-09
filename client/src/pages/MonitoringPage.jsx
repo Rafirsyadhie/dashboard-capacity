@@ -40,7 +40,7 @@ const SEARCH_PLACEHOLDER = {
 const TAB_KEYS = ['all', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'];
 const TABS = [
   { key: 'all', label: 'All records' },
-  { key: 'overdue', label: 'Overdue', alert: true },
+  { key: 'overdue', label: 'Target date missed', alert: true },
   { key: 'attention', label: 'Requires attention' },
   { key: 'onTrack', label: 'On track' },
   { key: 'dueSoon', label: 'Due in 30 days' },
@@ -48,7 +48,7 @@ const TABS = [
 ];
 const TAB_HELP = {
   all: 'Every record of this sheet.',
-  overdue: 'Target completion date overdue and the follow-up is not completed. Overdue is derived from the date — statuses are never changed automatically.',
+  overdue: 'Target completion date overdue and the follow-up is not completed. Derived from the date — statuses are never changed automatically.',
   attention: 'Open follow-ups without a clear action plan: no decision, no target completion date, or an unmapped status.',
   onTrack: 'In progress, pending, on hold or not started, and the target completion date is not overdue yet. The same records as "On track" on the dashboard.',
   dueSoon: 'Open follow-ups whose target completion date falls in the next 30 days (a reminder; they are also counted in On track).',

@@ -162,7 +162,7 @@ export function computeRecommendation(input, config, today) {
     add(POINTS.noTargetDate, 'No target completion date recorded');
   }
 
-  if (isOverdue) add(POINTS.overdue, `Target completion date ${formatDisplayDate(input.targetDate)} overdue by ${pluralDays(diffDays(today, input.targetDate))}`);
+  if (isOverdue) add(POINTS.overdue, `Target date missed (${formatDisplayDate(input.targetDate)}, ${pluralDays(diffDays(today, input.targetDate))} ago)`);
 
   if (input.targetDate && input.eosDate && input.targetDate.getTime() > input.eosDate.getTime()) {
     add(POINTS.targetAfterEos, `Target completion date ${formatDisplayDate(input.targetDate)} is after the EOS date`);
@@ -173,7 +173,7 @@ export function computeRecommendation(input, config, today) {
     add(POINTS.startPassedNotStarted, `Start overdue: recommended start date ${formatDisplayDate(suggestedStartDate)}, work not started`);
   }
 
-  if (input.actionStatus === 'UNMAPPED') add(POINTS.unmappedStatus, `Status "${input.sourceStatus}" is not mapped to a standard status`);
+  if (input.actionStatus === 'UNMAPPED') add(POINTS.unmappedStatus, `Summary Status "${input.sourceStatus}" not in the list`);
 
   if (input.escalationTrigger) add(0, `Escalation trigger: "${input.escalationTrigger}"`);
 

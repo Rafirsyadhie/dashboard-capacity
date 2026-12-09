@@ -79,7 +79,7 @@ function nextSteps(open, c, today) {
     const first = show(minDate(soon.map((r) => r.slaDue)));
     steps.push(soon.length === 1 ? `1 finding reaches its SLA within 30 days (on ${first}).` : `${soon.length} findings reach their SLA within 30 days (the first on ${first}).`);
   }
-  if (c.unmapped) steps.push(`Status value not recognised on ${findingsOf(c.unmapped)}: correct the Status.`);
+  if (c.unmapped) steps.push(`Status not in the list on ${findingsOf(c.unmapped)}: choose a Status from the list.`);
   if (c.noSlaDate) steps.push(`First Seen or SLA CISO is empty on ${findingsOf(c.noSlaDate)}: the SLA due cannot be computed.`);
   const oldest = minDate(open.map((r) => r.firstSeen?.slice(0, 10) ?? null));
   if (oldest && daysBetween(today, oldest) > 365) {
