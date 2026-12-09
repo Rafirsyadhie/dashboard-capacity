@@ -298,6 +298,11 @@ describe('emptying data (Settings → Empty data)', () => {
     expect(r.status).toBe(200);
     for (const c of ['OS', 'DB', 'HW']) expect(r.json[c.toLowerCase()].total, c).toBe(await prisma.eosRecord.count({ where: { category: c } }));
     expect(r.json.inventory.total).toBe(await prisma.inventoryItem.count());
+    // Inventory by page (2026-12-09): Operating System = every row, DB and Hardware = their pages' rows.
+    expect(r.json.inventory_os.total).toBe(r.json.inventory.total);
+    for (const [scope, view] of [['inventory_db', 'db'], ['inventory_hw', 'hardware']]) {
+      expect(r.json[scope].total, scope).toBe((await call('GET', `/inventory?view=${view}&pageSize=1`, { as: 'admin' })).json.total);
+    }
     expect(r.json.patching.total).toBe(await prisma.patchingItem.count());
     expect(r.json.hw.demoHardwareModels).toBe(await prisma.hardwareModelEos.count({ where: { origin: 'SEED' } }));
   });
@@ -315,8 +320,12 @@ describe('emptying data (Settings → Empty data)', () => {
     expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['os'], password: '' } })).status).toBe(400);
     expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['users'], password: 'not-the-password' } })).status).toBe(400);
     expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['eos'], password: 'not-the-password' } })).status).toBe(400);
+    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['inventory'], password: 'not-the-password' } })).status).toBe(400);
+    const inv = await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['inventory_db', 'inventory_hw'], password: 'not-the-password' } });
+    expect(inv.json.error).toBe('Wrong password.');
     expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: [], password: 'not-the-password' } })).status).toBe(400);
     expect(await prisma.eosRecord.count()).toBe(before);
+    expect(await prisma.inventoryItem.count()).toBeGreaterThan(0);
   });
   it('checks the password before the checklist without removing anything', async () => {
     const before = await prisma.eosRecord.count();

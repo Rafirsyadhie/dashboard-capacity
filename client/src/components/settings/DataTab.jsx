@@ -13,16 +13,26 @@ import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const EOS_SCOPES = ['os', 'db', 'hw'];
-const SCOPES = [...EOS_SCOPES, 'inventory', 'patching'];
-const SCOPE_LABEL = { os: 'EOS Operating System', db: 'EOS DB', hw: 'EOS Hardware', inventory: 'Inventory', patching: 'Patching' };
-const SHORT_LABEL = { os: 'Operating System', db: 'DB', hw: 'Hardware' };
+/** Inventory by page (2026-12-09): Operating System lists every row, so it empties the whole inventory. */
+const INVENTORY_SCOPES = ['inventory_os', 'inventory_db', 'inventory_hw'];
+const SCOPES = [...EOS_SCOPES, ...INVENTORY_SCOPES, 'patching'];
+const SCOPE_LABEL = {
+  os: 'EOS Operating System',
+  db: 'EOS DB',
+  hw: 'EOS Hardware',
+  inventory_os: 'Inventory Operating System',
+  inventory_db: 'Inventory DB',
+  inventory_hw: 'Inventory Hardware',
+  patching: 'Patching',
+};
+const SHORT_LABEL = { os: 'Operating System', db: 'DB', hw: 'Hardware', inventory_os: 'Operating System', inventory_db: 'DB', inventory_hw: 'Hardware' };
 const n = (count, word, plural = `${word}s`) => `${formatNumber(count)} ${count === 1 ? word : plural}`;
 
 /** Main count per scope; "empty" also covers the history and preloaded entries a scope removes. */
 function describe(scope, d) {
   const c = d[scope];
   if (EOS_SCOPES.includes(scope)) return { headline: n(c.total, 'record'), empty: c.total + c.imports + c.reports + (c.demoHardwareModels ?? 0) === 0 };
-  if (scope === 'inventory') return { headline: n(c.total, 'row'), empty: c.total === 0 };
+  if (INVENTORY_SCOPES.includes(scope)) return { headline: n(c.total, 'row'), empty: c.total === 0 };
   return { headline: n(c.total, 'finding'), empty: c.total + c.reports === 0 };
 }
 
@@ -85,13 +95,18 @@ export function DataTab() {
   const chosen = SCOPES.filter((s) => selected.includes(s) && !rows[s].empty).map((s) => rows[s]);
   const toggle = (scopes, on) => setSelected((cur) => (on ? [...new Set([...cur, ...scopes])] : cur.filter((x) => !scopes.includes(x))));
 
-  const eosAvailable = EOS_SCOPES.filter((s) => !rows[s].empty);
-  const eosChosen = eosAvailable.filter((s) => selected.includes(s));
-  const eosChecked = eosAvailable.length > 0 && eosChosen.length === eosAvailable.length ? true : eosChosen.length > 0 ? 'indeterminate' : false;
-  const eosTotal = EOS_SCOPES.reduce((s, c) => s + d[c].total, 0);
+  const group = (scopes) => {
+    const available = scopes.filter((s) => !rows[s].empty);
+    const picked = available.filter((s) => selected.includes(s));
+    return { available, checked: available.length > 0 && picked.length === available.length ? true : picked.length > 0 ? 'indeterminate' : false };
+  };
+  const groups = [
+    { key: 'eos', label: 'EOS', scopes: EOS_SCOPES, headline: n(EOS_SCOPES.reduce((s, c) => s + d[c].total, 0), 'record'), ...group(EOS_SCOPES) },
+    { key: 'inventory', label: 'Inventory', scopes: INVENTORY_SCOPES, headline: n(d.inventory.total, 'row'), ...group(INVENTORY_SCOPES) },
+  ];
   const names = chosen.map((r) => SCOPE_LABEL[r.scope]).join(', ');
   const checklist = [
-    ...chosen.map((r) => ({ key: r.scope, text: `${SCOPE_LABEL[r.scope]} · ${r.headline} will be removed.` })),
+    ...chosen.map((r) => ({ key: r.scope, text: `${SCOPE_LABEL[r.scope]} · ${r.headline}${r.scope === 'inventory_os' ? ' (every inventory row)' : ''} will be removed.` })),
     { key: 'everyone', text: 'The data is removed for every user, not only for me.' },
   ];
   const allTicked = checklist.every((c) => ticked.includes(c.key));
@@ -101,23 +116,23 @@ export function DataTab() {
       <p className="text-sm text-muted-foreground">Permanently removes the selected data. A database backup is made first. Users, settings and the audit log are kept.</p>
       <Panel title="Empty data" description="Select the data to remove." bodyClassName="p-0">
         <ul className="divide-y">
-          <li>
-            <div className={cn('flex items-center gap-3 px-4 py-3', !eosAvailable.length && 'opacity-60')}>
-              <Checkbox id="clear-eos" checked={eosChecked} disabled={!eosAvailable.length || clear.isPending} onCheckedChange={() => toggle(eosAvailable, eosChecked !== true)} />
-              <label htmlFor="clear-eos" className="min-w-0 flex-1 text-sm">
-                <span className="font-medium">EOS</span>
-                <span className="text-muted-foreground"> · {eosAvailable.length ? n(eosTotal, 'record') : 'no data'}</span>
-              </label>
-            </div>
-            <ul className="divide-y border-t">
-              {EOS_SCOPES.map((s) => (
-                <ScopeRow key={s} row={rows[s]} label={SHORT_LABEL[s]} nested checked={selected.includes(s)} disabled={clear.isPending} onChange={(on) => toggle([s], on)} />
-              ))}
-            </ul>
-          </li>
-          {['inventory', 'patching'].map((s) => (
-            <ScopeRow key={s} row={rows[s]} label={SCOPE_LABEL[s]} checked={selected.includes(s)} disabled={clear.isPending} onChange={(on) => toggle([s], on)} />
+          {groups.map((g) => (
+            <li key={g.key}>
+              <div className={cn('flex items-center gap-3 px-4 py-3', !g.available.length && 'opacity-60')}>
+                <Checkbox id={`clear-${g.key}`} checked={g.checked} disabled={!g.available.length || clear.isPending} onCheckedChange={() => toggle(g.available, g.checked !== true)} />
+                <label htmlFor={`clear-${g.key}`} className="min-w-0 flex-1 text-sm">
+                  <span className="font-medium">{g.label}</span>
+                  <span className="text-muted-foreground"> · {g.available.length ? g.headline : 'no data'}</span>
+                </label>
+              </div>
+              <ul className="divide-y border-t">
+                {g.scopes.map((s) => (
+                  <ScopeRow key={s} row={rows[s]} label={SHORT_LABEL[s]} nested checked={selected.includes(s)} disabled={clear.isPending} onChange={(on) => toggle([s], on)} />
+                ))}
+              </ul>
+            </li>
           ))}
+          <ScopeRow row={rows.patching} label={SCOPE_LABEL.patching} checked={selected.includes('patching')} disabled={clear.isPending} onChange={(on) => toggle(['patching'], on)} />
         </ul>
         <div className="flex justify-end border-t px-4 py-3">
           <Button variant="destructive" disabled={!chosen.length || clear.isPending} onClick={() => setStep('password')}>

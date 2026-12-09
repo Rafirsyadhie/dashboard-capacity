@@ -9,21 +9,42 @@
  *                 recommendations and original cells), its import history (with uploaded files of
  *                 unfinished imports) and its report history. hw also removes the demo hardware
  *                 models (origin SEED). Assets and applications go once no record uses them.
- *   inventory     inventory rows (with their original cells).
+ *   inventory_os  every inventory row (with its original cells): the Inventory Operating System page
+ *                 lists every server.
+ *   inventory_db  the rows of the Inventory DB page; inventory_hw the rows of the Inventory Hardware
+ *                 page (2026-12-09). A row on both pages goes when either is chosen.
  *   patching      findings (with their notes and original cells), Patching report history.
  *
  * Filtered exports can come from any page, so their history goes only when everything is emptied.
  */
 import fs from 'node:fs/promises';
+import { Prisma } from '@prisma/client';
 import path from 'node:path';
 import { STORAGE_DIR } from '../config/env.js';
 import { writeAudit } from '../lib/audit.js';
 import { invalidateCache } from '../lib/cache.js';
 import { prisma } from '../lib/prisma.js';
+import { viewCondition } from '../modules/inventory/query.js';
 
 export const EOS_SCOPES = ['os', 'db', 'hw'];
-export const DATA_SCOPES = [...EOS_SCOPES, 'inventory', 'patching'];
-const SCOPE_LABEL = { os: 'EOS OS', db: 'EOS DB', hw: 'EOS Hardware', inventory: 'Inventory', patching: 'Patching' };
+/** Inventory, by page (2026-12-09, the project owner chose "follow the pages"; they overlap). */
+export const INVENTORY_SCOPES = ['inventory_os', 'inventory_db', 'inventory_hw'];
+export const DATA_SCOPES = [...EOS_SCOPES, ...INVENTORY_SCOPES, 'patching'];
+const SCOPE_LABEL = {
+  os: 'EOS OS',
+  db: 'EOS DB',
+  hw: 'EOS Hardware',
+  inventory_os: 'Inventory Operating System',
+  inventory_db: 'Inventory DB',
+  inventory_hw: 'Inventory Hardware',
+  patching: 'Patching',
+};
+const INVENTORY_VIEW = { inventory_db: 'db', inventory_hw: 'hardware' };
+
+async function inventoryViewCount(db, view) {
+  const rows = await db.$queryRaw`SELECT COUNT(*)::int AS n FROM inventory_items i WHERE ${viewCondition(view)}`;
+  return rows[0]?.n ?? 0;
+}
 const IMPORT_DIR = path.join(STORAGE_DIR, 'imports');
 
 const byOrigin = (groups) => {
@@ -47,25 +68,31 @@ async function categoryCounts(db, scope) {
 
 /** What each scope would remove right now. */
 export async function dataCounts(db = prisma) {
-  const [os, dbc, hw, assets, applications, inventoryByOrigin, patchingByOrigin, patchingNotes, patchingReports, sharedReports] = await Promise.all([
+  const [os, dbc, hw, assets, applications, inventoryByOrigin, inventoryDb, inventoryHw, patchingByOrigin, patchingNotes, patchingReports, sharedReports] = await Promise.all([
     categoryCounts(db, 'os'),
     categoryCounts(db, 'db'),
     categoryCounts(db, 'hw'),
     db.infrastructureAsset.count(),
     db.application.count(),
     db.inventoryItem.groupBy({ by: ['origin'], _count: true }),
+    inventoryViewCount(db, 'db'),
+    inventoryViewCount(db, 'hardware'),
     db.patchingItem.groupBy({ by: ['origin'], _count: true }),
     db.patchingItemNote.count(),
     db.reportHistory.count({ where: { reportType: 'patching' } }),
     db.reportHistory.count({ where: { reportType: 'filtered-export' } }),
   ]);
+  const inventory = byOrigin(inventoryByOrigin);
   return {
     os,
     db: dbc,
     hw,
     assets,
     applications,
-    inventory: byOrigin(inventoryByOrigin),
+    inventory,
+    inventory_os: { total: inventory.total },
+    inventory_db: { total: inventoryDb },
+    inventory_hw: { total: inventoryHw },
     patching: { ...byOrigin(patchingByOrigin), notes: patchingNotes, reports: patchingReports },
     sharedReports,
   };
@@ -85,7 +112,7 @@ function describeScope(scope, counts) {
     const hw = scope === 'hw' ? `, ${c.demoHardwareModels} preloaded hardware models` : '';
     return `${c.total} ${scope.toUpperCase()} records, ${c.imports} imports, ${c.reports} report history entries${hw}`;
   }
-  if (scope === 'inventory') return `${c.total} inventory rows`;
+  if (INVENTORY_SCOPES.includes(scope)) return `${c.total} ${SCOPE_LABEL[scope]} rows`;
   return `${c.total} patching findings, ${c.reports} Patching report history entries`;
 }
 
@@ -120,7 +147,12 @@ export async function clearData(scopes, auditCtx, extra = '') {
           applications: (await tx.application.deleteMany({ where: { records: { none: {} } } })).count,
         };
       }
-      if (wanted.includes('inventory')) await tx.inventoryItem.deleteMany();
+      // Original cells go with their rows (ON DELETE CASCADE).
+      if (wanted.includes('inventory_os')) await tx.inventoryItem.deleteMany();
+      else {
+        const views = wanted.filter((sc) => INVENTORY_VIEW[sc]).map((sc) => viewCondition(INVENTORY_VIEW[sc]));
+        if (views.length) await tx.$executeRaw`DELETE FROM inventory_items AS i WHERE ${Prisma.join(views, ' OR ')}`;
+      }
       if (wanted.includes('patching')) {
         await tx.patchingItem.deleteMany();
         await tx.reportHistory.deleteMany({ where: { reportType: 'patching' } });
