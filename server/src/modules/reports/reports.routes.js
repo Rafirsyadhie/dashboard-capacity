@@ -68,7 +68,7 @@ function recordStats(rows) {
   return {
     tiles: [
       ['Records', rows.length],
-      ['Past EOS', count((r) => r.daysToEos !== null && r.daysToEos < 0)],
+      ['EOS overdue', count((r) => r.daysToEos !== null && r.daysToEos < 0)],
       ['EOS in 12 months', count((r) => r.daysToEos !== null && r.daysToEos >= 0 && r.daysToEos <= 365)],
       ['Critical / High open', count((r) => (r.priority === 'CRITICAL' || r.priority === 'HIGH') && r.displayStatus !== 'COMPLETED')],
       ['Overdue follow-ups', count((r) => r.displayStatus === 'OVERDUE')],

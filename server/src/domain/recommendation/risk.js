@@ -33,7 +33,7 @@ export const GENERAL_RISKS = {
 export const MITIGATION_RISKS = {
   MANAGE: 'Extended support or exceptions are time-bound and may not cover every component; costs usually rise over time.',
   TERMINATE: 'If decommissioning slips, the asset keeps running unsupported; unresolved dependencies can cause service disruption.',
-  UPGRADE: 'Upgrades that slip past EOS leave the asset unsupported during the gap; compatibility issues can delay go-live.',
+  UPGRADE: 'Upgrades that finish after the EOS date leave the asset unsupported during the gap; compatibility issues can delay go-live.',
 };
 
 export const RISK_DISCLAIMER =

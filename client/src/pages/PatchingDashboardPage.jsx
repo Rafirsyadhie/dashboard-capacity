@@ -235,10 +235,10 @@ export function PatchingDashboardPage() {
             </ChartPanel>
           </div>
 
-          {/* SLA due over the 6-month report, beside the findings past and nearest to it */}
+          {/* SLA due over the 6-month report, beside the most overdue findings and the next due */}
           <ChartPanel
             title={`SLA due, next ${d.slaByMonth.length} months`}
-            subtitle="Open findings whose SLA falls due in each month, the findings longest past their SLA, and the next to fall due."
+            subtitle="Open findings whose SLA falls due in each month, the findings with the longest SLA overdue, and the next to fall due."
             table={{ columns: ['Month', 'Open findings'], rows: d.slaByMonth.map((m) => [monthLabel(m.month, true), m.count]) }}
           >
             <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -330,7 +330,7 @@ function FindingList({ title, items, empty, more }) {
       )}
       {more && (
         <Link to={more.to} className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
-          All {more.count.toLocaleString('en-US')} past SLA
+          All {more.count.toLocaleString('en-US')} SLA overdue
           <ArrowRight className="size-3" />
         </Link>
       )}

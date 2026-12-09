@@ -63,7 +63,7 @@ export async function dashboardSummary(filters, today) {
   const split = (b) => (cats.length > 1 ? cats.map((c) => `${c} ${b[c].toLocaleString('en-US')}`).join('  ·  ') : '');
   const tiles = [
     ['Monitored EOS records', kpis.total, 'All records matching the filters'],
-    ['Already past EOS', kpis.eosReached, 'EOS date is already overdue'],
+    ['EOS overdue', kpis.eosReached, 'EOS date is already overdue'],
     ['Approaching EOS', kpis.approaching, `Within the next ${config.approachingWindowMonths} months`],
     ['Need immediate attention', kpis.immediate, 'Critical or High priority, not completed'],
     ['Overdue follow-ups', kpis.overdue, 'Timeline overdue, not completed'],

@@ -23,9 +23,9 @@ import { CATEGORY_PAGE, formatDate, formatDateShort, formatRelativeDays } from '
 import { cn } from '@/lib/utils';
 
 const DESCRIPTIONS = {
-  OS: 'Operating systems approaching or past End of Support.',
-  DB: 'Database versions approaching or past End of Support.',
-  HW: 'Hardware approaching or past End of Support.',
+  OS: 'Operating systems nearing or overdue for End of Support.',
+  DB: 'Database versions nearing or overdue for End of Support.',
+  HW: 'Hardware nearing or overdue for End of Support.',
 };
 
 const SEARCH_PLACEHOLDER = {
