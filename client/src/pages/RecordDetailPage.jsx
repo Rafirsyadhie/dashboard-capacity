@@ -301,6 +301,7 @@ export function RecordDetailPage() {
             {(d.asset.ipAddressNormalized || d.asset.ipAddress) && <span className="font-mono">{d.asset.ipAddressNormalized ?? d.asset.ipAddress}</span>}
             {ipDiffers && <span className="text-xs">original “<span className="font-mono">{d.asset.ipAddress}</span>”</span>}
             {d.application && <span>{d.application.name}</span>}
+            {d.record.pic && <span>{d.record.pic}</span>}
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">

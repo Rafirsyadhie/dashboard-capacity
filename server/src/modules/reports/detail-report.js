@@ -361,7 +361,7 @@ function eosReport(d, req) {
   return {
     kind: `${CATEGORY_PAGE[d.category]} record report`,
     title,
-    subtitle: [CATEGORY_LABEL[d.category], subject, ip, d.application?.name].filter((x) => !!x),
+    subtitle: [CATEGORY_LABEL[d.category], subject, ip, d.application?.name, r.pic].filter((x) => !!x),
     meta: meta(req),
     tiles,
     sections,
