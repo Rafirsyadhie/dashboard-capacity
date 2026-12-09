@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ClipboardCheck, FileBarChart, FileUp, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { BulkDeleteBar, useRowSelection } from '@/components/common/BulkDelete';
+import { BulkDeleteBar, BulkDeleteButton, useRowSelection } from '@/components/common/BulkDelete';
 import { DataTable, Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
@@ -375,6 +375,7 @@ export function PatchingPage() {
             total={list.data?.total}
             actions={
               <>
+                {canDelete && <BulkDeleteButton selection={selection} />}
                 <TableLayoutToggle value={tableLayout} onChange={setTableLayout} />
                 {can('reports.export') && (
                   <>
@@ -406,7 +407,7 @@ export function PatchingPage() {
           dir={filters.dir ?? defaultDir(filters.sort ?? DEFAULT_SORT)}
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/monitoring/patching/${r.id}`, { state: { from } })}
-          selection={canDelete ? selection : undefined}
+          selection={canDelete && selection.active ? selection : undefined}
           mobileCard={(r) => <MobileCard row={r} />}
           empty={empty}
           minWidth={tableLayout === 'compact' ? 1100 : Math.max(1040, columns.length * 130)}

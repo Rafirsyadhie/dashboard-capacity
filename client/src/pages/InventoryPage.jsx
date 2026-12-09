@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { FileUp, Plus, Server } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
-import { BulkDeleteBar, useRowSelection } from '@/components/common/BulkDelete';
+import { BulkDeleteBar, BulkDeleteButton, useRowSelection } from '@/components/common/BulkDelete';
 import { DataTable, Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
@@ -272,7 +272,12 @@ export function InventoryPage({ view }) {
             optionsLoading={options.isLoading}
             searchPlaceholder="Search fullname, hostname, IP, application, OS…"
             total={list.data?.total}
-            actions={can('reports.export') && <ExportButton path="/inventory/export" params={{ ...filters.apiParams, view, ...(filters.sort ? { sort: filters.sort } : {}), ...(filters.dir ? { dir: filters.dir } : {}) }} label={`Inventory-${VIEW_NAV[view]}`} />}
+            actions={
+              <>
+                {canDelete && <BulkDeleteButton selection={selection} />}
+                {can('reports.export') && <ExportButton path="/inventory/export" params={{ ...filters.apiParams, view, ...(filters.sort ? { sort: filters.sort } : {}), ...(filters.dir ? { dir: filters.dir } : {}) }} label={`Inventory-${VIEW_NAV[view]}`} />}
+              </>
+            }
           />
         </div>
         {canDelete && <BulkDeleteBar selection={selection} path="/inventory" noun={['row', 'rows']} detail="Each row goes together with its original cells." />}
@@ -291,7 +296,7 @@ export function InventoryPage({ view }) {
           dir={filters.dir ?? (filters.sort === 'updatedAt' ? 'desc' : 'asc')}
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/inventory/${r.id}`, { state: { from } })}
-          selection={canDelete ? selection : undefined}
+          selection={canDelete && selection.active ? selection : undefined}
           mobileCard={(r) => <MobileCard row={r} view={view} />}
           empty={empty}
           minWidth={Math.max(1040, columns.length * 120)}

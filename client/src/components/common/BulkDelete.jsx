@@ -8,12 +8,14 @@ import { api, errorMessage } from '@/lib/api';
 import { formatNumber } from '@/lib/format';
 
 /**
- * The rows ticked in a table for a bulk delete (2026-12-09). Kept while paging through the table;
+ * The rows ticked in a table for a bulk delete (2026-12-09). The tick column shows only after
+ * "Delete rows" is pressed (`active`, the project owner asked the same day). Ticks are kept while paging through the table;
  * emptied when `resetKey` changes (filters, tab, category), so a hidden row is never deleted by surprise.
  * `labelOf(row)` names a row in the confirmation.
  */
 export function useRowSelection(resetKey, labelOf) {
   const [picked, setPicked] = useState(() => new Map());
+  const [active, setActive] = useState(false);
   const [key, setKey] = useState(resetKey);
   if (key !== resetKey) {
     setKey(resetKey);
@@ -26,6 +28,12 @@ export function useRowSelection(resetKey, labelOf) {
       return next;
     });
   return {
+    active,
+    start: () => setActive(true),
+    stop: () => {
+      setActive(false);
+      setPicked(new Map());
+    },
     count: picked.size,
     ids: [...picked.keys()],
     labels: [...picked.values()],
@@ -38,8 +46,19 @@ export function useRowSelection(resetKey, labelOf) {
 
 const plural = (n, [one, many]) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
+/** The toolbar button that shows the tick column; hidden while it is shown (the bar has Cancel). */
+export function BulkDeleteButton({ selection }) {
+  if (selection.active) return null;
+  return (
+    <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={selection.start}>
+      <Trash2 />
+      Delete rows
+    </Button>
+  );
+}
+
 /**
- * "N selected · Clear · Delete selected" above a table, and its confirmation. The server backs the
+ * While the tick column is shown: "N selected · Cancel · Delete selected" above the table, and its confirmation. The server backs the
  * database up first, then deletes every ticked row as a single delete would (each keeps its audit entry).
  */
 export function BulkDeleteBar({ selection, path, noun, detail }) {
@@ -49,22 +68,22 @@ export function BulkDeleteBar({ selection, path, noun, detail }) {
     mutationFn: () => api.post(`${path}/bulk-delete`, { ids: selection.ids }),
     onSuccess: async (r) => {
       setOpen(false);
-      selection.clear();
+      selection.stop();
       await qc.invalidateQueries();
       toast.success(`${plural(r.deleted, noun)} deleted`, { description: r.backupFile ? `Backup saved: ${r.backupFile}` : undefined, duration: 15000 });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
-  if (!selection.count) return null;
+  if (!selection.active) return null;
   const shown = selection.labels.slice(0, 5);
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-accent/40 px-3 py-2 text-sm">
-      <span className="font-medium">{plural(selection.count, noun)} selected</span>
-      <Button variant="ghost" size="xs" onClick={selection.clear} disabled={remove.isPending}>
-        Clear selection
+      <span className="font-medium">{selection.count ? `${plural(selection.count, noun)} selected` : `Tick the ${noun[1]} to delete`}</span>
+      <Button variant="ghost" size="xs" onClick={selection.stop} disabled={remove.isPending}>
+        Cancel
       </Button>
-      <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setOpen(true)} disabled={remove.isPending}>
+      <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setOpen(true)} disabled={!selection.count || remove.isPending}>
         <Trash2 />
         Delete selected
       </Button>

@@ -3,7 +3,7 @@ import { ClipboardCheck, FileBarChart, FileUp, History, Library, Plus } from 'lu
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CategoryTag, PriorityBadge, StatusBadge } from '@/components/common/badges';
-import { BulkDeleteBar, useRowSelection } from '@/components/common/BulkDelete';
+import { BulkDeleteBar, BulkDeleteButton, useRowSelection } from '@/components/common/BulkDelete';
 import { DataTable, Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
@@ -279,6 +279,7 @@ export function MonitoringPage({ category }) {
             total={list.data?.total}
             actions={
               <>
+                {canDelete && <BulkDeleteButton selection={selection} />}
                 <TableLayoutToggle value={tableLayout} onChange={setTableLayout} />
                 {can('reports.export') && (
                   <>
@@ -309,7 +310,7 @@ export function MonitoringPage({ category }) {
           dir={filters.dir ?? (filters.sort === null || filters.sort === 'priority' ? 'desc' : 'asc')}
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/records/${r.id}`, { state: { from } })}
-          selection={canDelete ? selection : undefined}
+          selection={canDelete && selection.active ? selection : undefined}
           mobileCard={(r) => <MobileCard row={r} />}
           empty={
             summary.data?.total === 0 && filters.activeCount === 0 ? (
