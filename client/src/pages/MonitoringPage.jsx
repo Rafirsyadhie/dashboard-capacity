@@ -189,9 +189,11 @@ export function MonitoringPage({ category }) {
     staleTime: 60_000,
   });
   const options = useQuery({
-    queryKey: ['filter-options', category],
-    queryFn: () => api.get(`/records/filter-options${toQuery({ category })}`),
+    // Options follow the other active filters (2026-12-09).
+    queryKey: ['filter-options', category, filters.apiParams],
+    queryFn: () => api.get(`/records/filter-options${toQuery({ ...filters.apiParams, category })}`),
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
   const summary = useQuery({
     queryKey: ['records-summary', category, filters.apiParams],

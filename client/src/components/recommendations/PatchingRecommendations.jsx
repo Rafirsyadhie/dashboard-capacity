@@ -229,7 +229,7 @@ export function PatchingRecommendations() {
   const includeCompleted = sp.get('includeCompleted') === 'true';
   const params = { ...filters.apiParams, includeCompleted: includeCompleted ? 'true' : undefined, page: filters.page, pageSize: filters.pageSize };
   const list = useQuery({ queryKey: ['patching-recommendations', params], queryFn: () => api.get(`/patching/recommendations${toQuery(params)}`), placeholderData: keepPreviousData });
-  const options = useQuery({ queryKey: ['patching-filter-options'], queryFn: () => api.get('/patching/filter-options'), staleTime: 60_000 });
+  const options = useQuery({ queryKey: ['patching-filter-options', filters.apiParams], queryFn: () => api.get(`/patching/filter-options${toQuery(filters.apiParams)}`), staleTime: 60_000, placeholderData: keepPreviousData });
   const rules = useQuery({ queryKey: ['patching-rules'], queryFn: () => api.get('/patching/recommendations/rules'), staleTime: Infinity });
   const from = `${location.pathname}${location.search}`;
   const priorityFilter = filters.multi.priority ?? [];

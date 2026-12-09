@@ -12,6 +12,7 @@ import { afterRecordsChanged } from '../../domain/records/changes.js';
 import { createRecord, FULL_RECORD_INCLUDE, updateRecord, WriterCache } from '../../domain/records/writer.js';
 import { auditContext, stringifyValue, writeAudit } from '../../lib/audit.js';
 import { cached, invalidateCache } from '../../lib/cache.js';
+import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
 import { parseDateCell, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates.js';
 import { badRequest, notFound, parse } from '../../lib/http.js';
 import { normalizeIpv4 } from '../../lib/ip.js';
@@ -80,66 +81,57 @@ recordsRouter.get('/summary', view, async (req, res) => {
   });
 });
 
-async function distinct(category, column, join = Prisma.empty) {
-  const where = category ? Prisma.sql`WHERE r.category::text = ${category}` : Prisma.empty;
-  const rows = await prisma.$queryRaw`
-    SELECT ${column} AS v, COUNT(*) AS n FROM eos_records r ${join} ${where} GROUP BY v ORDER BY v NULLS LAST`;
-  return rows
-    .filter((r) => r.v !== null && r.v !== '')
-    .map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
-}
+/** Value filters of the EOS pages: filter key -> SQL column (application has its own query). */
+const OPTION_COLUMNS = {
+  criticality: Prisma.sql`r.criticality`,
+  supportGroup: Prisma.sql`r.support_group`,
+  pic: Prisma.sql`r.pic`,
+  serverLocation: Prisma.sql`r.server_location`,
+  environment: Prisma.sql`r.environment`,
+  systemEnvironment: Prisma.sql`r.system_environment`,
+  networkType: Prisma.sql`r.network_type`,
+  eosYear: Prisma.sql`r.eos_year`,
+  kategoriNotaTahun: Prisma.sql`r.kategori_nota_tahun`,
+  eosNearStatus: Prisma.sql`r.eos_near_status`,
+  escalationTrigger: Prisma.sql`pa.escalation_trigger`,
+};
+const OS_OPTION_COLUMNS = { osName: Prisma.sql`od.os_name`, osVersion: Prisma.sql`od.os_version`, osNormalized: Prisma.sql`od.os_normalized`, eosAction: Prisma.sql`od.eos_action` };
+const DB_OPTION_COLUMNS = { dbTechnology: Prisma.sql`dd.db_technology`, dbVersion: Prisma.sql`dd.db_version` };
+const HW_OPTION_COLUMNS = { hardwareVendor: Prisma.sql`r.hardware_vendor`, hardwareModel: Prisma.sql`r.hardware_model` };
 
+/**
+ * Filter options (2026-12-09: they follow the other filters). Each list holds the values of the
+ * records matching every other active filter of the page (not the tab), with their counts.
+ */
 recordsRouter.get('/filter-options', view, async (req, res) => {
-  const category = ['OS', 'DB', 'HW'].find((c) => c === req.query.category) ?? null;
-  const data = await cached(`filters:${category ?? 'ALL'}`, 60_000, async () => {
-    const apps = await prisma.$queryRaw`
-      SELECT app.id, app.name, COUNT(*) AS n FROM eos_records r JOIN applications app ON app.id = r.application_id
-      ${category ? Prisma.sql`WHERE r.category::text = ${category}` : Prisma.empty} GROUP BY app.id, app.name ORDER BY app.name`;
-    const paJoin = Prisma.sql`LEFT JOIN eos_actions pa ON pa.eos_record_id = r.id AND pa.is_primary`;
-    const odJoin = Prisma.sql`LEFT JOIN os_details od ON od.eos_record_id = r.id`;
-    const ddJoin = Prisma.sql`LEFT JOIN database_details dd ON dd.eos_record_id = r.id`;
-    const [criticality, supportGroup, pic, serverLocation, environment, systemEnvironment, networkType, eosYear, kategoriNotaTahun, eosNearStatus, escalationTrigger] =
-      await Promise.all([
-        distinct(category, Prisma.sql`r.criticality`),
-        distinct(category, Prisma.sql`r.support_group`),
-        distinct(category, Prisma.sql`r.pic`),
-        distinct(category, Prisma.sql`r.server_location`),
-        distinct(category, Prisma.sql`r.environment`),
-        distinct(category, Prisma.sql`r.system_environment`),
-        distinct(category, Prisma.sql`r.network_type`),
-        distinct(category, Prisma.sql`r.eos_year`),
-        distinct(category, Prisma.sql`r.kategori_nota_tahun`),
-        distinct(category, Prisma.sql`r.eos_near_status`),
-        distinct(category, Prisma.sql`pa.escalation_trigger`, paJoin),
-      ]);
-    const extra = {};
-    if (!category || category === 'OS') {
-      [extra.osName, extra.osVersion, extra.osNormalized, extra.eosAction] = await Promise.all([
-        distinct(category, Prisma.sql`od.os_name`, odJoin),
-        distinct(category, Prisma.sql`od.os_version`, odJoin),
-        distinct(category, Prisma.sql`od.os_normalized`, odJoin),
-        distinct(category, Prisma.sql`od.eos_action`, odJoin),
-      ]);
-    }
-    if (!category || category === 'DB') {
-      [extra.dbTechnology, extra.dbVersion] = await Promise.all([
-        distinct(category, Prisma.sql`dd.db_technology`, ddJoin),
-        distinct(category, Prisma.sql`dd.db_version`, ddJoin),
-      ]);
-    }
-    if (!category || category !== 'DB') {
-      [extra.hardwareVendor, extra.hardwareModel] = await Promise.all([
-        distinct(category, Prisma.sql`r.hardware_vendor`),
-        distinct(category, Prisma.sql`r.hardware_model`),
-      ]);
-    }
-    return {
-      application: apps.map((a) => ({ value: String(a.id), label: a.name, count: Number(a.n) })),
-      criticality, supportGroup, pic, serverLocation, environment, systemEnvironment, networkType,
-      eosYear: eosYear.sort((x, y) => Number(x.value) - Number(y.value)),
-      kategoriNotaTahun, eosNearStatus, escalationTrigger,
-      ...extra,
+  const { tab: _tab, ...f } = parse(filterSchema, req.query);
+  const data = await cached(`filters:${filterKey(f)}`, 60_000, async () => {
+    const today = todayUtc();
+    /** WHERE of every active filter except `key` itself. */
+    const others = (key) => buildWhere({ ...f, [key]: [] }, today);
+    const any = f.category.length === 0;
+    const columns = {
+      ...OPTION_COLUMNS,
+      ...(any || f.category.includes('OS') ? OS_OPTION_COLUMNS : {}),
+      ...(any || f.category.includes('DB') ? DB_OPTION_COLUMNS : {}),
+      ...(any || f.category.some((c) => c !== 'DB') ? HW_OPTION_COLUMNS : {}),
     };
+    const out = {};
+    await Promise.all([
+      ...Object.entries(columns).map(async ([key, column]) => {
+        const rows = await prisma.$queryRaw`SELECT ${column} AS v, COUNT(*) AS n ${FROM_SQL} ${others(key)} GROUP BY v ORDER BY v NULLS LAST`;
+        out[key] = facetOptions(rows, f[key]);
+      }),
+      (async () => {
+        const rows = await prisma.$queryRaw`
+          SELECT app.id AS v, app.name AS label, COUNT(*) AS n ${FROM_SQL} ${others('application')} GROUP BY app.id, app.name ORDER BY app.name`;
+        const missing = f.application.filter((id) => !rows.some((r) => Number(r.v) === id));
+        const names = missing.length ? await prisma.application.findMany({ where: { id: { in: missing } }, select: { id: true, name: true } }) : [];
+        out.application = facetOptions(rows, f.application, (v) => names.find((a) => String(a.id) === v)?.name ?? v);
+      })(),
+    ]);
+    byNumber(out.eosYear);
+    return out;
   });
   res.json(data);
 });

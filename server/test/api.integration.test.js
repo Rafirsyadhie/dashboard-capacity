@@ -1055,6 +1055,47 @@ describe('patching', () => {
   });
 });
 
+/** Filter options follow the other active filters (2026-12-09). */
+describe('filter options narrowed by the other filters', () => {
+  const sum = (opts) => opts.reduce((n, o) => n + o.count, 0);
+
+  it('EOS: a chosen support group narrows the other lists but not its own', async () => {
+    const all = (await call('GET', '/records/filter-options?category=OS', { as: 'viewer.ops' })).json;
+    const group = all.supportGroup[0];
+    expect(group).toBeDefined();
+    const q = `category=OS&supportGroup=${encodeURIComponent(group.value)}`;
+    const narrowed = (await call('GET', `/records/filter-options?${q}`, { as: 'viewer.ops' })).json;
+    const rows = await prisma.eosRecord.findMany({ where: { category: 'OS', supportGroup: group.value }, select: { criticality: true, applicationId: true } });
+    // Every other list only holds values of that group's records (counts add up to them, blanks aside).
+    expect(sum(narrowed.criticality)).toBe(rows.filter((r) => r.criticality).length);
+    expect(narrowed.application.map((o) => Number(o.value)).sort()).toEqual([...new Set(rows.map((r) => r.applicationId).filter(Boolean))].sort());
+    // Its own list still offers every group, so more can be added.
+    expect(narrowed.supportGroup.map((o) => o.value)).toEqual(all.supportGroup.map((o) => o.value));
+    // The list endpoint agrees with the counts.
+    const list = (await call('GET', `/records?${q}&pageSize=1`, { as: 'viewer.ops' })).json;
+    expect(list.total).toBe(rows.length);
+  });
+
+  it('keeps a chosen value the other filters left out, with count 0', async () => {
+    const r = await call('GET', '/records/filter-options?category=OS&supportGroup=__no_such_group__&criticality=__nothing__', { as: 'viewer.ops' });
+    expect(r.json.criticality).toContainEqual({ value: '__nothing__', label: '__nothing__', count: 0 });
+    expect(r.json.pic).toEqual([]);
+  });
+
+  it('Patching and Inventory narrow the same way', async () => {
+    const all = (await call('GET', '/patching/filter-options', { as: PATCH_VIEWER })).json;
+    const dept = all.department[0];
+    const narrowed = (await call('GET', `/patching/filter-options?department=${encodeURIComponent(dept.value)}`, { as: PATCH_VIEWER })).json;
+    expect(sum(narrowed.appName)).toBe(await prisma.patchingItem.count({ where: { department: dept.value, NOT: [{ appName: null }, { appName: '' }] } }));
+    expect(narrowed.department.map((o) => o.value)).toEqual(all.department.map((o) => o.value));
+
+    const inv = (await call('GET', '/inventory/filter-options?view=all', { as: 'viewer.ops' })).json;
+    const crit = inv.criticality[0];
+    const invNarrowed = (await call('GET', `/inventory/filter-options?view=all&criticality=${encodeURIComponent(crit.value)}`, { as: 'viewer.ops' })).json;
+    expect(sum(invNarrowed.application)).toBe(await prisma.inventoryItem.count({ where: { criticality: crit.value, NOT: [{ application: null }, { application: '' }] } }));
+  });
+});
+
 describe('tabs of the EOS and Patching pages', () => {
   it('counts each EOS tab like the list filtered by that tab', async () => {
     for (const category of ['OS', 'DB', 'HW']) {

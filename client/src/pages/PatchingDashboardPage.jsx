@@ -79,7 +79,7 @@ export function PatchingDashboardPage() {
   const params = filters.apiParams;
 
   const dash = useQuery({ queryKey: ['patching-dashboard', params], queryFn: () => api.get(`/dashboard/patching${toQuery(params)}`), placeholderData: keepPreviousData });
-  const options = useQuery({ queryKey: ['patching-filter-options'], queryFn: () => api.get('/patching/filter-options'), staleTime: 60_000 });
+  const options = useQuery({ queryKey: ['patching-filter-options', params], queryFn: () => api.get(`/patching/filter-options${toQuery(params)}`), staleTime: 60_000, placeholderData: keepPreviousData });
 
   /** Open the Patching page with the dashboard filters plus the selected dimension. */
   const open = (extra) => navigate(`/monitoring/patching${toQuery({ ...params, ...extra })}`);

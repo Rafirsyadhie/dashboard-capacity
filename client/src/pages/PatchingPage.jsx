@@ -300,7 +300,7 @@ export function PatchingPage() {
   const params = { ...filters.apiParams, ...tabParam, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
   const list = useQuery({ queryKey: ['patching', params], queryFn: () => api.get(`/patching${toQuery(params)}`), placeholderData: keepPreviousData });
   const layout = useQuery({ queryKey: ['patching-layout'], queryFn: () => api.get('/patching/layout'), staleTime: 5 * 60_000 });
-  const options = useQuery({ queryKey: ['patching-filter-options'], queryFn: () => api.get('/patching/filter-options'), staleTime: 60_000 });
+  const options = useQuery({ queryKey: ['patching-filter-options', filters.apiParams], queryFn: () => api.get(`/patching/filter-options${toQuery(filters.apiParams)}`), staleTime: 60_000, placeholderData: keepPreviousData });
   const columns = useMemo(() => {
     if (tableLayout === 'compact') return compactColumns(from, canUpdate, setUpdating);
     return layout.data ? tableColumns(layout.data.columns, from) : PLACEHOLDER;

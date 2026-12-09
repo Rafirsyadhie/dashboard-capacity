@@ -21,6 +21,7 @@ import {
 import { patchingScoring } from '../../domain/patching-scoring.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
 import { cached, invalidateCache } from '../../lib/cache.js';
+import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
 import { todayUtc, toIsoDate } from '../../lib/dates.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
@@ -102,23 +103,44 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** "2027-01" -> "Jan 2027". */
 const monthLabel = (ym) => `${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`;
 
-patchingRouter.get('/filter-options', view, async (_req, res) => {
-  const data = await cached(CACHE_KEY, 60_000, async () => {
+/**
+ * Filter options (2026-12-09: they follow the other filters). Each list holds the values of the
+ * findings matching every other active filter of the page (not the tab), with their counts.
+ */
+patchingRouter.get('/filter-options', view, async (req, res) => {
+  const { tab: _tab, ...f } = parse(filterSchema, req.query);
+  const data = await cached(`${CACHE_KEY}:${filterKey(f)}`, 60_000, async () => {
+    const today = todayUtc();
+    /** WHERE of every active filter except `key` itself. */
+    const others = (key) => buildWhere({ ...f, [key]: [] }, today);
     const out = {};
-    await Promise.all(
-      Object.entries(VALUE_FILTERS).map(async ([key, column]) => {
+    await Promise.all([
+      ...Object.entries(VALUE_FILTERS).map(async ([key, column]) => {
         const rows = await prisma.$queryRaw`
-          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n FROM patching_items p GROUP BY v ORDER BY v NULLS LAST`;
-        out[key] = rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
+          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n ${FROM_SQL} ${others(key)} GROUP BY v ORDER BY v NULLS LAST`;
+        out[key] = facetOptions(rows, f[key]);
       }),
-    );
-    const ips = await prisma.$queryRaw`
-      SELECT COALESCE(p.ip_address_normalized, p.ip_address) AS v, COUNT(*) AS n FROM patching_items p GROUP BY v ORDER BY inet_aton(COALESCE(p.ip_address_normalized, p.ip_address)) NULLS LAST, v LIMIT 2000`;
-    out.ip = ips.filter((r) => r.v).map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
-    const years = await prisma.$queryRaw`SELECT EXTRACT(YEAR FROM p.first_seen)::int AS y, COUNT(*) AS n FROM patching_items p GROUP BY y ORDER BY y`;
-    out.firstSeenYear = years.filter((r) => r.y !== null).map((r) => ({ value: String(r.y), label: String(r.y), count: Number(r.n) }));
-    const slaMonths = await prisma.$queryRaw`SELECT to_char(${SLA_DUE_SQL}, 'YYYY-MM') AS m, COUNT(*) AS n FROM patching_items p GROUP BY m ORDER BY m`;
-    out.slaDueMonth = slaMonths.filter((r) => r.m).map((r) => ({ value: r.m, label: monthLabel(r.m), count: Number(r.n) }));
+      (async () => {
+        const ip = Prisma.sql`COALESCE(p.ip_address_normalized, p.ip_address)`;
+        const rows = await prisma.$queryRaw`
+          SELECT ${ip} AS v, COUNT(*) AS n ${FROM_SQL} ${others('ip')} GROUP BY v ORDER BY inet_aton(${ip}) NULLS LAST, v LIMIT 2000`;
+        out.ip = facetOptions(rows, f.ip);
+      })(),
+      (async () => {
+        const rows = await prisma.$queryRaw`
+          SELECT EXTRACT(YEAR FROM p.first_seen)::int AS v, COUNT(*) AS n ${FROM_SQL} ${others('firstSeenYear')} GROUP BY v ORDER BY v`;
+        out.firstSeenYear = byNumber(facetOptions(rows, f.firstSeenYear));
+      })(),
+      (async () => {
+        const rows = await prisma.$queryRaw`
+          SELECT to_char(${SLA_DUE_SQL}, 'YYYY-MM') AS v, COUNT(*) AS n ${FROM_SQL} ${others('slaDueMonth')} GROUP BY v ORDER BY v`;
+        out.slaDueMonth = facetOptions(
+          rows.map((r) => ({ ...r, label: r.v ? monthLabel(r.v) : null })),
+          f.slaDueMonth,
+          monthLabel,
+        ).sort((x, y) => x.value.localeCompare(y.value));
+      })(),
+    ]);
     return out;
   });
   res.json(data);

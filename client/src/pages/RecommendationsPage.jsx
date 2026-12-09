@@ -226,7 +226,8 @@ function EosRecommendations() {
     dir: filters.dir ?? undefined,
   };
   const list = useQuery({ queryKey: ['recommendations', params], queryFn: () => api.get(`/records${toQuery(params)}`), placeholderData: keepPreviousData });
-  const options = useQuery({ queryKey: ['filter-options', 'ALL'], queryFn: () => api.get('/records/filter-options'), staleTime: 60_000 });
+  const optionParams = { ...filters.apiParams, category: categories, open: params.open };
+  const options = useQuery({ queryKey: ['filter-options', optionParams], queryFn: () => api.get(`/records/filter-options${toQuery(optionParams)}`), staleTime: 60_000, placeholderData: keepPreviousData });
   const rules = useQuery({ queryKey: ['rules'], queryFn: () => api.get('/settings/recommendation'), staleTime: 60_000 });
   const counts = useQuery({
     queryKey: ['recommendation-counts', { ...filters.apiParams, category: categories }],

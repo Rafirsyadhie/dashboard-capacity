@@ -179,9 +179,11 @@ export function InventoryPage({ view }) {
     staleTime: 60_000,
   });
   const options = useQuery({
-    queryKey: ['inventory-filter-options', view],
-    queryFn: () => api.get(`/inventory/filter-options${toQuery({ view })}`),
+    // Options follow the other active filters (2026-12-09).
+    queryKey: ['inventory-filter-options', view, filters.apiParams],
+    queryFn: () => api.get(`/inventory/filter-options${toQuery({ ...filters.apiParams, view })}`),
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
   const columns = useMemo(() => (layout.data ? tableColumns(layout.data.columns, from) : PLACEHOLDER), [layout.data, from]);
   const selectedStatus = filters.multi.eosStatus ?? [];

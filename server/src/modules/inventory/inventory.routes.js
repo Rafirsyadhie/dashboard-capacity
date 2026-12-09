@@ -10,6 +10,7 @@ import { env } from '../../config/env.js';
 import { INVENTORY_COLUMN, INVENTORY_COLUMNS, INVENTORY_SHEET, VIEW_EOS, VIEW_LAYOUT } from '../../domain/inventory.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
 import { cached, invalidateCache } from '../../lib/cache.js';
+import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
 import { todayUtc, toIsoDate } from '../../lib/dates.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
@@ -60,22 +61,32 @@ inventoryRouter.get('/', view, async (req, res) => {
   res.json({ items: rows.map(mapRow), total: Number(countRows[0]?.n ?? 0), page, pageSize, sort: sort ?? null, dir: dir ?? null, summary });
 });
 
+/**
+ * Filter options (2026-12-09: they follow the other filters). Each list holds the values of the
+ * rows of the view matching every other active filter, with their counts.
+ */
 inventoryRouter.get('/filter-options', view, async (req, res) => {
-  const v = parse(viewSchema, req.query.view);
-  const data = await cached(`inventory-filters:${v}`, 60_000, async () => {
-    const cond = viewCondition(v);
-    const where = cond ? Prisma.sql`WHERE ${cond}` : Prisma.empty;
+  const f = parse(filterSchema, req.query);
+  const data = await cached(`inventory-filters:${filterKey(f)}`, 60_000, async () => {
+    const today = todayUtc();
+    /** WHERE of every active filter except `key` itself. */
+    const others = (key) => buildWhere({ ...f, [key]: [] }, today);
+    // The EOS lookups (lateral joins) are only needed when an EOS filter is active.
+    const needsEos = (key) => (key !== 'eosYear' && f.eosYear.length > 0) || f.eosStatus.length > 0;
+    const plainFrom = Prisma.sql`FROM inventory_items i`;
     const out = {};
-    await Promise.all(
-      Object.entries(VALUE_FILTERS).map(async ([key, column]) => {
+    await Promise.all([
+      ...Object.entries(VALUE_FILTERS).map(async ([key, column]) => {
         const rows = await prisma.$queryRaw`
-          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n FROM inventory_items i ${where} GROUP BY v ORDER BY v NULLS LAST`;
-        out[key] = rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), label: String(r.v), count: Number(r.n) }));
+          SELECT ${Prisma.raw(column)} AS v, COUNT(*) AS n ${needsEos(key) ? FROM_SQL : plainFrom} ${others(key)} GROUP BY v ORDER BY v NULLS LAST`;
+        out[key] = facetOptions(rows, f[key]);
       }),
-    );
-    const years = await prisma.$queryRaw`
-      SELECT EXTRACT(YEAR FROM ${viewEosSql(v)})::int AS y, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY y ORDER BY y`;
-    out.eosYear = years.filter((r) => r.y !== null).map((r) => ({ value: String(r.y), label: String(r.y), count: Number(r.n) }));
+      (async () => {
+        const rows = await prisma.$queryRaw`
+          SELECT EXTRACT(YEAR FROM ${viewEosSql(f.view)})::int AS v, COUNT(*) AS n ${FROM_SQL} ${others('eosYear')} GROUP BY v ORDER BY v`;
+        out.eosYear = byNumber(facetOptions(rows, f.eosYear));
+      })(),
+    ]);
     return out;
   });
   res.json(data);

@@ -146,7 +146,7 @@ export function DashboardPage() {
 
   const dash = useQuery({ queryKey: ['dashboard', params], queryFn: () => api.get(`/dashboard${toQuery(params)}`), placeholderData: keepPreviousData });
   const timeline = useQuery({ queryKey: ['dashboard-timeline', params], queryFn: () => api.get(`/dashboard/timeline${toQuery(params)}`), placeholderData: keepPreviousData });
-  const options = useQuery({ queryKey: ['filter-options', category ?? 'ALL'], queryFn: () => api.get(`/records/filter-options${toQuery({ category: category ?? undefined })}`), staleTime: 60_000 });
+  const options = useQuery({ queryKey: ['filter-options', params], queryFn: () => api.get(`/records/filter-options${toQuery(params)}`), staleTime: 60_000, placeholderData: keepPreviousData });
 
   /** Open the monitoring list for a category with the dashboard filters plus the clicked dimension. */
   const open = (cat, extra) => {
