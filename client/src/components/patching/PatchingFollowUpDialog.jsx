@@ -2,12 +2,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { ChoiceSelect } from '@/components/common/ChoiceSelect';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, formErrorMessage } from '@/lib/api';
+import { countsAsLabel, resolveChoice, useDropdowns } from '@/lib/dropdowns';
 import { PATCHING_FOLLOW_UP_KEYS } from '@/lib/patching';
 
 function initialState(row) {
@@ -22,6 +24,11 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
   const [errors, setErrors] = useState({});
   const initial = initialState(row);
   const set = (k, v) => setForm((s) => ({ ...s, [k]: v }));
+  const lists = useDropdowns(open);
+  const tlList = lists.data?.PATCHING_TINDAK_LANJUT;
+  const statusList = lists.data?.PATCHING_STATUS;
+  const tl = resolveChoice(tlList, form.tindakLanjut);
+  const st = resolveChoice(statusList, form.status);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -59,7 +66,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
   }
 
   const err = (k) => errors[k] && <p className="text-xs text-sev-critical">{errors[k]}</p>;
-  // Plain inputs only, no suggestion lists (2026-12-01, the project owner's request).
+  // Plain inputs, no suggestion lists (2026-12-01); Tindak Lanjut and Status are dropdowns (2026-12-09).
   const text = (k, maxLength, placeholder) => (
     <>
       <Input id={`pf-${k}`} value={form[k]} maxLength={maxLength} placeholder={placeholder} aria-invalid={!!errors[k] || undefined} onChange={(e) => set(k, e.target.value)} />
@@ -78,7 +85,9 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="pf-tindakLanjut">Tindak Lanjut</Label>
-              {text('tindakLanjut', 100, 'e.g. Patch')}
+              <ChoiceSelect id="pf-tindakLanjut" list={tlList} value={form.tindakLanjut} onChange={(v) => set('tindakLanjut', v)} invalid={!!errors.tindakLanjut} />
+              {tl.kind !== 'option' && <p className={tl.kind === 'unknown' ? 'text-xs text-st-unmapped' : 'text-xs text-muted-foreground'}>{tl.kind === 'unknown' ? 'Not in the list, so it counts as not decided.' : 'Blank counts as not decided.'}</p>}
+              {err('tindakLanjut')}
             </div>
             <div className="space-y-1">
               <Label htmlFor="pf-timeline">Target completion date</Label>
@@ -88,12 +97,16 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
             </div>
             <div className="space-y-1">
               <Label htmlFor="pf-status">Status</Label>
-              {text('status', 100, 'e.g. Not Done')}
+              <ChoiceSelect id="pf-status" list={statusList} value={form.status} onChange={(v) => set('status', v)} invalid={!!errors.status} />
+              <p className={st.kind === 'unknown' ? 'text-xs text-st-unmapped' : 'text-xs text-muted-foreground'}>
+                {st.kind === 'blank' ? 'Blank counts as Not started.' : st.kind === 'unknown' ? 'Not in the list, so it shows as Unmapped status.' : `Counts as ${countsAsLabel('PATCHING_STATUS', st.option.countsAs)}.`}
+              </p>
+              {err('status')}
             </div>
             <div className="space-y-1">
               <Label htmlFor="pf-vulnStatus">Vuln Status</Label>
               {text('vulnStatus', 50, 'e.g. CLOSED')}
-              <p className="text-xs text-muted-foreground">Kept as written. Only Status decides Completed: Status Done counts the finding as Completed, also for the SLA.</p>
+              <p className="text-xs text-muted-foreground">Kept as written. Only Status decides Completed, also for the SLA.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="pf-dac">DAC</Label>

@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react';
 import { Link } from 'react-router';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { NotInListMark } from '@/components/common/ChoiceSelect';
 import { Term } from '@/components/common/Term';
 import { Button } from '@/components/ui/button';
 import { formatDate, formatRelativeDays } from '@/lib/format';
@@ -179,6 +180,7 @@ export function compactRecordColumns(category, opts) {
         <div>
           <StatusBadge status={r.displayStatus} />
           {r.sourceStatus && <div className="mt-0.5 max-w-[115px] truncate text-[11px] text-muted-foreground" title={r.sourceStatus}>Summary Status: “{r.sourceStatus}”</div>}
+          {r.notInList?.includes('summaryStatus') && <NotInListMark />}
         </div>
       ),
     },

@@ -2,6 +2,7 @@ import { apiRouters } from './app.js';
 import { actionsRouter } from './modules/actions.routes.js';
 import { auditRouter } from './modules/audit.routes.js';
 import { dashboardRouter } from './modules/dashboard.routes.js';
+import { dropdownsRouter } from './modules/dropdowns.routes.js';
 import { exportsRouter } from './modules/exports/exports.routes.js';
 import { hardwareModelsRouter } from './modules/hardware-models.routes.js';
 import { importsRouter } from './modules/imports/imports.routes.js';
@@ -25,6 +26,7 @@ apiRouters.push(
   { path: '/actions', router: actionsRouter },
   { path: '/dashboard/patching', router: patchingDashboardRouter },
   { path: '/dashboard', router: dashboardRouter },
+  { path: '/settings/dropdowns', router: dropdownsRouter },
   { path: '/settings', router: settingsRouter },
   { path: '/exports', router: exportsRouter },
   { path: '/imports', router: importsRouter },

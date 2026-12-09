@@ -8,6 +8,7 @@ import { FollowUpCard, targetFact } from '@/components/common/FollowUpCard';
 import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline } from '@/components/common/DateTimeline';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
+import { NotInListMark } from '@/components/common/ChoiceSelect';
 import { StickyDetailHeader } from '@/components/common/StickyDetailHeader';
 import { Term } from '@/components/common/Term';
 import { ActionDialog } from '@/components/records/ActionDialog';
@@ -28,6 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { resolveChoice, useDropdowns } from '@/lib/dropdowns';
 import { CATEGORY_PAGE, CATEGORY_PATH, formatDate, formatDateTime, formatRelativeDays, MITIGATION_LABEL, quarterLabel, STATUS_LABEL } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -220,6 +222,7 @@ export function RecordDetailPage() {
   const recordId = Number(id);
   const location = useLocation();
   const { can } = useAuth();
+  const lists = useDropdowns();
   const [editing, setEditing] = useState(false);
   const [actionDialog, setActionDialog] = useState(null);
   const [showSource, setShowSource] = useState(false);
@@ -262,6 +265,8 @@ export function RecordDetailPage() {
   const subject = d.category === 'OS' ? d.os?.osNormalized : d.category === 'DB' ? d.db?.dbName : [d.record.hardwareVendor, d.record.hardwareModel].filter(Boolean).join(' ');
   const rec = d.recommendation;
   const primary = d.actions.find((a) => a.isPrimary);
+  const tlNotInList = lists.data && resolveChoice(lists.data.EOS_TINDAK_LANJUT, primary?.tindakLanjutRaw).kind === 'unknown';
+  const statusNotInList = lists.data && resolveChoice(lists.data.EOS_STATUS, primary?.sourceStatus).kind === 'unknown';
   const today = new Date().toISOString().slice(0, 10);
   const startPassed = rec.suggestedStartDate && rec.suggestedStartDate < today;
   const r = d.record;
@@ -347,10 +352,18 @@ export function RecordDetailPage() {
           </SummaryCell>
           <SummaryCell label="Action status">
             <StatusBadge status={d.displayStatus} />
-            {primary?.sourceStatus && <div className="mt-0.5 truncate text-xs text-muted-foreground lg:stuck:hidden">Summary Status: “{primary.sourceStatus}”</div>}
+            {primary?.sourceStatus && (
+              <div className="mt-0.5 truncate text-xs text-muted-foreground lg:stuck:hidden">
+                Summary Status: “{primary.sourceStatus}”
+              </div>
+            )}
+            {statusNotInList && <NotInListMark className="block lg:stuck:hidden" />}
           </SummaryCell>
           <SummaryCell label="Decision (Tindak Lanjut)">
-            <div className="text-sm font-medium">{MITIGATION_LABEL[rec.recommendedAction]}</div>
+            <div className="text-sm font-medium">
+              {primary?.tindakLanjutRaw && !tlNotInList ? primary.tindakLanjutRaw : MITIGATION_LABEL[rec.recommendedAction]}
+              {tlNotInList && <NotInListMark className="ml-1.5" />}
+            </div>
             <div className="text-xs text-muted-foreground lg:stuck:hidden">{rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan'}</div>
           </SummaryCell>
           <SummaryCell label={<Term term="Target completion date">Target completion date</Term>}>

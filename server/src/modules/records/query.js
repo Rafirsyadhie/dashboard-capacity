@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { addDaysUtc, addMonthsUtc, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates.js';
 import { escapeLike, fieldOrderSql } from '../../lib/sql.js';
+import { isNotInList, notInListSql } from '../../domain/dropdowns.js';
 import { shortHostname } from '../../lib/text.js';
 
 /**
@@ -58,6 +59,8 @@ export const filterSchema = z.object({
   kategoriNotaTahun: list,
   eosNearStatus: list,
   mitigationType: enumList(MITIGATIONS),
+  /** Records with a follow-up whose Tindak Lanjut / Summary Status is not in the dropdown list (2026-12-09). */
+  notInList: list.transform((v) => v.filter((x) => x in NOT_IN_LIST)),
   actionStatus: enumList(DISPLAY_STATUSES),
   escalationTrigger: list,
   priority: enumList(PRIORITIES),
@@ -79,6 +82,9 @@ export const filterSchema = z.object({
     .optional()
     .transform((v) => v === 'true'),
 });
+
+/** Follow-up columns read through a dropdown list: filter name -> [list, column of eos_actions]. */
+const NOT_IN_LIST = { tindakLanjut: ['EOS_TINDAK_LANJUT', 'tindak_lanjut_raw'], summaryStatus: ['EOS_STATUS', 'source_status'] };
 
 export const FROM_SQL = Prisma.sql`
   FROM eos_records r
@@ -152,6 +158,10 @@ export function inList(column, values) {
 export function buildWhere(f, today = todayUtc()) {
   const c = [];
   c.push(inList(Prisma.sql`r.category`, f.category));
+  if (f.notInList?.length) {
+    const any = f.notInList.map((k) => notInListSql(NOT_IN_LIST[k][0], Prisma.raw(`x.${NOT_IN_LIST[k][1]}`)));
+    c.push(Prisma.sql`EXISTS (SELECT 1 FROM eos_actions x WHERE x.eos_record_id = r.id AND x.deleted_at IS NULL AND (${Prisma.join(any, ' OR ')}))`);
+  }
   // ILIKE: searches ignore case, as they did on MySQL.
   if (f.q) {
     const like = escapeLike(f.q);
@@ -377,5 +387,10 @@ export function mapListRow(r) {
     reasons: typeof r.reasons === 'string' ? r.reasons.split('\n') : [],
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,
     sheet: sheetValues(r),
+    /** Sheet columns holding a value that is not in its dropdown list (shown with a "Not in list" mark). */
+    notInList: [
+      ...(isNotInList('EOS_TINDAK_LANJUT', r.tindak_lanjut_raw) ? ['tindakLanjut'] : []),
+      ...(isNotInList('EOS_STATUS', r.source_status) ? ['summaryStatus'] : []),
+    ],
   };
 }

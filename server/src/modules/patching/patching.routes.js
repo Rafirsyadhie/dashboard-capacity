@@ -30,7 +30,7 @@ import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes.js';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular.js';
 import { parseCsv, parseXlsx } from '../imports/parser.js';
 import { buildPreview, commitPreview, diffPatching, dropPreview, getPreview, labelOf, parsePatchingValue, summarizePreview, toData, withDerived } from './patching.service.js';
-import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, RESOLVED_SQL, selectSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS } from './query.js';
+import { actionStatusSql, buildWhere, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, PATCHING_TABS, prioritySql, resolvedSql, selectSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, tabConditionSql, VALUE_FILTERS } from './query.js';
 import { recommendFinding, recommendHosts } from './recommendations.js';
 
 export const patchingRouter = Router();
@@ -324,7 +324,7 @@ patchingRouter.get('/recommendations', viewRecommendations, async (req, res) => 
   // Priority filters the hosts (by their highest finding), not the findings; tabs do not apply here.
   const hostPriorities = filters.priority;
   const where = buildWhere({ ...filters, priority: [], tab: undefined }, today);
-  const openOnly = includeCompleted ? Prisma.empty : where === Prisma.empty ? Prisma.sql`WHERE NOT ${RESOLVED_SQL}` : Prisma.sql`AND NOT ${RESOLVED_SQL}`;
+  const openOnly = includeCompleted ? Prisma.empty : where === Prisma.empty ? Prisma.sql`WHERE NOT ${resolvedSql()}` : Prisma.sql`AND NOT ${resolvedSql()}`;
   const rows = await prisma.$queryRaw`${selectSql(today)} ${FROM_SQL} ${where} ${openOnly} LIMIT ${MAX_RECOMMENDATION_FINDINGS}`;
   const hosts = recommendHosts(rows.map(mapRow), toIsoDate(today) ?? '');
   const byPriority = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };

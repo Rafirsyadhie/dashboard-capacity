@@ -88,7 +88,7 @@ A renewed certificate takes effect after restarting the app. The certificate is 
 - [ ] HTTPS (4a or 4b) with `COOKIE_SECURE=true`
 - [ ] Demo accounts removed; administrator password changed (your name at the bottom-left → Change password)
 - [ ] Recommendation thresholds reviewed and agreed by the team (Settings → Recommendations → EOS; Patching priority points in Settings → Recommendations → Patching)
-- [ ] Value mappings reviewed against the real workbook (Settings → Value mappings → unmapped values)
+- [ ] Dropdown lists reviewed against the real workbook (Settings → Dropdown lists → Not in list values), and Criticality value mappings (Settings → Value mappings)
 - [ ] Real workbooks imported with the Import button of each EOS page; validation results reviewed
 - [ ] Viewer report access decided for Viewer · EOS and Viewer · Patching (Settings → Viewer access); each viewer has the right role (User Management)
 - [ ] Database backups scheduled and a restore tested

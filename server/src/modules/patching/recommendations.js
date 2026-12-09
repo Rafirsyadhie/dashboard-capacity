@@ -1,4 +1,4 @@
-import { PATCHING_STATUS_MAP } from '../../domain/patching.js';
+import { choicesText, resolveValue, statusOf } from '../../domain/dropdowns.js';
 import { patchingScoring } from '../../domain/patching-scoring.js';
 import { formatDisplayDate } from '../../lib/dates.js';
 
@@ -18,14 +18,11 @@ const findingsOf = (n) => plural(n, 'finding');
 /** "2026-11-26" -> "26 Nov 2026", as dates are shown in the app. */
 const show = (iso) => (iso ? formatDisplayDate(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : '');
 
-/** Status mapped as written, like BASE_STATUS_SQL. */
-function baseStatus(status) {
-  if (isBlank(status)) return 'NOT_STARTED';
-  const s = status.trim().toLowerCase();
-  if (PATCHING_STATUS_MAP.COMPLETED.includes(s)) return 'COMPLETED';
-  if (PATCHING_STATUS_MAP.IN_PROGRESS.includes(s)) return 'IN_PROGRESS';
-  return 'UNMAPPED';
-}
+/** Status read through the Patching Status list, like baseStatusSql (query.js). */
+const baseStatus = (status) => statusOf('PATCHING_STATUS', status);
+/** Tindak Lanjut is undecided when blank or not one of the choices (not in the list counts too, 2026-12-09). */
+const tlUndecided = (v) => resolveValue('PATCHING_TINDAK_LANJUT', v).kind !== 'option';
+const tlNotInList = (v) => resolveValue('PATCHING_TINDAK_LANJUT', v).kind === 'unknown';
 
 /**
  * The points behind a finding's priority score, mirroring priorityScoreSql (query.js): the sum,
@@ -44,10 +41,10 @@ export function findingReasons(r, today) {
   const ciso = (r.priorityCiso ?? '').toLowerCase();
   const level = ciso.includes('critical') ? 'critical' : ciso.includes('high') ? 'high' : ciso.includes('medium') ? 'medium' : ciso.includes('low') ? 'low' : 'other';
   out.push({ label: isBlank(r.priorityCiso) ? 'Priority CISO blank' : `Priority CISO "${r.priorityCiso}"`, points: pts.ciso[level] });
-  if (isBlank(r.tindakLanjut)) out.push({ label: 'Tindak Lanjut blank', points: pts.noTindakLanjut });
+  if (tlUndecided(r.tindakLanjut)) out.push({ label: tlNotInList(r.tindakLanjut) ? `Tindak Lanjut "${r.tindakLanjut}" not in the list` : 'Tindak Lanjut blank', points: pts.noTindakLanjut });
   if (r.timeline && r.timeline < today) out.push({ label: `Target date missed (${show(r.timeline)})`, points: pts.timelinePassed });
   if (startPassed(r, today)) out.push({ label: `Start overdue: the suggested start (${show(r.suggestedStart)}) is overdue and work has not started`, points: pts.startPassedNotStarted });
-  if (baseStatus(r.status) === 'UNMAPPED') out.push({ label: `Status "${r.status}" not recognised`, points: pts.unmappedStatus });
+  if (baseStatus(r.status) === 'UNMAPPED') out.push({ label: `Status "${r.status}" not in the list`, points: pts.unmappedStatus });
   return out.filter((x) => x.points > 0);
 }
 
@@ -73,7 +70,7 @@ function nextSteps(open, c, today) {
   const passed = open.filter((r) => r.slaStatus === 'PASSED');
   if (passed.length) steps.push(`Patch the ${findingsOf(passed.length)} with SLA overdue first (SLA due since ${show(minDate(passed.map((r) => r.slaDue)))}).`);
   if (c.overdue) steps.push(`Target date missed on ${findingsOf(c.overdue)}: update the target completion date or escalate.`);
-  if (c.noTindakLanjut) steps.push(`Decide the Tindak Lanjut (Patch, Terminate or Assessment) for ${findingsOf(c.noTindakLanjut)}.`);
+  if (c.noTindakLanjut) steps.push(`Decide the Tindak Lanjut (${choicesText('PATCHING_TINDAK_LANJUT')}) for ${findingsOf(c.noTindakLanjut)}.`);
   if (c.timelineAfterSla) steps.push(`The target completion date of ${findingsOf(c.timelineAfterSla)} is after its SLA due: bring it forward.`);
   const late = open.filter((r) => startPassed(r, today));
   if (late.length) steps.push(`Start patching ${findingsOf(late.length)}: the suggested start (from ${show(minDate(late.map((r) => r.suggestedStart)))}) is overdue and work has not started (Start overdue).`);
@@ -104,11 +101,12 @@ export function recommendFinding(r, today) {
   const status = baseStatus(r.status);
   if (r.slaStatus === 'PASSED') steps.push(`Patch this finding now: its SLA is overdue (due ${show(r.slaDue)}).`);
   if (r.timeline && r.timeline < today) steps.push(`The target completion date (${show(r.timeline)}) was missed: update it or escalate.`);
-  if (isBlank(r.tindakLanjut)) steps.push('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
+  if (tlNotInList(r.tindakLanjut)) steps.push(`Tindak Lanjut "${r.tindakLanjut}" is not in the list: choose ${choicesText('PATCHING_TINDAK_LANJUT')}.`);
+  else if (tlUndecided(r.tindakLanjut)) steps.push(`Decide the Tindak Lanjut (${choicesText('PATCHING_TINDAK_LANJUT')}).`);
   if (r.timeline && r.slaDue && r.timeline > r.slaDue) steps.push(`The target completion date (${show(r.timeline)}) is after the SLA due (${show(r.slaDue)}): bring it forward.`);
   if (startPassed(r, today)) steps.push(`Start patching: the suggested start (${show(r.suggestedStart)}) is overdue and work has not started (Start overdue).`);
   if (r.slaStatus === 'WITHIN_30') steps.push(`Patch before the SLA due on ${show(r.slaDue)} (${daysBetween(r.slaDue, today)} days left).`);
-  if (status === 'UNMAPPED') steps.push(`Status "${r.status}" is not recognised: correct the Status.`);
+  if (status === 'UNMAPPED') steps.push(`Status "${r.status}" is not in the list: choose a Status from the list.`);
   if (r.slaStatus === 'NO_DATE') steps.push('First Seen or SLA CISO is empty: the SLA due cannot be computed.');
   const firstSeen = r.firstSeen?.slice(0, 10) ?? null;
   if (firstSeen && daysBetween(today, firstSeen) > 365) steps.push(`First seen on ${show(firstSeen)} (${daysBetween(today, firstSeen)} days ago).`);
@@ -147,7 +145,7 @@ export function recommendHosts(rows, today) {
       slaPassed: open.filter((r) => r.slaStatus === 'PASSED').length,
       dueSoon: open.filter((r) => r.slaStatus === 'WITHIN_30').length,
       noSlaDate: open.filter((r) => r.slaStatus === 'NO_DATE').length,
-      noTindakLanjut: open.filter((r) => isBlank(r.tindakLanjut)).length,
+      noTindakLanjut: open.filter((r) => tlUndecided(r.tindakLanjut)).length,
       // Timeline missed, also on findings whose SLA is overdue (their action status shows SLA overdue).
       overdue: open.filter((r) => r.timeline && r.timeline < today).length,
       timelineAfterSla: open.filter((r) => r.timeline && r.slaDue && r.timeline > r.slaDue).length,

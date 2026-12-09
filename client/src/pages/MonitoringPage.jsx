@@ -3,6 +3,7 @@ import { ClipboardCheck, FileBarChart, FileUp, History, Library, Plus } from 'lu
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CategoryTag, PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { NotInListMark } from '@/components/common/ChoiceSelect';
 import { BulkDeleteBar, BulkDeleteButton, useRowSelection } from '@/components/common/BulkDelete';
 import { DataTable, Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
@@ -96,6 +97,14 @@ function sheetColumns(layout, from) {
           );
         }
         if (!text) return null;
+        if (r.notInList?.includes(c.field)) {
+          return (
+            <div title={`${text} (not in the dropdown list)`} className="max-w-[240px]">
+              <div className="truncate">{text}</div>
+              <NotInListMark />
+            </div>
+          );
+        }
         return (
           <div
             title={text}

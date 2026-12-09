@@ -514,7 +514,43 @@ model RecommendationThreshold {
   @@map("recommendation_thresholds")
 }
 
+/// One choice of a dropdown list (Settings → Dropdown lists, 2026-12-09): Status and Tindak Lanjut
+/// of EOS and Patching. countsAs is the standard value the choice is counted as (none for Patching
+/// Tindak Lanjut). Rows store the choice's label; the original cell stays in the source values.
+model DropdownOption {
+  id          Int      @id @default(autoincrement())
+  list        String   @db.VarChar(40)
+  label       String   @db.VarChar(100)
+  countsAs    String?  @map("counts_as") @db.VarChar(30)
+  sortOrder   Int      @default(0) @map("sort_order")
+  updatedById Int?     @map("updated_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  aliases DropdownAlias[]
+
+  @@unique([list, label])
+  @@map("dropdown_options")
+}
+
+/// Other wording read as a choice ("also read as"), e.g. "2. Done" as Done. No option = read as blank.
+model DropdownAlias {
+  id          Int      @id @default(autoincrement())
+  list        String   @db.VarChar(40)
+  value       String   @db.VarChar(100)
+  optionId    Int?     @map("option_id")
+  updatedById Int?     @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  option DropdownOption? @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([list, value])
+  @@index([optionId])
+  @@map("dropdown_aliases")
+}
+
 /// Maps original workbook values to standardised values without losing the original.
+/// Since 2026-12-09 only CRITICALITY is used; Status and Tindak Lanjut use the dropdown lists.
 model ValueMapping {
   id            Int         @id @default(autoincrement())
   mappingType   MappingType @map("mapping_type")

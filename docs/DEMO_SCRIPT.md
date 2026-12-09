@@ -118,7 +118,10 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 |---|---|---|---|---|
 | I1 | Ubah aturan | Settings → Recommendations → ubah satu poin skor → **Save rules…** → cek ringkasan perubahan → **Save version N** | Priority record ikut berubah | |
 | I2 | Kembalikan aturan | Kembalikan nilai I1 → **Save rules…** → **Save version N** | Priority kembali seperti semula | |
-| I3 | Value mapping | Value mappings → catat standard value satu mapping yang kolom Records-nya lebih dari 0 → hapus (ikon tempat sampah) → nilai itu muncul sebagai *unmapped* → pilih standard value yang sama → **Save mapping** | Mapping hilang, lalu tersimpan lagi; record kembali seperti semula | |
+| I3 | Value mapping (Criticality) | Value mappings → catat standard value satu mapping yang kolom Records-nya lebih dari 0 → hapus (ikon tempat sampah) → nilai itu muncul sebagai *unmapped* → pilih standard value yang sama → **Save mapping** | Mapping hilang, lalu tersimpan lagi; record kembali seperti semula | |
+| I3a | Dropdown list: tambah pilihan | Dropdown lists → EOS → Summary Status → **Add choice** → nama `Waiting Vendor`, Counts as **Pending** → Save | Pilihan muncul; baris dengan Status `Waiting Vendor` tidak lagi bertanda *Not in list* dan dihitung Pending | |
+| I3b | Dropdown list: Fix nilai asing | Di pita **Not in list** pilih **Fix** pada `#N/A` → **Read it as blank** → **Apply to N rows** | Nilai hilang dari daftar Not in list; record terkait dihitung Not started | |
+| I3c | Dropdown list: hapus pilihan yang dipakai | Hapus `Waiting Vendor` → pilih pengganti **Pending** → **Delete and update N rows** | Barisnya pindah ke Pending; `Waiting Vendor` jadi kata *Also read as* milik Pending | |
 | I4 | Matikan report viewer | Viewer access → matikan report untuk Viewer · EOS | `viewer.ops` tidak melihat tombol Report / Export | |
 | I5 | Hidupkan lagi | Nyalakan kembali | Tombol muncul lagi | |
 

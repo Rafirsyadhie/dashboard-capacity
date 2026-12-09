@@ -7,6 +7,7 @@ import { PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { FollowUpCard as FollowUpCardView, targetFact } from '@/components/common/FollowUpCard';
 import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline } from '@/components/common/DateTimeline';
+import { NotInListMark } from '@/components/common/ChoiceSelect';
 import { StickyDetailHeader } from '@/components/common/StickyDetailHeader';
 import { DefinitionColumns, DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
@@ -292,12 +293,14 @@ export function PatchingDetailPage() {
           </Tile>
           <Tile label="Tindak Lanjut" sub={[d.timeline ? `Target completion date ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
             {d.tindakLanjut}
+            {d.notInList?.includes('tindakLanjut') && <NotInListMark className="ml-1.5" />}
           </Tile>
           <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCiso ? ` · ${d.priorityCiso}` : ''}`}>
             <PriorityBadge priority={d.priority} />
           </Tile>
           <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'}`}>
             <StatusBadge status={d.actionStatus} patching />
+            {d.notInList?.includes('status') && <NotInListMark className="ml-1.5" />}
           </Tile>
         </div>
       </StickyDetailHeader>

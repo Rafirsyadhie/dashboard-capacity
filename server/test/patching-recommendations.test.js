@@ -112,7 +112,7 @@ describe('patching recommendations', () => {
     const late = recommendFinding(finding({ slaStatus: 'PASSED', slaDue: '2026-10-01', tindakLanjut: null, actionStatus: 'OVERDUE', timeline: '2026-11-01' }), TODAY);
     expect(late.nextSteps[0]).toBe('Patch this finding now: its SLA is overdue (due 1 Oct 2026).');
     expect(late.nextSteps).toContain('The target completion date (1 Nov 2026) was missed: update it or escalate.');
-    expect(late.nextSteps).toContain('Decide the Tindak Lanjut (Patch, Terminate or Assessment).');
+    expect(late.nextSteps).toContain('Decide the Tindak Lanjut (Assessment, Patch, Terminate or Upgrade).');
     expect(late.reasons.map((r) => r.points)).toEqual([35, 30, 15, 15]);
 
     expect(recommendFinding(finding({ slaStatus: 'WITHIN_30', slaDue: '2026-12-06' }), TODAY).nextSteps[0]).toBe('Patch before the SLA due on 6 Dec 2026 (10 days left).');

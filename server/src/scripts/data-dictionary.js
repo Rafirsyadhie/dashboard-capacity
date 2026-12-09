@@ -76,8 +76,8 @@ lines.push('| `infrastructure_assets.identity_key` | name + IP, or serial + IP |
 lines.push('| `os_details.os_name`, `os_version` | split from OS Normalized on import, or typed (then `os_normalized` = OS + version) | OS and OS Version columns, filters |');
 lines.push('| `inventory_items.os_name`, `os_version` | split from Operating System on import, or typed (then `operating_system` = OS + version) | OS and OS Version columns, filters |');
 lines.push('| `database_details.db_technology`, `db_version` | `db_name` | DB technology / version filters |');
-lines.push('| `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |');
-lines.push('| `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |');
+lines.push('| `eos_actions.mitigation_type` | `tindak_lanjut_raw`, by what its Tindak Lanjut dropdown choice counts as (else Undecided) | Standard mitigation path |');
+lines.push('| `eos_actions.status` | `source_status`, by what its Summary Status dropdown choice counts as (blank = Not started, else Unmapped) | Standard follow-up status |');
 lines.push('| `eos_recommendations.*` | record + primary action + thresholds | Recommendation engine output |');
 lines.push('| `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS OS / DB / Hardware records by IP + Application |');
 lines.push('| `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |');
@@ -90,7 +90,7 @@ lines.push('| Q Penyelesaian (not stored) | quarter of the primary `eos_actions.
 lines.push('| Count Days (not stored) | \\|Timeline − today\\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |');
 lines.push('| SLA due (not stored) | First Seen + SLA CISO days | SLA column, filter and summary on the Patching page |');
 lines.push('| Priority (not stored) | Score from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |');
-lines.push('| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due is overdue, else Target date missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |');
+lines.push('| Action status (not stored) | Status by what its dropdown choice counts as (blank → Not started, not in the list → Unmapped), SLA overdue when the SLA due is overdue, else Target date missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |');
 lines.push('| Progress (`progress_percent`, stored) | 0–100; Status becoming Done sets 100 (BUSINESS_RULES §7) | Not shown since 2026-11-30 (kept in the database) |');
 lines.push('');
 

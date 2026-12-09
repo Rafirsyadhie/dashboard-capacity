@@ -12,7 +12,7 @@ import { normKey } from '../lib/text.js';
  *   Count Days  the sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (decided
  *               2026-11-25, §5 Q13); stays in its sheet position (column N).
  *   SLA due     First Seen + SLA CISO days (shown at the far right, marked "app").
- *   Priority and Action status (far right, marked "app"), see PATCHING_STATUS_MAP and
+ *   Priority and Action status (far right, marked "app"), see the Status list below and
  *               PATCHING_PRIORITY_POINTS below.
  * Aging Status and the other sheet values are kept as written.
  */
@@ -79,16 +79,11 @@ export const PATCHING_APP_COLUMNS = { slaDue: 'SLA due', priority: 'Priority', a
  * to the EOS records, so nothing is taken from them.
  */
 
-/** Status (column O) -> action status; compared case-insensitively and trimmed. Blank = Not started; anything else = Unmapped. */
-export const PATCHING_STATUS_MAP = {
-  COMPLETED: ['done', 'completed'],
-  // "Not Done" = not finished yet (the project owner, 2026-11-25).
-  IN_PROGRESS: ['not done'],
-};
-/** True when a Status value maps to Completed. */
-export function isDoneStatus(status) {
-  return typeof status === 'string' && PATCHING_STATUS_MAP.COMPLETED.includes(status.trim().toLowerCase());
-}
+/*
+ * Status (column O) -> action status through the Patching Status dropdown list (Settings → Dropdown
+ * lists, 2026-12-09; it replaced the fixed words Done / Completed / Not Done): blank = Not started,
+ * a choice = what it counts as, a value not in the list = Unmapped. See domain/dropdowns.js.
+ */
 /**
  * Action statuses shown for a finding (§7): Completed = Status Done/Completed (Status alone
  * decides; Vuln Status plays no part); otherwise SLA overdue when the SLA due has passed, then

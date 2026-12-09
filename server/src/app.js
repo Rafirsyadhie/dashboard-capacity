@@ -7,6 +7,7 @@ import { requireAuth, requireCsrfHeader } from './auth/middleware.js';
 import { env, isProduction } from './config/env.js';
 import { errorHandler, HttpError } from './lib/http.js';
 import { prisma } from './lib/prisma.js';
+import { withDropdowns } from './domain/dropdowns.js';
 import { withPatchingScoring } from './domain/patching-scoring.js';
 import { authRouter } from './modules/auth.routes.js';
 
@@ -42,6 +43,7 @@ export function createApp() {
   protectedApi.use(requireAuth);
   // Patching priorities are computed in SQL from the scoring set in Settings; keep it fresh.
   protectedApi.use(withPatchingScoring);
+  protectedApi.use(withDropdowns);
   for (const { path: p, router } of apiRouters) protectedApi.use(p, router);
   app.use('/api', protectedApi);
 

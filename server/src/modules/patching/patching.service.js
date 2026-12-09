@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { parseNumberCell } from '../../domain/inventory.js';
-import { isDoneStatus, mapPatchingHeaders, PATCHING_COLUMN, PATCHING_PROGRESS, PATCHING_STORED_COLUMNS, patchingKey, RAW_OF } from '../../domain/patching.js';
+import { resolveValue, statusOf } from '../../domain/dropdowns.js';
+import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_PROGRESS, PATCHING_STORED_COLUMNS, patchingKey, RAW_OF } from '../../domain/patching.js';
 import { stringifyValue } from '../../lib/audit.js';
 import { isExcelError, parseDateCell } from '../../lib/dates.js';
 import { normalizeIpv4 } from '../../lib/ip.js';
@@ -50,10 +51,26 @@ export function parsePatchingValue(col, input, text) {
           message = `${col.header}: "${v}" is not a valid IPv4 address (kept as text).`;
         }
       }
+      // Status and Tindak Lanjut are stored as their dropdown choice's name ("Not Done" → In Progress,
+      // 2026-12-09); a value not in the list is kept as written and flagged.
+      const listKey = LIST_OF[col.key];
+      if (listKey && !problem) {
+        const r = resolveValue(listKey, v);
+        if (r.kind === 'unknown') {
+          problem = 'not-in-list';
+          message = col.key === 'status'
+            ? `${col.header}: "${v}" is not in the list (kept as written; it shows as Unmapped status until it is fixed in Settings → Dropdown lists).`
+            : `${col.header}: "${v}" is not in the list (kept as written; it counts as undecided until it is fixed in Settings → Dropdown lists).`;
+        }
+        v = r.value;
+      }
       return { value: v, problem, message };
     }
   }
 }
+
+const LIST_OF = { status: 'PATCHING_STATUS', tindakLanjut: 'PATCHING_TINDAK_LANJUT' };
+const isDone = (status) => statusOf('PATCHING_STATUS', status) === 'COMPLETED';
 
 /** Derived fields: normalised IP and the duplicate-detection key. */
 export function withDerived(values, base) {
@@ -61,7 +78,7 @@ export function withDerived(values, base) {
   if ('ipAddress' in values) out.ipAddressNormalized = normalizeIpv4(values.ipAddress ?? null).normalized;
   const merged = { ...base, ...out };
   // Status becoming Done sets Progress to 100% (unless a progress is given), like the EOS follow-up.
-  if ('status' in values && isDoneStatus(values.status) && !isDoneStatus(base?.status) && !(PATCHING_PROGRESS.key in values)) out[PATCHING_PROGRESS.key] = 100;
+  if ('status' in values && isDone(values.status) && !isDone(base?.status) && !(PATCHING_PROGRESS.key in values)) out[PATCHING_PROGRESS.key] = 100;
   out.identityKey =
     patchingKey({
       ipAddress: merged.ipAddress,

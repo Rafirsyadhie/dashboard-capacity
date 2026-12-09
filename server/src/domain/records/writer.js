@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { quarterOf, toIsoDate, toIsoDateTime } from '../../lib/dates.js';
 import { FIELDS } from '../fields.js';
 import { assetIdentityKey, recordKey } from '../keys.js';
+import { listValue } from '../dropdowns.js';
 import { mapActionStatus, mapMitigation } from '../mappings.js';
 import { clean, normKey } from '../../lib/text.js';
 import { joinOs, parseDb, parseOs } from '../normalize.js';
@@ -15,7 +16,8 @@ import { applyHwModelRef, loadHwModelRefs } from '../hardware-models.js';
  *     unless it equals the stored combined value, so a manual correction survives re-imports.
  * Idempotent: preparing an input twice gives the same result.
  */
-export function prepareOsInput(input, existing) {
+export function prepareOsInput(rawInput, existing) {
+  const input = withListValues(rawInput);
   if (input.category !== 'OS') return input;
   const v = { ...input.values };
   const stored = existing?.osDetail ?? null;
@@ -35,6 +37,19 @@ export function prepareOsInput(input, existing) {
     }
   }
   return { ...input, values: v };
+}
+
+/**
+ * Tindak Lanjut and Summary Status are stored as their dropdown choice's name ("2. Done" → Done,
+ * 2026-12-09); a value not in the list is kept as written. Idempotent, like prepareOsInput.
+ */
+function withListValues(input) {
+  const has = (k) => Object.prototype.hasOwnProperty.call(input.values, k);
+  if (!has('tindakLanjut') && !has('summaryStatus')) return input;
+  const values = { ...input.values };
+  if (has('tindakLanjut')) values.tindakLanjut = listValue('EOS_TINDAK_LANJUT', values.tindakLanjut);
+  if (has('summaryStatus')) values.summaryStatus = listValue('EOS_STATUS', values.summaryStatus);
+  return { ...input, values };
 }
 
 export const FULL_RECORD_INCLUDE = {

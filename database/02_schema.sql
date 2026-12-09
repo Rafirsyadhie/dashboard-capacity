@@ -324,6 +324,38 @@ CREATE TABLE "value_mappings" (
     CONSTRAINT "value_mappings_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable (dropdown lists for Status and Tindak Lanjut, 2026-12-09; the app adds the starting
+-- choices when the tables are empty)
+CREATE TABLE "dropdown_options" (
+    "id" SERIAL NOT NULL,
+    "list" VARCHAR(40) NOT NULL,
+    "label" VARCHAR(100) NOT NULL,
+    "counts_as" VARCHAR(30),
+    "sort_order" INTEGER NOT NULL DEFAULT 0,
+    "updated_by" INTEGER,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "dropdown_options_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "dropdown_aliases" (
+    "id" SERIAL NOT NULL,
+    "list" VARCHAR(40) NOT NULL,
+    "value" VARCHAR(100) NOT NULL,
+    "option_id" INTEGER,
+    "updated_by" INTEGER,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "dropdown_aliases_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "dropdown_options_list_label_key" ON "dropdown_options"("list", "label");
+CREATE UNIQUE INDEX "dropdown_aliases_list_value_key" ON "dropdown_aliases"("list", "value");
+CREATE INDEX "dropdown_aliases_option_id_idx" ON "dropdown_aliases"("option_id");
+ALTER TABLE "dropdown_aliases" ADD CONSTRAINT "dropdown_aliases_option_id_fkey" FOREIGN KEY ("option_id") REFERENCES "dropdown_options"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 -- CreateTable
 CREATE TABLE "source_column_mappings" (
     "id" SERIAL NOT NULL,

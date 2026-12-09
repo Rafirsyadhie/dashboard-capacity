@@ -3,9 +3,9 @@ import { z } from 'zod';
 import {
   PATCHING_ACTION_STATUSES,
   PATCHING_PRIORITIES,
-  PATCHING_STATUS_MAP,
   PATCHING_STORED_COLUMNS,
 } from '../../domain/patching.js';
+import { isNotInList, notAChoiceSql, notInListSql, statusSql } from '../../domain/dropdowns.js';
 import { patchingScoring } from '../../domain/patching-scoring.js';
 import { addDaysUtc, toIsoDate } from '../../lib/dates.js';
 import { escapeLike, fieldOrderSql } from '../../lib/sql.js';
@@ -61,8 +61,13 @@ export const filterSchema = z.object({
   tab: z.enum(PATCHING_TABS).optional().catch(undefined),
   priority: list.transform((v) => v.filter((x) => PATCHING_PRIORITIES.includes(x))),
   actionStatus: list.transform((v) => v.filter((x) => PATCHING_ACTION_STATUSES.includes(x))),
+  /** Findings whose Status / Tindak Lanjut is not in the dropdown list (Settings → Dropdown lists, 2026-12-09). */
+  notInList: list.transform((v) => v.filter((x) => x in NOT_IN_LIST)),
   ...Object.fromEntries(Object.keys(VALUE_FILTERS).map((k) => [k, list])),
 });
+
+/** Columns read through a dropdown list: filter name -> [list, SQL column]. */
+const NOT_IN_LIST = { status: ['PATCHING_STATUS', 'p.status'], tindakLanjut: ['PATCHING_TINDAK_LANJUT', 'p.tindak_lanjut'] };
 
 export const FROM_SQL = Prisma.sql`FROM patching_items p`;
 
@@ -74,21 +79,20 @@ export function countDaysSql(today) {
   return Prisma.sql`(CASE WHEN p.timeline IS NULL THEN NULL ELSE ABS(p.timeline - ${today}::date) END)`;
 }
 
-const blank = (column) => Prisma.sql`(${column} IS NULL OR TRIM(${column}) = '')`;
 
-/** Status (column O) mapped as written: blank = NOT_STARTED, known values per PATCHING_STATUS_MAP, otherwise UNMAPPED. */
-export const BASE_STATUS_SQL = Prisma.sql`(CASE
-    WHEN ${blank(Prisma.sql`p.status`)} THEN 'NOT_STARTED'
-    WHEN LOWER(TRIM(p.status)) IN (${Prisma.join(PATCHING_STATUS_MAP.COMPLETED)}) THEN 'COMPLETED'
-    WHEN LOWER(TRIM(p.status)) IN (${Prisma.join(PATCHING_STATUS_MAP.IN_PROGRESS)}) THEN 'IN_PROGRESS'
-    ELSE 'UNMAPPED' END)`;
+/** Status (column O) read through the Patching Status list: blank = NOT_STARTED, a choice = what it counts as, otherwise UNMAPPED. */
+export function baseStatusSql() {
+  return statusSql('PATCHING_STATUS', Prisma.sql`p.status`);
+}
 
-/** Resolved: Status Done/Completed. Only Status decides (2026-11-27); Vuln Status is kept as written and not used. */
-export const RESOLVED_SQL = Prisma.sql`(${BASE_STATUS_SQL} = 'COMPLETED')`;
+/** Resolved: Status counts as Completed. Only Status decides (2026-11-27); Vuln Status is kept as written and not used. */
+export function resolvedSql() {
+  return Prisma.sql`(${baseStatusSql()} = 'COMPLETED')`;
+}
 
 export function slaStatusSql(today) {
   return Prisma.sql`(CASE
-    WHEN ${RESOLVED_SQL} THEN 'RESOLVED'
+    WHEN ${resolvedSql()} THEN 'RESOLVED'
     WHEN ${SLA_DUE_SQL} IS NULL THEN 'NO_DATE'
     WHEN ${SLA_DUE_SQL} < ${today} THEN 'PASSED'
     WHEN ${SLA_DUE_SQL} <= ${addDaysUtc(today, 30)} THEN 'WITHIN_30'
@@ -99,7 +103,7 @@ const timelinePassed = (today) => Prisma.sql`(p.timeline IS NOT NULL AND p.timel
 
 /** Timeline missed: the Timeline has passed and Status is not Done, whatever the SLA (the tab and the KPI). */
 export function timelineMissedSql(today) {
-  return Prisma.sql`(NOT ${RESOLVED_SQL} AND ${timelinePassed(today)})`;
+  return Prisma.sql`(NOT ${resolvedSql()} AND ${timelinePassed(today)})`;
 }
 
 const MONTH_DAYS = 30.4375;
@@ -115,7 +119,7 @@ export function slaPhaseSql(today, scoring = patchingScoring()) {
   const since = Prisma.sql`(${today}::date - p.first_seen::date)`;
   const ph = scoring.phases;
   return Prisma.sql`(CASE
-    WHEN ${RESOLVED_SQL} THEN 'RESOLVED'
+    WHEN ${resolvedSql()} THEN 'RESOLVED'
     WHEN ${SLA_DUE_SQL} IS NULL THEN 'NO_DATE'
     WHEN ${SLA_DUE_SQL} < ${today} THEN 'PASSED'
     WHEN ${since} >= ${ph.urgentFromMonths * MONTH_DAYS} THEN 'URGENT'
@@ -138,7 +142,7 @@ export function recommendedFinishSql(scoring = patchingScoring()) {
 
 /** Suggested start passed while the work has not started (Status blank or not recognised), SLA not yet passed. */
 function startPassedSql(today, scoring) {
-  return Prisma.sql`(${BASE_STATUS_SQL} IN ('NOT_STARTED', 'UNMAPPED') AND ${SLA_DUE_SQL} >= ${today} AND ${suggestedStartSql(scoring)} < ${today})`;
+  return Prisma.sql`(${baseStatusSql()} IN ('NOT_STARTED', 'UNMAPPED') AND ${SLA_DUE_SQL} >= ${today} AND ${suggestedStartSql(scoring)} < ${today})`;
 }
 
 /**
@@ -148,9 +152,9 @@ function startPassedSql(today, scoring) {
  * first because it is the harder deadline (decided 2026-11-30).
  */
 export function actionStatusSql(today) {
-  return Prisma.sql`(CASE WHEN ${RESOLVED_SQL} THEN 'COMPLETED'
+  return Prisma.sql`(CASE WHEN ${resolvedSql()} THEN 'COMPLETED'
     WHEN ${SLA_DUE_SQL} IS NOT NULL AND ${SLA_DUE_SQL} < ${today} THEN 'SLA_OVERDUE'
-    WHEN ${timelinePassed(today)} THEN 'OVERDUE' ELSE ${BASE_STATUS_SQL} END)`;
+    WHEN ${timelinePassed(today)} THEN 'OVERDUE' ELSE ${baseStatusSql()} END)`;
 }
 
 /** Priority score 0–100; 0 for a Resolved finding (Status Done, 2026-11-27). */
@@ -159,16 +163,16 @@ export function priorityScoreSql(today, scoring = patchingScoring()) {
   const phase = slaPhaseSql(today, scoring);
   const ciso = CISO_SQL;
   return Prisma.sql`(CASE
-    WHEN ${RESOLVED_SQL} THEN 0
+    WHEN ${resolvedSql()} THEN 0
     ELSE LEAST(100,
       (CASE ${phase} WHEN 'PASSED' THEN ${pts.phase.PASSED} WHEN 'URGENT' THEN ${pts.phase.URGENT} WHEN 'UPCOMING' THEN ${pts.phase.UPCOMING}
               WHEN 'PLANNED' THEN ${pts.phase.PLANNED} WHEN 'NO_DATE' THEN ${pts.phase.NO_DATE} ELSE 0 END)
       + (CASE WHEN ${ciso} LIKE '%critical%' THEN ${pts.ciso.critical} WHEN ${ciso} LIKE '%high%' THEN ${pts.ciso.high}
               WHEN ${ciso} LIKE '%medium%' THEN ${pts.ciso.medium} WHEN ${ciso} LIKE '%low%' THEN ${pts.ciso.low} ELSE ${pts.ciso.other} END)
-      + (CASE WHEN ${blank(Prisma.sql`p.tindak_lanjut`)} THEN ${pts.noTindakLanjut} ELSE 0 END)
+      + (CASE WHEN ${notAChoiceSql('PATCHING_TINDAK_LANJUT', Prisma.sql`p.tindak_lanjut`)} THEN ${pts.noTindakLanjut} ELSE 0 END)
       + (CASE WHEN ${timelinePassed(today)} THEN ${pts.timelinePassed} ELSE 0 END)
       + (CASE WHEN ${startPassedSql(today, scoring)} THEN ${pts.startPassedNotStarted} ELSE 0 END)
-      + (CASE WHEN ${BASE_STATUS_SQL} = 'UNMAPPED' THEN ${pts.unmappedStatus} ELSE 0 END))
+      + (CASE WHEN ${baseStatusSql()} = 'UNMAPPED' THEN ${pts.unmappedStatus} ELSE 0 END))
     END)`;
 }
 
@@ -226,6 +230,7 @@ export function buildWhere(f, today, opts = {}) {
   if (opts.skip !== 'slaStatus' && f.slaStatus.length) c.push(Prisma.sql`${slaStatusSql(today)} IN (${Prisma.join(f.slaStatus)})`);
   if (f.priority.length) c.push(Prisma.sql`${prioritySql(today)} IN (${Prisma.join(f.priority)})`);
   if (f.actionStatus.length) c.push(Prisma.sql`${actionStatusSql(today)} IN (${Prisma.join(f.actionStatus)})`);
+  if (f.notInList?.length) c.push(Prisma.sql`(${Prisma.join(f.notInList.map((k) => notInListSql(NOT_IN_LIST[k][0], Prisma.raw(NOT_IN_LIST[k][1]))), ' OR ')})`);
   if (f.tab && opts.skip !== 'tab') c.push(tabConditionSql(f.tab, today));
   const conditions = c.filter((x) => x !== null);
   return conditions.length ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
@@ -324,5 +329,7 @@ export function mapRow(r) {
     priority: str(r.priority),
     priorityScore: num(r.priority_score) ?? 0,
     actionStatus: str(r.action_status),
+    /** Columns holding a value that is not in its dropdown list (shown with a "Not in list" mark). */
+    notInList: Object.entries(NOT_IN_LIST).filter(([k, [listKey]]) => isNotInList(listKey, r[k === 'status' ? 'status' : 'tindak_lanjut'])).map(([k]) => k),
   };
 }

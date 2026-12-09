@@ -66,7 +66,7 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 export const APP_COLUMN_HINT = {
   slaDue: 'Computed by the app: First Seen + SLA CISO days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
   priority: 'Computed by the app from SLA due, Priority CISO, Tindak Lanjut, target completion date and Status; a Completed finding (Status Done) is always Low',
-  actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due is overdue, then Target date missed when the target completion date is overdue',
+  actionStatus: 'Computed by the app from Status, as its dropdown list counts it (blank = Not started); otherwise SLA overdue when the SLA due is overdue, then Target date missed when the target completion date is overdue',
 };
 
 const opts = (rec) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));
@@ -85,6 +85,7 @@ export const PATCHING_FILTERS = [
   { key: 'tindakLanjut', label: 'Tindak Lanjut', group: 'Follow-up', allowEmpty: true },
   { key: 'status', label: 'Status', group: 'Follow-up', allowEmpty: true },
   { key: 'dac', label: 'DAC', group: 'Follow-up', allowEmpty: true },
+  { key: 'notInList', label: 'Not in list', group: 'Follow-up', staticOptions: opts({ tindakLanjut: 'Tindak Lanjut', status: 'Status' }) },
   { key: 'appName', label: 'App Name', group: 'Ownership', allowEmpty: true },
   { key: 'pic', label: 'PIC', group: 'Ownership', allowEmpty: true },
   { key: 'department', label: 'Department', group: 'Ownership', allowEmpty: true },

@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../auth/middleware.js';
 import { PERMISSIONS } from '../auth/permissions.js';
+import { listValue } from '../domain/dropdowns.js';
 import { getValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings.js';
 import { afterRecordsChanged } from '../domain/records/changes.js';
 import { auditContext, diffFields, writeAudit } from '../lib/audit.js';
@@ -44,9 +45,9 @@ const optDate = z
   .transform((v) => (v ? new Date(`${v}T00:00:00.000Z`) : v));
 
 /**
- * Tindak Lanjut and Status are typed as text, as in the sheet (2026-12-01, the project owner's
- * request): the text is kept (Tindak Lanjut, Summary Status) and mapped to the mitigation path and
- * the standard status with the value mappings in Settings, exactly as an import does.
+ * Tindak Lanjut and Status are chosen from the dropdown lists (2026-12-09): the choice's name is kept
+ * (Tindak Lanjut, Summary Status) and counted as its mitigation path and standard status, exactly as
+ * an import does. Other text is accepted and kept as written (not in the list).
  */
 const updateSchema = z.object({
   title: optText(255),
@@ -71,9 +72,13 @@ actionsRouter.patch('/:id', edit, async (req, res) => {
   const existing = await prisma.eosAction.findUnique({ where: { id } });
   if (!existing || existing.deletedAt) throw notFound('Action not found');
 
-  const { note, tindakLanjut, summaryStatus, ...changes } = body;
-  const data = { ...changes, updatedById: user.id };
+  const { note, ...changes } = body;
+  delete changes.tindakLanjut;
+  delete changes.summaryStatus;
   const maps = await getValueMaps();
+  const tindakLanjut = body.tindakLanjut === undefined ? undefined : listValue('EOS_TINDAK_LANJUT', body.tindakLanjut, maps.dropdowns);
+  const summaryStatus = body.summaryStatus === undefined ? undefined : listValue('EOS_STATUS', body.summaryStatus, maps.dropdowns);
+  const data = { ...changes, updatedById: user.id };
   if (tindakLanjut !== undefined && tindakLanjut !== existing.tindakLanjutRaw) {
     data.tindakLanjutRaw = tindakLanjut;
     data.mitigationType = mapMitigation(maps, tindakLanjut);
@@ -130,9 +135,11 @@ const createSchema = updateSchema.extend({
 
 actionsRouter.post('/', edit, async (req, res) => {
   const user = currentUser(req);
-  const { eosRecordId, note, tindakLanjut, summaryStatus, ...rest } = parse(createSchema, req.body);
+  const { eosRecordId, note, tindakLanjut: tlInput, summaryStatus: statusInput, ...rest } = parse(createSchema, req.body);
   if (!(await prisma.eosRecord.findUnique({ where: { id: eosRecordId }, select: { id: true } }))) throw badRequest('EOS record not found');
   const maps = await getValueMaps();
+  const tindakLanjut = listValue('EOS_TINDAK_LANJUT', tlInput, maps.dropdowns);
+  const summaryStatus = listValue('EOS_STATUS', statusInput, maps.dropdowns);
   const status = mapActionStatus(maps, summaryStatus);
   const body = { ...rest, tindakLanjutRaw: tindakLanjut ?? null, mitigationType: mapMitigation(maps, tindakLanjut), sourceStatus: summaryStatus ?? null };
   const action = await prisma.$transaction(async (tx) => {

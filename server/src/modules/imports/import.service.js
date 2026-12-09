@@ -1,5 +1,6 @@
 import { FIELD_BY_KEY, isWorkbookNoteHeader } from '../../domain/fields.js';
-import { getValueMaps, isStatusMapped, mapMitigation } from '../../domain/mappings.js';
+import { resolveValue } from '../../domain/dropdowns.js';
+import { getValueMaps } from '../../domain/mappings.js';
 import { createRecord, diffRecord, FULL_RECORD_INCLUDE, prepareOsInput, updateRecord, WriterCache } from '../../domain/records/writer.js';
 import { computeRecordKey } from '../../domain/records/writer.js';
 import { applyHwModelRef, loadHwModelRefs } from '../../domain/hardware-models.js';
@@ -165,11 +166,12 @@ export async function buildPreview(args) {
     if (columns.some((c) => c.targetField === 'eosDate') && !values.eosDate && !raws.eosDate) {
       msgs.push({ level: 'WARNING', code: 'MISSING_EOS_DATE', column: 'EOS date', message: 'EOS date is empty.' });
     }
-    if (typeof values.summaryStatus === 'string' && !isStatusMapped(maps, values.summaryStatus)) {
-      msgs.push({ level: 'WARNING', code: 'UNMAPPED_STATUS', column: 'Summary Status', message: `Status "${values.summaryStatus}" has no mapping yet; it will show as "Unmapped status" until one is added in Settings.`, rawValue: values.summaryStatus });
+    // Status and Tindak Lanjut not in the dropdown lists are kept as written and flagged (2026-12-09).
+    if (typeof values.summaryStatus === 'string' && resolveValue('EOS_STATUS', values.summaryStatus, maps.dropdowns).kind === 'unknown') {
+      msgs.push({ level: 'WARNING', code: 'UNMAPPED_STATUS', column: 'Summary Status', message: `Status "${values.summaryStatus}" is not in the list; it shows as "Unmapped status" until it is fixed in Settings → Dropdown lists.`, rawValue: values.summaryStatus });
     }
-    if (typeof values.tindakLanjut === 'string' && mapMitigation(maps, values.tindakLanjut) === 'UNDECIDED') {
-      msgs.push({ level: 'WARNING', code: 'UNKNOWN_TINDAK_LANJUT', column: 'Tindak Lanjut', message: `Tindak Lanjut "${values.tindakLanjut}" is not Upgrade, Terminate or Manage; treated as undecided until mapped.`, rawValue: values.tindakLanjut });
+    if (typeof values.tindakLanjut === 'string' && resolveValue('EOS_TINDAK_LANJUT', values.tindakLanjut, maps.dropdowns).kind === 'unknown') {
+      msgs.push({ level: 'WARNING', code: 'UNKNOWN_TINDAK_LANJUT', column: 'Tindak Lanjut', message: `Tindak Lanjut "${values.tindakLanjut}" is not in the list; it counts as undecided until it is fixed in Settings → Dropdown lists.`, rawValue: values.tindakLanjut });
     }
 
     const input = {

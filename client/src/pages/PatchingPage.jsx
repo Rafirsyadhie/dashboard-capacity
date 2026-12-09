@@ -19,6 +19,7 @@ import { SlaDate } from '@/components/patching/SlaDate';
 import { Button } from '@/components/ui/button';
 import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { NotInListMark } from '@/components/common/ChoiceSelect';
 import { useUrlFilters } from '@/lib/filters';
 import { formatDateShort, formatNumber, formatRelativeDays, todayIso } from '@/lib/format';
 import { daysUntil } from '@/lib/inventory';
@@ -205,6 +206,7 @@ function compactColumns(from, canUpdate, onUpdate) {
       cell: (r) => (
         <div className="max-w-[130px]">
           <div className="truncate">{r.tindakLanjut ?? <span className="text-muted-foreground">Not decided</span>}</div>
+          {r.notInList?.includes('tindakLanjut') && <NotInListMark />}
           <div className={cn('num whitespace-nowrap text-xs', r.timeline && r.timeline < todayIso() && r.actionStatus !== 'COMPLETED' ? 'text-st-overdue' : 'text-muted-foreground')}>
             {r.timeline ? `Target date ${formatDateShort(r.timeline)}` : r.timelineRaw ? `Target date ${r.timelineRaw}` : 'No target date'}
           </div>
@@ -223,6 +225,7 @@ function compactColumns(from, canUpdate, onUpdate) {
           <div className="mt-0.5 max-w-[130px] truncate text-[11px] text-muted-foreground">
             Status {r.status || '—'} · DAC {r.dac || '—'}
           </div>
+          {r.notInList?.includes('status') && <NotInListMark />}
         </div>
       ),
     },

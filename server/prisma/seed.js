@@ -453,7 +453,8 @@ async function seedConfiguration() {
     await prisma.recommendationThreshold.upsert({ where: { category }, update: {}, create: { category, ...t } });
   }
   for (const s of DEFAULT_SETTINGS) await prisma.appSetting.upsert({ where: { key: s.key }, update: {}, create: s });
-  for (const m of DEFAULT_VALUE_MAPPINGS) {
+  // Only the Critical column uses value mappings since 2026-12-09; Status and Tindak Lanjut use the dropdown lists (seeded by their migration).
+  for (const m of DEFAULT_VALUE_MAPPINGS.filter((x) => x.mappingType === 'CRITICALITY')) {
     await prisma.valueMapping.upsert({
       where: { mappingType_sourceValue: { mappingType: m.mappingType, sourceValue: m.sourceValue } },
       update: {},

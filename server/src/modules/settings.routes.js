@@ -8,7 +8,7 @@ import { verifyPassword } from '../auth/password.js';
 import { PERMISSIONS, ROLE_CODES, VIEWER_CONFIGURABLE, VIEWER_ROLES } from '../auth/permissions.js';
 import { DEFAULT_THRESHOLDS, SETTING_KEYS } from '../domain/defaults.js';
 import { FIELD_BY_KEY, labelFor } from '../domain/fields.js';
-import { getValueMaps, invalidateValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings.js';
+import { invalidateValueMaps } from '../domain/mappings.js';
 import { DEFAULT_PATCHING_SCORING, loadPatchingScoring, PATCHING_SCORING_KEY, refreshPatchingScoring } from '../domain/patching-scoring.js';
 import { FROM_SQL as PATCHING_FROM_SQL, prioritySql as patchingPrioritySql } from './patching/query.js';
 import { todayUtc } from '../lib/dates.js';
@@ -233,17 +233,14 @@ function flattenGroups(o, prefix) {
 // ---------------------------------------------------------------------------
 // Value mappings (original workbook values -> standard values)
 // ---------------------------------------------------------------------------
+/** Value mappings: since 2026-12-09 only the Critical column; Status and Tindak Lanjut use Settings → Dropdown lists. */
 const STANDARD = {
-  ACTION_STATUS: ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'COMPLETED'],
-  MITIGATION_TYPE: ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'],
   CRITICALITY: ['HIGH', 'MEDIUM', 'LOW'],
 };
 
 settingsRouter.get('/value-mappings', view, async (_req, res) => {
-  const [mappings, statuses, mitigations, crits] = await Promise.all([
-    prisma.valueMapping.findMany({ orderBy: [{ mappingType: 'asc' }, { sourceValue: 'asc' }] }),
-    prisma.$queryRaw`SELECT source_status AS v, COUNT(*) AS n FROM eos_actions WHERE deleted_at IS NULL AND source_status IS NOT NULL AND source_status <> '' GROUP BY source_status`,
-    prisma.$queryRaw`SELECT tindak_lanjut_raw AS v, COUNT(*) AS n FROM eos_actions WHERE deleted_at IS NULL AND tindak_lanjut_raw IS NOT NULL AND tindak_lanjut_raw <> '' GROUP BY tindak_lanjut_raw`,
+  const [mappings, crits] = await Promise.all([
+    prisma.valueMapping.findMany({ where: { mappingType: 'CRITICALITY' }, orderBy: [{ mappingType: 'asc' }, { sourceValue: 'asc' }] }),
     prisma.$queryRaw`SELECT criticality AS v, COUNT(*) AS n FROM eos_records WHERE criticality IS NOT NULL AND criticality <> '' GROUP BY criticality`,
   ]);
   const mapped = new Set(mappings.map((m) => `${m.mappingType}|${normKey(m.sourceValue)}`));
@@ -251,32 +248,19 @@ settingsRouter.get('/value-mappings', view, async (_req, res) => {
   res.json({
     mappings,
     standardValues: STANDARD,
-    observed: [...usage('ACTION_STATUS', statuses), ...usage('MITIGATION_TYPE', mitigations), ...usage('CRITICALITY', crits)],
+    observed: usage('CRITICALITY', crits),
   });
 });
 
 const mappingSchema = z.object({
-  mappingType: z.enum(['ACTION_STATUS', 'MITIGATION_TYPE', 'CRITICALITY']),
+  mappingType: z.enum(['CRITICALITY']),
   sourceValue: z.string().trim().min(1).max(150),
   standardValue: z.string().trim().min(1).max(50),
 });
 
-/** Re-apply mappings to existing rows that came from the workbook (manual statuses are kept, except an unmapped one typed in the app). */
-async function reapplyMappings(type, sourceValue) {
+/** Records whose Critical value is the mapped one get their recommendation recomputed. */
+async function reapplyMappings(_type, sourceValue) {
   invalidateValueMaps();
-  const maps = await getValueMaps();
-  if (type === 'ACTION_STATUS') {
-    // Source values are matched ignoring case (as the mappings themselves are).
-    const rows = await prisma.eosAction.findMany({ where: { sourceStatus: { equals: sourceValue, mode: 'insensitive' }, OR: [{ statusOrigin: { not: 'MANUAL' } }, { status: 'UNMAPPED' }] }, select: { id: true, eosRecordId: true } });
-    const status = mapActionStatus(maps, sourceValue);
-    if (rows.length) await prisma.eosAction.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { status, completedAt: status === 'COMPLETED' ? new Date() : null } });
-    return rows.map((r) => r.eosRecordId);
-  }
-  if (type === 'MITIGATION_TYPE') {
-    const rows = await prisma.eosAction.findMany({ where: { tindakLanjutRaw: { equals: sourceValue, mode: 'insensitive' } }, select: { id: true, eosRecordId: true } });
-    if (rows.length) await prisma.eosAction.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { mitigationType: mapMitigation(maps, sourceValue) } });
-    return rows.map((r) => r.eosRecordId);
-  }
   const rows = await prisma.eosRecord.findMany({ where: { criticality: { equals: sourceValue, mode: 'insensitive' } }, select: { id: true } });
   return rows.map((r) => r.id);
 }
@@ -306,7 +290,7 @@ settingsRouter.put('/value-mappings', manage, async (req, res) => {
 settingsRouter.delete('/value-mappings/:id', manage, async (req, res) => {
   const id = Number(req.params.id);
   const existing = await prisma.valueMapping.findUnique({ where: { id } });
-  if (!existing) throw notFound('Mapping not found');
+  if (!existing || existing.mappingType !== 'CRITICALITY') throw notFound('Mapping not found');
   await prisma.valueMapping.delete({ where: { id } });
   await writeAudit(prisma, auditContext(req), {
     action: 'VALUE_MAPPING_DELETE',

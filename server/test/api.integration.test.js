@@ -527,9 +527,9 @@ describe('deleting an EOS record', () => {
   });
 });
 
-describe('typed Tindak Lanjut and Status (2026-12-01)', () => {
-  it('keeps the text and maps it with the value mappings, as an import does', async () => {
-    const created = await call('POST', '/actions', { as: 'cm.rina', body: { eosRecordId: recordId, title: `zz-test-typed-${Date.now()}`, tindakLanjut: 'Decommission', summaryStatus: 'Done' } });
+describe('Tindak Lanjut and Status from the dropdown lists (2026-12-09)', () => {
+  it('stores the choice name, keeps a value not in the list as written, and counts it like an import does', async () => {
+    const created = await call('POST', '/actions', { as: 'cm.rina', body: { eosRecordId: recordId, title: `zz-test-typed-${Date.now()}`, tindakLanjut: 'decommission', summaryStatus: '2. done' } });
     expect(created.status).toBe(201);
     const id = Number(created.json.id);
     const read = async () => {
@@ -537,16 +537,94 @@ describe('typed Tindak Lanjut and Status (2026-12-01)', () => {
       return d.actions.find((a) => a.id === id);
     };
     try {
-      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Decommission', mitigationType: 'TERMINATE', sourceStatus: 'Done', status: 'COMPLETED' });
+      // "decommission" is read as Terminate and "2. done" as Done: rows store the choice's name.
+      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Terminate', mitigationType: 'TERMINATE', sourceStatus: 'Done', status: 'COMPLETED' });
       expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: 'Upgrade In Place', summaryStatus: 'zz lagi dikerjakan' } })).status).toBe(200);
-      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Upgrade In Place', mitigationType: 'UPGRADE', sourceStatus: 'zz lagi dikerjakan', status: 'UNMAPPED' });
-      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: null, summaryStatus: '' } })).status).toBe(200);
-      expect(await read()).toMatchObject({ tindakLanjutRaw: null, mitigationType: 'UNDECIDED', sourceStatus: null, status: 'NOT_STARTED' });
+      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Upgrade', mitigationType: 'UPGRADE', sourceStatus: 'zz lagi dikerjakan', status: 'UNMAPPED' });
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: 'zz migrasi', summaryStatus: '' } })).status).toBe(200);
+      expect(await read()).toMatchObject({ tindakLanjutRaw: 'zz migrasi', mitigationType: 'UNDECIDED', sourceStatus: null, status: 'NOT_STARTED' });
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: null } })).status).toBe(200);
+      expect(await read()).toMatchObject({ tindakLanjutRaw: null, mitigationType: 'UNDECIDED' });
       // The old enum fields are no longer accepted as a way around the text.
       expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { status: 'COMPLETED' } })).status).toBe(200);
       expect((await read()).status).toBe('NOT_STARTED');
     } finally {
       await call('DELETE', `/actions/${id}`, { as: 'cm.rina' });
+    }
+  });
+});
+
+describe('Settings → Dropdown lists (2026-12-09)', () => {
+  const lists = async (as = 'admin') => Object.fromEntries((await call('GET', '/settings/dropdowns', { as })).json.lists.map((l) => [l.key, l]));
+
+  it('is readable by EOS and Patching users, editable by admins only, and checks its rules', async () => {
+    for (const who of ['viewer.ops', PATCH_VIEWER, 'cm.rina', 'admin']) expect((await call('GET', '/settings/dropdowns', { as: who })).status, who).toBe(200);
+    const l = await lists();
+    expect(l.EOS_TINDAK_LANJUT.options.map((o) => o.label)).toEqual(expect.arrayContaining(['Upgrade', 'Terminate', 'Manage']));
+    expect(l.PATCHING_STATUS.countsAs).toEqual(['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']);
+    expect((await call('POST', '/settings/dropdowns/PATCHING_TINDAK_LANJUT/options', { as: 'cm.rina', body: { label: 'zz nope' } })).status).toBe(403);
+    // A word belongs to one choice; EOS choices need "counts as"; every standard value keeps a choice.
+    expect((await call('POST', '/settings/dropdowns/PATCHING_TINDAK_LANJUT/options', { as: 'admin', body: { label: ' patch ' } })).status).toBe(400);
+    expect((await call('POST', '/settings/dropdowns/EOS_TINDAK_LANJUT/options', { as: 'admin', body: { label: 'zz Migrasi' } })).status).toBe(400);
+    const done = l.PATCHING_STATUS.options.find((o) => o.countsAs === 'COMPLETED' && l.PATCHING_STATUS.options.filter((x) => x.countsAs === 'COMPLETED').length === 1);
+    if (done) expect((await call('PATCH', `/settings/dropdowns/options/${done.id}`, { as: 'admin', body: { countsAs: 'IN_PROGRESS' } })).status).toBe(400);
+  });
+
+  it('fixes values not in the list: rows take the choice name and EOS follow-ups are re-counted', async () => {
+    const stamp = Date.now();
+    const odd = `zz migrasi ${stamp}`;
+    const created = await call('POST', '/actions', { as: 'cm.rina', body: { eosRecordId: recordId, title: `zz-test-list-${stamp}`, tindakLanjut: odd } });
+    const actionId2 = Number(created.json.id);
+    const finding = await call('POST', '/patching', { as: 'cm.rina', body: { values: { ipAddress: '10.250.250.251', pluginName: `zz list ${stamp}`, tindakLanjut: `zz cek dulu ${stamp}` } } });
+    expect(finding.status).toBe(201);
+    const findingId = Number(finding.json.id);
+    let optionId;
+    try {
+      let l = await lists();
+      expect(l.EOS_TINDAK_LANJUT.notInList).toContainEqual({ value: odd, rows: 1 });
+      expect(l.PATCHING_TINDAK_LANJUT.notInList).toContainEqual({ value: `zz cek dulu ${stamp}`, rows: 1 });
+      // Not in the list = undecided (EOS) and "Tindak Lanjut not in the list" points (Patching).
+      const detail = (await call('GET', `/patching/${findingId}`, { as: 'cm.rina' })).json;
+      expect(detail.item?.notInList ?? detail.notInList).toContain('tindakLanjut');
+      const notIn = (await call('GET', `/patching?notInList=tindakLanjut&q=${encodeURIComponent(`zz list ${stamp}`)}`, { as: 'cm.rina' })).json;
+      expect(notIn.items.map((r) => r.id)).toEqual([findingId]);
+      const eosNotIn = (await call('GET', '/records?notInList=tindakLanjut&pageSize=100', { as: 'cm.rina' })).json;
+      expect(eosNotIn.items.some((r) => r.id === recordId)).toBe(true);
+
+      // Add it as a new choice counting as Upgrade: the row takes its name and counts as Upgrade.
+      const add = await call('POST', '/settings/dropdowns/EOS_TINDAK_LANJUT/options', { as: 'admin', body: { label: `ZZ Migrasi ${stamp}`, countsAs: 'UPGRADE' } });
+      expect(add.status).toBe(201);
+      expect(add.json.rowsUpdated).toBe(1);
+      const action = await prisma.eosAction.findUnique({ where: { id: actionId2 } });
+      expect(action).toMatchObject({ tindakLanjutRaw: `ZZ Migrasi ${stamp}`, mitigationType: 'UPGRADE' });
+      l = await lists();
+      optionId = l.EOS_TINDAK_LANJUT.options.find((o) => o.label === `ZZ Migrasi ${stamp}`).id;
+      expect(l.EOS_TINDAK_LANJUT.options.find((o) => o.id === optionId).rows).toBe(1);
+
+      // Rename: rows follow, the old name stays readable.
+      expect((await call('PATCH', `/settings/dropdowns/options/${optionId}`, { as: 'admin', body: { label: `ZZ Migrate ${stamp}` } })).json.rowsUpdated).toBe(1);
+      l = await lists();
+      expect(l.EOS_TINDAK_LANJUT.options.find((o) => o.id === optionId).aliases.map((a) => a.value)).toContain(`ZZ Migrasi ${stamp}`);
+
+      // A used choice cannot be deleted without a replacement; with Manage as replacement the row counts as Manage.
+      expect((await call('DELETE', `/settings/dropdowns/options/${optionId}`, { as: 'admin' })).status).toBe(400);
+      const manage = l.EOS_TINDAK_LANJUT.options.find((o) => o.label === 'Manage');
+      expect((await call('DELETE', `/settings/dropdowns/options/${optionId}`, { as: 'admin', body: { replacementId: manage.id } })).json.rowsUpdated).toBe(1);
+      optionId = null;
+      expect(await prisma.eosAction.findUnique({ where: { id: actionId2 } })).toMatchObject({ tindakLanjutRaw: 'Manage', mitigationType: 'MANAGE' });
+      const history = await prisma.eosActionHistory.findMany({ where: { actionId: actionId2, note: { startsWith: 'Settings → Dropdown lists' } } });
+      expect(history.length).toBeGreaterThanOrEqual(3);
+
+      // Patching: read the odd value as blank, then the row is blank.
+      expect((await call('POST', '/settings/dropdowns/PATCHING_TINDAK_LANJUT/values', { as: 'admin', body: { value: `zz cek dulu ${stamp}`, optionId: null } })).json.rowsUpdated).toBe(1);
+      expect((await prisma.patchingItem.findUnique({ where: { id: findingId } })).tindakLanjut).toBeNull();
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'DROPDOWN_UPDATE', entityId: 'PATCHING_TINDAK_LANJUT' }, orderBy: { id: 'desc' } });
+      expect(audit.summary).toContain('read as blank (1 row updated)');
+    } finally {
+      if (optionId) await prisma.dropdownOption.delete({ where: { id: optionId } }).catch(() => {});
+      await prisma.dropdownAlias.deleteMany({ where: { value: { contains: String(stamp) } } });
+      await call('DELETE', `/actions/${actionId2}`, { as: 'cm.rina' });
+      await prisma.patchingItem.deleteMany({ where: { id: findingId } });
     }
   });
 });

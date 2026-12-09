@@ -25,6 +25,7 @@ export const FILTERS = [
     staticOptions: opts(Object.fromEntries(Object.entries(STATUS_LABEL).filter(([k]) => k !== 'UNMAPPED'))),
   },
   { key: 'escalationTrigger', label: 'Escalation trigger', group: 'Follow-up', allowEmpty: true },
+  { key: 'notInList', label: 'Not in list', group: 'Follow-up', staticOptions: opts({ tindakLanjut: 'Tindak Lanjut', summaryStatus: 'Summary Status' }) },
   { key: 'serverLocation', label: 'Server location', group: 'Infrastructure', allowEmpty: true },
   { key: 'environment', label: 'Environment', group: 'Infrastructure', categories: ['OS', 'HW'], allowEmpty: true },
   { key: 'networkType', label: 'Network type', group: 'Infrastructure', categories: ['OS'], allowEmpty: true },

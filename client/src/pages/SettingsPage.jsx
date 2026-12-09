@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, errorMessage } from '@/lib/api';
 import { DataTab } from '@/components/settings/DataTab';
+import { DropdownListsTab } from '@/components/settings/DropdownListsTab';
 import { PatchingScoringTab } from '@/components/settings/PatchingScoringTab';
 import { PhaseRulesCard, thresholdErrors } from '@/components/settings/PhaseRulesCard';
 import { pointsError, ScorePointsCard, setPoint } from '@/components/settings/ScorePointsCard';
@@ -179,7 +180,8 @@ function PreviewSummary({ preview }) {
   );
 }
 
-const TYPE_LABEL = { ACTION_STATUS: 'Summary Status → action status', MITIGATION_TYPE: 'Tindak Lanjut → mitigation', CRITICALITY: 'Critical → criticality level' };
+/** Since 2026-12-09 only the Critical column; Status and Tindak Lanjut are under Dropdown lists. */
+const TYPE_LABEL = { CRITICALITY: 'Critical → criticality level' };
 
 function MappingsTab() {
   const qc = useQueryClient();
@@ -206,7 +208,7 @@ function MappingsTab() {
   const d = q.data;
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted-foreground">Original workbook values are always kept. Mappings decide which standard value they count as. Changing a mapping updates records that came from the workbook; statuses set manually in the app are not touched.</p>
+      <p className="text-sm text-muted-foreground">Mappings decide which criticality level each Critical value counts as; the original value is always kept.</p>
       {Object.keys(TYPE_LABEL).map((type) => {
         const observed = d.observed.filter((o) => o.mappingType === type);
         const mappings = d.mappings.filter((m) => m.mappingType === type);
@@ -374,7 +376,7 @@ function AccessTab() {
   );
 }
 
-const SETTINGS_TABS = ['recommendations', 'mappings', 'columns', 'access', 'data'];
+const SETTINGS_TABS = ['recommendations', 'dropdowns', 'mappings', 'columns', 'access', 'data'];
 
 /**
  * Settings. The tab and, under Recommendations, the EOS / Patching choice live in the URL
@@ -391,14 +393,15 @@ export function SettingsPage() {
   const type = lastType.current;
   const go = (next) => {
     const t = next.tab ?? tab;
-    setParams(t === 'recommendations' ? { tab: t, type: next.type ?? type } : { tab: t }, { replace: true });
+    setParams(t === 'recommendations' || t === 'dropdowns' ? { tab: t, type: next.type ?? type } : { tab: t }, { replace: true });
   };
   return (
     <>
-      <PageHeader title="Settings" description="Recommendation rules for EOS and Patching, value mappings, access options and emptying data. Every change is recorded in the audit log." />
+      <PageHeader title="Settings" description="Recommendation rules, dropdown lists, value mappings, access options and emptying data. Every change is recorded in the audit log." />
       <Tabs value={tab} onValueChange={(v) => go({ tab: v })}>
         <TabsList className="mb-4">
           <TabsTrigger value="recommendations">Recommendations</TabsTrigger>
+          <TabsTrigger value="dropdowns">Dropdown lists</TabsTrigger>
           <TabsTrigger value="mappings">Value mappings</TabsTrigger>
           <TabsTrigger value="columns">Column mappings</TabsTrigger>
           <TabsTrigger value="access">Viewer access</TabsTrigger>
@@ -421,6 +424,9 @@ export function SettingsPage() {
               <PatchingScoringTab />
             </TabsContent>
           </Tabs>
+        </TabsContent>
+        <TabsContent value="dropdowns">
+          <DropdownListsTab type={type} onTypeChange={(v) => go({ type: v })} />
         </TabsContent>
         <TabsContent value="mappings">
           <MappingsTab />

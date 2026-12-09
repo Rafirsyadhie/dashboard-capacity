@@ -37,7 +37,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |
-| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Original status text; mapped to a standard status through configurable value mappings. |
+| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists); a value not in the list is kept as written. |
 
 ## EOS DB
 
@@ -67,7 +67,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |
-| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Original status text; mapped to a standard status through configurable value mappings. |
+| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists); a value not in the list is kept as written. |
 
 ## EOS Hardware
 
@@ -96,7 +96,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |
-| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Original status text; mapped to a standard status through configurable value mappings. |
+| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists); a value not in the list is kept as written. |
 
 ## Inventory
 
@@ -163,8 +163,8 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin N
 | `os_details.os_name`, `os_version` | split from OS Normalized on import, or typed (then `os_normalized` = OS + version) | OS and OS Version columns, filters |
 | `inventory_items.os_name`, `os_version` | split from Operating System on import, or typed (then `operating_system` = OS + version) | OS and OS Version columns, filters |
 | `database_details.db_technology`, `db_version` | `db_name` | DB technology / version filters |
-| `eos_actions.mitigation_type` | `tindak_lanjut_raw` via value mappings | Standard mitigation path |
-| `eos_actions.status` | `source_status` via value mappings | Standard follow-up status |
+| `eos_actions.mitigation_type` | `tindak_lanjut_raw`, by what its Tindak Lanjut dropdown choice counts as (else Undecided) | Standard mitigation path |
+| `eos_actions.status` | `source_status`, by what its Summary Status dropdown choice counts as (blank = Not started, else Unmapped) | Standard follow-up status |
 | `eos_recommendations.*` | record + primary action + thresholds | Recommendation engine output |
 | `inventory_items.ip_address_normalized` | `ip_address` | Matching EOS OS / DB / Hardware records by IP + Application |
 | `inventory_items.identity_key` | IP + hostname + database type | Duplicate detection during inventory import |
@@ -177,5 +177,5 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin N
 | Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
 | SLA due (not stored) | First Seen + SLA CISO days | SLA column, filter and summary on the Patching page |
 | Priority (not stored) | Score from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
-| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due is overdue, else Target date missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |
+| Action status (not stored) | Status by what its dropdown choice counts as (blank → Not started, not in the list → Unmapped), SLA overdue when the SLA due is overdue, else Target date missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |
 | Progress (`progress_percent`, stored) | 0–100; Status becoming Done sets 100 (BUSINESS_RULES §7) | Not shown since 2026-11-30 (kept in the database) |

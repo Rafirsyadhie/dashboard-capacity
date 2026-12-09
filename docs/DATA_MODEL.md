@@ -133,7 +133,7 @@ erDiagram
     }
 ```
 
-Configuration tables (no foreign keys to records): `recommendation_thresholds`, `value_mappings`, `source_column_mappings`, `app_settings`.
+Configuration tables (no foreign keys to records): `recommendation_thresholds`, `value_mappings` (Criticality only since 2026-12-09), `dropdown_options` + `dropdown_aliases` (the Status and Tindak Lanjut dropdown lists, EOS and Patching; an alias with no option is read as blank), `source_column_mappings`, `app_settings`.
 
 ## Key design decisions
 
@@ -143,7 +143,7 @@ Configuration tables (no foreign keys to records): `recommendation_thresholds`, 
 | **Both IP columns are stored**: `ip_address` (original text) and `ip_address_normalized` | Some original cells were converted by Excel into numbers like `10,120,160,137`; the original is kept exactly, the normalised value is used for matching. Inventory and Patching have one IP column only: a recoverable IP is stored in its dotted form there (the original text stays in the import's source values). |
 | **`infrastructure_assets` links records of one asset** only when the identity key matches exactly (name + IP, or serial + IP) | An IP alone is never treated as unique, so unrelated rows are never merged. Rows with only an IP get their own asset. |
 | **Follow-up columns live on the primary `eos_actions` row** (Tindak Lanjut, Timeline, Remark, Escalation Trigger, Waktu Pelaporan, Summary Status) | Follow-up has its own history (`eos_action_history`) and additional actions can be added per record. |
-| **Original values are always kept next to standardised ones** (`source_status` → `status`, `tindak_lanjut_raw` → `mitigation_type`, `criticality` → level) | Mappings are configurable in `value_mappings`; nothing is lost when a mapping changes. |
+| **Original values are always kept next to standardised ones** (`source_status` → `status`, `tindak_lanjut_raw` → `mitigation_type`, `criticality` → level) | Status and Tindak Lanjut hold a dropdown choice's name, or the text as written when it is not in the list; what a choice counts as is set in `dropdown_options`, Criticality in `value_mappings`. Each original cell stays in the source values, so nothing is lost when a list changes. |
 | **"Overdue" is never stored** | It is derived from `target_date < today` at query time, so a passed date never changes a stored status by itself. |
 | **Every original cell in `eos_record_source_values`** (header text + raw value) | Unknown, hidden or unmapped columns are never silently discarded. |
 | **Recommendations materialised in `eos_recommendations`** with `rules_version` and `computed_at` | Priority can be filtered and aggregated in SQL; each result is traceable to the rule configuration that produced it. |

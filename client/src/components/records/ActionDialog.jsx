@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -17,28 +17,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, formErrorMessage } from '@/lib/api';
-import { MITIGATION_LABEL, sheetQuarterOf, STATUS_LABEL } from '@/lib/format';
-import { mapMitigationText, mapStatusText } from '@/lib/mappings';
+import { ChoiceSelect } from '@/components/common/ChoiceSelect';
+import { countsAsLabel, resolveChoice, useDropdowns } from '@/lib/dropdowns';
+import { sheetQuarterOf } from '@/lib/format';
 
 /*
- * Tindak Lanjut and Status are plain text inputs, as in the sheet (2026-12-01, the project owner's
- * request). The server maps the text with the value mappings in Settings; the dialog shows what the
- * text counts as before saving.
+ * Tindak Lanjut and Status are chosen from the dropdown lists in Settings (2026-12-09). The dialog
+ * shows what the choice counts as; a stored value that is not in the list is kept unless changed.
  */
-const MITIGATION_TEXT = { UPGRADE: 'Upgrade', MANAGE: 'Manage', TERMINATE: 'Terminate', UNDECIDED: '' };
-
-/** The text to start from: the stored text when it still gives the current value, otherwise that value's name. */
-function initialTindakLanjut(a, rows) {
-  if (!a) return '';
-  if (a.tindakLanjutRaw && mapMitigationText(rows, a.tindakLanjutRaw) === a.mitigationType) return a.tindakLanjutRaw;
-  return MITIGATION_TEXT[a.mitigationType] || (a.tindakLanjutRaw ?? '');
-}
-function initialStatus(a, rows) {
-  if (!a) return '';
-  if (a.sourceStatus && (a.status === 'UNMAPPED' || mapStatusText(rows, a.sourceStatus) === a.status)) return a.sourceStatus;
-  return a.status === 'UNMAPPED' || (a.status === 'NOT_STARTED' && !a.sourceStatus) ? '' : STATUS_LABEL[a.status];
-}
-
 function initialState(a) {
   return {
     title: a?.title ?? '',
@@ -60,17 +46,18 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
   const isPrimary = action?.isPrimary ?? false;
   const set = (k, v) => setForm((s) => ({ ...s, [k]: v }));
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const mappings = useQuery({ queryKey: ['value-mappings'], queryFn: () => api.get('/settings/value-mappings'), enabled: open, staleTime: 60_000 });
-  const rows = useMemo(() => mappings.data?.mappings ?? [], [mappings.data]);
-  // null = not typed in yet: the input shows the starting text, which needs the mappings.
+  const lists = useDropdowns(open);
+  const tlList = lists.data?.EOS_TINDAK_LANJUT;
+  const statusList = lists.data?.EOS_STATUS;
+  // null = not changed: the dropdown shows the stored value.
   const [tindakLanjut, setTindakLanjut] = useState(null);
   const [summaryStatus, setSummaryStatus] = useState(null);
-  const startTindakLanjut = initialTindakLanjut(action, rows);
-  const startStatus = initialStatus(action, rows);
+  const startTindakLanjut = action?.tindakLanjutRaw ?? '';
+  const startStatus = action?.sourceStatus ?? '';
   const tlText = tindakLanjut ?? startTindakLanjut;
   const statusText = summaryStatus ?? startStatus;
-  const tlCounts = mapMitigationText(rows, tlText);
-  const statusCounts = mapStatusText(rows, statusText);
+  const tl = resolveChoice(tlList, tlText);
+  const st = resolveChoice(statusList, statusText);
   const [deleteReason, setDeleteReason] = useState('');
 
   // Only additional actions can be deleted; the follow-up from the workbook stays (2026-11-30).
@@ -144,7 +131,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
         <form id="action-form" onSubmit={submit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
           {action?.status === 'UNMAPPED' && (
             <div className="rounded-md border border-st-unmapped/30 bg-st-unmapped-soft px-3 py-2 text-sm text-st-unmapped">
-              Status “{action.sourceStatus}” is not mapped to a standard status. Type a status below that is (e.g. In Progress, Done), or add a mapping in Settings.
+              Status “{action.sourceStatus}” is not in the list. Choose a Status below, or fix it in Settings → Dropdown lists.
             </div>
           )}
           {!isPrimary && (
@@ -159,13 +146,9 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="a-tl">Tindak Lanjut</Label>
-              <Input id="a-tl" value={tlText} maxLength={100} disabled={mappings.isLoading} onChange={(e) => setTindakLanjut(e.target.value)} placeholder="e.g. Upgrade" aria-invalid={!!errors.tindakLanjut || undefined} />
-              <p className="text-xs text-muted-foreground">
-                {!tlText.trim()
-                  ? 'Blank counts as Undecided.'
-                  : tlCounts === 'UNDECIDED'
-                    ? 'Not recognised, so it counts as Undecided. Upgrade, Manage / Extend and Terminate are recognised; other wording needs a mapping in Settings.'
-                    : `Counts as ${MITIGATION_LABEL[tlCounts]}.`}
+              <ChoiceSelect id="a-tl" list={tlList} value={tlText} onChange={setTindakLanjut} invalid={!!errors.tindakLanjut} />
+              <p className={tl.kind === 'unknown' ? 'text-xs text-st-unmapped' : 'text-xs text-muted-foreground'}>
+                {tl.kind === 'blank' ? 'Blank counts as Undecided.' : tl.kind === 'unknown' ? 'Not in the list, so it counts as Undecided.' : `Counts as ${countsAsLabel('EOS_TINDAK_LANJUT', tl.option.countsAs)}.`}
               </p>
               {err('tindakLanjut')}
             </div>
@@ -183,13 +166,9 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
             )}
             <div className="space-y-1">
               <Label htmlFor="a-status">Status</Label>
-              <Input id="a-status" value={statusText} maxLength={100} disabled={mappings.isLoading} onChange={(e) => setSummaryStatus(e.target.value)} placeholder="e.g. In Progress" aria-invalid={!!errors.summaryStatus || undefined} />
-              <p className={statusCounts === 'UNMAPPED' ? 'text-xs text-st-unmapped' : 'text-xs text-muted-foreground'}>
-                {!statusText.trim()
-                  ? 'Blank counts as Not started.'
-                  : statusCounts === 'UNMAPPED'
-                    ? 'Not mapped: shown as Unmapped status until a mapping is added in Settings. Mapped wording includes In Progress, Done, Pending, On Hold and Not Started.'
-                    : `Counts as ${STATUS_LABEL[statusCounts]}.`}
+              <ChoiceSelect id="a-status" list={statusList} value={statusText} onChange={setSummaryStatus} invalid={!!errors.summaryStatus} />
+              <p className={st.kind === 'unknown' ? 'text-xs text-st-unmapped' : 'text-xs text-muted-foreground'}>
+                {st.kind === 'blank' ? 'Blank counts as Not started.' : st.kind === 'unknown' ? 'Not in the list, so it shows as Unmapped status.' : `Counts as ${countsAsLabel('EOS_STATUS', st.option.countsAs)}.`}
               </p>
               {err('summaryStatus')}
               <p className="text-xs text-muted-foreground">Overdue is shown automatically when the target completion date passes; it is never set by hand.</p>

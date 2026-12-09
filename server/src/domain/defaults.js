@@ -38,6 +38,8 @@ export const DEFAULT_SETTINGS = [
   { key: SETTING_KEYS.APPROACHING_WINDOW_MONTHS, value: '12', valueType: 'number', description: 'Months ahead counted as "approaching EOS" on the dashboard' },
 ];
 
+/** Starting value mappings. Since 2026-12-09 only CRITICALITY is a value mapping; the Summary Status and
+ * Tindak Lanjut wording below seeds the dropdown lists' "also read as" words (domain/dropdowns.js). */
 export const DEFAULT_VALUE_MAPPINGS = [
   // Summary Status values observed in the workbook
   ...
