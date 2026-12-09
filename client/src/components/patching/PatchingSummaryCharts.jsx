@@ -4,14 +4,18 @@ import { SLA_STATUS_HINT } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
 /**
- * The Action status card lists the page tabs (except All and Due in 30 days), with the tab counts.
- * The groups overlap (a finding can be SLA overdue and Target date missed), so there is no stacked bar.
+ * The Action status card, laid out like the EOS one (2026-12-09): one stacked bar and a row per
+ * Action status · app, most urgent first, with count and share. Each finding has one action status,
+ * so the parts add up to 100%. A row opens its tab (again: back to All); In progress and Unmapped
+ * have no tab, so they toggle the Action status filter and show only when there are any.
  */
-const TAB_ITEMS = [
-  { tab: 'slaPassed', label: 'SLA overdue', dot: 'bg-sev-critical-fill', hint: 'SLA due (First Seen + SLA CISO days) is overdue and Status is not Done.' },
-  { tab: 'overdue', label: 'Target date missed', dot: 'bg-st-overdue', hint: 'Target completion date overdue and Status is not Done.' },
-  { tab: 'notStarted', label: 'Not started', dot: 'bg-st-notstarted', hint: 'Status is blank and the target completion date is not overdue yet.' },
-  { tab: 'completed', label: 'Completed', dot: 'bg-st-completed', hint: 'Status is Done.' },
+const STATUS_ITEMS = [
+  { key: 'SLA_OVERDUE', tab: 'slaPassed', label: 'SLA overdue', color: 'bg-sev-critical-fill', hint: 'SLA due (First Seen + SLA CISO days) is overdue and Status is not Done.' },
+  { key: 'OVERDUE', tab: 'overdue', label: 'Target date missed', color: 'bg-st-overdue', hint: 'Target completion date overdue, SLA not overdue yet, and Status is not Done. The Target date missed tab also lists SLA overdue findings whose target date is missed.' },
+  { key: 'IN_PROGRESS', label: 'In progress', color: 'bg-st-progress', hint: 'Status says the work is ongoing, nothing overdue.', optional: true },
+  { key: 'NOT_STARTED', tab: 'notStarted', label: 'Not started', color: 'bg-st-notstarted', hint: 'Status is blank and the target completion date is not overdue yet.' },
+  { key: 'UNMAPPED', label: 'Unmapped', color: 'bg-st-unmapped', hint: 'Status has a value the app does not know yet.', optional: true },
+  { key: 'COMPLETED', tab: 'completed', label: 'Completed', color: 'bg-st-completed', hint: 'Status is Done.' },
 ];
 const SLA_ORDER = [
   { key: 'PASSED', bar: 'bg-sev-critical-fill', label: 'SLA overdue' },
@@ -23,9 +27,8 @@ const SLA_ORDER = [
 
 /**
  * Short charts above the Patching table, like the EOS pages: action status, priority and SLA due
- * of the findings matching the filters (whatever the tab). Action status lists the page tabs
- * (SLA overdue, Target date missed, Not started, Completed) with their counts; a row opens its tab (again:
- * back to All). Priority and SLA due rows toggle their filter.
+ * of the findings matching the filters (whatever the tab). Action status is drawn like the EOS
+ * card (see STATUS_ITEMS). Priority and SLA due rows toggle their filter.
  * On phones only the action status card is shown.
  */
 export function PatchingSummaryCharts({
@@ -40,24 +43,36 @@ export function PatchingSummaryCharts({
   const total = tabs?.all ?? 0;
   const max = (rec) => Math.max(1, ...Object.values(rec ?? {}));
   const is = (key, value) => (active[key] ?? []).includes(value);
+  const byStatus = charts?.actionStatus ?? {};
+  const statusItems = STATUS_ITEMS.filter((a) => !a.optional || byStatus[a.key] || is('actionStatus', a.key));
   return (
     <div className="mb-4 grid gap-3 md:grid-cols-3">
-      {/* The page tabs with their counts, as bars like the Priority card; a full bar = every finding. A row opens its tab. */}
       <Card title="Action status">
-        <ul className="space-y-1.5">
-          {TAB_ITEMS.map((a) => {
-            const selected = activeTab === a.tab;
+        <div className="mb-2.5 flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-muted" aria-hidden>
+          {statusItems.map((a) => {
+            const v = byStatus[a.key] ?? 0;
+            return v ? <div key={a.key} className={a.color} style={{ width: `${(v / Math.max(1, total)) * 100}%` }} /> : null;
+          })}
+        </div>
+        <ul className="space-y-0.5">
+          {statusItems.map((a) => {
+            const v = byStatus[a.key] ?? 0;
+            const selected = a.tab ? activeTab === a.tab : is('actionStatus', a.key);
             return (
-              <Row
-                key={a.tab}
-                label={a.label}
-                value={tabs?.[a.tab] ?? 0}
-                max={total}
-                bar={a.dot}
-                active={selected}
-                title={`${a.hint} Opens the ${a.label} tab.`}
-                onClick={() => onTab(selected ? 'all' : a.tab)}
-              />
+              <li key={a.key}>
+                <button
+                  type="button"
+                  onClick={() => (a.tab ? onTab(selected ? 'all' : a.tab) : onToggle('actionStatus', a.key))}
+                  title={a.tab ? `${a.hint} Opens the ${a.label} tab.` : a.hint}
+                  aria-pressed={selected}
+                  className={cn('flex w-full items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50', selected && 'bg-accent')}
+                >
+                  <span className={cn('size-2 shrink-0 rounded-full', a.color)} aria-hidden />
+                  <span className="flex-1 truncate text-muted-foreground">{a.label}</span>
+                  <span className="num font-medium">{v.toLocaleString('en-US')}</span>
+                  <span className="num w-9 text-right text-xs text-muted-foreground">{total ? Math.round((v / total) * 100) : 0}%</span>
+                </button>
+              </li>
             );
           })}
         </ul>
