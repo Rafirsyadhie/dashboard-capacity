@@ -1,8 +1,10 @@
 import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../auth/middleware.js';
+import { verifyPassword } from '../auth/password.js';
 import { PERMISSIONS, ROLE_CODES, VIEWER_CONFIGURABLE, VIEWER_ROLES } from '../auth/permissions.js';
 import { DEFAULT_THRESHOLDS, SETTING_KEYS } from '../domain/defaults.js';
 import { FIELD_BY_KEY, labelFor } from '../domain/fields.js';
@@ -386,15 +388,40 @@ settingsRouter.get('/data', manage, async (_req, res) => {
   res.json(await dataCounts());
 });
 
+/**
+ * Emptying data is confirmed with the administrator's own password (2026-12-09, replaced typing
+ * DELETE). Attempts are rate-limited so a left-open session cannot be used to guess it.
+ */
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many password attempts. Try again in a few minutes.' },
+});
+const passwordField = z.string().min(1, 'Enter your password').max(200);
+
+async function checkOwnPassword(req, password) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: currentUser(req).id }, select: { passwordHash: true } });
+  if (!(await verifyPassword(password, user.passwordHash))) throw badRequest('Wrong password.');
+}
+
+/** First step of the confirm dialog: the password is checked before the checklist appears. */
+settingsRouter.post('/data/check-password', manage, passwordLimiter, async (req, res) => {
+  const { password } = parse(z.object({ password: passwordField }), req.body);
+  await checkOwnPassword(req, password);
+  res.json({ ok: true });
+});
+
 const clearSchema = z.object({
   scopes: z.array(z.enum(DATA_SCOPES)).min(1, 'Choose at least one module to empty'),
-  confirm: z.string(),
+  password: passwordField,
 });
 let clearing = false;
 
-settingsRouter.post('/data/clear', manage, async (req, res) => {
-  const { scopes, confirm } = parse(clearSchema, req.body);
-  if (confirm !== 'DELETE') throw badRequest('Type DELETE to confirm.');
+settingsRouter.post('/data/clear', manage, passwordLimiter, async (req, res) => {
+  const { scopes, password } = parse(clearSchema, req.body);
+  await checkOwnPassword(req, password);
   if (clearing) throw conflict('Data is already being emptied. Wait for it to finish.');
   clearing = true;
   try {

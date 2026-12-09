@@ -5,8 +5,9 @@ import { toast } from 'sonner';
 import { ErrorState, Panel } from '@/components/common/states';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { PasswordInput } from '@/components/common/PasswordInput';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { api, errorMessage } from '@/lib/api';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -40,20 +41,37 @@ function ScopeRow({ row, label, checked, disabled, onChange, nested }) {
 
 /**
  * Settings → Empty data: permanently removes EOS categories, Inventory and/or Patching after a backup.
- * Admins only; the server checks the typed DELETE and makes the backup.
+ * Admins only. Confirmed in two steps (2026-12-09): the admin's password, then a checklist that must
+ * be ticked in full. The server checks the password again and makes the backup.
  */
 export function DataTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['data-counts'], queryFn: () => api.get('/settings/data') });
   const [selected, setSelected] = useState([]);
-  const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState('');
+  /** null (closed) → 'password' → 'checklist' */
+  const [step, setStep] = useState(null);
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [ticked, setTicked] = useState([]);
+  const close = () => {
+    setStep(null);
+    setPassword('');
+    setPasswordError('');
+    setTicked([]);
+  };
+  const check = useMutation({
+    mutationFn: () => api.post('/settings/data/check-password', { password }),
+    onSuccess: () => {
+      setPasswordError('');
+      setStep('checklist');
+    },
+    onError: (e) => setPasswordError(errorMessage(e)),
+  });
   const clear = useMutation({
-    mutationFn: (scopes) => api.post('/settings/data/clear', { scopes, confirm: typed }),
+    mutationFn: (scopes) => api.post('/settings/data/clear', { scopes, password }),
     onSuccess: async (r) => {
-      setOpen(false);
+      close();
       setSelected([]);
-      setTyped('');
       await qc.invalidateQueries();
       toast.success(`Data removed: ${r.scopes.map((s) => SCOPE_LABEL[s]).join(', ')}`, { description: r.backupFile ? `Backup saved: ${r.backupFile}` : undefined, duration: 15000 });
     },
@@ -71,6 +89,13 @@ export function DataTab() {
   const eosChosen = eosAvailable.filter((s) => selected.includes(s));
   const eosChecked = eosAvailable.length > 0 && eosChosen.length === eosAvailable.length ? true : eosChosen.length > 0 ? 'indeterminate' : false;
   const eosTotal = EOS_SCOPES.reduce((s, c) => s + d[c].total, 0);
+  const names = chosen.map((r) => SCOPE_LABEL[r.scope]).join(', ');
+  const checklist = [
+    ...chosen.map((r) => ({ key: r.scope, text: `${SCOPE_LABEL[r.scope]} · ${r.headline} will be removed.` })),
+    { key: 'everyone', text: 'The data is removed for every user, not only for me.' },
+    { key: 'backup', text: 'It can only be brought back from the backup made before emptying.' },
+  ];
+  const allTicked = checklist.every((c) => ticked.includes(c.key));
 
   return (
     <div className="space-y-4">
@@ -96,24 +121,18 @@ export function DataTab() {
           ))}
         </ul>
         <div className="flex justify-end border-t px-4 py-3">
-          <Button variant="destructive" disabled={!chosen.length || clear.isPending} onClick={() => setOpen(true)}>
+          <Button variant="destructive" disabled={!chosen.length || clear.isPending} onClick={() => setStep('password')}>
             <Trash2 />
             Empty selected data…
           </Button>
         </div>
       </Panel>
 
-      <AlertDialog
-        open={open}
-        onOpenChange={(o) => {
-          if (clear.isPending) return;
-          setOpen(o);
-          if (!o) setTyped('');
-        }}
-      >
+      {/* Step 1: the administrator's password */}
+      <AlertDialog open={step === 'password'} onOpenChange={(o) => !o && !check.isPending && close()}>
         <AlertDialogContent className="sm:max-w-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle>Empty {chosen.map((r) => SCOPE_LABEL[r.scope]).join(', ')}?</AlertDialogTitle>
+            <AlertDialogTitle>Empty {names}?</AlertDialogTitle>
             <AlertDialogDescription>This data is removed for all users. A database backup is made first.</AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="divide-y rounded-md border text-sm">
@@ -124,15 +143,69 @@ export function DataTab() {
               </li>
             ))}
           </ul>
-          <label className="block space-y-1 text-sm">
-            <span>
-              Type <span className="font-mono font-semibold">DELETE</span> to confirm
-            </span>
-            <Input autoFocus autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={clear.isPending} />
-          </label>
+          <form
+            id="clear-password"
+            className="space-y-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!password) return setPasswordError('Enter your password');
+              check.mutate();
+            }}
+          >
+            <Label htmlFor="clear-pw">Your password</Label>
+            <PasswordInput
+              id="clear-pw"
+              autoFocus
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setPasswordError('');
+              }}
+              disabled={check.isPending}
+              aria-invalid={!!passwordError || undefined}
+              aria-describedby={passwordError ? 'clear-pw-error' : undefined}
+            />
+            {passwordError && (
+              <p id="clear-pw-error" className="text-xs text-sev-critical">
+                {passwordError}
+              </p>
+            )}
+          </form>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={check.isPending}>Cancel</AlertDialogCancel>
+            <Button type="submit" form="clear-password" variant="destructive" disabled={check.isPending}>
+              {check.isPending && <Loader2 className="animate-spin" />}
+              Delete
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Step 2: every item must be ticked before the data is emptied */}
+      <AlertDialog open={step === 'checklist'} onOpenChange={(o) => !o && !clear.isPending && close()}>
+        <AlertDialogContent className="sm:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>Tick every item to empty the data.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="space-y-2.5">
+            {checklist.map((c) => (
+              <li key={c.key} className="flex items-start gap-2.5 text-sm">
+                <Checkbox
+                  id={`clear-ok-${c.key}`}
+                  className="mt-0.5"
+                  checked={ticked.includes(c.key)}
+                  disabled={clear.isPending}
+                  onCheckedChange={(v) => setTicked((cur) => (v === true ? [...cur, c.key] : cur.filter((k) => k !== c.key)))}
+                />
+                <label htmlFor={`clear-ok-${c.key}`}>{c.text}</label>
+              </li>
+            ))}
+          </ul>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={clear.isPending}>Cancel</AlertDialogCancel>
-            <Button variant="destructive" disabled={typed !== 'DELETE' || clear.isPending} onClick={() => clear.mutate(chosen.map((r) => r.scope))}>
+            <Button variant="destructive" disabled={!allTicked || clear.isPending} onClick={() => clear.mutate(chosen.map((r) => r.scope))}>
               {clear.isPending && <Loader2 className="animate-spin" />}
               {clear.isPending ? 'Backing up and emptying…' : 'Back up and empty'}
             </Button>

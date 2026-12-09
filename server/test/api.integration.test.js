@@ -184,8 +184,8 @@ describe('role-based authorisation (enforced by the API)', () => {
     ['PUT', '/settings/recommendation', {}],
     ['PUT', '/settings/value-mappings', { mappingType: 'ACTION_STATUS', sourceValue: 'x', standardValue: 'COMPLETED' }],
     ['PUT', '/settings/access', { permission: 'reports.export', enabled: false }],
-    // Never 'DELETE' here: a broken permission check must not empty the development database.
-    ['POST', '/settings/data/clear', { scopes: ['os'], confirm: 'not confirmed' }],
+    // Never a real password here: a broken permission check must not empty the development database.
+    ['POST', '/settings/data/clear', { scopes: ['os'], password: 'not-the-password' }],
     ['POST', '/users', {}],
     ['PATCH', '/users/1', { isActive: false }],
   ];
@@ -303,16 +303,26 @@ describe('emptying data (Settings → Empty data)', () => {
   });
   it('is for administrators only', async () => {
     expect((await call('GET', '/settings/data', { as: 'cm.rina' })).status).toBe(403);
-    expect((await call('POST', '/settings/data/clear', { as: 'cm.rina', body: { scopes: ['os'], confirm: 'not confirmed' } })).status).toBe(403);
+    expect((await call('POST', '/settings/data/clear', { as: 'cm.rina', body: { scopes: ['os'], password: 'not-the-password' } })).status).toBe(403);
   });
-  it('refuses without the typed DELETE or with an unknown module, and removes nothing', async () => {
+  // Only wrong passwords are ever sent to /data/clear: the real one would empty the development database.
+  it('refuses a wrong or missing password or an unknown module, and removes nothing (2026-12-09)', async () => {
     const before = await prisma.eosRecord.count();
-    const noConfirm = await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['os'], confirm: 'delete' } });
-    expect(noConfirm.status).toBe(400);
-    expect(noConfirm.json.error).toContain('DELETE');
-    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['users'], confirm: 'not confirmed' } })).status).toBe(400);
-    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['eos'], confirm: 'not confirmed' } })).status).toBe(400);
-    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: [], confirm: 'not confirmed' } })).status).toBe(400);
+    const wrong = await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['os'], password: 'not-the-password' } });
+    expect(wrong.status).toBe(400);
+    expect(wrong.json.error).toBe('Wrong password.');
+    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['os'], confirm: 'DELETE' } })).status).toBe(400);
+    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['os'], password: '' } })).status).toBe(400);
+    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['users'], password: 'not-the-password' } })).status).toBe(400);
+    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: ['eos'], password: 'not-the-password' } })).status).toBe(400);
+    expect((await call('POST', '/settings/data/clear', { as: 'admin', body: { scopes: [], password: 'not-the-password' } })).status).toBe(400);
+    expect(await prisma.eosRecord.count()).toBe(before);
+  });
+  it('checks the password before the checklist without removing anything', async () => {
+    const before = await prisma.eosRecord.count();
+    expect((await call('POST', '/settings/data/check-password', { as: 'admin', body: { password: 'not-the-password' } })).status).toBe(400);
+    expect((await call('POST', '/settings/data/check-password', { as: 'admin', body: { password: PASSWORDS.admin } })).status).toBe(200);
+    expect((await call('POST', '/settings/data/check-password', { as: 'cm.rina', body: { password: PASSWORDS['cm.rina'] } })).status).toBe(403);
     expect(await prisma.eosRecord.count()).toBe(before);
   });
 });
