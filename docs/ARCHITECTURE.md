@@ -16,7 +16,7 @@ Browser (React SPA) ──/api──▶ Express API ──Prisma──▶ Postgr
 | Control | Implementation |
 |---|---|
 | Authentication | Username + password; scrypt (N=2¹⁷) hashing; generic error for unknown user / wrong password; 5 failed attempts → 15-minute lock; rate limit on login. |
-| Sessions | Random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `COOKIE_SECURE=true`); only its SHA-256 hash is stored (`user_sessions`); absolute (12 h) and idle (2 h) expiry; revoked on logout, password change, role change, deactivation. |
+| Sessions | Random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `COOKIE_SECURE=true`); only its SHA-256 hash is stored (`user_sessions`); absolute (12 h) and idle (2 h) expiry; revoked on logout, password change, role change, deactivation, deletion. |
 | Authorisation | Every route declares a permission (`requirePermission`); roles map to permissions in `role_permissions`. Viewers can never receive write permissions through configuration (`VIEWER_CONFIGURABLE`). The UI hides what a role cannot do, but the API enforces it independently. |
 | CSRF | State-changing requests require `X-Requested-With: XMLHttpRequest`; no CORS is enabled. |
 | Input | zod validation on every body/query; parameterised SQL only; upload type/size limits; CSV formula-injection neutralised in exports. |

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Loader2, LockOpen, Plus } from 'lucide-react';
+import { Check, Loader2, LockOpen, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/common/DataTable';
 import { PageHeader, Panel } from '@/components/common/states';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -197,12 +198,57 @@ function UserDialog({ data, user, onClose }) {
   );
 }
 
+/**
+ * Delete (2026-12-09): the server checks whether the user has any history first.
+ * None → removed for good; some → hidden, name kept in history, username reserved.
+ */
+function DeleteUserDialog({ user, onClose }) {
+  const qc = useQueryClient();
+  const check = useQuery({ queryKey: ['users', user.id, 'delete-check'], queryFn: () => api.get(`/users/${user.id}/delete-check`), retry: false, gcTime: 0 });
+  const remove = useMutation({
+    mutationFn: () => api.delete(`/users/${user.id}`),
+    onSuccess: async () => {
+      // exact: the open delete-check query would otherwise refetch and 404.
+      await qc.invalidateQueries({ queryKey: ['users'], exact: true });
+      toast.success(`${user.fullName} deleted`);
+      onClose();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const mode = check.data?.mode;
+  return (
+    <AlertDialog open onOpenChange={(o) => !remove.isPending && !o && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete {user.fullName}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {check.isLoading && 'Checking the account history…'}
+            {check.error && errorMessage(check.error)}
+            {mode === 'remove' && 'This account has never signed in or changed any data, so it is removed for good.'}
+            {mode === 'hide' &&
+              `This account has history, so it leaves this list and can no longer sign in, but its name stays in history marked "(deleted)". The username ${user.username} cannot be used again.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+          <Button variant="destructive" onClick={() => remove.mutate()} disabled={!mode || remove.isPending}>
+            {remove.isPending && <Loader2 className="animate-spin" />}
+            Delete user
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 const isLocked = (u) => !!u.lockedUntil && new Date(u.lockedUntil) > new Date();
 
 export function UsersPage() {
   const qc = useQueryClient();
+  const { user: me } = useAuth();
   const q = useQuery({ queryKey: ['users'], queryFn: () => api.get('/users') });
   const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const unlock = useMutation({
     mutationFn: (u) => api.patch(`/users/${u.id}`, { unlock: true }),
     onSuccess: async (_r, u) => {
@@ -262,7 +308,7 @@ export function UsersPage() {
               { key: 'login', header: 'Last sign-in', cell: (u) => <span className="num text-xs">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Never'}</span> },
               {
                 key: 'edit',
-                header: <span className="sr-only">Edit</span>,
+                header: <span className="sr-only">Actions</span>,
                 cell: (u) => (
                   <div className="flex justify-end gap-1.5">
                     {isLocked(u) && (
@@ -274,6 +320,12 @@ export function UsersPage() {
                     <Button variant="outline" size="xs" onClick={() => setEditing(u)}>
                       Edit
                     </Button>
+                    {u.id !== me?.id && (
+                      <Button variant="outline" size="xs" className="text-sev-critical hover:text-sev-critical" onClick={() => setDeleting(u)} aria-label={`Delete ${u.fullName}`}>
+                        <Trash2 />
+                        Delete
+                      </Button>
+                    )}
                   </div>
                 ),
               },
@@ -304,6 +356,7 @@ export function UsersPage() {
         )}
       </div>
       {editing && q.data && <UserDialog data={q.data} user={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {deleting && <DeleteUserDialog user={deleting} onClose={() => setDeleting(null)} />}
     </>
   );
 }

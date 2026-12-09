@@ -239,6 +239,52 @@ describe('role-based authorisation (enforced by the API)', () => {
     expect((await call('GET', '/users', { as: 'admin' })).status).toBe(200);
     const me = (await prisma.user.findUniqueOrThrow({ where: { username: 'admin' } })).id;
     expect((await call('PATCH', `/users/${me}`, { as: 'admin', body: { isActive: false } })).status).toBe(400);
+    expect((await call('DELETE', `/users/${me}`, { as: 'admin' })).status).toBe(400);
+  });
+
+  it('deletes an unused user for good and hides a user with history (2026-12-09)', async () => {
+    const names = ['zz.del.fresh', 'zz.del.used'];
+    await prisma.user.deleteMany({ where: { username: { in: names } } });
+    try {
+      const roleId = (await prisma.role.findUniqueOrThrow({ where: { code: 'VIEWER' } })).id;
+      const password = PASSWORDS['viewer.ops'];
+      const ids = [];
+      for (const username of names) {
+        const r = await call('POST', '/users', { as: 'admin', body: { username, fullName: `Test ${username}`, email: `${username}@example.local`, roleId, password } });
+        expect(r.status).toBe(201);
+        ids.push(r.json.id);
+      }
+      // History: having signed in once is enough to keep the row.
+      await prisma.user.update({ where: { id: ids[1] }, data: { lastLoginAt: new Date() } });
+
+      expect((await call('GET', `/users/${ids[0]}/delete-check`, { as: 'admin' })).json.mode).toBe('remove');
+      expect((await call('GET', `/users/${ids[1]}/delete-check`, { as: 'cm.rina' })).status).toBe(403);
+      expect((await call('DELETE', `/users/${ids[0]}`, { as: 'admin' })).json.mode).toBe('remove');
+      expect(await prisma.user.findUnique({ where: { id: ids[0] } })).toBeNull();
+
+      expect((await call('GET', `/users/${ids[1]}/delete-check`, { as: 'admin' })).json.mode).toBe('hide');
+      expect((await call('DELETE', `/users/${ids[1]}`, { as: 'admin' })).json.mode).toBe('hide');
+      const hidden = await prisma.user.findUniqueOrThrow({ where: { id: ids[1] } });
+      expect(hidden.fullName).toBe('Test zz.del.used (deleted)');
+      expect(hidden.email).toBeNull();
+      expect(hidden.isActive).toBe(false);
+      expect(hidden.deletedAt).not.toBeNull();
+      // Gone from the list, cannot be edited or deleted again, cannot sign in.
+      expect((await call('GET', '/users', { as: 'admin' })).json.users.some((u) => u.id === ids[1])).toBe(false);
+      expect((await call('PATCH', `/users/${ids[1]}`, { as: 'admin', body: { isActive: true } })).status).toBe(404);
+      expect((await call('DELETE', `/users/${ids[1]}`, { as: 'admin' })).status).toBe(404);
+      const login = await call('POST', '/auth/login', { body: { username: names[1], password } });
+      expect(login.status).toBe(401);
+
+      // The fresh username is free again; the hidden one stays reserved (any case).
+      const again = await call('POST', '/users', { as: 'admin', body: { username: names[0], fullName: 'Test again', roleId, password } });
+      expect(again.status).toBe(201);
+      const reuse = await call('POST', '/users', { as: 'admin', body: { username: names[1].toUpperCase(), fullName: 'Test reuse', roleId, password } });
+      expect(reuse.status).toBe(409);
+      expect(reuse.json.error ?? reuse.json.message).toMatch(/deleted user/);
+    } finally {
+      await prisma.user.deleteMany({ where: { username: { in: names } } });
+    }
   });
 });
 

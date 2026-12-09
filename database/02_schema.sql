@@ -101,6 +101,7 @@ CREATE TABLE "users" (
     "locked_until" TIMESTAMP(3),
     "last_login_at" TIMESTAMP(3),
     "password_changed_at" TIMESTAMP(3),
+    "deleted_at" TIMESTAMP(3),
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 

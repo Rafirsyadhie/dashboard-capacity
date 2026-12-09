@@ -26,7 +26,7 @@ const publicUser = {
 
 usersRouter.get('/', async (_req, res) => {
   const [users, roles, teams] = await Promise.all([
-    prisma.user.findMany({ select: publicUser, orderBy: [{ isActive: 'desc' }, { fullName: 'asc' }] }),
+    prisma.user.findMany({ where: { deletedAt: null }, select: publicUser, orderBy: [{ isActive: 'desc' }, { fullName: 'asc' }] }),
     prisma.role.findMany({ include: { permissions: true }, orderBy: { id: 'asc' } }),
     prisma.team.findMany({ orderBy: { name: 'asc' } }),
   ]);
@@ -66,7 +66,9 @@ usersRouter.post('/', async (req, res) => {
   const policy = passwordPolicyError(body.password);
   if (policy) throw badRequest('Validation failed', [{ path: 'password', message: policy }]);
   // Usernames and e-mail addresses ignore case: "Admin" is the same user as "admin".
-  if (await prisma.user.findFirst({ where: { username: { equals: body.username, mode: 'insensitive' } } })) throw conflict('That username is already taken.');
+  const taken = await prisma.user.findFirst({ where: { username: { equals: body.username, mode: 'insensitive' } }, select: { deletedAt: true } });
+  // A deleted user's username stays reserved so their history never points at someone else.
+  if (taken) throw conflict(taken.deletedAt ? 'That username belonged to a deleted user and cannot be used again.' : 'That username is already taken.');
   if (body.email && (await prisma.user.findFirst({ where: { email: { equals: body.email, mode: 'insensitive' } } }))) throw conflict('That email address is already used.');
   const role = await prisma.role.findUnique({ where: { id: body.roleId } });
   if (!role) throw badRequest('Unknown role');
@@ -105,7 +107,7 @@ usersRouter.patch('/:id', async (req, res) => {
   const id = Number(req.params.id);
   const { teamName, ...body } = parse(updateSchema, req.body);
   const existing = await prisma.user.findUnique({ where: { id }, include: { role: true, team: true } });
-  if (!existing) throw notFound('User not found');
+  if (!existing || existing.deletedAt) throw notFound('User not found');
 
   // Guard rails: an administrator cannot lock themselves out, and the last active admin stays.
   if (id === me.id && (body.isActive === false || (body.roleId && body.roleId !== existing.roleId))) {
@@ -162,4 +164,113 @@ usersRouter.patch('/:id', async (req, res) => {
     changes,
   });
   res.json({ id, changed: changes.map((c) => c.field) });
+});
+
+/**
+ * Deleting a user (2026-12-09). A user who never signed in and never touched any data is
+ * removed for good. Anyone else is hidden instead: the row stays so their name still shows
+ * in history (marked "(deleted)"), sign-in becomes impossible and the username stays reserved.
+ */
+async function hasHistory(id) {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: {
+      lastLoginAt: true,
+      _count: {
+        select: {
+          createdRecords: true,
+          updatedRecords: true,
+          createdActions: true,
+          updatedActions: true,
+          actionChanges: true,
+          notes: true,
+          patchingNotes: true,
+          importBatches: true,
+          reports: true,
+          auditLogs: true,
+          createdInventory: true,
+          updatedInventory: true,
+          createdPatching: true,
+          updatedPatching: true,
+          createdHwModels: true,
+          updatedHwModels: true,
+        },
+      },
+    },
+  });
+  if (user.lastLoginAt || Object.values(user._count).some((n) => n > 0)) return true;
+  // Settings tables keep the editor's id without a foreign key.
+  const where = { updatedById: id };
+  const settings = await Promise.all([
+    prisma.recommendationThreshold.count({ where }),
+    prisma.valueMapping.count({ where }),
+    prisma.sourceColumnMapping.count({ where }),
+    prisma.appSetting.count({ where }),
+  ]);
+  return settings.some((n) => n > 0);
+}
+
+async function deletableUser(req) {
+  const me = currentUser(req);
+  const id = Number(req.params.id);
+  const existing = await prisma.user.findUnique({ where: { id }, include: { role: true } });
+  if (!existing || existing.deletedAt) throw notFound('User not found');
+  if (id === me.id) throw badRequest('You cannot delete your own account.');
+  if (existing.role.code === ROLE_CODES.ADMIN && existing.isActive) {
+    const admins = await prisma.user.count({ where: { isActive: true, role: { code: ROLE_CODES.ADMIN } } });
+    if (admins <= 1) throw badRequest('At least one active administrator is required.');
+  }
+  return existing;
+}
+
+/** Tells the confirm dialog which of the two deletes will happen. */
+usersRouter.get('/:id/delete-check', async (req, res) => {
+  const existing = await deletableUser(req);
+  res.json({ mode: (await hasHistory(existing.id)) ? 'hide' : 'remove' });
+});
+
+usersRouter.delete('/:id', async (req, res) => {
+  const existing = await deletableUser(req);
+  const id = existing.id;
+  if (!(await hasHistory(id))) {
+    await prisma.user.delete({ where: { id } });
+    await writeAudit(prisma, auditContext(req), {
+      action: 'USER_DELETE',
+      entityType: 'user',
+      entityId: id,
+      summary: `Deleted user "${existing.username}" (no history, removed)`,
+      changes: [{ field: 'username', oldValue: existing.username, newValue: null }],
+    });
+    return res.json({ id, mode: 'remove' });
+  }
+
+  const fullName = `${existing.fullName} (deleted)`.slice(0, 150);
+  const deletedAt = new Date();
+  await prisma.user.update({
+    where: { id },
+    data: {
+      fullName,
+      email: null,
+      isActive: false,
+      deletedAt,
+      // Not a valid scrypt hash, so no password can ever match it.
+      passwordHash: 'deleted',
+      lockedUntil: null,
+      failedLoginCount: 0,
+    },
+  });
+  await revokeAllSessionsForUser(id);
+  await writeAudit(prisma, auditContext(req), {
+    action: 'USER_DELETE',
+    entityType: 'user',
+    entityId: id,
+    summary: `Deleted user "${existing.username}" (kept in history)`,
+    changes: [
+      { field: 'fullName', oldValue: existing.fullName, newValue: fullName },
+      { field: 'email', oldValue: existing.email, newValue: null },
+      { field: 'isActive', oldValue: String(existing.isActive), newValue: 'false' },
+      { field: 'deletedAt', oldValue: null, newValue: deletedAt.toISOString() },
+    ],
+  });
+  res.json({ id, mode: 'hide' });
 });
