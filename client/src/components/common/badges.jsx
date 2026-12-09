@@ -83,6 +83,7 @@ const PHASE_STYLE = {
   LONG_TERM: 'text-sev-low',
   MONITOR: 'text-muted-foreground',
   NO_DATE: 'text-st-unmapped',
+  COMPLETED: 'text-st-completed',
 };
 
 export function PhaseLabel({ phase, className }) {

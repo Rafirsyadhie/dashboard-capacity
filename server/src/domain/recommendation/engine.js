@@ -120,8 +120,9 @@ export function computeRecommendation(input, config, today) {
   // --- Score ----------------------------------------------------------------------
   if (completed) {
     reasons.push(`Mitigation recorded as completed${input.sourceStatus ? ` (source status "${input.sourceStatus}")` : ''}; no further priority applied.`);
+    // A completed follow-up shows the phase "Completed", not its EOS window (2026-12-09).
     return {
-      priority: 'LOW', score: 0, phase, recommendedAction, nextStep,
+      priority: 'LOW', score: 0, phase: 'COMPLETED', recommendedAction, nextStep,
       suggestedStartDate, recommendedTargetDate: null, daysToEos, isOverdue: false, hasActionPlan, reasons,
     };
   }

@@ -72,6 +72,13 @@ describe('computeRecommendation', () => {
     expect(r.reasons[0]).toContain('Done Terminate');
   });
 
+  it('shows the phase Completed for a completed follow-up, whatever the EOS date', () => {
+    for (const eosDate of [day('2023-10-10'), day('2025-03-01'), day('2030-01-01'), null]) {
+      const r = computeRecommendation(input({ eosDate, actionStatus: 'COMPLETED' }), config, today);
+      expect(r.phase).toBe('COMPLETED');
+    }
+  });
+
   it("uses each category's own windows", () => {
     const longerHw = { ...config, thresholds: { ...config.thresholds, HW: { ...config.thresholds.HW, immediateMonths: 9, mediumTermMonths: 18, longTermMonths: 36 } } };
     const eos = { eosDate: day('2027-07-01'), systemEnvironment: null }; // ~7 months away

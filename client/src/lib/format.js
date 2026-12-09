@@ -27,6 +27,7 @@ export const PHASE_LABEL = {
   LONG_TERM: 'Long-term preparation',
   MONITOR: 'Monitor',
   NO_DATE: 'No EOS date',
+  COMPLETED: 'Completed',
 };
 
 /** EOS due groups of the EOS pages (server EOS_DUE); they never overlap. */

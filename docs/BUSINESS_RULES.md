@@ -33,7 +33,7 @@ Deterministic: the same record, configuration and date always produce the same r
 | DB | ≤ 6 | ≤ 12 | ≤ 24 | 12 months | +3 | 30 days |
 | HW | ≤ 6 | ≤ 12 | ≤ 24 | 12 months | +3 | 30 days |
 
-Beyond the long-term window = *Monitor*. EOS passed = *EOS reached*. These defaults are **placeholders for the team to adjust, not company policy.** Since 2026-11-27 the defaults are the same for every category (before: DB start 9 months; HW windows 9 / 18 / 36, +6, 60 days); each category can still be set separately in Settings.
+Beyond the long-term window = *Monitor*. EOS passed = *EOS reached*. A record whose follow-up is **completed** shows the phase *Completed* instead of its window (2026-12-09, at the project owner's request: "Immediate action" or "EOS reached" on a completed record was confusing); it can be picked in the Phase filter. These defaults are **placeholders for the team to adjust, not company policy.** Since 2026-11-27 the defaults are the same for every category (before: DB start 9 months; HW windows 9 / 18 / 36, +6, 60 days); each category can still be set separately in Settings.
 
 - **Suggested action start** = EOS date − lead time (lead time + extra for High criticality).
 - **Recommended completion target** = EOS date − completion buffer, or the recorded target date if earlier. When EOS has passed: the recorded target date if it is still in the future, otherwise "as soon as possible".

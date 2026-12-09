@@ -71,6 +71,8 @@ enum EosPhase {
   LONG_TERM
   MONITOR
   NO_DATE
+  /// The follow-up is completed, whatever the EOS date (2026-12-09).
+  COMPLETED
 }
 
 enum MappingType {

@@ -77,7 +77,7 @@ const STATUS = {
   NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed',
   OVERDUE: 'Overdue', SLA_OVERDUE: 'SLA overdue', REQUIRES_ATTENTION: 'Requires attention', UNMAPPED: 'Unmapped status',
 };
-const PHASE = { REACHED: 'EOS reached', IMMEDIATE: 'Immediate action', MEDIUM_TERM: 'Medium-term preparation', LONG_TERM: 'Long-term preparation', MONITOR: 'Monitor', NO_DATE: 'No EOS date' };
+const PHASE = { REACHED: 'EOS reached', IMMEDIATE: 'Immediate action', MEDIUM_TERM: 'Medium-term preparation', LONG_TERM: 'Long-term preparation', MONITOR: 'Monitor', NO_DATE: 'No EOS date', COMPLETED: 'Completed' };
 const MITIGATION = { UPGRADE: 'Upgrade', MANAGE: 'Extend / Manage', TERMINATE: 'Terminate', UNDECIDED: 'Undecided' };
 const CATEGORY_PAGE = { OS: 'EOS Operating System', DB: 'EOS DB', HW: 'EOS Hardware' };
 const CATEGORY_LABEL = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };

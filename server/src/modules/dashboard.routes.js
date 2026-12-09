@@ -163,8 +163,8 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
         NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', REQUIRES_ATTENTION: 'Requires attention', OVERDUE: 'Overdue', COMPLETED: 'Completed',
       }),
       byPriority: toRows(byPriority, ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'], { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }),
-      byPhase: toRows(byPhase, ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE'], {
-        REACHED: 'EOS reached', IMMEDIATE: 'Immediate', MEDIUM_TERM: 'Medium-term', LONG_TERM: 'Long-term', MONITOR: 'Monitor', NO_DATE: 'No EOS date',
+      byPhase: toRows(byPhase, ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE', 'COMPLETED'], {
+        REACHED: 'EOS reached', IMMEDIATE: 'Immediate', MEDIUM_TERM: 'Medium-term', LONG_TERM: 'Long-term', MONITOR: 'Monitor', NO_DATE: 'No EOS date', COMPLETED: 'Completed',
       }),
       byLocation: toRows(byLocation),
     };

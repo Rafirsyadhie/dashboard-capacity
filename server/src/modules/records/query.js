@@ -29,7 +29,7 @@ const text = z.string().trim().max(200).optional();
 export const CATEGORIES = ['OS', 'DB', 'HW'];
 export const DISPLAY_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'COMPLETED', 'OVERDUE', 'REQUIRES_ATTENTION'];
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
-export const PHASES = ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE'];
+export const PHASES = ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE', 'COMPLETED'];
 export const MITIGATIONS = ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'];
 /** Tabs of the EOS monitoring pages, applied to the primary follow-up. */
 export const RECORD_TABS = ['all', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'];
