@@ -37,7 +37,7 @@ const SLA = [
 ];
 const ACTION = [
   { key: 'SLA_OVERDUE', label: 'SLA overdue', color: '#9f1239' },
-  { key: 'OVERDUE', label: 'Timeline missed', color: '#ea580c' },
+  { key: 'OVERDUE', label: 'Target date missed', color: '#ea580c' },
   { key: 'NOT_STARTED', label: 'Not started', color: '#55657a' },
   { key: 'IN_PROGRESS', label: 'In progress', color: '#1d5fa8' },
   { key: 'UNMAPPED', label: 'Unmapped status', color: '#7b5a93' },
@@ -77,8 +77,8 @@ function summaryContent(data) {
     ['SLA overdue', k.slaPassed, 'SLA due date is overdue, not completed'],
     ['SLA due within 30 days', k.dueSoon, 'SLA falls due in the next 30 days'],
     ['Need immediate attention', k.immediate, 'Critical or High priority, not completed'],
-    ['Timeline missed', k.overdue, 'Timeline overdue, Status not Done'],
-    ['Not started', k.notStarted, 'No Status yet, Timeline not overdue yet'],
+    ['Target date missed', k.overdue, 'Target completion date overdue, Status not Done'],
+    ['Not started', k.notStarted, 'No Status yet, target date not overdue yet'],
     ['Completed', k.resolved, 'Status Done'],
   ];
   const tileRow = {
@@ -200,7 +200,7 @@ export async function patchingReport(req, res) {
         ['SLA overdue', k.slaPassed],
         ['SLA due within 30 days', k.dueSoon],
         ['Need immediate attention', k.immediate],
-        ['Timeline missed', k.overdue],
+        ['Target date missed', k.overdue],
         ['Not started', k.notStarted],
         ['Completed', k.resolved],
       ]);

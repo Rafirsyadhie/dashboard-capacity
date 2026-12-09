@@ -81,7 +81,7 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
               {text('tindakLanjut', 100, 'e.g. Patch')}
             </div>
             <div className="space-y-1">
-              <Label htmlFor="pf-timeline">Timeline</Label>
+              <Label htmlFor="pf-timeline">Target completion date</Label>
               <Input id="pf-timeline" type="date" value={form.timeline} aria-invalid={!!errors.timeline || undefined} onChange={(e) => set('timeline', e.target.value)} />
               {row.timelineRaw && !row.timeline && <p className="text-xs text-muted-foreground">The sheet had "{row.timelineRaw}", which is not a date.</p>}
               {err('timeline')}

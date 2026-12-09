@@ -31,8 +31,8 @@ import { CATEGORY_PAGE, CATEGORY_PATH, formatDate, formatDateTime, formatRelativ
 import { cn } from '@/lib/utils';
 
 const FIELD_LABEL = {
-  targetDate: 'Timeline',
-  timeline: 'Timeline',
+  targetDate: 'Target completion date',
+  timeline: 'Target completion date',
   status: 'Status',
   mitigationType: 'Mitigation',
   tindakLanjutRaw: 'Tindak Lanjut',
@@ -66,7 +66,7 @@ function Timeline({ detail }) {
   const eos = detail.record.eosDate;
   const points = [];
   if (rec.suggestedStartDate) points.push({ date: rec.suggestedStartDate, label: 'Suggested start', tone: 'bg-muted-foreground' });
-  for (const a of detail.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Timeline' : (a.title ?? 'Action target'), tone: 'bg-st-progress' });
+  for (const a of detail.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Target completion date' : (a.title ?? 'Action target'), tone: 'bg-st-progress' });
   if (eos) points.push({ date: eos, label: `EOS ${detail.category} Date`, tone: 'bg-sev-critical-fill' });
   points.push({ date: today, label: 'Today', tone: 'bg-primary', square: true });
   if (points.length < 2) return null;
@@ -348,7 +348,7 @@ export function RecordDetailPage() {
           <div className="text-sm font-medium">{MITIGATION_LABEL[rec.recommendedAction]}</div>
           <div className="text-xs text-muted-foreground">{rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan'}</div>
         </SummaryCell>
-        <SummaryCell label={<Term term="Timeline">Timeline</Term>}>
+        <SummaryCell label={<Term term="Target completion date">Target completion date</Term>}>
           <div className="num text-sm font-medium">{formatDate(primary?.targetDate)}</div>
           <div className={cn('text-xs', rec.isOverdue ? 'text-st-overdue' : 'text-muted-foreground')}>{rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded'}</div>
         </SummaryCell>

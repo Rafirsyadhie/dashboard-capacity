@@ -111,17 +111,17 @@ const TAB_KEYS = ['all', 'slaPassed', 'overdue', 'dueSoon', 'notStarted', 'compl
 const TABS = [
   { key: 'all', label: 'All findings' },
   { key: 'slaPassed', label: 'SLA overdue', alert: true },
-  { key: 'overdue', label: 'Timeline missed', alert: true },
+  { key: 'overdue', label: 'Target date missed', alert: true },
   { key: 'dueSoon', label: 'Due in 30 days' },
   { key: 'notStarted', label: 'Not started' },
   { key: 'completed', label: 'Completed' },
 ];
 const TAB_HELP = {
   all: 'Every finding of the patching sheet.',
-  overdue: 'Timeline overdue and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
+  overdue: 'Target completion date overdue and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
   slaPassed: 'SLA due (First Seen + SLA CISO days) is overdue and Status is not Done.',
   dueSoon: 'SLA due falls in the next 30 days and Status is not Done.',
-  notStarted: 'Status is blank and the Timeline is not overdue yet.',
+  notStarted: 'Status is blank and the target completion date is not overdue yet.',
   completed: 'Status is Done.',
 };
 
@@ -205,7 +205,7 @@ function compactColumns(from, canUpdate, onUpdate) {
         <div className="max-w-[130px]">
           <div className="truncate">{r.tindakLanjut ?? <span className="text-muted-foreground">Not decided</span>}</div>
           <div className={cn('num whitespace-nowrap text-xs', r.timeline && r.timeline < todayIso() && r.actionStatus !== 'COMPLETED' ? 'text-st-overdue' : 'text-muted-foreground')}>
-            {r.timeline ? `Timeline ${formatDateShort(r.timeline)}` : r.timelineRaw ? `Timeline ${r.timelineRaw}` : 'No Timeline'}
+            {r.timeline ? `Target date ${formatDateShort(r.timeline)}` : r.timelineRaw ? `Target date ${r.timelineRaw}` : 'No target date'}
           </div>
         </div>
       ),

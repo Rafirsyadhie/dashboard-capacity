@@ -54,7 +54,7 @@ const POINT_GROUPS = [
     title: 'Follow-up',
     rows: [
       { path: 'points.noTindakLanjut', label: 'Tindak Lanjut blank' },
-      { path: 'points.timelinePassed', label: 'Timeline missed', note: 'Timeline overdue, Status not Done' },
+      { path: 'points.timelinePassed', label: 'Target date missed', note: 'Target completion date overdue, Status not Done' },
       { path: 'points.startPassedNotStarted', label: 'Start overdue', note: 'The suggested start is overdue and work has not started' },
       { path: 'points.unmappedStatus', label: 'Status not recognised' },
     ],

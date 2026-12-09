@@ -194,8 +194,8 @@ export function PatchingDashboardPage() {
             <Tile to={pageLink({ tab: 'slaPassed' })} label="SLA overdue" value={k.slaPassed} sub="SLA due date is overdue, not completed" tone="critical" />
             <Tile to={pageLink({ tab: 'dueSoon' })} label="SLA due within 30 days" value={k.dueSoon} sub="SLA falls due in the next 30 days" tone="warning" />
             <Tile to={pageLink({ priority: ['CRITICAL', 'HIGH'] })} label="Need immediate attention" value={k.immediate} sub="Critical or High priority, not completed" tone="critical" />
-            <Tile to={pageLink({ tab: 'overdue' })} label="Timeline missed" value={k.overdue} sub="Timeline overdue, Status not Done" tone="critical" />
-            <Tile to={pageLink({ tab: 'notStarted' })} label="Not started" value={k.notStarted} sub="No Status yet, Timeline not overdue yet" />
+            <Tile to={pageLink({ tab: 'overdue' })} label="Target date missed" value={k.overdue} sub="Target completion date overdue, Status not Done" tone="critical" />
+            <Tile to={pageLink({ tab: 'notStarted' })} label="Not started" value={k.notStarted} sub="No Status yet, target date not overdue yet" />
             <Tile to={pageLink({ tab: 'completed' })} label="Completed" value={k.resolved} sub="Status Done" tone="good" />
           </section>
 

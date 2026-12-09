@@ -61,8 +61,9 @@ export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'v
  */
 export const PATCHING_PROGRESS = { key: 'progressPercent', header: 'Progress' };
 
-/** Header of a stored field, for the audit trail. */
+/** Name of a stored field in the change history: its column, except Timeline (2026-12-09). */
 export function patchingFieldLabel(key) {
+  if (key === 'timeline') return 'Target completion date';
   return key === PATCHING_PROGRESS.key ? PATCHING_PROGRESS.header : (PATCHING_COLUMN.get(key)?.header ?? key);
 }
 
@@ -91,7 +92,7 @@ export function isDoneStatus(status) {
 /**
  * Action statuses shown for a finding (§7): Completed = Status Done/Completed (Status alone
  * decides; Vuln Status plays no part); otherwise SLA overdue when the SLA due has passed, then
- * Timeline missed (code OVERDUE) when the Timeline has passed, else the mapped Status. SLA overdue
+ * Target date missed (code OVERDUE) when the target completion date (Timeline) has passed, else the mapped Status. SLA overdue
  * comes first (decided 2026-11-30).
  */
 export const PATCHING_ACTION_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'SLA_OVERDUE', 'OVERDUE', 'COMPLETED', 'UNMAPPED'];
@@ -136,7 +137,7 @@ export const PATCHING_ACTION_STATUS_LABEL = {
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
   SLA_OVERDUE: 'SLA overdue',
-  OVERDUE: 'Timeline missed',
+  OVERDUE: 'Target date missed',
   COMPLETED: 'Completed',
   UNMAPPED: 'Unmapped status',
 };

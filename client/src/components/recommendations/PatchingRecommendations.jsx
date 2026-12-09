@@ -46,7 +46,7 @@ function RulesDialog({ open, onOpenChange, rules }) {
     ['No SLA date (First Seen or SLA CISO empty)', `+${p.phase.NO_DATE}`],
     ['Priority CISO Critical / High / Medium / Low / other or blank', `+${p.ciso.critical} / +${p.ciso.high} / +${p.ciso.medium} / +${p.ciso.low} / +${p.ciso.other}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
-    ['Timeline missed', `+${p.timelinePassed}`],
+    ['Target date missed', `+${p.timelinePassed}`],
     ['Start overdue: the suggested start is overdue and work has not started', `+${p.startPassedNotStarted}`],
     ['Status value not recognised', `+${p.unmappedStatus}`],
   ];
@@ -82,11 +82,11 @@ function RulesDialog({ open, onOpenChange, rules }) {
   );
 }
 
-/** "4 open · 1 SLA overdue · 2 Timeline missed · …": each part has its own colour (2026-11-30). */
+/** "4 open · 1 SLA overdue · 2 Target date missed · …": each part has its own colour (2026-11-30). */
 function Summary({ c }) {
   const parts = [[c.open === c.total ? `${c.open} open` : `${c.open} open of ${c.total}`, 'text-muted-foreground']];
   if (c.slaPassed) parts.push([`${c.slaPassed} SLA overdue`, 'font-medium text-sev-critical']);
-  if (c.overdue) parts.push([`${c.overdue} Timeline missed`, 'font-medium text-st-overdue']);
+  if (c.overdue) parts.push([`${c.overdue} Target date missed`, 'font-medium text-st-overdue']);
   if (c.noTindakLanjut) parts.push([`${c.noTindakLanjut} without Tindak Lanjut`, 'text-muted-foreground']);
   return (
     <>
@@ -204,7 +204,7 @@ function HostRow({ row, from }) {
                       </div>
                       {f.timeline && (
                         <div className="flex items-center gap-1 whitespace-nowrap">
-                          <dt className="text-muted-foreground">Timeline</dt>
+                          <dt className="text-muted-foreground">Target completion date</dt>
                           <dd className="num">{formatDate(f.timeline)}</dd>
                         </div>
                       )}

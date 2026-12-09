@@ -457,7 +457,7 @@ function formValues(raw) {
       continue;
     }
     if (col.computed) {
-      errors.push({ path: key, message: `${col.header} is computed from Timeline and cannot be edited` });
+      errors.push({ path: key, message: `${col.header} is computed from the target completion date and cannot be edited` });
       continue;
     }
     if (input !== null && typeof input !== 'string' && typeof input !== 'number') {

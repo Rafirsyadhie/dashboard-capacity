@@ -21,7 +21,7 @@ export const PERMISSION_DESCRIPTIONS = {
   'patching.view': 'View Patching findings and the Patching dashboard',
   'recommendations.view': 'View the Recommendations page and the recommended mitigation on EOS records and Patching findings',
   'records.edit': 'Create and edit EOS records and notes',
-  'actions.edit': 'Create and update follow-up actions, statuses, Timelines and remarks',
+  'actions.edit': 'Create and update follow-up actions, statuses, target completion dates and remarks',
   'import.run': 'Upload and import Excel/CSV data',
   'import.view': 'View import history and validation results',
   'reports.export': 'Generate and download reports and filtered exports',

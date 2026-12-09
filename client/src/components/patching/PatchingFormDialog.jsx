@@ -64,7 +64,7 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }) {
     setErrors({});
     const missing = PATCHING_FIELDS.filter((f) => REQUIRED.has(f.key) && !values[f.key]?.trim());
     if (missing.length) {
-      setErrors(Object.fromEntries(missing.map((f) => [f.key, `${f.header} is required`])));
+      setErrors(Object.fromEntries(missing.map((f) => [f.key, `${f.formLabel ?? f.header} is required`])));
       return;
     }
     save.mutate();
@@ -93,12 +93,12 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }) {
               return (
                 <div key={f.key} className={cn('space-y-1', wide && 'sm:col-span-2')}>
                   <Label htmlFor={id} className="gap-1.5 text-[13px]" required={REQUIRED.has(f.key)}>
-                    {f.header}
+                    {f.formLabel ?? f.header}
                   </Label>
                   {f.computed ? (
                     <>
                       <Input id={id} value={countDaysFrom(values.timeline) ?? ''} readOnly disabled className="num" />
-                      <p className="text-xs text-muted-foreground">Computed from Timeline: days between Timeline and today.</p>
+                      <p className="text-xs text-muted-foreground">Computed: days between the target completion date and today.</p>
                     </>
                   ) : f.type === 'longtext' ? (
                     <Textarea {...common} rows={f.key === 'solution' || f.key === 'remark' ? 3 : 2} onChange={(e) => set(f.key, e.target.value)} />

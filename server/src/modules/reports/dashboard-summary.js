@@ -66,7 +66,7 @@ export async function dashboardSummary(filters, today) {
     ['EOS overdue', kpis.eosReached, 'EOS date is already overdue'],
     ['Approaching EOS', kpis.approaching, `Within the next ${config.approachingWindowMonths} months`],
     ['Need immediate attention', kpis.immediate, 'Critical or High priority, not completed'],
-    ['Overdue follow-ups', kpis.overdue, 'Timeline overdue, not completed'],
+    ['Overdue follow-ups', kpis.overdue, 'Target completion date overdue, not completed'],
     ['Follow-up ongoing', kpis.ongoing, 'In progress, pending or on hold'],
     ['Follow-up completed', kpis.completed, 'Follow-up marked as completed'],
   ];

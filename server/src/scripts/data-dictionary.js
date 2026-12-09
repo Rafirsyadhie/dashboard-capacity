@@ -90,7 +90,7 @@ lines.push('| Q Penyelesaian (not stored) | quarter of the primary `eos_actions.
 lines.push('| Count Days (not stored) | \\|Timeline − today\\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |');
 lines.push('| SLA due (not stored) | First Seen + SLA CISO days | SLA column, filter and summary on the Patching page |');
 lines.push('| Priority (not stored) | Score from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |');
-lines.push('| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due is overdue, else Timeline missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |');
+lines.push('| Action status (not stored) | Status mapped (Done → Completed, Not Done → In progress, blank → Not started, other → Unmapped), SLA overdue when the SLA due is overdue, else Target date missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |');
 lines.push('| Progress (`progress_percent`, stored) | 0–100; Status becoming Done sets 100 (BUSINESS_RULES §7) | Not shown since 2026-11-30 (kept in the database) |');
 lines.push('');
 

@@ -14,7 +14,7 @@ export const PATCHING_FIELDS = [
   { key: 'vulnStatus', header: 'Vuln Status', type: 'text', maxLength: 50 },
   { key: 'priorityCiso', header: 'Priority CISO', type: 'text', maxLength: 100 },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100 },
-  { key: 'timeline', header: 'Timeline', type: 'date' },
+  { key: 'timeline', header: 'Timeline', formLabel: 'Target completion date', type: 'date' },
   { key: 'countDays', header: 'Count Days', type: 'int', computed: true },
   { key: 'status', header: 'Status', type: 'text', maxLength: 100 },
   { key: 'dac', header: 'DAC', type: 'text', maxLength: 100 },
@@ -26,6 +26,8 @@ export const PATCHING_FIELDS = [
 export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note'];
 
 export const PATCHING_HEADER = { ...Object.fromEntries(PATCHING_FIELDS.map((f) => [f.key, f.header])), progressPercent: 'Progress' };
+/** Names in the change history: the column name, except Timeline, shown as the target completion date (2026-12-09). */
+export const PATCHING_HISTORY_LABEL = { ...PATCHING_HEADER, ...Object.fromEntries(PATCHING_FIELDS.filter((f) => f.formLabel).map((f) => [f.key, f.formLabel])) };
 
 export const SLA_STATUS_LABEL = {
   PASSED: 'SLA overdue',
@@ -63,8 +65,8 @@ export const PATCHING_ACTION_STATUS_LABEL = Object.fromEntries(ACTION_STATUSES.m
 /** How the two app columns are worked out (header tooltips and the detail page). */
 export const APP_COLUMN_HINT = {
   slaDue: 'Computed by the app: First Seen + SLA CISO days; not a patching sheet column. Shown in grey once the finding is Completed (Status Done)',
-  priority: 'Computed by the app from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status; a Completed finding (Status Done) is always Low',
-  actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due is overdue, then Timeline missed when the Timeline is overdue',
+  priority: 'Computed by the app from SLA due, Priority CISO, Tindak Lanjut, target completion date and Status; a Completed finding (Status Done) is always Low',
+  actionStatus: 'Computed by the app from Status only: Done = Completed, Not Done = In progress, blank = Not started; otherwise SLA overdue when the SLA due is overdue, then Target date missed when the target completion date is overdue',
 };
 
 const opts = (rec) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));

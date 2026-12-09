@@ -170,7 +170,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
               {err('tindakLanjut')}
             </div>
             <div className="space-y-1">
-              <Label htmlFor="a-target">Timeline</Label>
+              <Label htmlFor="a-target">Target completion date</Label>
               <Input id="a-target" type="date" value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
               {err('targetDate')}
             </div>
@@ -178,7 +178,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
               <div className="space-y-1">
                 <Label htmlFor="a-qp">Q Penyelesaian</Label>
                 <Input id="a-qp" value={sheetQuarterOf(form.targetDate)} readOnly disabled className="num" />
-                <p className="text-xs text-muted-foreground">Computed: quarter of Timeline.</p>
+                <p className="text-xs text-muted-foreground">Computed: quarter of the target completion date.</p>
               </div>
             )}
             <div className="space-y-1">
@@ -192,7 +192,7 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
                     : `Counts as ${STATUS_LABEL[statusCounts]}.`}
               </p>
               {err('summaryStatus')}
-              <p className="text-xs text-muted-foreground">Overdue is shown automatically when the Timeline passes; it is never set by hand.</p>
+              <p className="text-xs text-muted-foreground">Overdue is shown automatically when the target completion date passes; it is never set by hand.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="a-pic">Responsible PIC</Label>

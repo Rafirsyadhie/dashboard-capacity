@@ -30,7 +30,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateShort, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
 import { daysUntil } from '@/lib/inventory';
-import { APP_COLUMN_HINT, findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, SLA_PHASE_LABEL, SLA_PHASE_TONE, SLA_STATUS_LABEL } from '@/lib/patching';
+import { APP_COLUMN_HINT, findingLabel, formatFirstSeen, PATCHING_FIELDS, PATCHING_HEADER, PATCHING_HISTORY_LABEL, SLA_PHASE_LABEL, SLA_PHASE_TONE, SLA_STATUS_LABEL } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
 const ORIGIN_LABEL = { IMPORT: 'Imported', MANUAL: 'Entered in the app', SEED: 'Demo data' };
@@ -59,7 +59,7 @@ function HistoryList({ entries }) {
               <ul className="mt-1 space-y-0.5 break-words text-sm">
                 {fields.map((c, i) => (
                   <li key={i}>
-                    <span className="text-muted-foreground">{PATCHING_HEADER[c.field]}:</span> {fmt(c.field, c.oldValue)} <span className="text-muted-foreground">→</span> {fmt(c.field, c.newValue)}
+                    <span className="text-muted-foreground">{PATCHING_HISTORY_LABEL[c.field]}:</span> {fmt(c.field, c.oldValue)} <span className="text-muted-foreground">→</span> {fmt(c.field, c.newValue)}
                   </li>
                 ))}
               </ul>
@@ -231,7 +231,7 @@ export function PatchingDetailPage() {
   const timelinePoints = [
     ...(d.firstSeen ? [{ date: d.firstSeen.slice(0, 10), label: 'First Seen', tone: 'bg-muted-foreground' }] : []),
     ...(d.suggestedStart && d.slaStatus !== 'RESOLVED' ? [{ date: d.suggestedStart, label: 'Suggested start', tone: 'bg-foreground' }] : []),
-    ...(d.timeline ? [{ date: d.timeline, label: 'Timeline', tone: 'bg-st-progress' }] : []),
+    ...(d.timeline ? [{ date: d.timeline, label: 'Target completion date', tone: 'bg-st-progress' }] : []),
     ...(d.recommendedFinish && d.slaStatus !== 'RESOLVED' ? [{ date: d.recommendedFinish, label: 'Finish by', tone: 'bg-blue-600' }] : []),
     ...(d.slaDue ? [{ date: d.slaDue, label: 'SLA due', tone: 'bg-sev-critical-fill' }] : []),
     { date: new Date().toISOString().slice(0, 10), label: 'Today', tone: 'bg-primary', square: true },
@@ -288,7 +288,7 @@ export function PatchingDetailPage() {
         <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen or SLA CISO is empty'}>
           {d.slaDue && <SlaDate date={d.slaDue} status={d.slaStatus} />}
         </Tile>
-        <Tile label="Tindak Lanjut" sub={[d.timeline ? `Timeline ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
+        <Tile label="Tindak Lanjut" sub={[d.timeline ? `Target completion date ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
           {d.tindakLanjut}
         </Tile>
         <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCiso ? ` · ${d.priorityCiso}` : ''}`}>
@@ -323,9 +323,9 @@ export function PatchingDetailPage() {
                 <dd className={cn('mt-1 font-medium', !d.tindakLanjut && 'text-sev-high')}>{d.tindakLanjut ?? 'Not decided'}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Timeline</dt>
+                <dt className="text-xs text-muted-foreground">Target completion date</dt>
                 <dd className={cn('num mt-1 font-medium', !d.timeline && 'font-normal text-muted-foreground')}>{d.timeline ? formatDate(d.timeline) : 'Not set'}</dd>
-                {d.timeline && d.timeline < todayIso && d.slaStatus !== 'RESOLVED' && <dd className="mt-0.5 text-xs text-st-overdue">Timeline missed</dd>}
+                {d.timeline && d.timeline < todayIso && d.slaStatus !== 'RESOLVED' && <dd className="mt-0.5 text-xs text-st-overdue">Target date missed</dd>}
                 {timelineAfterSla && <dd className="mt-0.5 text-xs text-sev-high">After the SLA due</dd>}
               </div>
               <div>
@@ -381,7 +381,7 @@ export function PatchingDetailPage() {
             {timelinePoints.length > 1 ? (
               <DateTimeline points={timelinePoints} />
             ) : (
-              <p className="text-sm text-muted-foreground">First Seen, Timeline and SLA due are empty, so there is nothing to place on the timeline.</p>
+              <p className="text-sm text-muted-foreground">First Seen, target completion date and SLA due are empty, so there is nothing to place on the timeline.</p>
             )}
           </div>
           <FollowUpCard d={d} canEdit={can('actions.edit')} onEdit={() => setUpdatingFollowUp(true)} />

@@ -158,13 +158,13 @@ export function computeRecommendation(input, config, today) {
     const near = phase === 'REACHED' || phase === 'IMMEDIATE' || phase === 'MEDIUM_TERM' || phase === 'NO_DATE';
     add(near ? POINTS.noDecisionNear : POINTS.noDecisionFar, 'No mitigation decision (Tindak Lanjut) recorded');
   } else if (!input.targetDate) {
-    add(POINTS.noTargetDate, 'No Timeline recorded');
+    add(POINTS.noTargetDate, 'No target completion date recorded');
   }
 
-  if (isOverdue) add(POINTS.overdue, `Timeline ${formatDisplayDate(input.targetDate)} overdue by ${pluralDays(diffDays(today, input.targetDate))}`);
+  if (isOverdue) add(POINTS.overdue, `Target completion date ${formatDisplayDate(input.targetDate)} overdue by ${pluralDays(diffDays(today, input.targetDate))}`);
 
   if (input.targetDate && input.eosDate && input.targetDate.getTime() > input.eosDate.getTime()) {
-    add(POINTS.targetAfterEos, `Timeline ${formatDisplayDate(input.targetDate)} is after the EOS date`);
+    add(POINTS.targetAfterEos, `Target completion date ${formatDisplayDate(input.targetDate)} is after the EOS date`);
   }
 
   const notStarted = input.actionStatus === null || input.actionStatus === 'NOT_STARTED' || input.actionStatus === 'UNMAPPED';

@@ -38,9 +38,9 @@ function RulesDialog({ open, onOpenChange, rules }) {
     ['Criticality High / Medium / Low / not recorded', `+${p.criticality.HIGH} / +${p.criticality.MEDIUM} / +${p.criticality.LOW} / +${p.criticality.UNKNOWN}`],
     ['Production system environment', `+${p.production}`],
     ['No mitigation decision (near / far from EOS)', `+${p.noDecisionNear} / +${p.noDecisionFar}`],
-    ['Decision recorded but no Timeline', `+${p.noTargetDate}`],
-    ['Timeline overdue', `+${p.overdue}`],
-    ['Timeline after the EOS date', `+${p.targetAfterEos}`],
+    ['Decision recorded but no target completion date', `+${p.noTargetDate}`],
+    ['Target completion date overdue', `+${p.overdue}`],
+    ['Target completion date after the EOS date', `+${p.targetAfterEos}`],
     ['Start overdue, work not started', `+${p.startPassedNotStarted}`],
     ['Status value not mapped', `+${p.unmappedStatus}`],
   ];
@@ -82,7 +82,7 @@ function RulesDialog({ open, onOpenChange, rules }) {
               })}
             </tbody>
           </table>
-          <p className="text-xs text-muted-foreground">Suggested start = EOS date minus the lead time. Recommended completion = EOS date minus the completion buffer, or the recorded Timeline if that is earlier.</p>
+          <p className="text-xs text-muted-foreground">Suggested start = EOS date minus the lead time. Recommended completion = EOS date minus the completion buffer, or the recorded target completion date if that is earlier.</p>
         </section>
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Score points</h3>

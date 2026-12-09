@@ -135,7 +135,7 @@ function teamNotesTable(notes, statusLabels) {
 // EOS record
 // ---------------------------------------------------------------------------
 const FIELD_LABEL = {
-  targetDate: 'Timeline', timeline: 'Timeline', status: 'Status', mitigationType: 'Mitigation', tindakLanjutRaw: 'Tindak Lanjut', tindakLanjut: 'Tindak Lanjut',
+  targetDate: 'Target completion date', timeline: 'Target completion date', status: 'Status', mitigationType: 'Mitigation', tindakLanjutRaw: 'Tindak Lanjut', tindakLanjut: 'Tindak Lanjut',
   remark: 'Remark', escalationTrigger: 'Escalation trigger', waktuPelaporanTindakLanjut: 'Waktu Pelaporan', responsiblePic: 'Responsible PIC',
   responsibleTeam: 'Responsible team', title: 'Title', summaryStatus: 'Summary Status', sourceStatus: 'Summary Status',
 };
@@ -189,7 +189,7 @@ function eosReport(d, req) {
     { label: 'Phase', value: label(PHASE, rec.phase) },
     { label: 'Action status', value: label(STATUS, d.displayStatus), sub: primary?.sourceStatus ? `Summary Status: “${primary.sourceStatus}”` : null, danger: d.displayStatus === 'OVERDUE' },
     { label: 'Decision (Tindak Lanjut)', value: MITIGATION[rec.recommendedAction] ?? rec.recommendedAction, sub: rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan' },
-    { label: 'Timeline', value: fmtDate(primary?.targetDate), sub: rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded', danger: rec.isOverdue },
+    { label: 'Target completion date', value: fmtDate(primary?.targetDate), sub: rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded', danger: rec.isOverdue },
   ];
 
   const sections = [];
@@ -224,7 +224,7 @@ function eosReport(d, req) {
 
   const points = [];
   if (advice?.suggestedStartDate) points.push({ date: advice.suggestedStartDate, label: 'Suggested start' });
-  for (const a of d.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Timeline' : (a.title ?? 'Action target') });
+  for (const a of d.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Target completion date' : (a.title ?? 'Action target') });
   if (r.eosDate) points.push({ date: r.eosDate, label: eosLabel });
   points.push({ date: todayIso, label: 'Today' });
   sections.push({
@@ -388,7 +388,7 @@ function patchingReport(d, req) {
   const tiles = [
     { label: 'Aging Status', value: d.agingStatus, sub: d.slaCiso !== null ? `SLA CISO ${d.slaCiso} days` : null, danger: d.agingStatus?.trim().toLowerCase() === 'overdue' },
     { label: 'SLA due · app', value: slaDueText, sub: d.slaDue ? `${SLA_STATUS[d.slaStatus] ?? d.slaStatus} · ${relDays(slaDays)}` : 'First Seen or SLA CISO is empty', danger: d.slaStatus === 'PASSED' },
-    { label: 'Tindak Lanjut', value: d.tindakLanjut, sub: joinParts(d.timeline && `Timeline ${fmtShort(d.timeline)}`, d.countDays !== null && `Count Days ${d.countDays}`) },
+    { label: 'Tindak Lanjut', value: d.tindakLanjut, sub: joinParts(d.timeline && `Target completion date ${fmtShort(d.timeline)}`, d.countDays !== null && `Count Days ${d.countDays}`) },
     { label: 'Priority · app', value: PATCHING_PRIORITY_LABEL[d.priority] ?? d.priority, sub: joinParts(`Score ${d.priorityScore}`, d.priorityCiso) },
     { label: 'Action status · app', value: actionStatusText, sub: `Status ${d.status || DASH} · DAC ${d.dac || DASH}`, danger: d.actionStatus === 'SLA_OVERDUE' || d.actionStatus === 'OVERDUE' },
   ];
@@ -406,7 +406,7 @@ function patchingReport(d, req) {
           kind: 'kv',
           items: [
             ['Decision (Tindak Lanjut)', d.tindakLanjut ?? 'Not decided'],
-            ['Timeline', d.timeline ? joinParts(fmtDate(d.timeline), timelineMissed && 'Timeline missed', timelineAfterSla && 'After the SLA due') : 'Not set'],
+            ['Target completion date', d.timeline ? joinParts(fmtDate(d.timeline), timelineMissed && 'Target date missed', timelineAfterSla && 'After the SLA due') : 'Not set'],
             ['SLA due (deadline)', d.slaDue ? joinParts(fmtShort(d.slaDue), !resolved && relDays(slaDays)) : null],
             ['SLA phase', PATCHING_SLA_PHASE_LABEL[d.slaPhase] ?? d.slaPhase],
             ...(!resolved && d.suggestedStart ? [['Suggested start', joinParts(fmtDate(d.suggestedStart), startPassed && 'Start overdue: the suggested start is overdue and work has not started')]] : []),
@@ -423,7 +423,7 @@ function patchingReport(d, req) {
   const points = [
     ...(d.firstSeen ? [{ date: d.firstSeen.slice(0, 10), label: 'First Seen' }] : []),
     ...(d.suggestedStart && !resolved ? [{ date: d.suggestedStart, label: 'Suggested start' }] : []),
-    ...(d.timeline ? [{ date: d.timeline, label: 'Timeline' }] : []),
+    ...(d.timeline ? [{ date: d.timeline, label: 'Target completion date' }] : []),
     ...(d.recommendedFinish && !resolved ? [{ date: d.recommendedFinish, label: 'Finish by' }] : []),
     ...(d.slaDue ? [{ date: d.slaDue, label: 'SLA due' }] : []),
     { date: todayIso, label: 'Today' },
@@ -481,7 +481,7 @@ function patchingReport(d, req) {
     blocks: [
       { kind: 'text', label: 'Remark (sheet)', text: d.remark, empty: 'No remark recorded.' },
       { kind: 'text', label: 'Note (sheet)', text: d.note, empty: 'No note recorded.' },
-      teamNotesTable(d.notes, { ...STATUS, OVERDUE: 'Timeline missed' }),
+      teamNotesTable(d.notes, { ...STATUS, OVERDUE: 'Target date missed' }),
     ],
   });
 
