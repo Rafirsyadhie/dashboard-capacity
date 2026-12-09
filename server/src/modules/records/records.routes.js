@@ -11,6 +11,7 @@ import { buildRecommendationInput, loadRecommendationConfig, recordForRecommenda
 import { afterRecordsChanged } from '../../domain/records/changes.js';
 import { createRecord, FULL_RECORD_INCLUDE, updateRecord, WriterCache } from '../../domain/records/writer.js';
 import { auditContext, stringifyValue, writeAudit } from '../../lib/audit.js';
+import { bulkIdsSchema, runBulkDelete } from '../../lib/bulk-delete.js';
 import { cached, invalidateCache } from '../../lib/cache.js';
 import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
 import { parseDateCell, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates.js';
@@ -461,13 +462,11 @@ recordsRouter.patch('/:id', edit, async (req, res) => {
  * history, notes, recommendation, original cells). The audit entry keeps every
  * field value, so nothing is lost without a trace. An asset left without records is removed too.
  */
-recordsRouter.delete('/:id', edit, async (req, res) => {
-  const { id } = parse(idParam, req.params);
-  const existing = await prisma.eosRecord.findUnique({
-    where: { id },
-    include: { asset: true, application: true, osDetail: true, dbDetail: true, actions: { where: { deletedAt: null }, orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }] } },
-  });
-  if (!existing) throw notFound('EOS record not found');
+const DELETE_INCLUDE = { asset: true, application: true, osDetail: true, dbDetail: true, actions: { where: { deletedAt: null }, orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }] } };
+
+/** Deletes one record (loaded with DELETE_INCLUDE) inside a transaction; used by the single and the bulk delete. */
+async function deleteRecordTx(tx, existing, ctx, suffix = '') {
+  const id = existing.id;
   const primary = existing.actions.find((a) => a.isPrimary);
   const sources = {
     asset: existing.asset,
@@ -483,19 +482,35 @@ recordsRouter.delete('/:id', edit, async (req, res) => {
   const label = existing.asset.assetName ?? existing.asset.ipAddressNormalized ?? existing.asset.ipAddress ?? existing.serialNumber ?? `#${id}`;
   const extra = existing.actions.length - (primary ? 1 : 0);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.eosRecord.delete({ where: { id } });
-    if ((await tx.eosRecord.count({ where: { assetId: existing.assetId } })) === 0) await tx.infrastructureAsset.delete({ where: { id: existing.assetId } });
-    await writeAudit(tx, auditContext(req), {
-      action: 'RECORD_DELETE',
-      entityType: 'eos_record',
-      entityId: id,
-      summary: `Deleted ${existing.category} record "${label}"${extra > 0 ? ` with ${extra} additional follow-up action(s)` : ''}`,
-      changes,
-    });
+  await tx.eosRecord.delete({ where: { id } });
+  if ((await tx.eosRecord.count({ where: { assetId: existing.assetId } })) === 0) await tx.infrastructureAsset.delete({ where: { id: existing.assetId } });
+  await writeAudit(tx, ctx, {
+    action: 'RECORD_DELETE',
+    entityType: 'eos_record',
+    entityId: id,
+    summary: `Deleted ${existing.category} record "${label}"${extra > 0 ? ` with ${extra} additional follow-up action(s)` : ''}${suffix}`.slice(0, 500),
+    changes,
   });
+}
+
+recordsRouter.delete('/:id', edit, async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const existing = await prisma.eosRecord.findUnique({ where: { id }, include: DELETE_INCLUDE });
+  if (!existing) throw notFound('EOS record not found');
+  await prisma.$transaction((tx) => deleteRecordTx(tx, existing, auditContext(req)));
   invalidateCache();
   res.status(204).end();
+});
+
+/** Deletes the records ticked in an EOS table (2026-12-09), after a database backup. */
+recordsRouter.post('/bulk-delete', edit, async (req, res) => {
+  const { ids } = parse(bulkIdsSchema, req.body);
+  const rows = await prisma.eosRecord.findMany({ where: { id: { in: ids } }, include: DELETE_INCLUDE, orderBy: { id: 'asc' } });
+  if (!rows.length) throw notFound('None of the selected records exist any more.');
+  const ctx = auditContext(req);
+  const backupFile = await runBulkDelete(rows, (tx, row, suffix) => deleteRecordTx(tx, row, ctx, suffix));
+  invalidateCache();
+  res.json({ deleted: rows.length, backupFile });
 });
 
 const noteSchema = z.object({ body: z.string().trim().min(1).max(4000) });

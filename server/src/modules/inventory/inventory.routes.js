@@ -13,6 +13,7 @@ import { cached, invalidateCache } from '../../lib/cache.js';
 import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
 import { todayUtc, toIsoDate } from '../../lib/dates.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
+import { bulkIdsSchema, runBulkDelete } from '../../lib/bulk-delete.js';
 import { prisma } from '../../lib/prisma.js';
 import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes.js';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular.js';
@@ -415,20 +416,34 @@ inventoryRouter.patch('/:id', edit, async (req, res) => {
   res.json({ id, changed: changes });
 });
 
+/** Deletes one inventory row inside a transaction; used by the single and the bulk delete. */
+async function deleteInventoryTx(tx, existing, ctx, suffix = '') {
+  await tx.inventoryItem.delete({ where: { id: existing.id } });
+  await writeAudit(tx, ctx, {
+    action: 'INVENTORY_DELETE',
+    entityType: 'inventory_item',
+    entityId: existing.id,
+    summary: `Deleted inventory row "${labelOf(existing)}"${suffix}`.slice(0, 500),
+    changes: diffInventory(existing, Object.fromEntries(INVENTORY_COLUMNS.map((c) => [c.key, null]))),
+  });
+}
+
 inventoryRouter.delete('/:id', edit, async (req, res) => {
   const { id } = parse(idParam, req.params);
   const existing = await prisma.inventoryItem.findUnique({ where: { id } });
   if (!existing) throw notFound('Inventory row not found');
-  await prisma.$transaction(async (tx) => {
-    await tx.inventoryItem.delete({ where: { id } });
-    await writeAudit(tx, auditContext(req), {
-      action: 'INVENTORY_DELETE',
-      entityType: 'inventory_item',
-      entityId: id,
-      summary: `Deleted inventory row "${labelOf(existing)}"`,
-      changes: diffInventory(existing, Object.fromEntries(INVENTORY_COLUMNS.map((c) => [c.key, null]))),
-    });
-  });
+  await prisma.$transaction((tx) => deleteInventoryTx(tx, existing, auditContext(req)));
   invalidateCache('inventory-filters');
   res.status(204).end();
+});
+
+/** Deletes the rows ticked in an Inventory table (2026-12-09), after a database backup. */
+inventoryRouter.post('/bulk-delete', edit, async (req, res) => {
+  const { ids } = parse(bulkIdsSchema, req.body);
+  const rows = await prisma.inventoryItem.findMany({ where: { id: { in: ids } }, orderBy: { id: 'asc' } });
+  if (!rows.length) throw notFound('None of the selected rows exist any more.');
+  const ctx = auditContext(req);
+  const backupFile = await runBulkDelete(rows, (tx, row, suffix) => deleteInventoryTx(tx, row, ctx, suffix));
+  invalidateCache('inventory-filters');
+  res.json({ deleted: rows.length, backupFile });
 });

@@ -24,6 +24,7 @@ import { cached, invalidateCache } from '../../lib/cache.js';
 import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
 import { todayUtc, toIsoDate } from '../../lib/dates.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
+import { bulkIdsSchema, runBulkDelete } from '../../lib/bulk-delete.js';
 import { prisma } from '../../lib/prisma.js';
 import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes.js';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular.js';
@@ -560,20 +561,34 @@ async function updateItem(req, id, raw, kind, changeNote) {
   return { id, changed: changes };
 }
 
+/** Deletes one finding inside a transaction; used by the single and the bulk delete. */
+async function deleteFindingTx(tx, existing, ctx, suffix = '') {
+  await tx.patchingItem.delete({ where: { id: existing.id } });
+  await writeAudit(tx, ctx, {
+    action: 'PATCHING_DELETE',
+    entityType: 'patching_item',
+    entityId: existing.id,
+    summary: `Deleted patching finding "${labelOf(existing)}"${suffix}`.slice(0, 500),
+    changes: diffPatching(existing, Object.fromEntries(PATCHING_COLUMNS.map((c) => [c.key, null]))),
+  });
+}
+
 patchingRouter.delete('/:id', edit, async (req, res) => {
   const { id } = parse(idParam, req.params);
   const existing = await prisma.patchingItem.findUnique({ where: { id } });
   if (!existing) throw notFound('Patching finding not found');
-  await prisma.$transaction(async (tx) => {
-    await tx.patchingItem.delete({ where: { id } });
-    await writeAudit(tx, auditContext(req), {
-      action: 'PATCHING_DELETE',
-      entityType: 'patching_item',
-      entityId: id,
-      summary: `Deleted patching finding "${labelOf(existing)}"`.slice(0, 500),
-      changes: diffPatching(existing, Object.fromEntries(PATCHING_COLUMNS.map((c) => [c.key, null]))),
-    });
-  });
+  await prisma.$transaction((tx) => deleteFindingTx(tx, existing, auditContext(req)));
   invalidateCache(CACHE_KEY);
   res.status(204).end();
+});
+
+/** Deletes the findings ticked in the Patching table (2026-12-09), after a database backup. */
+patchingRouter.post('/bulk-delete', edit, async (req, res) => {
+  const { ids } = parse(bulkIdsSchema, req.body);
+  const rows = await prisma.patchingItem.findMany({ where: { id: { in: ids } }, orderBy: { id: 'asc' } });
+  if (!rows.length) throw notFound('None of the selected findings exist any more.');
+  const ctx = auditContext(req);
+  const backupFile = await runBulkDelete(rows, (tx, row, suffix) => deleteFindingTx(tx, row, ctx, suffix));
+  invalidateCache(CACHE_KEY);
+  res.json({ deleted: rows.length, backupFile });
 });

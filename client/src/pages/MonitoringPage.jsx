@@ -3,6 +3,7 @@ import { ClipboardCheck, FileBarChart, FileUp, History, Library, Plus } from 'lu
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CategoryTag, PriorityBadge, StatusBadge } from '@/components/common/badges';
+import { BulkDeleteBar, useRowSelection } from '@/components/common/BulkDelete';
 import { DataTable, Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
@@ -178,6 +179,9 @@ export function MonitoringPage({ category }) {
   const tabParam = tab === 'all' ? {} : { tab };
 
   const params = { ...filters.apiParams, ...tabParam, category, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
+  // Bulk delete (2026-12-09): ticks are kept while paging and cleared when the filters or the tab change.
+  const canDelete = can('records.edit');
+  const selection = useRowSelection(JSON.stringify({ ...params, page: undefined, pageSize: undefined, sort: undefined, dir: undefined }), (r) => r.assetName ?? r.ipAddressNormalized ?? r.ipAddress ?? r.serialNumber ?? `Record #${r.id}`);
   const list = useQuery({
     queryKey: ['records', params],
     queryFn: () => api.get(`/records${toQuery(params)}`),
@@ -289,6 +293,7 @@ export function MonitoringPage({ category }) {
             }
           />
         </div>
+        {canDelete && <BulkDeleteBar selection={selection} path="/records" noun={['record', 'records']} detail="Each record goes together with its follow-up, history, notes and original cells." />}
         <DataTable
           columns={columns}
           rows={list.data?.items}
@@ -304,6 +309,7 @@ export function MonitoringPage({ category }) {
           dir={filters.dir ?? (filters.sort === null || filters.sort === 'priority' ? 'desc' : 'asc')}
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/records/${r.id}`, { state: { from } })}
+          selection={canDelete ? selection : undefined}
           mobileCard={(r) => <MobileCard row={r} />}
           empty={
             summary.data?.total === 0 && filters.activeCount === 0 ? (

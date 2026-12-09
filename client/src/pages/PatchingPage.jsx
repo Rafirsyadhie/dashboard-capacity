@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ClipboardCheck, FileBarChart, FileUp, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { BulkDeleteBar, useRowSelection } from '@/components/common/BulkDelete';
 import { DataTable, Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
@@ -298,6 +299,9 @@ export function PatchingPage() {
   const canUpdate = can('actions.edit');
 
   const params = { ...filters.apiParams, ...tabParam, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
+  // Bulk delete (2026-12-09): ticks are kept while paging and cleared when the filters or the tab change.
+  const canDelete = can('records.edit');
+  const selection = useRowSelection(JSON.stringify({ ...params, page: undefined, pageSize: undefined, sort: undefined, dir: undefined }), (r) => [findingLabel(r), r.ipAddress].filter(Boolean).join(' · '));
   const list = useQuery({ queryKey: ['patching', params], queryFn: () => api.get(`/patching${toQuery(params)}`), placeholderData: keepPreviousData });
   const layout = useQuery({ queryKey: ['patching-layout'], queryFn: () => api.get('/patching/layout'), staleTime: 5 * 60_000 });
   const options = useQuery({ queryKey: ['patching-filter-options', filters.apiParams], queryFn: () => api.get(`/patching/filter-options${toQuery(filters.apiParams)}`), staleTime: 60_000, placeholderData: keepPreviousData });
@@ -386,6 +390,7 @@ export function PatchingPage() {
             }
           />
         </div>
+        {canDelete && <BulkDeleteBar selection={selection} path="/patching" noun={['finding', 'findings']} detail="Each finding goes together with its team notes." />}
         <DataTable
           columns={columns}
           rows={list.data?.items}
@@ -401,6 +406,7 @@ export function PatchingPage() {
           dir={filters.dir ?? defaultDir(filters.sort ?? DEFAULT_SORT)}
           onSort={filters.toggleSort}
           onRowClick={(r) => navigate(`/monitoring/patching/${r.id}`, { state: { from } })}
+          selection={canDelete ? selection : undefined}
           mobileCard={(r) => <MobileCard row={r} />}
           empty={empty}
           minWidth={tableLayout === 'compact' ? 1100 : Math.max(1040, columns.length * 130)}

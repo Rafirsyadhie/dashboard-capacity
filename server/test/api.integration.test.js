@@ -6,7 +6,10 @@
  */
 import { inflateSync } from 'node:zlib';
 import ExcelJS from 'exceljs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// Bulk delete backs the database up first; the tests must not write real backup files (only the newest 30 are kept).
+vi.mock('../src/lib/backup.js', () => ({ backupDatabase: vi.fn(async () => 'D:/eos-backups/test-pre-bulk-delete.dump') }));
 import '../src/config/env.js';
 import '../src/routes.js';
 import { createApp } from '../src/app.js';
@@ -333,6 +336,42 @@ describe('emptying data (Settings → Empty data)', () => {
     expect((await call('POST', '/settings/data/check-password', { as: 'admin', body: { password: PASSWORDS.admin } })).status).toBe(200);
     expect((await call('POST', '/settings/data/check-password', { as: 'cm.rina', body: { password: PASSWORDS['cm.rina'] } })).status).toBe(403);
     expect(await prisma.eosRecord.count()).toBe(before);
+  });
+});
+
+describe('bulk delete (2026-12-09)', () => {
+  it('needs the edit permission, at least one id, and ids that exist', async () => {
+    for (const path of ['/records', '/patching', '/inventory']) {
+      expect((await call('POST', `${path}/bulk-delete`, { as: 'viewer.ops', body: { ids: [1] } })).status, path).toBe(403);
+      expect((await call('POST', `${path}/bulk-delete`, { as: 'cm.rina', body: { ids: [] } })).status, path).toBe(400);
+      expect((await call('POST', `${path}/bulk-delete`, { as: 'cm.rina', body: { ids: ['x'] } })).status, path).toBe(400);
+      expect((await call('POST', `${path}/bulk-delete`, { as: 'cm.rina', body: { ids: [2_000_000_000] } })).status, path).toBe(404);
+    }
+  });
+  it('deletes the ticked inventory rows and patching findings, each with its own audit entry', async () => {
+    const stamp = Date.now();
+    const inv = [];
+    for (const n of [1, 2]) {
+      const r = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: `zz-bulk-${stamp}-${n}`, ipAddress: `10.250.249.${n}`, application: 'zz bulk test' } } });
+      expect(r.status).toBe(201);
+      inv.push(Number(r.json.id));
+    }
+    const fnd = [];
+    for (const n of [1, 2]) {
+      const r = await call('POST', '/patching', { as: 'cm.rina', body: { values: { ipAddress: '10.250.250.250', pluginName: `zz bulk ${stamp} ${n}` } } });
+      expect(r.status).toBe(201);
+      fnd.push(Number(r.json.id));
+    }
+    const a = await call('POST', '/inventory/bulk-delete', { as: 'cm.rina', body: { ids: inv } });
+    expect(a.status).toBe(200);
+    expect(a.json).toEqual({ deleted: 2, backupFile: 'D:/eos-backups/test-pre-bulk-delete.dump' });
+    expect(await prisma.inventoryItem.count({ where: { id: { in: inv } } })).toBe(0);
+    const b = await call('POST', '/patching/bulk-delete', { as: 'cm.rina', body: { ids: fnd } });
+    expect(b.json.deleted).toBe(2);
+    expect(await prisma.patchingItem.count({ where: { id: { in: fnd } } })).toBe(0);
+    const audits = await prisma.auditLog.findMany({ where: { OR: [{ action: 'INVENTORY_DELETE', entityId: { in: inv.map(String) } }, { action: 'PATCHING_DELETE', entityId: { in: fnd.map(String) } }] } });
+    expect(audits).toHaveLength(4);
+    for (const e of audits) expect(e.summary).toContain('(bulk delete of 2, backup test-pre-bulk-delete.dump)');
   });
 });
 

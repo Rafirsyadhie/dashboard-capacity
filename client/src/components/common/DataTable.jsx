@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -10,8 +11,32 @@ const STICKY_HEAD = 'sticky left-0 z-[2] bg-[color-mix(in_srgb,var(--muted)_60%,
 const STICKY_CELL = 'sticky left-0 z-[1] bg-card shadow-[inset_-1px_0_0_var(--border)]';
 const STICKY_HOVER = 'group-hover:bg-[color-mix(in_srgb,var(--accent)_50%,var(--card))]';
 
-export function DataTable({ columns, rows, rowKey, loading, error, onRetry, sort, dir, onSort, onRowClick, empty, fetching, rowClassName, mobileCard, minWidth = 960 }) {
+/**
+ * The tick column of a table with a bulk delete (2026-12-09; selection from useRowSelection). It is
+ * frozen at the left, so a frozen first column moves right by its width (w-10).
+ */
+function selectColumn(selection, rows) {
+  const onPage = rows ?? [];
+  const ticked = onPage.filter((r) => selection.has(r)).length;
+  const all = onPage.length > 0 && ticked === onPage.length ? true : ticked > 0 ? 'indeterminate' : false;
+  return {
+    key: '__select',
+    sticky: true,
+    headClassName: 'w-10 min-w-10 px-0 text-center',
+    className: 'w-10 min-w-10 px-0 first:pl-0 text-center',
+    skeleton: 'w-4 mx-auto',
+    header: <Checkbox checked={all} disabled={!onPage.length} onCheckedChange={() => selection.setMany(onPage, all !== true)} aria-label="Select every row on this page" className="align-middle" />,
+    cell: (row) => (
+      <span onClick={(e) => e.stopPropagation()} className="mt-0.5 inline-flex">
+        <Checkbox checked={selection.has(row)} onCheckedChange={() => selection.toggle(row)} aria-label="Select this row" />
+      </span>
+    ),
+  };
+}
+
+export function DataTable({ columns: baseColumns, rows, rowKey, loading, error, onRetry, sort, dir, onSort, onRowClick, empty, fetching, rowClassName, mobileCard, minWidth = 960, selection }) {
   if (error && !rows) return <ErrorState error={error} onRetry={onRetry} />;
+  const columns = selection ? [selectColumn(selection, rows), ...baseColumns.map((c) => (c.sticky ? { ...c, stickyOffset: true } : c))] : baseColumns;
   return (
     <div className="relative">
       {fetching && !loading && <div className="absolute inset-x-0 top-0 z-10 h-0.5 animate-pulse bg-primary/60" aria-hidden />}
@@ -42,7 +67,7 @@ export function DataTable({ columns, rows, rowKey, loading, error, onRetry, sort
               const active = c.sortKey && sort === c.sortKey;
               const ariaSort = active ? (dir === 'desc' ? 'descending' : 'ascending') : undefined;
               return (
-                <th key={c.key} scope="col" aria-sort={ariaSort} className={cn('h-9 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground', c.sticky && STICKY_HEAD, c.headClassName)}>
+                <th key={c.key} scope="col" aria-sort={ariaSort} className={cn('h-9 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground', c.sticky && STICKY_HEAD, c.stickyOffset && 'left-10', c.headClassName)}>
                   {c.sortKey && onSort ? (
                     <button
                       type="button"
@@ -65,7 +90,7 @@ export function DataTable({ columns, rows, rowKey, loading, error, onRetry, sort
             ? Array.from({ length: 10 }).map((_, i) => (
                 <tr key={i} className="border-b last:border-0">
                   {columns.map((c) => (
-                    <td key={c.key} className={cn('px-3 py-3', c.sticky && STICKY_CELL)}>
+                    <td key={c.key} className={cn('px-3 py-3', c.sticky && STICKY_CELL, c.stickyOffset && 'left-10')}>
                       <Skeleton className={cn('h-4', c.skeleton ?? 'w-24')} />
                     </td>
                   ))}
@@ -75,10 +100,10 @@ export function DataTable({ columns, rows, rowKey, loading, error, onRetry, sort
                 <tr
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={cn('group border-b align-top transition-colors last:border-0', onRowClick && 'cursor-pointer hover:bg-accent/50', rowClassName?.(row))}
+                  className={cn('group border-b align-top transition-colors last:border-0', onRowClick && 'cursor-pointer hover:bg-accent/50', selection?.has(row) && 'bg-accent/40', rowClassName?.(row))}
                 >
                   {columns.map((c) => (
-                    <td key={c.key} className={cn('px-2.5 py-2.5 first:pl-3 last:pr-3', c.sticky && STICKY_CELL, c.sticky && onRowClick && STICKY_HOVER, c.className)}>
+                    <td key={c.key} className={cn('px-2.5 py-2.5 first:pl-3 last:pr-3', c.sticky && STICKY_CELL, c.stickyOffset && 'left-10', c.sticky && onRowClick && STICKY_HOVER, c.className)}>
                       {c.cell(row)}
                     </td>
                   ))}
