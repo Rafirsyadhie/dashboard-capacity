@@ -81,7 +81,7 @@ const PHASE = { REACHED: 'EOS reached', IMMEDIATE: 'Immediate action', MEDIUM_TE
 const MITIGATION = { UPGRADE: 'Upgrade', MANAGE: 'Extend / Manage', TERMINATE: 'Terminate', UNDECIDED: 'Undecided' };
 const CATEGORY_PAGE = { OS: 'EOS Operating System', DB: 'EOS DB', HW: 'EOS Hardware' };
 const CATEGORY_LABEL = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };
-const SLA_STATUS = { PASSED: 'SLA overdue', WITHIN_30: 'Due within 30 days', LATER: 'Due later', NO_DATE: 'No SLA date', RESOLVED: 'Completed' };
+const SLA_STATUS = { PASSED: 'SLA overdue', WITHIN_30: 'Due within 30 days', LATER: 'More than 30 days', NO_DATE: 'No SLA date', RESOLVED: 'Completed' };
 const SEVERITY = { high: 'High', medium: 'Medium', low: 'Low', info: 'Info' };
 
 const label = (map, v) => (v ? (map[v] ?? v) : null);

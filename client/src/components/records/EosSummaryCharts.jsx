@@ -37,7 +37,7 @@ export function Row({ label, value, max, total, bar, active, title, onClick }) {
         title={title}
         className={cn('flex w-full items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50', active && 'bg-accent')}
       >
-        <span className="w-[112px] shrink-0 truncate text-muted-foreground">{label}</span>
+        <span className="w-[112px] shrink-0 truncate text-muted-foreground xl:w-[128px]">{label}</span>
         <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
           <span className={cn('block h-full rounded-full', bar)} style={{ width: `${(value / Math.max(1, max)) * 100}%` }} />
         </span>

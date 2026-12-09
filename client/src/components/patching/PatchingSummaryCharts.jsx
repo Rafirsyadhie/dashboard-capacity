@@ -16,7 +16,7 @@ const TAB_ITEMS = [
 const SLA_ORDER = [
   { key: 'PASSED', bar: 'bg-sev-critical-fill', label: 'SLA overdue' },
   { key: 'WITHIN_30', bar: 'bg-sev-high-fill', label: 'Within 30 days' },
-  { key: 'LATER', bar: 'bg-sev-low-fill', label: 'Later' },
+  { key: 'LATER', bar: 'bg-sev-low-fill', label: 'More than 30 days' },
   { key: 'NO_DATE', bar: 'bg-muted-foreground/40', label: 'No SLA date' },
   { key: 'RESOLVED', bar: 'bg-st-completed', label: 'Completed' },
 ];

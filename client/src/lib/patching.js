@@ -30,7 +30,7 @@ export const PATCHING_HEADER = { ...Object.fromEntries(PATCHING_FIELDS.map((f) =
 export const SLA_STATUS_LABEL = {
   PASSED: 'SLA overdue',
   WITHIN_30: 'Due within 30 days',
-  LATER: 'Due later',
+  LATER: 'More than 30 days',
   NO_DATE: 'No SLA date',
   RESOLVED: 'Completed',
 };

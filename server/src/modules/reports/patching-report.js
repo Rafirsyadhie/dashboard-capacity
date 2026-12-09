@@ -31,7 +31,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const SLA = [
   { key: 'PASSED', label: 'SLA overdue', color: '#9f1239' },
   { key: 'WITHIN_30', label: 'Due within 30 days', color: '#ea580c' },
-  { key: 'LATER', label: 'Due later', color: '#2f6f62' },
+  { key: 'LATER', label: 'More than 30 days', color: '#2f6f62' },
   { key: 'NO_DATE', label: 'No SLA date', color: '#9aa5b4' },
   { key: 'RESOLVED', label: 'Completed', color: '#1d7a4b' },
 ];

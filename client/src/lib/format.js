@@ -33,7 +33,7 @@ export const PHASE_LABEL = {
 export const EOS_DUE_LABEL = {
   PASSED: 'EOS overdue',
   WITHIN_6: 'Within 6 months',
-  LATER: 'Later',
+  LATER: 'More than 6 months',
   NO_DATE: 'No EOS date',
   COMPLETED: 'Completed',
 };
