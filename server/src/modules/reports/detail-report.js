@@ -225,6 +225,7 @@ function eosReport(d, req) {
   const points = [];
   if (advice?.suggestedStartDate) points.push({ date: advice.suggestedStartDate, label: 'Suggested start' });
   for (const a of d.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Target completion date' : (a.title ?? 'Action target') });
+  if (advice?.recommendedTargetDate) points.push({ date: advice.recommendedTargetDate, label: 'Finish by' });
   if (r.eosDate) points.push({ date: r.eosDate, label: eosLabel });
   points.push({ date: todayIso, label: 'Today' });
   sections.push({

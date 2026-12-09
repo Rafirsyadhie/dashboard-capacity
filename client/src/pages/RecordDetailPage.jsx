@@ -67,6 +67,8 @@ function Timeline({ detail }) {
   const points = [];
   if (rec.suggestedStartDate) points.push({ date: rec.suggestedStartDate, label: 'Suggested start', tone: 'bg-muted-foreground' });
   for (const a of detail.actions) if (a.targetDate) points.push({ date: a.targetDate, label: a.isPrimary ? 'Target completion date' : (a.title ?? 'Action target'), tone: 'bg-st-progress' });
+  // The recommended completion target, as on a Patching finding (2026-12-09); none once completed.
+  if (rec.recommendedTargetDate) points.push({ date: rec.recommendedTargetDate, label: 'Finish by', tone: 'bg-blue-600' });
   if (eos) points.push({ date: eos, label: `EOS ${detail.category} Date`, tone: 'bg-sev-critical-fill' });
   points.push({ date: today, label: 'Today', tone: 'bg-primary', square: true });
   if (points.length < 2) return null;
