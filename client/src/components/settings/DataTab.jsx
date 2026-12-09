@@ -93,7 +93,6 @@ export function DataTab() {
   const checklist = [
     ...chosen.map((r) => ({ key: r.scope, text: `${SCOPE_LABEL[r.scope]} · ${r.headline} will be removed.` })),
     { key: 'everyone', text: 'The data is removed for every user, not only for me.' },
-    { key: 'backup', text: 'It can only be brought back from the backup made before emptying.' },
   ];
   const allTicked = checklist.every((c) => ticked.includes(c.key));
 
