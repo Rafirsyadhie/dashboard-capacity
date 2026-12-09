@@ -7,6 +7,7 @@ import { PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { FollowUpCard as FollowUpCardView, targetFact } from '@/components/common/FollowUpCard';
 import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline } from '@/components/common/DateTimeline';
+import { StickyDetailHeader } from '@/components/common/StickyDetailHeader';
 import { DefinitionColumns, DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
@@ -77,7 +78,7 @@ function Tile({ label, children, sub, hint }) {
     <div className="min-w-0 px-4 py-3" title={hint}>
       <div className="mb-1 text-xs text-muted-foreground">{label}</div>
       <div className="truncate text-[15px] font-semibold">{children ?? <span className="font-normal text-muted-foreground">—</span>}</div>
-      {sub && <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div>}
+      {sub && <div className="mt-0.5 truncate text-xs text-muted-foreground lg:stuck:hidden">{sub}</div>}
     </div>
   );
 }
@@ -239,65 +240,67 @@ export function PatchingDetailPage() {
 
   return (
     <>
-      <Link to={from} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" />
-        Patching
-      </Link>
+      <StickyDetailHeader>
+        <Link to={from} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" />
+          Patching
+        </Link>
 
-      <div className="flex flex-col gap-4 pb-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 max-w-4xl flex-1">
-          <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span>Patching finding</span>
-            {d.priorityCiso && <span>· <span className="text-foreground">{d.priorityCiso}</span></span>}
-            {d.vulnStatus && <span>· {d.vulnStatus}</span>}
+        <div className="flex flex-col gap-4 pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 max-w-4xl flex-1">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span>Patching finding</span>
+              {d.priorityCiso && <span>· <span className="text-foreground">{d.priorityCiso}</span></span>}
+              {d.vulnStatus && <span>· {d.vulnStatus}</span>}
+            </div>
+            <h1 className="break-words text-[22px] font-semibold leading-tight tracking-[-0.01em]">{findingLabel(d)}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              {d.pluginName && d.ipAddress && <span className="font-mono">{d.ipAddress}</span>}
+              {d.appName && <span>{d.appName}</span>}
+              {d.pic && <span>{d.pic}</span>}
+            </div>
           </div>
-          <h1 className="break-words text-[22px] font-semibold leading-tight tracking-[-0.01em]">{findingLabel(d)}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {d.pluginName && d.ipAddress && <span className="font-mono">{d.ipAddress}</span>}
-            {d.appName && <span>{d.appName}</span>}
-            {d.pic && <span>{d.pic}</span>}
+          {/* Same buttons, order and permissions as an EOS record. Stay top-right however long the title is. */}
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {can('reports.export') && <DetailReportButton path={`/reports/patching-finding/${d.id}`} noun="finding" />}
+            {can('records.edit') && (
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <Pencil />
+                Edit finding
+              </Button>
+            )}
+            {can('records.edit') && (
+              <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={() => setConfirmDelete(true)}>
+                <Trash2 />
+                Delete
+              </Button>
+            )}
+            {can('actions.edit') && (
+              <Button size="sm" onClick={() => setUpdatingFollowUp(true)}>
+                Update follow-up
+              </Button>
+            )}
           </div>
         </div>
-        {/* Same buttons, order and permissions as an EOS record. Stay top-right however long the title is. */}
-        <div className="flex shrink-0 flex-wrap gap-2">
-          {can('reports.export') && <DetailReportButton path={`/reports/patching-finding/${d.id}`} noun="finding" />}
-          {can('records.edit') && (
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              <Pencil />
-              Edit finding
-            </Button>
-          )}
-          {can('records.edit') && (
-            <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={() => setConfirmDelete(true)}>
-              <Trash2 />
-              Delete
-            </Button>
-          )}
-          {can('actions.edit') && (
-            <Button size="sm" onClick={() => setUpdatingFollowUp(true)}>
-              Update follow-up
-            </Button>
-          )}
-        </div>
-      </div>
 
-      <div className="mb-5 grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x [&>*]:border-border">
-        <Tile label="Aging Status" sub={d.slaCiso !== null ? `SLA CISO ${d.slaCiso} days` : undefined}>
-          {d.agingStatus && <span className={cn(d.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{d.agingStatus}</span>}
-        </Tile>
-        <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen or SLA CISO is empty'}>
-          {d.slaDue && <SlaDate date={d.slaDue} status={d.slaStatus} />}
-        </Tile>
-        <Tile label="Tindak Lanjut" sub={[d.timeline ? `Target completion date ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
-          {d.tindakLanjut}
-        </Tile>
-        <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCiso ? ` · ${d.priorityCiso}` : ''}`}>
-          <PriorityBadge priority={d.priority} />
-        </Tile>
-        <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'}`}>
-          <StatusBadge status={d.actionStatus} patching />
-        </Tile>
-      </div>
+        <div className="grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x [&>*]:border-border">
+          <Tile label="Aging Status" sub={d.slaCiso !== null ? `SLA CISO ${d.slaCiso} days` : undefined}>
+            {d.agingStatus && <span className={cn(d.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{d.agingStatus}</span>}
+          </Tile>
+          <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen or SLA CISO is empty'}>
+            {d.slaDue && <SlaDate date={d.slaDue} status={d.slaStatus} />}
+          </Tile>
+          <Tile label="Tindak Lanjut" sub={[d.timeline ? `Target completion date ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
+            {d.tindakLanjut}
+          </Tile>
+          <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCiso ? ` · ${d.priorityCiso}` : ''}`}>
+            <PriorityBadge priority={d.priority} />
+          </Tile>
+          <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'}`}>
+            <StatusBadge status={d.actionStatus} patching />
+          </Tile>
+        </div>
+      </StickyDetailHeader>
 
       {/* Recommendation and timeline with the follow-up card, as on an EOS record (2026-11-26).
           Both full width: what to do on the left, why on the right, then the timeline. */}

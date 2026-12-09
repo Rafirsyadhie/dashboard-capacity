@@ -7,6 +7,8 @@
 @import '@fontsource/ibm-plex-mono/500.css';
 
 @custom-variant dark (&:is(.dark *));
+/* Inside a detail page header that is stuck to the top (StickyDetailHeader, 2026-12-09). */
+@custom-variant stuck (&:where([data-stuck] *));
 
 /*
  * Design tokens — "infrastructure operations console".

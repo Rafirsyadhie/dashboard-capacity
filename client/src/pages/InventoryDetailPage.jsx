@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { CategoryTag, PriorityBadge } from '@/components/common/badges';
 import { DefinitionColumns, DefinitionList, ErrorState, Panel } from '@/components/common/states';
+import { StickyDetailHeader } from '@/components/common/StickyDetailHeader';
 import { EosDate } from '@/components/inventory/EosDate';
 import { InventoryFormDialog } from '@/components/inventory/InventoryFormDialog';
 import {
@@ -36,8 +37,8 @@ function EosTile({ label, date, status, raw, children }) {
       <div className="text-[15px] font-semibold">
         <EosDate date={date} status={status} raw={raw} />
       </div>
-      <div className="mt-0.5 truncate text-xs text-muted-foreground">{date ? `${EOS_STATUS_LABEL[status]} · ${formatRelativeDays(daysUntil(date))}` : children ? null : 'No date'}</div>
-      {children && <div className="mt-0.5 truncate text-xs">{children}</div>}
+      <div className="mt-0.5 truncate text-xs text-muted-foreground lg:stuck:hidden">{date ? `${EOS_STATUS_LABEL[status]} · ${formatRelativeDays(daysUntil(date))}` : children ? null : 'No date'}</div>
+      {children && <div className="mt-0.5 truncate text-xs lg:stuck:hidden">{children}</div>}
     </div>
   );
 }
@@ -95,74 +96,76 @@ export function InventoryDetailPage() {
 
   return (
     <>
-      <Link to={from} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" />
-        Inventory
-      </Link>
+      <StickyDetailHeader>
+        <Link to={from} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" />
+          Inventory
+        </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
-        <div className="min-w-0">
-          <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span>Inventory</span>
-            {d.serverFunction && <span>· <span className="text-foreground">{d.serverFunction}</span></span>}
-            {d.isVirtual && <span>· {d.isVirtual}</span>}
+        <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
+          <div className="min-w-0">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span>Inventory</span>
+              {d.serverFunction && <span>· <span className="text-foreground">{d.serverFunction}</span></span>}
+              {d.isVirtual && <span>· {d.isVirtual}</span>}
+            </div>
+            <h1 className="break-all text-[22px] font-semibold leading-tight tracking-[-0.01em]">{rowLabel(d)}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              {d.hostname && d.ipAddress && <span className="font-mono">{d.ipAddress}</span>}
+              {d.application && <span>{d.application}</span>}
+              {d.operatingSystem && <span>{d.operatingSystem}</span>}
+            </div>
           </div>
-          <h1 className="break-all text-[22px] font-semibold leading-tight tracking-[-0.01em]">{rowLabel(d)}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {d.hostname && d.ipAddress && <span className="font-mono">{d.ipAddress}</span>}
-            {d.application && <span>{d.application}</span>}
-            {d.operatingSystem && <span>{d.operatingSystem}</span>}
-          </div>
+          {can('records.edit') && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <Pencil />
+                Edit
+              </Button>
+              <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={() => setConfirmDelete(true)}>
+                <Trash2 />
+                Delete
+              </Button>
+            </div>
+          )}
         </div>
-        {can('records.edit') && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              <Pencil />
-              Edit
-            </Button>
-            <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={() => setConfirmDelete(true)}>
-              <Trash2 />
-              Delete
-            </Button>
-          </div>
-        )}
-      </div>
 
-      <div className="mb-5 grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x [&>*]:border-border">
-        <EosTile label="EOS OS · app" date={d.eosOs?.date ?? null} status={d.status.eosOs} raw={d.eosOs ? undefined : d.eosOsDateRaw}>
-          {d.eosOs?.recordId ? (
-            <>
-              <Link to={`/records/${d.eosOs.recordId}`} className="text-primary underline-offset-2 hover:underline">
-                {d.eosOs.label ?? `EOS OS record #${d.eosOs.recordId}`}
+        <div className="grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x [&>*]:border-border">
+          <EosTile label="EOS OS · app" date={d.eosOs?.date ?? null} status={d.status.eosOs} raw={d.eosOs ? undefined : d.eosOsDateRaw}>
+            {d.eosOs?.recordId ? (
+              <>
+                <Link to={`/records/${d.eosOs.recordId}`} className="text-primary underline-offset-2 hover:underline">
+                  {d.eosOs.label ?? `EOS OS record #${d.eosOs.recordId}`}
+                </Link>
+                {d.eosOsDiffers && <span className="block text-muted-foreground" title="The OS sheet date is used (decided 2026-11-25)">Inventory says {formatDate(d.eosOsDate)}</span>}
+              </>
+            ) : d.eosOs ? (
+              <span className="text-muted-foreground">Not in the OS sheet: the inventory EOS OS Date is used</span>
+            ) : (
+              <span className="text-muted-foreground">No EOS OS record for this IP and application</span>
+            )}
+          </EosTile>
+          <EosTile label="EOS DB · app" date={d.eosDb?.date ?? null} status={d.status.eosDb}>
+            {d.eosDb ? (
+              <Link to={`/records/${d.eosDb.recordId}`} className="text-primary underline-offset-2 hover:underline">
+                {d.eosDb.label ?? `EOS DB record #${d.eosDb.recordId}`}
               </Link>
-              {d.eosOsDiffers && <span className="block text-muted-foreground" title="The OS sheet date is used (decided 2026-11-25)">Inventory says {formatDate(d.eosOsDate)}</span>}
-            </>
-          ) : d.eosOs ? (
-            <span className="text-muted-foreground">Not in the OS sheet: the inventory EOS OS Date is used</span>
-          ) : (
-            <span className="text-muted-foreground">No EOS OS record for this IP and application</span>
-          )}
-        </EosTile>
-        <EosTile label="EOS DB · app" date={d.eosDb?.date ?? null} status={d.status.eosDb}>
-          {d.eosDb ? (
-            <Link to={`/records/${d.eosDb.recordId}`} className="text-primary underline-offset-2 hover:underline">
-              {d.eosDb.label ?? `EOS DB record #${d.eosDb.recordId}`}
-            </Link>
-          ) : (
-            <span className="text-muted-foreground">No EOS DB record for this IP and application</span>
-          )}
-        </EosTile>
-        <EosTile label="EOS Hardware · app" date={d.eosHw?.date ?? null} status={d.status.eosHw}>
-          {d.eosHw ? (
-            <Link to={`/records/${d.eosHw.recordId}`} className="text-primary underline-offset-2 hover:underline">
-              {d.eosHw.label ?? `EOS Hardware record #${d.eosHw.recordId}`}
-            </Link>
-          ) : (
-            <span className="text-muted-foreground">No EOS Hardware record for this IP and application</span>
-          )}
-        </EosTile>
-        <EosTile label="Nearest EOS · app" date={d.eosNearest} status={d.status.eosNearest} />
-      </div>
+            ) : (
+              <span className="text-muted-foreground">No EOS DB record for this IP and application</span>
+            )}
+          </EosTile>
+          <EosTile label="EOS Hardware · app" date={d.eosHw?.date ?? null} status={d.status.eosHw}>
+            {d.eosHw ? (
+              <Link to={`/records/${d.eosHw.recordId}`} className="text-primary underline-offset-2 hover:underline">
+                {d.eosHw.label ?? `EOS Hardware record #${d.eosHw.recordId}`}
+              </Link>
+            ) : (
+              <span className="text-muted-foreground">No EOS Hardware record for this IP and application</span>
+            )}
+          </EosTile>
+          <EosTile label="Nearest EOS · app" date={d.eosNearest} status={d.status.eosNearest} />
+        </div>
+      </StickyDetailHeader>
 
       <Panel title="Inventory sheet" description="All columns in the sheet's order. Hostname is derived from Fullname.">
         <DefinitionColumns left={sheetItems.slice(0, 12)} right={sheetItems.slice(12)} />

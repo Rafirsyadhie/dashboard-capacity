@@ -8,6 +8,7 @@ import { FollowUpCard, targetFact } from '@/components/common/FollowUpCard';
 import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline } from '@/components/common/DateTimeline';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
+import { StickyDetailHeader } from '@/components/common/StickyDetailHeader';
 import { Term } from '@/components/common/Term';
 import { ActionDialog } from '@/components/records/ActionDialog';
 import { DetailReportButton } from '@/components/reports/DetailReportButton';
@@ -285,77 +286,79 @@ export function RecordDetailPage() {
 
   return (
     <>
-      <Link to={from} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" />
-        {CATEGORY_PAGE[d.category]}
-      </Link>
+      <StickyDetailHeader>
+        <Link to={from} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" />
+          {CATEGORY_PAGE[d.category]}
+        </Link>
 
-      <div className="flex flex-col gap-4 pb-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <CategoryTag category={d.category} long />
-            {subject && <span className="text-foreground">{subject}</span>}
+        <div className="flex flex-col gap-4 pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <CategoryTag category={d.category} long />
+              {subject && <span className="text-foreground">{subject}</span>}
+            </div>
+            <h1 className="break-all text-[22px] font-semibold leading-tight tracking-[-0.01em]">{title}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              {(d.asset.ipAddressNormalized || d.asset.ipAddress) && <span className="font-mono">{d.asset.ipAddressNormalized ?? d.asset.ipAddress}</span>}
+              {ipDiffers && <span className="text-xs">original “<span className="font-mono">{d.asset.ipAddress}</span>”</span>}
+              {d.application && <span>{d.application.name}</span>}
+              {d.record.pic && <span>{d.record.pic}</span>}
+            </div>
           </div>
-          <h1 className="break-all text-[22px] font-semibold leading-tight tracking-[-0.01em]">{title}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {(d.asset.ipAddressNormalized || d.asset.ipAddress) && <span className="font-mono">{d.asset.ipAddressNormalized ?? d.asset.ipAddress}</span>}
-            {ipDiffers && <span className="text-xs">original “<span className="font-mono">{d.asset.ipAddress}</span>”</span>}
-            {d.application && <span>{d.application.name}</span>}
-            {d.record.pic && <span>{d.record.pic}</span>}
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {can('reports.export') && <DetailReportButton path={`/reports/eos-record/${d.id}`} noun="record" />}
+            {can('records.edit') && (
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <Pencil />
+                Edit record
+              </Button>
+            )}
+            {can('records.edit') && (
+              <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={() => setConfirmDelete(true)}>
+                <Trash2 />
+                Delete
+              </Button>
+            )}
+            {can('actions.edit') && primary && (
+              <Button size="sm" onClick={() => setActionDialog({ action: primary })}>
+                Update follow-up
+              </Button>
+            )}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          {can('reports.export') && <DetailReportButton path={`/reports/eos-record/${d.id}`} noun="record" />}
-          {can('records.edit') && (
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              <Pencil />
-              Edit record
-            </Button>
-          )}
-          {can('records.edit') && (
-            <Button variant="outline" size="sm" className="text-sev-critical hover:text-sev-critical" onClick={() => setConfirmDelete(true)}>
-              <Trash2 />
-              Delete
-            </Button>
-          )}
-          {can('actions.edit') && primary && (
-            <Button size="sm" onClick={() => setActionDialog({ action: primary })}>
-              Update follow-up
-            </Button>
-          )}
-        </div>
-      </div>
 
-      <div className="mb-5 grid grid-cols-2 divide-x divide-y rounded-lg border bg-card sm:grid-cols-3 sm:divide-y-0 xl:grid-cols-6 [&>*]:border-border">
-        <SummaryCell label={<Term term="EOS">{`EOS ${d.category} Date`}</Term>}>
-          <div className="num text-[17px] font-semibold">{formatDate(r.eosDate)}</div>
-          <div className={cn('num text-xs', rec.daysToEos !== null && rec.daysToEos < 0 ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(rec.daysToEos)}</div>
-          {d.hwModelRef && (
-            <Link to="/monitoring/hw/models" className="mt-0.5 block truncate text-xs text-primary hover:underline" title={`EOS date set by the hardware model reference (${d.hwModelRef.model})`}>
-              From model reference
-            </Link>
-          )}
-        </SummaryCell>
-        <SummaryCell label={<Term term="Priority">Priority</Term>}>
-          <PriorityBadge priority={rec.priority} className="text-sm" />
-          <div className="num mt-0.5 text-xs text-muted-foreground">Score {rec.score} / 100</div>
-        </SummaryCell>
-        <SummaryCell label={<Term term="Phase">Phase</Term>}>
-          <PhaseLabel phase={rec.phase} className="text-sm" />
-        </SummaryCell>
-        <SummaryCell label="Action status">
-          <StatusBadge status={d.displayStatus} />
-          {primary?.sourceStatus && <div className="mt-0.5 truncate text-xs text-muted-foreground">Summary Status: “{primary.sourceStatus}”</div>}
-        </SummaryCell>
-        <SummaryCell label="Decision (Tindak Lanjut)">
-          <div className="text-sm font-medium">{MITIGATION_LABEL[rec.recommendedAction]}</div>
-          <div className="text-xs text-muted-foreground">{rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan'}</div>
-        </SummaryCell>
-        <SummaryCell label={<Term term="Target completion date">Target completion date</Term>}>
-          <div className="num text-sm font-medium">{formatDate(primary?.targetDate)}</div>
-          <div className={cn('text-xs', rec.isOverdue ? 'text-st-overdue' : 'text-muted-foreground')}>{rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded'}</div>
-        </SummaryCell>
-      </div>
+        <div className="grid grid-cols-2 divide-x divide-y rounded-lg border bg-card sm:grid-cols-3 sm:divide-y-0 xl:grid-cols-6 [&>*]:border-border">
+          <SummaryCell label={<Term term="EOS">{`EOS ${d.category} Date`}</Term>}>
+            <div className="num text-[17px] font-semibold">{formatDate(r.eosDate)}</div>
+            <div className={cn('num text-xs lg:stuck:hidden', rec.daysToEos !== null && rec.daysToEos < 0 ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(rec.daysToEos)}</div>
+            {d.hwModelRef && (
+              <Link to="/monitoring/hw/models" className="mt-0.5 block truncate text-xs text-primary hover:underline lg:stuck:hidden" title={`EOS date set by the hardware model reference (${d.hwModelRef.model})`}>
+                From model reference
+              </Link>
+            )}
+          </SummaryCell>
+          <SummaryCell label={<Term term="Priority">Priority</Term>}>
+            <PriorityBadge priority={rec.priority} className="text-sm" />
+            <div className="num mt-0.5 text-xs text-muted-foreground lg:stuck:hidden">Score {rec.score} / 100</div>
+          </SummaryCell>
+          <SummaryCell label={<Term term="Phase">Phase</Term>}>
+            <PhaseLabel phase={rec.phase} className="text-sm" />
+          </SummaryCell>
+          <SummaryCell label="Action status">
+            <StatusBadge status={d.displayStatus} />
+            {primary?.sourceStatus && <div className="mt-0.5 truncate text-xs text-muted-foreground lg:stuck:hidden">Summary Status: “{primary.sourceStatus}”</div>}
+          </SummaryCell>
+          <SummaryCell label="Decision (Tindak Lanjut)">
+            <div className="text-sm font-medium">{MITIGATION_LABEL[rec.recommendedAction]}</div>
+            <div className="text-xs text-muted-foreground lg:stuck:hidden">{rec.hasActionPlan ? 'Action plan recorded' : 'No complete action plan'}</div>
+          </SummaryCell>
+          <SummaryCell label={<Term term="Target completion date">Target completion date</Term>}>
+            <div className="num text-sm font-medium">{formatDate(primary?.targetDate)}</div>
+            <div className={cn('text-xs lg:stuck:hidden', rec.isOverdue ? 'text-st-overdue' : 'text-muted-foreground')}>{rec.isOverdue ? 'Overdue' : primary?.targetDate ? 'Recorded in workbook' : 'Not recorded'}</div>
+          </SummaryCell>
+        </div>
+      </StickyDetailHeader>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
