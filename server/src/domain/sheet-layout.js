@@ -11,7 +11,7 @@
 
 const col = (header, field, format = 'text', sortKey) => ({ header, field, format, sortKey });
 
-const TINDAK_LANJUT = 'Tindak Lanjut (Upgrade, Terminate atau Manage)';
+const TINDAK_LANJUT = 'Tindak Lanjut'; // the workbook's "Tindak Lanjut (Upgrade, Terminate atau Manage)" (renamed 2026-12-09)
 const NEAR = 'EOES/Nearly?';
 const KATEGORI = 'Kategori Nota tahun';
 

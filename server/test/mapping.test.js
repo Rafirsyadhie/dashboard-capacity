@@ -52,6 +52,15 @@ describe('suggestMapping', () => {
       ['assetName', 'ipAddress', 'ipAddressNormalized', 'systemEnvironment', 'serialNumber', 'eosAction', 'eosActionTargetDate', 'eosRemarks', 'osNormalized']);
   });
 
+  it('reads Tindak Lanjut under its new header (2026-12-09) and the old workbook ones', () => {
+    for (const header of ['Tindak Lanjut', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Tindak Lanjut (Upgrade, Terminate, atau Manage)']) {
+      for (const cat of ['OS', 'DB', 'HW']) {
+        expect(suggestMapping(cat, h(['Application', header, 'Waktu Pelaporan Tindak Lanjut']), []).map((c) => c.targetField), `${cat}: ${header}`)
+          .toEqual(['application', 'tindakLanjut', 'waktuPelaporanTindakLanjut']);
+      }
+    }
+  });
+
   it('still reads the old workbook headers EOS_EOES_OS, EOES of DB and EOS_EOES_HW', () => {
     expect(suggestMapping('OS', h(['Name', 'EOS_EOES_OS']), [])[1].targetField).toBe('eosDate');
     expect(suggestMapping('DB', h(['IP_Address', 'EOES of DB']), [])[1].targetField).toBe('eosDate');

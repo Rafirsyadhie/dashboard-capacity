@@ -94,8 +94,8 @@ export const FIELDS = [
     aliases: ['DB Name', 'Database Name', 'DB_Name', 'DBName'], description: 'Database product and version as written, e.g. "Oracle 11g Release 2".' },
 
   // --- Mitigation / follow-up ------------------------------------------------------
-  { key: 'tindakLanjut', label: 'Tindak Lanjut', source: 'Tindak Lanjut (Upgrade, Terminate atau Manage)', categories: ALL, store: 'action', column: 'tindakLanjutRaw', type: 'text', maxLength: 100, group: 'mitigation',
-    aliases: ['Tindak Lanjut (Upgrade, Terminate, atau Manage)', 'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Tindak Lanjut'], prefixAliases: ['tindak lanjut('] },
+  { key: 'tindakLanjut', label: 'Tindak Lanjut', source: 'Tindak Lanjut', categories: ALL, store: 'action', column: 'tindakLanjutRaw', type: 'text', maxLength: 100, group: 'mitigation',
+    aliases: ['Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Tindak Lanjut (Upgrade, Terminate, atau Manage)'], prefixAliases: ['tindak lanjut('] }, // the workbook's old header, still read (renamed 2026-12-09)
   { key: 'timeline', label: 'Timeline', source: 'Timeline', categories: ALL, store: 'action', column: 'targetDate', type: 'date', group: 'mitigation',
     aliases: ['Timeline'] },
   { key: 'remark', label: 'Remark', source: 'Remark', categories: ALL, store: 'action', column: 'remark', type: 'longtext', group: 'mitigation',

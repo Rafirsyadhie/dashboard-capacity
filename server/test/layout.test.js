@@ -15,7 +15,7 @@ describe('workbook sheet layout', () => {
     expect(SHEET_LAYOUT.OS.slice(8, 13).map((c) => c.header)).toEqual(['OS', 'OS Version', 'EOS OS Date', 'Q EOES', 'Q Penyelesaian']);
     expect(SHEET_LAYOUT.DB.map((c) => c.header)).toEqual([
       'IP Address', 'Application', 'Critical', 'Support Group', 'PIC', 'DB Name', 'EOS DB Date',
-      'Tindak Lanjut (Upgrade, Terminate atau Manage)', 'Timeline', 'Remark', 'Escalation Trigger',
+      'Tindak Lanjut', 'Timeline', 'Remark', 'Escalation Trigger',
       'Waktu Pelaporan Tindak Lanjut', 'Summary Status',
     ]);
   });

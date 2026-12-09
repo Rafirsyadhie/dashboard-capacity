@@ -32,7 +32,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | EOS Action | `eosAction` | os_details | `eos_action` | text |  |
 | EOS Action Target Date | `eosActionTargetDate` | os_details | `eos_action_target_date` | datetime |  |
 | EOS Remarks | `eosRemarks` | os_details | `eos_remarks` | longtext |  |
-| Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
+| Tindak Lanjut | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
@@ -62,7 +62,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
 | DB Name | `dbName` | database_details | `db_name` | text | Database product and version as written, e.g. "Oracle 11g Release 2". |
-| Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
+| Tindak Lanjut | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
@@ -91,7 +91,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Tahun EOS | `tahunEos` | eos_records | `tahun_eos` | text | Workbook label such as "3. EOES 2027", kept as written. |
 | Kategori Nota tahun | `kategoriNotaTahun` | eos_records | `kategori_nota_tahun` | text | Category based on EOS year (e.g. "Mendekati", "EOES"). |
 | EOES/Nearly? | `eosNearStatus` | eos_records | `eos_near_status` | text |  |
-| Tindak Lanjut (Upgrade, Terminate atau Manage) | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
+| Tindak Lanjut | `tindakLanjut` | eos_actions (primary action) | `tindak_lanjut_raw` | text |  |
 | Timeline | `timeline` | eos_actions (primary action) | `target_date` | date |  |
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
