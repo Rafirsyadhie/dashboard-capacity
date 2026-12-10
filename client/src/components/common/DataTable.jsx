@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
+import { Fragment } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -34,7 +35,8 @@ function selectColumn(selection, rows) {
   };
 }
 
-export function DataTable({ columns: baseColumns, rows, rowKey, loading, error, onRetry, sort, dir, onSort, onRowClick, empty, fetching, rowClassName, mobileCard, minWidth = 960, selection }) {
+/** `renderExpanded(row)`: content shown in a full-width row under the row, or null when it is closed. */
+export function DataTable({ columns: baseColumns, rows, rowKey, loading, error, onRetry, sort, dir, onSort, onRowClick, empty, fetching, rowClassName, mobileCard, minWidth = 960, selection, renderExpanded }) {
   if (error && !rows) return <ErrorState error={error} onRetry={onRetry} />;
   const columns = selection ? [selectColumn(selection, rows), ...baseColumns.map((c) => (c.sticky ? { ...c, stickyOffset: true } : c))] : baseColumns;
   return (
@@ -96,19 +98,30 @@ export function DataTable({ columns: baseColumns, rows, rowKey, loading, error, 
                   ))}
                 </tr>
               ))
-            : rows?.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={cn('group border-b align-top transition-colors last:border-0', onRowClick && 'cursor-pointer hover:bg-accent/50', selection?.has(row) && 'bg-accent/40', rowClassName?.(row))}
-                >
-                  {columns.map((c) => (
-                    <td key={c.key} className={cn('px-2.5 py-2.5 first:pl-3 last:pr-3', c.sticky && STICKY_CELL, c.stickyOffset && 'left-10', c.sticky && onRowClick && STICKY_HOVER, c.className)}>
-                      {c.cell(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+            : rows?.map((row) => {
+                const expanded = renderExpanded?.(row) ?? null;
+                return (
+                  <Fragment key={rowKey(row)}>
+                    <tr
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                      className={cn('group border-b align-top transition-colors last:border-0', expanded && 'border-b-0', onRowClick && 'cursor-pointer hover:bg-accent/50', selection?.has(row) && 'bg-accent/40', rowClassName?.(row))}
+                    >
+                      {columns.map((c) => (
+                        <td key={c.key} className={cn('px-2.5 py-2.5 first:pl-3 last:pr-3', c.sticky && STICKY_CELL, c.stickyOffset && 'left-10', c.sticky && onRowClick && STICKY_HOVER, c.className)}>
+                          {c.cell(row)}
+                        </td>
+                      ))}
+                    </tr>
+                    {expanded && (
+                      <tr className="border-b last:border-0">
+                        <td colSpan={columns.length} className="px-3 pt-0 pb-3">
+                          {expanded}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
         </tbody>
       </table>
       </div>

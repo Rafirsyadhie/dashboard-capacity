@@ -717,7 +717,7 @@ async function seedPatching() {
 
 /**
  * Hardware model reference (EOS per model, 2026-11-26), from the same catalogue as the HW records.
- * Two models are left out so the "models without reference" list has something to show.
+ * Two models get no saved date, so the page has models shown "From the sheet" (2026-12-10).
  */
 const HW_MODELS_NOT_IN_REFERENCE = ['ProLiant DL380 Gen10', 'PowerEdge R750'];
 /** Demo categories by form factor (data, not app logic: the app offers whatever categories are in use). */

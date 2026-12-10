@@ -60,7 +60,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
   });
   const [values, setValues] = useState(() => Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ''])));
   const [errors, setErrors] = useState({});
-  // EOS Hardware: a model in the hardware model reference sets the EOS date (decided 2026-11-26).
+  // EOS Hardware: a date saved for a model in the hardware model reference sets the EOS date (decided 2026-11-26).
   const hwModels = useQuery({
     queryKey: ['hardware-models'],
     queryFn: () => api.get('/hardware-models'),
@@ -68,7 +68,7 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
   });
   const modelRef = useMemo(() => {
     const key = category === 'HW' ? hwModelKey(values.hardwareModel) : null;
-    return key ? (hwModels.data?.items.find((i) => i.modelKey === key) ?? null) : null;
+    return key ? (hwModels.data?.items.find((i) => i.modelKey === key && i.saved) ?? null) : null;
   }, [category, values.hardwareModel, hwModels.data]);
 
   const items = useMemo(() => {

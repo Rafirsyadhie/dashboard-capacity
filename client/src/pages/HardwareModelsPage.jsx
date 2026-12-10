@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, ListPlus, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { ChevronRight, Download, Loader2, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/common/DataTable';
-import { PageHeader, Panel } from '@/components/common/states';
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { PageHeader } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -19,14 +18,61 @@ import { daysUntil } from '@/lib/inventory';
 import { cn } from '@/lib/utils';
 
 const hwRecordsLink = (model) => `/monitoring/hw${toQuery({ q: model })}`;
+const plural = (n, word) => `${formatNumber(n)} ${word}${n === 1 ? '' : 's'}`;
 
-function EosCell({ iso }) {
+/** The date a model shows: its saved date, else the one date its EOS Hardware records carry. */
+const shownDate = (m) => m.eosDate ?? (m.sheetDates.length === 1 ? m.sheetDates[0] : null);
+
+function DateLine({ iso }) {
   const days = daysUntil(iso);
   return (
-    <div>
+    <>
       <div className="num font-medium">{formatDate(iso)}</div>
       <div className={cn('num text-xs', days !== null && days < 0 ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(days)}</div>
+    </>
+  );
+}
+
+/** Saved date; otherwise the date on the EOS Hardware sheet, several dates, or none. */
+function EosCell({ m }) {
+  if (m.saved) return <DateLine iso={m.eosDate} />;
+  if (m.sheetDates.length > 1) {
+    return (
+      <div>
+        <div className="font-medium text-sev-high">{m.sheetDates.length} dates</div>
+        <div className="num text-xs text-muted-foreground">{m.sheetDates.map(formatDate).join(' · ')}</div>
+      </div>
+    );
+  }
+  if (m.sheetDates.length === 0) return <span className="text-muted-foreground">No date</span>;
+  return (
+    <div>
+      <DateLine iso={m.sheetDates[0]} />
+      <div className="text-xs text-muted-foreground">From the sheet</div>
     </div>
+  );
+}
+
+function ServerList({ servers }) {
+  return (
+    <ul className="divide-y rounded-md border bg-muted/30 text-xs">
+      {servers.map((s) => (
+        <li key={`${s.inventoryId}-${s.recordId}`} className="grid gap-x-4 gap-y-0.5 px-3 py-2 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_7rem]">
+          <Link to={`/inventory/${s.inventoryId}`} className="num font-medium text-primary hover:underline">
+            {s.ipAddress ?? '—'}
+          </Link>
+          <span className="truncate" title={s.hostname ?? undefined}>
+            {s.hostname ?? <span className="text-muted-foreground">No fullname</span>}
+          </span>
+          <span className="truncate text-muted-foreground" title={s.application ?? undefined}>
+            {s.application}
+          </span>
+          <Link to={`/records/${s.recordId}`} className="num text-primary hover:underline sm:text-right">
+            {s.eosDate ? formatDate(s.eosDate) : 'No date'}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -89,20 +135,16 @@ function CategoryField({ id, value, options, onChange }) {
   );
 }
 
-function ModelDialog({ draft, categories, onClose }) {
+function ModelDialog({ item, categories, onClose }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState(draft);
+  const [form, setForm] = useState(() => ({ category: item.category ?? '', eosDate: shownDate(item) ?? '', notes: item.notes ?? '' }));
   const [errors, setErrors] = useState({});
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const save = useMutation({
-    mutationFn: () => {
-      const body = { vendor: form.vendor || null, model: form.model, category: form.category.trim() || null, eosDate: form.eosDate, notes: form.notes || null };
-      return draft.id ? api.patch(`/hardware-models/${draft.id}`, body) : api.post('/hardware-models', body);
-    },
+    mutationFn: () => api.put('/hardware-models', { model: item.model, category: form.category.trim() || null, eosDate: form.eosDate, notes: form.notes || null }),
     onSuccess: async (r) => {
       await qc.invalidateQueries();
-      const moved = r.recordsUpdated ? ` · ${r.recordsUpdated} EOS Hardware record${r.recordsUpdated === 1 ? '' : 's'} moved to the new date` : '';
-      toast.success(`${draft.id ? 'Model updated' : 'Model added'}${moved}`);
+      toast.success(`${item.model} saved${r.recordsUpdated ? ` · ${plural(r.recordsUpdated, 'EOS Hardware record')} moved to the new date` : ''}`);
       onClose();
     },
     onError: (e) => {
@@ -112,11 +154,11 @@ function ModelDialog({ draft, categories, onClose }) {
   });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{draft.id ? `Edit ${draft.model}` : 'Add hardware model'}</DialogTitle>
+          <DialogTitle>Edit {item.model}</DialogTitle>
           <DialogDescription>
-            Fields marked * are required. Hardware records with this model take this EOS date.
+            {item.vendor ?? 'Vendor not set'} · vendor and model come from inventory.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -125,25 +167,21 @@ function ModelDialog({ draft, categories, onClose }) {
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            const missing = {};
-            if (!form.model.trim()) missing.model = 'Model is required';
-            if (!form.eosDate) missing.eosDate = 'EOS HW Date is required';
-            setErrors(missing);
-            if (Object.keys(missing).length) return;
+            if (!form.eosDate) {
+              setErrors({ eosDate: 'EOS HW Date is required' });
+              return;
+            }
+            setErrors({});
             save.mutate();
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr_1fr]">
+          <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
             <div className="space-y-1">
-              <Label htmlFor="hm-vendor">Vendor</Label>
-              <Input id="hm-vendor" value={form.vendor} maxLength={100} onChange={(e) => set('vendor', e.target.value)} placeholder="Dell Inc." />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="hm-model" required>
-                Model
+              <Label htmlFor="hm-eos" required>
+                EOS HW Date
               </Label>
-              <Input id="hm-model" value={form.model} maxLength={150} onChange={(e) => set('model', e.target.value)} placeholder="PowerEdge R740" aria-invalid={!!errors.model || undefined} />
-              {errors.model && <p className="text-xs text-sev-critical">{errors.model}</p>}
+              <Input id="hm-eos" type="date" value={form.eosDate} onChange={(e) => set('eosDate', e.target.value)} aria-invalid={!!errors.eosDate || undefined} />
+              {errors.eosDate && <p className="text-xs text-sev-critical">{errors.eosDate}</p>}
             </div>
             <div className="space-y-1">
               <Label htmlFor="hm-category">Category</Label>
@@ -151,20 +189,17 @@ function ModelDialog({ draft, categories, onClose }) {
               {errors.category && <p className="text-xs text-sev-critical">{errors.category}</p>}
             </div>
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="hm-eos" required>
-              EOS HW Date
-            </Label>
-            <Input id="hm-eos" type="date" value={form.eosDate} onChange={(e) => set('eosDate', e.target.value)} className="w-48" aria-invalid={!!errors.eosDate || undefined} />
-            {errors.eosDate && <p className="text-xs text-sev-critical">{errors.eosDate}</p>}
-          </div>
+          {!item.saved && item.sheetDates.length > 1 && (
+            <p className="text-xs text-sev-high">The records of this model have {item.sheetDates.length} dates: {item.sheetDates.map(formatDate).join(', ')}. Choose the right one.</p>
+          )}
           <div className="space-y-1">
             <Label htmlFor="hm-notes">Notes</Label>
             <Textarea id="hm-notes" value={form.notes} maxLength={500} rows={2} onChange={(e) => set('notes', e.target.value)} placeholder="Source, e.g. vendor bulletin or contract" />
           </div>
-          {form.recordCount > 0 && (
+          {errors.model && <p className="text-xs text-sev-critical">{errors.model}</p>}
+          {item.recordCount > 0 && (
             <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-              {formatNumber(form.recordCount)} EOS Hardware record{form.recordCount === 1 ? '' : 's'} use{form.recordCount === 1 ? 's' : ''} this model. Their EOS date, priority and recommendation follow this date when you save.
+              {plural(item.recordCount, 'EOS Hardware record')} use{item.recordCount === 1 ? 's' : ''} this model. Their EOS date, priority and recommendation follow this date when you save.
             </p>
           )}
         </form>
@@ -174,7 +209,7 @@ function ModelDialog({ draft, categories, onClose }) {
           </Button>
           <Button type="submit" form="hw-model-form" disabled={save.isPending}>
             {save.isPending && <Loader2 className="animate-spin" />}
-            {draft.id ? 'Save changes' : 'Add model'}
+            Save
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -182,46 +217,44 @@ function ModelDialog({ draft, categories, onClose }) {
   );
 }
 
+function ExpandButton({ m, open, onToggle }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(m.modelKey)}
+      aria-expanded={open}
+      aria-label={`${open ? 'Hide' : 'Show'} the servers of ${m.model}`}
+      className="-ml-1 mt-0.5 rounded-sm p-0.5 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
+      <ChevronRight className={cn('size-4 transition-transform', open && 'rotate-90')} />
+    </button>
+  );
+}
+
 export function HardwareModelsPage() {
-  const qc = useQueryClient();
   const { can } = useAuth();
   const canEdit = can('records.edit');
   const q = useQuery({ queryKey: ['hardware-models'], queryFn: () => api.get('/hardware-models') });
-  const [draft, setDraft] = useState(null);
-  const [deleting, setDeleting] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(() => new Set());
   const [exporting, setExporting] = useState(false);
-  const [confirmBulk, setConfirmBulk] = useState(false);
-
-  const remove = useMutation({
-    mutationFn: (m) => api.delete(`/hardware-models/${m.id}`),
-    onSuccess: async (_r, m) => {
-      await qc.invalidateQueries();
-      toast.success(`${m.model} removed from the reference`);
-      setDeleting(null);
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
-  const fromRecords = useMutation({
-    mutationFn: () => api.post('/hardware-models/from-records', {}),
-    onSuccess: async (r) => {
-      await qc.invalidateQueries();
-      toast.success(`${r.created} model${r.created === 1 ? '' : 's'} added${r.skipped ? ` · ${r.skipped} left to review` : ''}`);
-      setConfirmBulk(false);
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
+  const toggle = (key) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const items = useMemo(() => {
     const needle = search.trim().toLowerCase();
     const all = q.data?.items ?? [];
-    return needle ? all.filter((i) => `${i.vendor ?? ''} ${i.model} ${i.category ?? ''} ${i.notes ?? ''}`.toLowerCase().includes(needle)) : all;
+    if (!needle) return all;
+    return all.filter((i) => [i.vendor, i.model, i.category, i.notes, ...i.servers.flatMap((s) => [s.ipAddress, s.hostname, s.application])].join(' ').toLowerCase().includes(needle));
   }, [q.data, search]);
 
   const data = q.data;
-  const covered = data?.items.reduce((n, i) => n + i.recordCount, 0) ?? 0;
-  const readyModels = data?.unmatched.filter((u) => u.sheetDates.length === 1 && u.recordsWithoutDate === 0) ?? [];
-  const ready = readyModels.length;
 
   async function runExport() {
     setExporting(true);
@@ -240,106 +273,109 @@ export function HardwareModelsPage() {
       <PageHeader
         eyebrow={<Link to="/monitoring/hw" className="hover:text-foreground hover:underline">EOS Hardware</Link>}
         title="Hardware model EOS"
-        description="The EOS of a hardware unit follows its model. EOS Hardware records whose model is listed here take its EOS date; records whose model is not listed keep the date from the sheet."
+        description="Models of the physical inventory servers that have an EOS Hardware record; a date saved here sets the EOS date of every EOS Hardware record with that model."
         actions={
-          <>
-            {can('reports.export') && (
-              <Button size="sm" variant="outline" onClick={runExport} disabled={exporting || !data}>
-                {exporting ? <Loader2 className="animate-spin" /> : <Download />}
-                Export
-              </Button>
-            )}
-            {canEdit && (
-              <Button size="sm" onClick={() => setDraft({ vendor: '', model: '', category: '', eosDate: '', notes: '', recordCount: 0 })}>
-                <Plus />
-                Add model
-              </Button>
-            )}
-          </>
+          can('reports.export') && (
+            <Button size="sm" variant="outline" onClick={runExport} disabled={exporting || !data}>
+              {exporting ? <Loader2 className="animate-spin" /> : <Download />}
+              Export
+            </Button>
+          )
         }
       />
 
       {data && (
         <p className="mb-4 text-sm text-muted-foreground">
-          <span className="num font-medium text-foreground">{formatNumber(data.items.length)}</span> model{data.items.length === 1 ? '' : 's'} in the reference ·{' '}
-          <span className="num font-medium text-foreground">{formatNumber(covered)}</span> of <span className="num">{formatNumber(data.hwRecordCount)}</span> EOS Hardware records take their EOS date from it
-          {data.recordsWithoutModel > 0 && <> · <span className="num">{formatNumber(data.recordsWithoutModel)}</span> without a model</>}
+          <span className="num font-medium text-foreground">{plural(data.items.length, 'model')}</span> from <span className="num">{plural(data.serverCount, 'server')}</span>
+          {data.serversWithoutModel > 0 && <> · <span className="num">{plural(data.serversWithoutModel, 'server')}</span> without a model in inventory</>}
         </p>
       )}
 
-      <div className="space-y-5">
-        <div className="rounded-lg border bg-card">
-          <div className="flex items-center gap-2 border-b p-3">
-            <div className="relative w-full max-w-xs">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search vendor, model, category or notes" className="h-8 pl-8" aria-label="Search hardware models" />
-            </div>
-            {search && items.length !== data?.items.length && (
-              <span className="text-xs text-muted-foreground">
-                {items.length} of {data?.items.length}
-              </span>
-            )}
+      <div className="rounded-lg border bg-card">
+        <div className="flex items-center gap-2 border-b p-3">
+          <div className="relative w-full max-w-xs">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search model, vendor or server" className="h-8 pl-8" aria-label="Search hardware models" />
           </div>
-          <DataTable
-            minWidth={860}
-            columns={[
-              {
-                key: 'model',
-                header: 'Model',
-                cell: (m) => (
+          {search && items.length !== data?.items.length && (
+            <span className="text-xs text-muted-foreground">
+              {items.length} of {data?.items.length}
+            </span>
+          )}
+        </div>
+        <DataTable
+          minWidth={900}
+          columns={[
+            {
+              key: 'model',
+              header: 'Model',
+              cell: (m) => (
+                <div className="flex items-start gap-1.5">
+                  <ExpandButton m={m} open={open.has(m.modelKey)} onToggle={toggle} />
                   <div>
                     <div className="font-medium">{m.model}</div>
                     <div className="text-xs text-muted-foreground">{m.vendor ?? 'Vendor not set'}</div>
                   </div>
-                ),
-              },
-              { key: 'category', header: 'Category', cell: (m) => (m.category ? <span>{m.category}</span> : <span className="text-muted-foreground">—</span>) },
-              { key: 'eos', header: 'EOS HW Date', cell: (m) => <EosCell iso={m.eosDate} /> },
-              {
-                key: 'records',
-                header: 'EOS Hardware records',
-                headClassName: 'text-right',
-                className: 'text-right',
-                cell: (m) =>
-                  m.recordCount ? (
-                    <Link to={hwRecordsLink(m.model)} className="num font-medium text-primary hover:underline">
-                      {formatNumber(m.recordCount)}
-                    </Link>
-                  ) : (
-                    <span className="num text-muted-foreground">0</span>
-                  ),
-              },
-              { key: 'notes', header: 'Notes', cell: (m) => (m.notes ? <span className="line-clamp-2 text-xs">{m.notes}</span> : <span className="text-muted-foreground">—</span>) },
-              {
-                key: 'updated',
-                header: 'Last change',
-                cell: (m) => (
+                </div>
+              ),
+            },
+            { key: 'category', header: 'Category', cell: (m) => (m.category ? <span>{m.category}</span> : <span className="text-muted-foreground">—</span>) },
+            {
+              key: 'servers',
+              header: 'Servers',
+              headClassName: 'text-right',
+              className: 'text-right',
+              cell: (m) => (
+                <button type="button" onClick={() => toggle(m.modelKey)} className="num font-medium text-primary hover:underline">
+                  {formatNumber(m.servers.length)}
+                </button>
+              ),
+            },
+            { key: 'eos', header: 'EOS HW Date', cell: (m) => <EosCell m={m} /> },
+            {
+              key: 'records',
+              header: 'EOS Hardware records',
+              headClassName: 'text-right',
+              className: 'text-right',
+              cell: (m) => (
+                <Link to={hwRecordsLink(m.model)} className="num font-medium text-primary hover:underline">
+                  {formatNumber(m.recordCount)}
+                </Link>
+              ),
+            },
+            { key: 'notes', header: 'Notes', cell: (m) => (m.notes ? <span className="line-clamp-2 text-xs">{m.notes}</span> : <span className="text-muted-foreground">—</span>) },
+            {
+              key: 'updated',
+              header: 'Last change',
+              cell: (m) =>
+                m.saved ? (
                   <div className="text-xs">
                     <div className="num">{formatDateTime(m.updatedAt)}</div>
                     <div className="text-muted-foreground">{m.updatedBy ?? (m.origin === 'SEED' ? 'Demo data' : '—')}</div>
                   </div>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Not saved yet</span>
                 ),
-              },
-              ...(canEdit
-                ? [
-                    {
-                      key: 'edit',
-                      header: <span className="sr-only">Actions</span>,
-                      cell: (m) => (
-                        <div className="flex justify-end gap-1.5">
-                          <Button variant="outline" size="xs" onClick={() => setDraft({ id: m.id, vendor: m.vendor ?? '', model: m.model, category: m.category ?? '', eosDate: m.eosDate, notes: m.notes ?? '', recordCount: m.recordCount })}>
-                            Edit
-                          </Button>
-                          <Button variant="outline" size="xs" className="text-sev-critical hover:text-sev-critical" onClick={() => setDeleting(m)} aria-label={`Remove ${m.model}`}>
-                            <Trash2 />
-                          </Button>
-                        </div>
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
-            mobileCard={(m) => (
+            },
+            ...(canEdit
+              ? [
+                  {
+                    key: 'edit',
+                    header: <span className="sr-only">Actions</span>,
+                    cell: (m) => (
+                      <div className="flex justify-end">
+                        <Button variant="outline" size="xs" onClick={() => setEditing(m)}>
+                          Edit
+                        </Button>
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+          renderExpanded={(m) => (open.has(m.modelKey) ? <ServerList servers={m.servers} /> : null)}
+          mobileCard={(m) => (
+            <div className="space-y-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-medium">{m.model}</div>
@@ -348,191 +384,36 @@ export function HardwareModelsPage() {
                     {m.category && <> · {m.category}</>}
                   </div>
                   <div className="mt-1.5 text-sm">
-                    <span className="num font-medium">{formatDate(m.eosDate)}</span>
-                    <span className="num text-xs text-muted-foreground"> · {formatRelativeDays(daysUntil(m.eosDate))}</span>
+                    <EosCell m={m} />
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    {m.recordCount ? (
-                      <Link to={hwRecordsLink(m.model)} className="text-primary hover:underline">
-                        {formatNumber(m.recordCount)} EOS Hardware record{m.recordCount === 1 ? '' : 's'}
-                      </Link>
-                    ) : (
-                      'No EOS Hardware record'
-                    )}
-                  </div>
+                  <button type="button" onClick={() => toggle(m.modelKey)} aria-expanded={open.has(m.modelKey)} className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                    <ChevronRight className={cn('size-3.5 transition-transform', open.has(m.modelKey) && 'rotate-90')} />
+                    {plural(m.servers.length, 'server')}
+                  </button>
                 </div>
                 {canEdit && (
-                  <div className="flex shrink-0 gap-1.5">
-                    <Button variant="outline" size="xs" onClick={() => setDraft({ id: m.id, vendor: m.vendor ?? '', model: m.model, category: m.category ?? '', eosDate: m.eosDate, notes: m.notes ?? '', recordCount: m.recordCount })}>
-                      Edit
-                    </Button>
-                    <Button variant="outline" size="xs" className="text-sev-critical hover:text-sev-critical" onClick={() => setDeleting(m)} aria-label={`Remove ${m.model}`}>
-                      <Trash2 />
-                    </Button>
-                  </div>
+                  <Button variant="outline" size="xs" className="shrink-0" onClick={() => setEditing(m)}>
+                    Edit
+                  </Button>
                 )}
               </div>
-            )}
-            rows={items}
-            rowKey={(m) => m.id}
-            loading={q.isLoading}
-            error={q.error}
-            onRetry={() => q.refetch()}
-            empty={
-              <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-                {search ? 'No model matches the search.' : 'No hardware models yet. Add one, or start from the models already on the EOS Hardware records below.'}
-              </div>
-            }
-          />
-        </div>
-
-        {data && data.unmatched.length > 0 && (
-          <Panel
-            title={`Models without reference (${data.unmatched.length})`}
-            description="Models on EOS Hardware records that are not in the reference yet. Their records keep the EOS date from the sheet until the model is added."
-            actions={
-              canEdit &&
-              ready > 0 && (
-                <Button size="sm" variant="outline" onClick={() => setConfirmBulk(true)}>
-                  <ListPlus />
-                  Add {ready} with one EOS date
-                </Button>
-              )
-            }
-            bodyClassName="p-0"
-          >
-            <DataTable
-              minWidth={640}
-              columns={[
-                {
-                  key: 'model',
-                  header: 'Model',
-                  cell: (u) => (
-                    <div>
-                      <div className="font-medium">{u.model}</div>
-                      <div className="text-xs text-muted-foreground">{u.vendor ?? 'Vendor not set'}</div>
-                    </div>
-                  ),
-                },
-                {
-                  key: 'records',
-                  header: 'Records',
-                  headClassName: 'text-right',
-                  className: 'text-right',
-                  cell: (u) => (
-                    <Link to={hwRecordsLink(u.model)} className="num font-medium text-primary hover:underline">
-                      {formatNumber(u.recordCount)}
-                    </Link>
-                  ),
-                },
-                {
-                  key: 'dates',
-                  header: 'EOS HW Date on the records',
-                  cell: (u) => (
-                    <div className="text-xs">
-                      {u.sheetDates.length === 0 ? (
-                        <span className="text-muted-foreground">No date</span>
-                      ) : (
-                        <span className={cn('num', u.sheetDates.length > 1 && 'text-sev-high')}>{u.sheetDates.map(formatDate).join(' · ')}</span>
-                      )}
-                      {u.sheetDates.length > 1 && <div className="text-muted-foreground">Records disagree; choose the right date</div>}
-                      {u.sheetDates.length > 0 && u.recordsWithoutDate > 0 && <div className="text-muted-foreground">{u.recordsWithoutDate} without a date</div>}
-                    </div>
-                  ),
-                },
-                ...(canEdit
-                  ? [
-                      {
-                        key: 'add',
-                        header: <span className="sr-only">Add</span>,
-                        cell: (u) => (
-                          <div className="flex justify-end">
-                            <Button variant="outline" size="xs" onClick={() => setDraft({ vendor: u.vendor ?? '', model: u.model, category: '', eosDate: u.sheetDates.length === 1 ? u.sheetDates[0] : '', notes: '', recordCount: u.recordCount })}>
-                              <Plus />
-                              Add
-                            </Button>
-                          </div>
-                        ),
-                      },
-                    ]
-                  : []),
-              ]}
-              mobileCard={(u) => (
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-medium">{u.model}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {u.vendor ?? 'Vendor not set'} · {formatNumber(u.recordCount)} record{u.recordCount === 1 ? '' : 's'}
-                    </div>
-                    <div className={cn('num mt-1 text-xs', u.sheetDates.length > 1 && 'text-sev-high')}>{u.sheetDates.length ? u.sheetDates.map(formatDate).join(' · ') : 'No date'}</div>
-                  </div>
-                  {canEdit && (
-                    <Button variant="outline" size="xs" onClick={() => setDraft({ vendor: u.vendor ?? '', model: u.model, category: '', eosDate: u.sheetDates.length === 1 ? u.sheetDates[0] : '', notes: '', recordCount: u.recordCount })}>
-                      <Plus />
-                      Add
-                    </Button>
-                  )}
-                </div>
-              )}
-              rows={data.unmatched}
-              rowKey={(u) => u.model}
-              loading={false}
-            />
-          </Panel>
-        )}
+              {open.has(m.modelKey) && <ServerList servers={m.servers} />}
+            </div>
+          )}
+          rows={items}
+          rowKey={(m) => m.modelKey}
+          loading={q.isLoading}
+          error={q.error}
+          onRetry={() => q.refetch()}
+          empty={
+            <div className="px-6 py-12 text-center text-sm text-muted-foreground">
+              {search ? 'No model matches the search.' : 'No physical inventory server has an EOS Hardware record yet.'}
+            </div>
+          }
+        />
       </div>
 
-      {draft && <ModelDialog draft={draft} categories={data?.categories ?? []} onClose={() => setDraft(null)} />}
-      <AlertDialog open={confirmBulk} onOpenChange={(o) => !fromRecords.isPending && setConfirmBulk(o)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Add {ready} model{ready === 1 ? '' : 's'} to the reference?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Each model is added with the EOS date its EOS Hardware records already carry. From then on the reference sets the EOS date of these records; check that the dates are right.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <ul className="max-h-64 divide-y overflow-y-auto rounded-md border text-sm scrollbar-thin">
-            {readyModels.map((u) => (
-              <li key={u.model} className="flex items-baseline justify-between gap-3 px-3 py-2">
-                <span className="min-w-0">
-                  <span className="font-medium">{u.model}</span>
-                  {u.vendor && <span className="text-xs text-muted-foreground"> · {u.vendor}</span>}
-                </span>
-                <span className="num shrink-0">{formatDate(u.sheetDates[0])}</span>
-              </li>
-            ))}
-          </ul>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={fromRecords.isPending}>Cancel</AlertDialogCancel>
-            <Button onClick={() => fromRecords.mutate()} disabled={fromRecords.isPending}>
-              {fromRecords.isPending && <Loader2 className="animate-spin" />}
-              Add {ready} model{ready === 1 ? '' : 's'}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={!!deleting} onOpenChange={(o) => !remove.isPending && !o && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {deleting?.model} from the reference?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleting?.recordCount
-                ? `Its ${deleting.recordCount} EOS Hardware record${deleting.recordCount === 1 ? '' : 's'} keep${deleting.recordCount === 1 ? 's' : ''} the current EOS date (${formatDate(deleting.eosDate)}), which can then be edited per record again. `
-                : 'No EOS Hardware record uses this model. '}
-              The audit log keeps a copy of the entry.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
-            <Button variant="destructive" onClick={() => deleting && remove.mutate(deleting)} disabled={remove.isPending}>
-              {remove.isPending && <Loader2 className="animate-spin" />}
-              Remove model
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {editing && <ModelDialog item={editing} categories={data?.categories ?? []} onClose={() => setEditing(null)} />}
     </>
   );
 }

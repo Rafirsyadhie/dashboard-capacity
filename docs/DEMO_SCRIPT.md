@@ -46,10 +46,10 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | C1 | Input record DB | EOS DB → **New record** → IP Address `10.10.10.20`, Application `Demo App`, DB Name `Oracle 12c`, EOS DB Date 6 bulan dari hari ini → simpan | Record muncul di EOS DB | |
 | C2 | Edit & hapus DB | Edit salah satu field → simpan, lalu **Delete** | Berubah, lalu hilang | |
 | C3 | Input record HW | EOS Hardware → **New record** → IP Address `10.10.10.30`, Hardware Vendor `HPE`, Model `ProLiant DL380 Gen10`, Serial Number `SN-DEMO-01` → simpan | Record muncul di EOS Hardware | |
-| C4 | Tambah model Hardware | **Model EOS reference** → **Add model** → `ProLiant DL380 Gen10`, tanggal EOS → simpan | Model masuk daftar; record HW model itu ikut tanggal EOS-nya | |
-| C5 | Model duplikat | **Add model** → `ProLiant DL380 Gen10` lagi | Ditolak: model sudah ada | |
-| C6 | Edit tanggal model | **Edit** model → ganti tanggal EOS | Tanggal EOS record HW model itu ikut berubah | |
-| C7 | Hapus model | Hapus model dari reference → konfirmasi | Model hilang dari daftar, tanggal di record tetap | |
+| C4 | Daftar model dari inventory | **Model EOS reference** | Hanya model server fisik di inventory yang punya record EOS Hardware (8 model); `ProLiant DL380 Gen10` dan `PowerEdge R750` bertanda **From the sheet**; tidak ada tombol Add/Delete | |
+| C5 | Lihat server model | Klik **▸** di `9009-42A` | Muncul 2 server: IP, Fullname, Application, tanggal EOS | |
+| C6 | Simpan tanggal model | **Edit** `ProLiant DL380 Gen10` → ganti EOS HW Date → **Save** | Tanda From the sheet hilang; semua record EOS Hardware model itu (termasuk record C3) ikut tanggal baru | |
+| C7 | Tanggal terkunci di record | Buka record HW `ProLiant DL380 Gen10` → **Edit** | EOS HW Date terkunci dengan catatan "Set by the hardware model reference" | |
 
 ## D. Inventory
 

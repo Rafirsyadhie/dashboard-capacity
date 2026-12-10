@@ -20,7 +20,7 @@ import { normalizeIpv4 } from '../../lib/ip.js';
 import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
 import { resolveLayout, SHEET_LAYOUT } from '../../domain/sheet-layout.js';
-import { hwModelKey } from '../../domain/hardware-models.js';
+import { activeHwModelRef, followHwModelDates } from '../../domain/hardware-models.js';
 import { buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, eosDueSql } from './query.js';
 
 export const recordsRouter = Router();
@@ -241,9 +241,9 @@ export async function loadRecordDetail(id, seeAdvice) {
   });
 
   const displayRows = await prisma.$queryRaw`SELECT ${displayStatusSql(today)} AS s ${FROM_SQL} WHERE r.id = ${id}`;
-  // EOS Hardware: the model reference entry that determines the EOS date (decided 2026-11-26).
-  const modelKey = record.category === 'HW' ? hwModelKey(record.hardwareModel) : null;
-  const hwModelRef = modelKey ? await prisma.hardwareModelEos.findUnique({ where: { modelKey }, select: { id: true, vendor: true, model: true, eosDate: true } }) : null;
+  // EOS Hardware: the saved model date that determines the EOS date (decided 2026-11-26), while the
+  // model is listed in the hardware model reference (decided 2026-12-10).
+  const hwModelRef = record.category === 'HW' ? await activeHwModelRef(prisma, record.hardwareModel) : null;
 
   return {
     id: record.id,
@@ -424,7 +424,8 @@ recordsRouter.post('/', edit, async (req, res) => {
     });
     return newId;
   });
-  await afterRecordsChanged([id]);
+  const moved = category === 'HW' ? await followHwModelDates(prisma, auditContext(req), user.id) : [];
+  await afterRecordsChanged([id, ...moved.filter((m) => m !== id)]);
   res.status(201).json({ id });
 });
 
@@ -453,7 +454,8 @@ recordsRouter.patch('/:id', edit, async (req, res) => {
     }
     return d;
   });
-  if (diffs.length) await afterRecordsChanged([id]);
+  const moved = diffs.length && existing.category === 'HW' ? await followHwModelDates(prisma, auditContext(req), user.id) : [];
+  if (diffs.length) await afterRecordsChanged([id, ...moved.filter((m) => m !== id)]);
   res.json({ id, changed: diffs });
 });
 
