@@ -53,26 +53,55 @@ function EosCell({ m }) {
   );
 }
 
+const SERVER_COLUMNS = 'sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_7rem]';
+
+/** One value of a server row. On a phone, where there is no header row, its label shows in front of it. */
+function ServerField({ label, title, className, children }) {
+  return (
+    <div className={cn('flex min-w-0 items-baseline gap-2', className)}>
+      <span className="w-24 shrink-0 text-muted-foreground sm:sr-only">{label}</span>
+      <span className="min-w-0 truncate" title={title}>
+        {children}
+      </span>
+    </div>
+  );
+}
+
 function ServerList({ servers }) {
   return (
-    <ul className="divide-y rounded-md border bg-muted/30 text-xs">
-      {servers.map((s) => (
-        <li key={`${s.inventoryId}-${s.recordId}`} className="grid gap-x-4 gap-y-0.5 px-3 py-2 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_7rem]">
-          <Link to={`/inventory/${s.inventoryId}`} className="num font-medium text-primary hover:underline">
-            {s.ipAddress ?? '—'}
-          </Link>
-          <span className="truncate" title={s.hostname ?? undefined}>
-            {s.hostname ?? <span className="text-muted-foreground">No fullname</span>}
-          </span>
-          <span className="truncate text-muted-foreground" title={s.application ?? undefined}>
-            {s.application}
-          </span>
-          <Link to={`/records/${s.recordId}`} className="num text-primary hover:underline sm:text-right">
-            {s.eosDate ? formatDate(s.eosDate) : 'No date'}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-1.5">
+      <div className="rounded-md border bg-muted/30 text-xs">
+        <div aria-hidden="true" className={cn('hidden gap-x-4 border-b px-3 py-1.5 font-medium text-muted-foreground sm:grid', SERVER_COLUMNS)}>
+          <span>IP Address</span>
+          <span>Fullname</span>
+          <span>Application</span>
+          <span className="text-right">EOS HW Date</span>
+        </div>
+        <ul className="divide-y">
+          {servers.map((s) => (
+            <li key={`${s.inventoryId}-${s.recordId}`} className={cn('grid gap-x-4 gap-y-0.5 px-3 py-2', SERVER_COLUMNS)}>
+              <ServerField label="IP Address">
+                <Link to={`/inventory/${s.inventoryId}`} className="num font-medium text-primary hover:underline">
+                  {s.ipAddress ?? '—'}
+                </Link>
+              </ServerField>
+              <ServerField label="Fullname" title={s.hostname ?? undefined}>
+                {s.hostname ?? <span className="text-muted-foreground">No fullname</span>}
+              </ServerField>
+              <ServerField label="Application" title={s.application ?? undefined}>
+                <span className="text-muted-foreground">{s.application}</span>
+              </ServerField>
+              <ServerField label="EOS HW Date" className="sm:justify-end">
+                <Link to={`/records/${s.recordId}`} className="num text-primary hover:underline">
+                  {s.eosDate ? formatDate(s.eosDate) : 'No date'}
+                </Link>
+              </ServerField>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="text-xs text-muted-foreground">Click an IP address to open the server in Inventory, or a date to open its EOS Hardware record.</p>
+    </div>
   );
 }
 
