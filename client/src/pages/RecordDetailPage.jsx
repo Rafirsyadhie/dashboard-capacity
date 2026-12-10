@@ -31,6 +31,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { resolveChoice, useDropdowns } from '@/lib/dropdowns';
 import { CATEGORY_PAGE, CATEGORY_PATH, formatDate, formatDateTime, formatRelativeDays, MITIGATION_LABEL, quarterLabel, STATUS_LABEL } from '@/lib/format';
+import { hwModelPath } from '@/lib/hardwareModels';
 import { cn } from '@/lib/utils';
 
 const FIELD_LABEL = {
@@ -337,11 +338,6 @@ export function RecordDetailPage() {
           <SummaryCell label={<Term term="EOS">{`EOS ${d.category} Date`}</Term>}>
             <div className="num text-[17px] font-semibold">{formatDate(r.eosDate)}</div>
             <div className={cn('num text-xs lg:stuck:hidden', rec.daysToEos !== null && rec.daysToEos < 0 ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(rec.daysToEos)}</div>
-            {d.hwModelRef && (
-              <Link to="/monitoring/hw/models" className="mt-0.5 block truncate text-xs text-primary hover:underline lg:stuck:hidden" title={`EOS date set by the hardware model reference (${d.hwModelRef.model})`}>
-                From model reference
-              </Link>
-            )}
           </SummaryCell>
           <SummaryCell label={<Term term="Priority">Priority</Term>}>
             <PriorityBadge priority={rec.priority} className="text-sm" />
@@ -499,7 +495,17 @@ export function RecordDetailPage() {
                     ]
                   : []),
                 { label: 'Hardware vendor', value: r.hardwareVendor },
-                { label: 'Model', value: r.hardwareModel },
+                {
+                  label: 'Model',
+                  value:
+                    r.hardwareModel && d.hwModelKey ? (
+                      <Link to={hwModelPath(d.hwModelKey)} className="text-primary hover:underline" title="Open this model on the Hardware model EOS page">
+                        {r.hardwareModel}
+                      </Link>
+                    ) : (
+                      r.hardwareModel
+                    ),
+                },
                 { label: 'Serial number', value: r.serialNumber && <span className="break-all font-mono text-xs">{r.serialNumber}</span> },
                 { label: 'Environment', value: r.environment },
                 { label: 'Server location', value: r.serverLocation, hint: 'Lokasi Server' },
@@ -512,19 +518,7 @@ export function RecordDetailPage() {
             <DefinitionList
               items={[
                 { label: `EOS ${d.category} Date`, value: formatDate(r.eosDate), hint: hint('eosDate') },
-                ...(d.hwModelRef
-                  ? [
-                      {
-                        label: 'Set by',
-                        value: (
-                          <Link to="/monitoring/hw/models" className="text-primary hover:underline">
-                            Hardware model reference · {d.hwModelRef.model}
-                          </Link>
-                        ),
-                        hint: 'The EOS of a hardware unit follows its model',
-                      },
-                    ]
-                  : [{ label: 'As written', value: r.eosDateRaw, hint: 'Original cell text' }]),
+                { label: 'As written', value: r.eosDateRaw, hint: 'Original cell text' },
                 { label: 'Remaining time', value: formatRelativeDays(rec.daysToEos) },
                 ...(d.os
                   ? [

@@ -7,9 +7,7 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware.js';
 import { PERMISSIONS } from '../../auth/permissions.js';
 import { env } from '../../config/env.js';
-import { followHwModelDates } from '../../domain/hardware-models.js';
 import { INVENTORY_COLUMN, INVENTORY_COLUMNS, INVENTORY_SHEET, VIEW_EOS, VIEW_LAYOUT } from '../../domain/inventory.js';
-import { afterRecordsChanged } from '../../domain/records/changes.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
 import { cached, invalidateCache } from '../../lib/cache.js';
 import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
@@ -240,15 +238,6 @@ inventoryRouter.post('/import/preview', importPerm, upload.single('file'), async
 
 const commitSchema = z.object({ token: z.string().uuid() });
 
-/**
- * A server added or changed in inventory can list its hardware model in the hardware model
- * reference again: that model's EOS Hardware records take the date saved for it.
- */
-async function followModelDates(req, userId) {
-  const moved = await followHwModelDates(prisma, auditContext(req), userId);
-  if (moved.length) await afterRecordsChanged(moved);
-}
-
 inventoryRouter.post('/import/commit', importPerm, async (req, res) => {
   const user = currentUser(req);
   const { token } = parse(commitSchema, req.body);
@@ -263,7 +252,6 @@ inventoryRouter.post('/import/commit', importPerm, async (req, res) => {
     summary: `Imported inventory "${p.fileName}" (sheet ${p.sheetName}): ${counts.created} new, ${counts.updated} updated, ${s.UNCHANGED} unchanged, ${s.SKIPPED} skipped, ${s.FAILED} failed, ${s.DUPLICATE} duplicate`,
   });
   invalidateCache('inventory-filters');
-  await followModelDates(req, user.id);
   res.json({ ...counts, unchanged: s.UNCHANGED, skipped: s.SKIPPED, failed: s.FAILED, duplicate: s.DUPLICATE });
 });
 
@@ -398,7 +386,6 @@ inventoryRouter.post('/', edit, async (req, res) => {
     return item;
   });
   invalidateCache('inventory-filters');
-  await followModelDates(req, user.id);
   res.status(201).json({ id: created.id });
 });
 
@@ -425,7 +412,6 @@ inventoryRouter.patch('/:id', edit, async (req, res) => {
       });
     });
     invalidateCache('inventory-filters');
-    await followModelDates(req, user.id);
   }
   res.json({ id, changed: changes });
 });

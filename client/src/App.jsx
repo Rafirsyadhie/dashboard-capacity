@@ -46,6 +46,7 @@ const InventoryDetailPage = page(() => import('@/pages/InventoryDetailPage'), 'I
 const PatchingPage = page(() => import('@/pages/PatchingPage'), 'PatchingPage');
 const PatchingDetailPage = page(() => import('@/pages/PatchingDetailPage'), 'PatchingDetailPage');
 const HardwareModelsPage = page(() => import('@/pages/HardwareModelsPage'), 'HardwareModelsPage');
+const HardwareModelDetailPage = page(() => import('@/pages/HardwareModelDetailPage'), 'HardwareModelDetailPage');
 
 function PageFallback() {
   return (
@@ -152,6 +153,7 @@ const router = createBrowserRouter([
               { path: 'monitoring/hw', element: <Guard permission="records.view"><MonitoringPage key="HW" category="HW" /></Guard> },
               // Opened from the "Model EOS reference" button on EOS Hardware (no sidebar item; Rafi 2026-11-26).
               { path: 'monitoring/hw/models', element: <Guard permission="records.view"><HardwareModelsPage /></Guard> },
+              { path: 'monitoring/hw/models/:modelKey', element: <Guard permission="records.view"><HardwareModelDetailPage /></Guard> },
               { path: 'monitoring/hw-models', element: <Navigate to="/monitoring/hw/models" replace /> },
               { path: 'monitoring/patching', element: <Guard permission="patching.view"><PatchingPage /></Guard> },
               { path: 'monitoring/patching/:id', element: <Guard permission="patching.view"><PatchingDetailPage /></Guard> },

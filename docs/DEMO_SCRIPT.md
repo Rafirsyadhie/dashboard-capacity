@@ -46,10 +46,11 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | C1 | Input record DB | EOS DB → **New record** → IP Address `10.10.10.20`, Application `Demo App`, DB Name `Oracle 12c`, EOS DB Date 6 bulan dari hari ini → simpan | Record muncul di EOS DB | |
 | C2 | Edit & hapus DB | Edit salah satu field → simpan, lalu **Delete** | Berubah, lalu hilang | |
 | C3 | Input record HW | EOS Hardware → **New record** → IP Address `10.10.10.30`, Hardware Vendor `HPE`, Model `ProLiant DL380 Gen10`, Serial Number `SN-DEMO-01` → simpan | Record muncul di EOS Hardware | |
-| C4 | Daftar model dari inventory | **Model EOS reference** | Hanya model server fisik di inventory yang punya record EOS Hardware (8 model); `ProLiant DL380 Gen10` dan `PowerEdge R750` bertanda **From the sheet**; tidak ada tombol Add/Delete | |
-| C5 | Lihat server model | Klik **▸** di `9009-42A` | Muncul 2 server: IP, Fullname, Application, tanggal EOS | |
-| C6 | Simpan tanggal model | **Edit** `ProLiant DL380 Gen10` → ganti EOS HW Date → **Save** | Tanda From the sheet hilang; semua record EOS Hardware model itu (termasuk record C3) ikut tanggal baru | |
-| C7 | Tanggal terkunci di record | Buka record HW `ProLiant DL380 Gen10` → **Edit** | EOS HW Date terkunci dengan catatan "Set by the hardware model reference" | |
+| C4 | Daftar model dari inventory | **Model EOS reference** | Hanya model server fisik di inventory yang punya record EOS Hardware (8 model), urut dari EOS HW Date paling awal; tidak ada tombol Add, Delete, atau Edit di daftar | |
+| C5 | Lihat server model | Klik **▸** di `9009-42A` | Muncul 2 server dengan judul kolom IP Address, Fullname, Application, EOS HW Date | |
+| C6 | Halaman detail model | Klik nama `9009-42A` | Halaman model: Generation, First available, Sales status, End of Sale, End of Support (sama dengan EOS HW Date di daftar), Replacement, dan daftar server | |
+| C7 | Isi informasi model | **Edit information** → isi Generation `Demo Gen` dan End of Sale → **Save** | Informasi tampil di halaman model; EOS HW Date dan record EOS Hardware tidak berubah | |
+| C8 | Tanggal berbeda dalam satu model | Buka record EOS Hardware salah satu server `9009-42A` (klik tanggalnya di daftar server) → **Edit** → ganti EOS HW Date → simpan → kembali ke Model EOS reference | `9009-42A` tampil **2 dates** dengan tanda peringatan; tombol **1 model has different EOS dates** muncul dan menyaring daftar. Kembalikan tanggalnya sesudah dicoba | |
 
 ## D. Inventory
 

@@ -184,7 +184,7 @@ function eosReport(d, req) {
   const eosLabel = `EOS ${d.category} Date`;
 
   const tiles = [
-    { label: eosLabel, value: fmtDate(r.eosDate), sub: joinParts(relDays(rec.daysToEos), d.hwModelRef && 'From model reference'), danger: rec.daysToEos !== null && rec.daysToEos < 0 },
+    { label: eosLabel, value: fmtDate(r.eosDate), sub: relDays(rec.daysToEos), danger: rec.daysToEos !== null && rec.daysToEos < 0 },
     { label: 'Priority', value: label(PRIORITY, rec.priority), sub: `Score ${rec.score} / 100` },
     { label: 'Phase', value: label(PHASE, rec.phase) },
     { label: 'Action status', value: label(STATUS, d.displayStatus), sub: primary?.sourceStatus ? `Summary Status: “${primary.sourceStatus}”` : null, danger: d.displayStatus === 'OVERDUE' },
@@ -317,7 +317,7 @@ function eosReport(d, req) {
       kind: 'kv',
       items: [
         [eosLabel, fmtDate(r.eosDate)],
-        d.hwModelRef ? ['Set by', `Hardware model reference · ${d.hwModelRef.model}`] : ['As written', r.eosDateRaw],
+        ['As written', r.eosDateRaw],
         ['Remaining time', relDays(rec.daysToEos)],
         ...(d.os
           ? [['Q EOES', d.os.qEoes], ['Q Penyelesaian', d.os.qPenyelesaian], ['EOS Action', d.os.eosAction], ['EOS action target', d.os.eosActionTargetDate]]

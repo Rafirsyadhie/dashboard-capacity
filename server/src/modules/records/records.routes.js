@@ -20,7 +20,7 @@ import { normalizeIpv4 } from '../../lib/ip.js';
 import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
 import { resolveLayout, SHEET_LAYOUT } from '../../domain/sheet-layout.js';
-import { activeHwModelRef, followHwModelDates } from '../../domain/hardware-models.js';
+import { hwModelKey, listedHwModelKeys } from '../../domain/hardware-models.js';
 import { buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, eosDueSql } from './query.js';
 
 export const recordsRouter = Router();
@@ -241,9 +241,9 @@ export async function loadRecordDetail(id, seeAdvice) {
   });
 
   const displayRows = await prisma.$queryRaw`SELECT ${displayStatusSql(today)} AS s ${FROM_SQL} WHERE r.id = ${id}`;
-  // EOS Hardware: the saved model date that determines the EOS date (decided 2026-11-26), while the
-  // model is listed in the hardware model reference (decided 2026-12-10).
-  const hwModelRef = record.category === 'HW' ? await activeHwModelRef(prisma, record.hardwareModel) : null;
+  // EOS Hardware: the model's page on Hardware model EOS, when the model is listed there.
+  const modelKey = record.category === 'HW' ? hwModelKey(record.hardwareModel) : null;
+  const hwModelPageKey = modelKey && (await listedHwModelKeys(prisma)).has(modelKey) ? modelKey : null;
 
   return {
     id: record.id,
@@ -286,7 +286,7 @@ export async function loadRecordDetail(id, seeAdvice) {
       updatedByName: a.updatedBy?.fullName ?? null,
     })),
     displayStatus: displayRows[0]?.s ?? null,
-    hwModelRef: hwModelRef ? { ...hwModelRef, eosDate: toIsoDate(hwModelRef.eosDate) } : null,
+    hwModelKey: hwModelPageKey,
     recommendation: seeAdvice
       ? {
           ...classification,
@@ -424,8 +424,7 @@ recordsRouter.post('/', edit, async (req, res) => {
     });
     return newId;
   });
-  const moved = category === 'HW' ? await followHwModelDates(prisma, auditContext(req), user.id) : [];
-  await afterRecordsChanged([id, ...moved.filter((m) => m !== id)]);
+  await afterRecordsChanged([id]);
   res.status(201).json({ id });
 });
 
@@ -454,8 +453,7 @@ recordsRouter.patch('/:id', edit, async (req, res) => {
     }
     return d;
   });
-  const moved = diffs.length && existing.category === 'HW' ? await followHwModelDates(prisma, auditContext(req), user.id) : [];
-  if (diffs.length) await afterRecordsChanged([id, ...moved.filter((m) => m !== id)]);
+  if (diffs.length) await afterRecordsChanged([id]);
   res.json({ id, changed: diffs });
 });
 

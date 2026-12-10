@@ -1507,83 +1507,95 @@ describe('tabs of the EOS and Patching pages', () => {
   });
 });
 
-describe('hardware model reference (EOS per hardware model)', () => {
+describe('hardware model EOS (models from inventory, End of Support from EOS Hardware records)', () => {
   const MODEL = 'Test Model ZX-9000';
   const APP = 'zz hw model test';
-  it('lists models of physical inventory servers with an EOS Hardware record; a saved date moves every record of the model', async () => {
+  it('lists models of physical inventory servers with an EOS Hardware record, reads their dates, and saves only typed information', async () => {
     const key = MODEL.toLowerCase();
     const ids = [];
-    let inventoryId = 0;
-    const createRecord = async (ip, serial) => {
-      const r = await call('POST', '/records', { as: 'cm.rina', body: { category: 'HW', values: { assetName: `hw-model-ref-${serial}`, ipAddress: ip, application: APP, serialNumber: serial, hardwareModel: MODEL, eosDate: '2030-01-15' } } });
+    const inventoryIds = [];
+    const createRecord = async (ip, serial, eosDate) => {
+      const r = await call('POST', '/records', { as: 'cm.rina', body: { category: 'HW', values: { assetName: `hw-model-ref-${serial}`, ipAddress: ip, application: APP, serialNumber: serial, hardwareModel: MODEL, eosDate } } });
       expect(r.status).toBe(201);
       ids.push(r.json.id);
       return r.json.id;
     };
+    const addServer = async (ip, hardwareModel) => {
+      const inv = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: `zz-hw-model-${ip.split('.').pop()}`, ipAddress: ip, application: APP.toUpperCase(), isVirtual: 'Physic', vendorHardware: 'Test', hardwareModel } } });
+      expect(inv.status).toBe(201);
+      inventoryIds.push(inv.json.id);
+      return inv.json.id;
+    };
     const item = async (as = 'cm.rina') => (await call('GET', '/hardware-models', { as })).json.items.find((i) => i.modelKey === key);
     const detail = async (id) => (await call('GET', `/records/${id}`, { as: 'cm.rina' })).json;
+    const info = { category: 'Test Appliance', generation: '14th Gen', firstAvailable: '2017-07-01', salesStatus: 'No longer sold', endOfSale: '2022-05-31', replacement: 'Test Model ZX-9100', notes: 'Vendor bulletin' };
     try {
-      const onServer = await createRecord('10.252.0.9', 'HWREFTEST1');
-      // Same model, but its server is not in inventory: it still follows the model's date.
-      const elsewhere = await createRecord('10.252.0.10', 'HWREFTEST2');
+      const first = await createRecord('10.252.0.9', 'HWREFTEST1', '2030-01-15');
+      const second = await createRecord('10.252.0.10', 'HWREFTEST2', '2030-03-31');
 
-      // No inventory server yet: the model is not listed and cannot be saved.
+      // No inventory server yet: the model is not listed, has no page and cannot be saved.
       expect(await item()).toBeUndefined();
-      expect((await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, eosDate: '2029-06-30' } })).status).toBe(400);
+      expect((await call('GET', `/hardware-models/${encodeURIComponent(key)}`, { as: 'cm.rina' })).status).toBe(404);
+      expect((await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, ...info } })).status).toBe(400);
 
-      const inv = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: 'zz-hw-model-test', ipAddress: '10.252.0.9', application: APP.toUpperCase(), isVirtual: 'Physic', vendorHardware: 'Test', hardwareModel: '  test model  zx-9000 ' } } });
-      expect(inv.status).toBe(201);
-      inventoryId = inv.json.id;
-
+      // One physical server (model spelled differently): listed with the date of that server's record.
+      const firstServer = await addServer('10.252.0.9', '  test model  zx-9000 ');
       let m = await item('viewer.ops');
-      expect(m).toMatchObject({ saved: false, eosDate: null, sheetDates: ['2030-01-15'], recordCount: 2, vendor: 'Test' });
-      expect(m.servers.map((s) => s.recordId)).toEqual([onServer]);
+      expect(m).toMatchObject({ eosDates: ['2030-01-15'], serversWithoutDate: 0, recordCount: 2, vendor: 'Test', category: null, generation: null, endOfSale: null });
+      expect(m.servers.map((s) => s.recordId)).toEqual([first]);
+      expect((await detail(first)).hwModelKey).toBe(key);
 
-      expect((await call('PUT', '/hardware-models', { as: 'viewer.ops', body: { model: MODEL, eosDate: '2029-06-30' } })).status).toBe(403);
-      const saved = await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL.toUpperCase(), category: 'Test Appliance', eosDate: '2029-06-30' } });
-      expect(saved.status).toBe(200);
-      expect(saved.json.recordsUpdated).toBe(2);
+      // A second server whose record carries another date: both dates are shown, the earliest first.
+      await addServer('10.252.0.10', MODEL);
       m = await item();
-      expect(m).toMatchObject({ saved: true, eosDate: '2029-06-30', category: 'Test Appliance' });
+      expect(m.eosDates).toEqual(['2030-01-15', '2030-03-31']);
+      expect(m.servers).toHaveLength(2);
 
-      for (const id of [onServer, elsewhere]) expect((await detail(id)).record.eosDate).toBe('2029-06-30');
-      expect((await detail(onServer)).hwModelRef.model).toBe(m.model);
-      expect((await detail(onServer)).record.eosYear).toBe(2029);
-      const stored = await prisma.eosRecommendation.findUniqueOrThrow({ where: { eosRecordId: onServer } });
-      expect(stored.daysToEos).toBe(Math.round((Date.UTC(2029, 5, 30) - todayUtc().getTime()) / 86_400_000));
+      const page = await call('GET', `/hardware-models/${encodeURIComponent(key)}`, { as: 'viewer.ops' });
+      expect(page.status).toBe(200);
+      expect(page.json).toMatchObject({ modelKey: key, eosDates: ['2030-01-15', '2030-03-31'] });
+      expect(Array.isArray(page.json.categories)).toBe(true);
 
-      // A date typed on the record does not override the saved model date.
-      await call('PATCH', `/records/${onServer}`, { as: 'cm.rina', body: { values: { eosDate: '2031-01-01' } } });
-      expect((await detail(onServer)).record.eosDate).toBe('2029-06-30');
+      // Typed information: viewers cannot save it; saving never touches the EOS Hardware records.
+      expect((await call('PUT', '/hardware-models', { as: 'viewer.ops', body: { model: MODEL, ...info } })).status).toBe(403);
+      const saved = await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL.toUpperCase(), ...info } });
+      expect(saved.status).toBe(200);
+      expect(saved.json.changed).toEqual(expect.arrayContaining(['category', 'generation', 'firstAvailable', 'salesStatus', 'endOfSale', 'replacement', 'notes']));
+      expect(await item()).toMatchObject({ ...info, eosDates: ['2030-01-15', '2030-03-31'] });
+      expect((await detail(first)).record.eosDate).toBe('2030-01-15');
+      expect((await detail(second)).record.eosDate).toBe('2030-03-31');
 
-      // Saving again moves the records; a category typed in other case and spacing keeps the spelling in use.
-      const again = await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, category: '  test   APPLIANCE ', eosDate: '2028-12-31' } });
-      expect(again.json.recordsUpdated).toBe(2);
-      expect((await item()).category).toBe('Test Appliance');
+      // A date that is not a date is refused.
+      expect((await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, ...info, endOfSale: 'soon' } })).status).toBe(400);
+
+      // The record's own date can be changed (nothing is locked), and the page follows it.
+      await call('PATCH', `/records/${first}`, { as: 'cm.rina', body: { values: { eosDate: '2030-03-31' } } });
+      expect((await detail(first)).record.eosDate).toBe('2030-03-31');
+      expect((await item()).eosDates).toEqual(['2030-03-31']);
+
+      // A category typed in other case and spacing keeps the spelling in use: nothing changes.
+      const same = await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, ...info, category: '  test   APPLIANCE ' } });
+      expect(same.json.changed).toEqual([]);
       expect((await call('GET', '/hardware-models', { as: 'viewer.ops' })).json.categories).toContain('Test Appliance');
 
-      // The server becomes virtual: the model leaves the list, the saved date stops applying and the record can be edited again.
-      await call('PATCH', `/inventory/${inventoryId}`, { as: 'cm.rina', body: { values: { isVirtual: 'Virtual' } } });
+      // Both servers become virtual: the model leaves the list; its information is kept for when it comes back.
+      for (const id of inventoryIds) await call('PATCH', `/inventory/${id}`, { as: 'cm.rina', body: { values: { isVirtual: 'Virtual' } } });
       expect(await item()).toBeUndefined();
-      expect((await detail(onServer)).hwModelRef).toBeNull();
-      await call('PATCH', `/records/${onServer}`, { as: 'cm.rina', body: { values: { eosDate: '2031-01-01' } } });
-      expect((await detail(onServer)).record.eosDate).toBe('2031-01-01');
+      expect((await detail(first)).hwModelKey).toBeNull();
+      await call('PATCH', `/inventory/${firstServer}`, { as: 'cm.rina', body: { values: { isVirtual: 'Physic' } } });
+      expect(await item()).toMatchObject({ generation: '14th Gen', eosDates: ['2030-03-31'] });
 
-      // Physical again: the model is listed again and its records take the saved date.
-      await call('PATCH', `/inventory/${inventoryId}`, { as: 'cm.rina', body: { values: { isVirtual: 'Physic' } } });
-      expect((await item()).eosDate).toBe('2028-12-31');
-      expect((await detail(onServer)).record.eosDate).toBe('2028-12-31');
+      // Clearing the information is allowed.
+      await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, category: null } });
+      expect(await item()).toMatchObject({ category: null, generation: null, firstAvailable: null, salesStatus: null, endOfSale: null, replacement: null, notes: null });
 
-      // Clearing the category is allowed.
-      await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, category: null, eosDate: '2028-12-31' } });
-      expect((await item()).category).toBeNull();
-
-      const audit = await prisma.auditLog.findMany({ where: { entityType: 'hardware_model_eos' }, orderBy: { id: 'desc' }, take: 4 });
-      expect(audit.map((a) => a.action)).toEqual(['HW_MODEL_UPDATE', 'HW_MODEL_SYNC', 'HW_MODEL_UPDATE', 'HW_MODEL_CREATE']);
+      const entry = await prisma.hardwareModelEos.findUniqueOrThrow({ where: { modelKey: key } });
+      const audit = await prisma.auditLog.findMany({ where: { entityType: 'hardware_model_eos', entityId: String(entry.id) }, orderBy: { id: 'desc' } });
+      expect(audit.map((a) => a.action)).toEqual(['HW_MODEL_UPDATE', 'HW_MODEL_CREATE']);
     } finally {
       await prisma.hardwareModelEos.deleteMany({ where: { modelKey: key } });
       for (const id of ids) await call('DELETE', `/records/${id}`, { as: 'cm.rina' });
-      if (inventoryId) await call('DELETE', `/inventory/${inventoryId}`, { as: 'cm.rina' });
+      for (const id of inventoryIds) await call('DELETE', `/inventory/${id}`, { as: 'cm.rina' });
     }
   });
 
@@ -1593,7 +1605,7 @@ describe('hardware model reference (EOS per hardware model)', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Hardware models', 'Servers', 'Report info']);
-    expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, 'Vendor', 'Model', 'Category', 'Servers', 'EOS HW Date', 'Date from', 'EOS Hardware records', 'Notes']);
+    expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, 'Vendor', 'Model', 'Category', 'Generation', 'First available', 'Sales status', 'End of Sale', 'End of Support', 'Replacement', 'Servers', 'EOS Hardware records', 'Notes']);
     expect(wb.worksheets[1].getRow(1).values).toEqual([undefined, 'Vendor', 'Model', 'IP Address', 'Fullname', 'Application', 'EOS HW Date']);
   });
 });

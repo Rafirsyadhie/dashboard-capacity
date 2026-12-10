@@ -716,10 +716,10 @@ async function seedPatching() {
 }
 
 /**
- * Hardware model reference (EOS per model, 2026-11-26), from the same catalogue as the HW records.
- * Two models get no saved date, so the page has models shown "From the sheet" (2026-12-10).
+ * Hardware model EOS: a demo category per catalogue model. The other information (generation, first
+ * available, sales status, end of sale, replacement) stays blank so no made-up vendor data looks real;
+ * End of Support is read from the EOS Hardware records (2026-12-10).
  */
-const HW_MODELS_NOT_IN_REFERENCE = ['ProLiant DL380 Gen10', 'PowerEdge R750'];
 /** Demo categories by form factor (data, not app logic: the app offers whatever categories are in use). */
 const HW_MODEL_CATEGORY = {
   '9009-42A': 'Rack Server',
@@ -739,17 +739,15 @@ const HW_MODEL_CATEGORY = {
 };
 async function seedHardwareModels() {
   if (FRESH) await prisma.hardwareModelEos.deleteMany({ where: { origin: 'SEED' } });
-  const rows = HW_REPORT.filter(([, model]) => !HW_MODELS_NOT_IN_REFERENCE.includes(model)).map(([vendor, model, eosIso]) => ({
+  const rows = HW_REPORT.map(([vendor, model]) => ({
     vendor,
     model,
     category: HW_MODEL_CATEGORY[model] ?? null,
     modelKey: hwModelKey(model),
-    eosDate: d(eosIso),
-    notes: 'Demo entry (public lifecycle date, approximate)',
     origin: 'SEED',
   }));
   const { count } = await prisma.hardwareModelEos.createMany({ data: rows, skipDuplicates: true });
-  console.log(`Hardware model reference: ${count} demo model(s) added.`);
+  console.log(`Hardware model EOS: ${count} demo model categories added.`);
 }
 
 async function main() {

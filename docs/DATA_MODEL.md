@@ -127,7 +127,12 @@ erDiagram
         varchar vendor
         varchar model
         varchar model_key UK "normalised model"
-        date eos_date
+        varchar category
+        varchar generation
+        date first_available
+        varchar sales_status
+        date end_of_sale
+        varchar replacement
         varchar notes
         enum origin "IMPORT | MANUAL | SEED"
     }
@@ -148,7 +153,7 @@ Configuration tables (no foreign keys to records): `recommendation_thresholds`, 
 | **Every original cell in `eos_record_source_values`** (header text + raw value) | Unknown, hidden or unmapped columns are never silently discarded. |
 | **Recommendations materialised in `eos_recommendations`** with `rules_version` and `computed_at` | Priority can be filtered and aggregated in SQL; each result is traceable to the rule configuration that produced it. |
 | **Inventory is its own table, linked by IP at query time** (`inventory_items`, one row per server and database type; every original cell in `inventory_source_values`) | The inventory sheet and the EOS sheets are maintained separately and do not share keys. EOS DB / EOS Hardware dates are looked up when listing (normalised IP + Application, both filled; decided 2026-12-01), so re-importing either side never breaks a link. |
-| **EOS per hardware model in `hardware_model_eos`** (added 2026-11-26), matched on the normalised model, no foreign key | The EOS of a hardware unit is set by its model. Saving an entry writes its date onto every EOS Hardware record with that model (`eos_date`, year, quarter), so every list, chart, filter, export and recommendation keeps reading one column. Records whose model has no entry keep the sheet date. Since 2026-12-10 the page lists the models of the physical inventory servers that match an EOS Hardware record (computed, not stored); a saved date applies only while its model is listed. See [BUSINESS_RULES.md §9](BUSINESS_RULES.md#9-hardware-model-reference-eos-per-model). |
+| **Hardware model information in `hardware_model_eos`** (added 2026-11-26, reshaped 2026-12-10), matched on the normalised model, no foreign key | The Hardware model EOS page lists the models of the physical inventory servers that match an EOS Hardware record (computed, not stored). Their End of Support is read from those records' `eos_date`, so the EOS date lives in one column only; the table keeps what is typed by hand per model (category, generation, first available, sales status, end of sale, replacement, notes). Until 2026-12-10 it held a saved EOS date per model that was written onto the records. See [BUSINESS_RULES.md §9](BUSINESS_RULES.md#9-hardware-model-eos-one-row-per-hardware-model). |
 | **Server-side sessions** (`user_sessions`, token hash only) and **`audit_logs` + `audit_log_changes`** | Revocable sessions; audit entries keep old/new values per field in relational form, not JSON. |
 
 ## Indexes

@@ -6,7 +6,6 @@ import { listValue, statusValue } from '../dropdowns.js';
 import { mapActionStatus, mapMitigation } from '../mappings.js';
 import { clean, normKey } from '../../lib/text.js';
 import { joinOs, parseDb, parseOs } from '../normalize.js';
-import { applyHwModelRef, loadHwModelRefs } from '../hardware-models.js';
 
 /**
  * OS and OS Version are separate fields (decided 2026-11-25):
@@ -143,16 +142,6 @@ export function computeRecordKey(input, current) {
 
 export class WriterCache {
   applications = new Map();
-  /** Hardware model reference, loaded once per cache (one import or one form save). */
-  hwModels = null;
-}
-
-/** OS split + hardware model reference: everything the writer derives before diffing or writing. */
-async function prepareInput(tx, rawInput, existing, cache) {
-  const input = prepareOsInput(rawInput, existing);
-  if (input.category !== 'HW') return input;
-  cache.hwModels ??= await loadHwModelRefs(tx);
-  return applyHwModelRef(input, existing, cache.hwModels).input;
 }
 
 async function resolveApplicationId(tx, name, cache) {
@@ -230,7 +219,7 @@ function actionData(input, maps) {
 
 /** Create a record with its details, primary action and source values. */
 export async function createRecord(tx, rawInput, ctx) {
-  const input = await prepareInput(tx, rawInput, null, ctx.cache);
+  const input = prepareOsInput(rawInput, null);
   const key = computeRecordKey(input);
   if (!key) throw new Error('A record needs at least one identifier (name, IP address or serial number)');
   const assetId = await resolveAssetId(tx, input);
@@ -294,7 +283,7 @@ const ACTION_FIELD_KEYS = FIELDS.filter((f) => f.store === 'action').map((f) => 
  * a status set manually in the app is kept while the workbook value is unchanged.
  */
 export async function updateRecord(tx, existing, rawInput, ctx) {
-  const input = await prepareInput(tx, rawInput, existing, ctx.cache);
+  const input = prepareOsInput(rawInput, existing);
   const diffs = diffRecord(existing, input);
   const changed = new Set(diffs.map((d) => d.field));
   const batchId = input.provenance.importBatchId ?? null;

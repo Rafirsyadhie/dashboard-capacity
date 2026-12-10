@@ -174,7 +174,7 @@ It keeps users, roles, recommendation settings, value and column mappings and th
 | Inventory | **Inventory → Import** |
 | Patching | **Monitoring → Patching → Import** |
 
-Every import shows a review step before anything is saved: new records, updates, unchanged rows, rows that need review and rows that cannot be imported. After the inventory and EOS Hardware imports, open **EOS Hardware → Model EOS reference**: it lists the models of the physical inventory servers that have an EOS Hardware record. Edit a model to save its EOS date. Every hardware record of that model then uses that date.
+Every import shows a review step before anything is saved: new records, updates, unchanged rows, rows that need review and rows that cannot be imported. After the inventory and EOS Hardware imports, open **EOS Hardware → Model EOS reference**: it lists the models of the physical inventory servers that have an EOS Hardware record, with the EOS date from those records. Click a model to see its page and fill in its generation, sales status, end of sale and replacement.
 
 **3. Replace the demo accounts.**
 

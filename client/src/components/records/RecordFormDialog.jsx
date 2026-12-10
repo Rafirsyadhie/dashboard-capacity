@@ -10,7 +10,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, toQuery, formErrorMessage } from '@/lib/api';
 import { CATEGORY_PAGE, formatDate, sheetQuarterOf } from '@/lib/format';
-import { hwModelKey } from '@/lib/hardwareModels';
 import { shortHostname } from '@/lib/inventory';
 import { cn } from '@/lib/utils';
 
@@ -60,16 +59,6 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
   });
   const [values, setValues] = useState(() => Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ''])));
   const [errors, setErrors] = useState({});
-  // EOS Hardware: a date saved for a model in the hardware model reference sets the EOS date (decided 2026-11-26).
-  const hwModels = useQuery({
-    queryKey: ['hardware-models'],
-    queryFn: () => api.get('/hardware-models'),
-    enabled: category === 'HW' && open,
-  });
-  const modelRef = useMemo(() => {
-    const key = category === 'HW' ? hwModelKey(values.hardwareModel) : null;
-    return key ? (hwModels.data?.items.find((i) => i.modelKey === key && i.saved) ?? null) : null;
-  }, [category, values.hardwareModel, hwModels.data]);
 
   const items = useMemo(() => {
     if (!fields.data || !layout.data) return [];
@@ -102,7 +91,6 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     mutationFn: async () => {
       const changed = {};
       for (const { key } of editable) {
-        if (key === 'eosDate' && modelRef) continue;
         const now = (values[key] ?? '').trim();
         const before = (initial[key] ?? '').trim();
         if (now !== before) changed[key] = now === '' ? null : now;
@@ -153,16 +141,6 @@ export function RecordFormDialog({ category, open, onOpenChange, recordId, initi
     const v = values[key] ?? '';
     const common = { id: `f-${key}`, 'aria-invalid': !!errors[key] || undefined };
     if (f.type === 'longtext') return <Textarea {...common} value={v} onChange={(e) => set(key, e.target.value)} rows={3} />;
-    if (key === 'eosDate' && modelRef) {
-      return (
-        <>
-          <Input {...common} type="date" value={(modelRef.eosDate ?? '').slice(0, 10)} disabled />
-          <p className="text-xs text-muted-foreground">
-            Set by the hardware model reference ({modelRef.model}, {formatDate(modelRef.eosDate)}). Change it on the Hardware model EOS page.
-          </p>
-        </>
-      );
-    }
     if (f.type === 'date') return <Input {...common} type="date" value={v.slice(0, 10)} onChange={(e) => set(key, e.target.value)} />;
     if (key in COMBO_CHOICES) {
       const choices = [...new Set([...COMBO_CHOICES[key], ...(options.data?.[key] ?? []).map((o) => o.value)].filter((c) => c.trim()))];

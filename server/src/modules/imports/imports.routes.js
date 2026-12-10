@@ -10,7 +10,6 @@ import { PERMISSIONS } from '../../auth/permissions.js';
 import { env, STORAGE_DIR } from '../../config/env.js';
 import { FIELD_BY_KEY, fieldsForCategory, labelFor, sourceHeaderFor, suggestMapping } from '../../domain/fields.js';
 import { resolveLayout } from '../../domain/sheet-layout.js';
-import { followHwModelDates } from '../../domain/hardware-models.js';
 import { afterRecordsChanged } from '../../domain/records/changes.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
@@ -273,10 +272,7 @@ importsRouter.post('/:id/commit', run, async (req, res) => {
       { field: 'failed', oldValue: null, newValue: String(result.failed) },
     ],
   });
-  // EOS Hardware: new records can list a model whose date is saved in the hardware model reference.
-  const moved = p.category === 'HW' ? await followHwModelDates(prisma, auditContext(req), user.id) : [];
-  const affected = [...new Set([...result.affectedRecordIds, ...moved])];
-  if (affected.length) await afterRecordsChanged(affected);
+  if (result.affectedRecordIds.length) await afterRecordsChanged(result.affectedRecordIds);
   res.json({ batchId: id, ...result, affectedRecordIds: undefined });
 });
 

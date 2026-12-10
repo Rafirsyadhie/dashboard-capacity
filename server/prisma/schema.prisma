@@ -724,29 +724,33 @@ model AuditLogChange {
 // Hardware model reference
 // ---------------------------------------------------------------------------
 
-/// EOS date per hardware model (decided 2026-11-26): the EOS of a hardware unit follows its
-/// model. An EOS Hardware record whose Model matches an entry (case- and space-insensitive,
-/// model_key) takes this date; records whose model has no entry keep the date from the sheet.
+/// Information typed by hand per hardware model, shown on the Hardware model EOS page (decided
+/// 2026-12-10). The page lists the models of physical inventory servers that match an EOS Hardware
+/// record; their End of Support is read from those records, never stored here. Matched on model_key
+/// (case- and space-insensitive).
 model HardwareModelEos {
-  id          Int         @id @default(autoincrement())
-  vendor      String?     @db.VarChar(100)
-  model       String      @db.VarChar(150)
+  id             Int         @id @default(autoincrement())
+  vendor         String?     @db.VarChar(100)
+  model          String      @db.VarChar(150)
   /// Kind of hardware (e.g. Server, Storage). Free text: the choices are the categories already used (added 2026-11-27).
-  category    String?     @db.VarChar(50)
+  category       String?     @db.VarChar(50)
   /// Normalised model (lib/text normKey) used for matching; unique.
-  modelKey    String      @unique @map("model_key") @db.VarChar(150)
-  eosDate     DateTime    @map("eos_date") @db.Date
-  notes       String?     @db.VarChar(500)
-  origin      ValueOrigin @default(MANUAL)
-  createdById Int?        @map("created_by")
-  updatedById Int?        @map("updated_by")
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
+  modelKey       String      @unique @map("model_key") @db.VarChar(150)
+  generation     String?     @db.VarChar(100)
+  firstAvailable DateTime?   @map("first_available") @db.Date
+  salesStatus    String?     @map("sales_status") @db.VarChar(100)
+  endOfSale      DateTime?   @map("end_of_sale") @db.Date
+  replacement    String?     @db.VarChar(150)
+  notes          String?     @db.VarChar(500)
+  origin         ValueOrigin @default(MANUAL)
+  createdById    Int?        @map("created_by")
+  updatedById    Int?        @map("updated_by")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
 
   createdBy User? @relation("HwModelCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy User? @relation("HwModelUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 
-  @@index([eosDate])
   @@index([vendor])
   @@index([category])
   @@map("hardware_model_eos")
