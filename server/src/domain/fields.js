@@ -125,8 +125,14 @@ export function labelFor(field, category) {
 }
 
 /**
+ * "Don't import" in the column mapping (2026-12-10): the column is not read at all, so its
+ * cells are not kept as original values either. Saved mappings store it as the target field.
+ */
+export const SKIP_COLUMN = '__skip';
+
+/**
  * Workbook columns that are only notes for the people filling in the sheet, not data:
- * the import skips them entirely (no field, no preserved source value).
+ * the mapping suggests Don't import for them (no field, no original value).
  */
 const WORKBOOK_NOTE_HEADERS = new Set(["OS Januari '26", 'OS Januari 26', 'OS Jan 26', 'Cek OS M vs Jan26', 'Cek OS M vs Jan 26', 'LKTI OJK', 'XX'].map(normKey));
 /** The six Ya/Tidak decision columns, matched by their opening question. */
@@ -139,7 +145,8 @@ export function isWorkbookNoteHeader(header) {
 
 /**
  * Suggest a target field for each header. Unmatched columns stay unmapped and are
- * still preserved as source values; nothing is merged or dropped automatically.
+ * still preserved as source values; only workbook note columns are suggested as
+ * Don't import. A saved choice comes first, so a note column the team keeps stays kept.
  */
 export function suggestMapping(category, headers, saved) {
   const fields = fieldsForCategory(category);
@@ -166,14 +173,14 @@ export function suggestMapping(category, headers, saved) {
 
     if (!header.trim()) return { columnIndex, header, occurrence, targetField: null, matchedBy: null };
 
-    if (isWorkbookNoteHeader(header)) return { columnIndex, header, occurrence, targetField: null, matchedBy: null };
-
     const fromSaved = savedByKey.get(`${key}#${occurrence}`);
     // A saved choice for a field that no longer exists is ignored.
-    if (fromSaved !== undefined && (fromSaved === '' || fields.some((f) => f.key === fromSaved))) {
-      const r = fromSaved === '' ? { columnIndex, header, occurrence, targetField: null, matchedBy: 'saved' } : pick(fromSaved, 'saved');
+    if (fromSaved !== undefined && (fromSaved === '' || fromSaved === SKIP_COLUMN || fields.some((f) => f.key === fromSaved))) {
+      const r = fromSaved === '' || fromSaved === SKIP_COLUMN ? { columnIndex, header, occurrence, targetField: fromSaved || null, matchedBy: 'saved' } : pick(fromSaved, 'saved');
       if (r) return r;
     }
+
+    if (isWorkbookNoteHeader(header)) return { columnIndex, header, occurrence, targetField: SKIP_COLUMN, matchedBy: 'note' };
 
     const aliasField = aliasIndex.get(key);
     // The workbook repeats "IP Address": the second occurrence is the normalised IP.

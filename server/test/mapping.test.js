@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestMapping } from '../src/domain/fields.js';
+import { SKIP_COLUMN, suggestMapping } from '../src/domain/fields.js';
 
 const h = (headers) => headers.map((header, i) => ({ columnIndex: i + 1, header }));
 
@@ -31,8 +31,10 @@ describe('suggestMapping', () => {
     expect(target(25)).toBe('tindakLanjut');
     // Backup Summary Status per DDMMYY is no longer a field (removed 2026-12-02): kept as an original cell only.
     expect(target(39)).toBeNull();
-    // Workbook note columns (decision flags, OS Januari '26, Cek OS, LKTI OJK, XX) are not data.
-    expect(m.filter((c) => c.targetField === null).map((c) => c.columnIndex)).toEqual([11, 12, 27, 28, 29, 30, 31, 32, 36, 37, 39, 40, 41]);
+    expect(m.filter((c) => c.targetField === null).map((c) => c.columnIndex)).toEqual([11, 12, 39]);
+    // Workbook note columns (decision flags, OS Januari '26, Cek OS, LKTI OJK, XX) are not data: Don't import.
+    expect(m.filter((c) => c.targetField === SKIP_COLUMN).map((c) => c.columnIndex)).toEqual([27, 28, 29, 30, 31, 32, 36, 37, 40, 41]);
+    expect(m[39]).toMatchObject({ matchedBy: 'note' });
   });
 
   it('reads OS_Normalized (split on import) and the app layout with OS + OS Version', () => {
@@ -104,5 +106,15 @@ describe('suggestMapping', () => {
     const m = suggestMapping('OS', h(['Server', 'Remark']), saved);
     expect(m[0]).toMatchObject({ targetField: 'assetName', matchedBy: 'saved' });
     expect(m[1]).toMatchObject({ targetField: null, matchedBy: 'saved' });
+  });
+
+  it("remembers Don't import, and a note column the team chose to keep (2026-12-10)", () => {
+    const saved = [
+      { sourceHeader: 'Kolom Coretan', occurrence: 1, targetField: SKIP_COLUMN },
+      { sourceHeader: 'LKTI OJK', occurrence: 1, targetField: '' },
+    ];
+    const m = suggestMapping('OS', h(['Name', 'Kolom Coretan', 'LKTI OJK', 'XX']), saved);
+    expect(m.map((c) => c.targetField)).toEqual(['assetName', SKIP_COLUMN, null, SKIP_COLUMN]);
+    expect(m.map((c) => c.matchedBy)).toEqual(['alias', 'saved', 'saved', 'note']);
   });
 });

@@ -7,7 +7,7 @@ import { currentUser, requirePermission } from '../auth/middleware.js';
 import { verifyPassword } from '../auth/password.js';
 import { PERMISSIONS, ROLE_CODES, VIEWER_CONFIGURABLE, VIEWER_ROLES } from '../auth/permissions.js';
 import { DEFAULT_THRESHOLDS, SETTING_KEYS } from '../domain/defaults.js';
-import { FIELD_BY_KEY, labelFor } from '../domain/fields.js';
+import { FIELD_BY_KEY, labelFor, SKIP_COLUMN } from '../domain/fields.js';
 import { invalidateValueMaps } from '../domain/mappings.js';
 import { DEFAULT_PATCHING_SCORING, loadPatchingScoring, PATCHING_SCORING_KEY, refreshPatchingScoring } from '../domain/patching-scoring.js';
 import { FROM_SQL as PATCHING_FROM_SQL, prioritySql as patchingPrioritySql } from './patching/query.js';
@@ -305,10 +305,16 @@ settingsRouter.delete('/value-mappings/:id', manage, async (req, res) => {
 // ---------------------------------------------------------------------------
 // Saved column mappings (workbook header -> field), per category
 // ---------------------------------------------------------------------------
+function mappingTargetLabel(r) {
+  if (r.targetField === '') return 'Keep as original value only';
+  if (r.targetField === SKIP_COLUMN) return "Don't import";
+  return FIELD_BY_KEY.has(r.targetField) ? labelFor(FIELD_BY_KEY.get(r.targetField), r.category) : r.targetField;
+}
+
 settingsRouter.get('/column-mappings', view, async (req, res) => {
   const category = ['OS', 'DB', 'HW'].find((c) => c === req.query.category);
   const rows = await prisma.sourceColumnMapping.findMany({ where: category ? { category } : undefined, orderBy: [{ category: 'asc' }, { sourceHeader: 'asc' }] });
-  res.json(rows.map((r) => ({ ...r, targetLabel: r.targetField === '' ? 'Preserve only' : (FIELD_BY_KEY.has(r.targetField) ? labelFor(FIELD_BY_KEY.get(r.targetField), r.category) : r.targetField) })));
+  res.json(rows.map((r) => ({ ...r, targetLabel: mappingTargetLabel(r) })));
 });
 
 settingsRouter.delete('/column-mappings/:id', manage, async (req, res) => {
@@ -320,7 +326,7 @@ settingsRouter.delete('/column-mappings/:id', manage, async (req, res) => {
     action: 'COLUMN_MAPPING_DELETE',
     entityType: 'source_column_mapping',
     entityId: id,
-    summary: `Removed saved column mapping ${existing.category} "${existing.sourceHeader}" → ${existing.targetField || 'preserve only'}`,
+    summary: `Removed saved column mapping ${existing.category} "${existing.sourceHeader}" → ${mappingTargetLabel(existing)}`,
   });
   res.status(204).end();
 });

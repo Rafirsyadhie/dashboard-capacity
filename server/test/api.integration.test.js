@@ -13,6 +13,7 @@ vi.mock('../src/lib/backup.js', () => ({ backupDatabase: vi.fn(async () => 'D:/e
 import '../src/config/env.js';
 import '../src/routes.js';
 import { createApp } from '../src/app.js';
+import { SKIP_COLUMN } from '../src/domain/fields.js';
 import { INVENTORY_COLUMNS, INVENTORY_SHEET } from '../src/domain/inventory.js';
 import { hashPassword } from '../src/auth/password.js';
 import { PATCHING_COLUMNS, PATCHING_FILE_COLUMNS } from '../src/domain/patching.js';
@@ -642,6 +643,26 @@ describe('Done follows the Tindak Lanjut (team rule, 2026-12-10)', () => {
     // A bare Done without a Tindak Lanjut is accepted from a file.
     expect(bare.messages.some((m) => m.code === 'DONE_TINDAK_LANJUT_MISMATCH')).toBe(false);
     expect(prepareOsInput(bare.input, null).values.summaryStatus).toBe('Done');
+  });
+
+  it("EOS import: a column set to Don't import is neither read nor kept as an original value", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('OS');
+    ws.addRow(['Fullname', 'IP Address', 'Coretan', 'Catatan', 'LKTI OJK']);
+    ws.addRow([`zz-skip-import-${Date.now()}`, '10.250.250.251', 'jangan disimpan', 'disimpan', 'Ya']);
+    const file = await parseXlsx(Buffer.from(await wb.xlsx.writeBuffer()));
+    const columns = [
+      { columnIndex: 1, header: 'Fullname', targetField: 'assetName' },
+      { columnIndex: 2, header: 'IP Address', targetField: 'ipAddress' },
+      { columnIndex: 3, header: 'Coretan', targetField: SKIP_COLUMN },
+      { columnIndex: 4, header: 'Catatan', targetField: null },
+      // A note column the team chose to keep is kept.
+      { columnIndex: 5, header: 'LKTI OJK', targetField: null },
+    ];
+    const preview = await buildEosPreview({ category: 'OS', file, sheetName: 'OS', headerRow: 1, columns, strategy: 'UPSERT', sourceSheet: 'OS' });
+    expect(preview.rows[0].input.sourceValues.map((v) => v.sourceColumn)).toEqual(['Fullname', 'IP Address', 'Catatan', 'LKTI OJK']);
+    expect(preview.batchMessages).toContainEqual(expect.objectContaining({ code: 'COLUMNS_NOT_IMPORTED', message: '1 column(s) are not imported: "Coretan".' }));
+    expect(preview.batchMessages).toContainEqual(expect.objectContaining({ code: 'COLUMNS_PRESERVED_ONLY' }));
   });
 
   it('Patching: the same rule, and "Done …" counts as Completed in the lists', async () => {

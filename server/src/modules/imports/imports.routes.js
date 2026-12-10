@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware.js';
 import { PERMISSIONS } from '../../auth/permissions.js';
 import { env, STORAGE_DIR } from '../../config/env.js';
-import { FIELD_BY_KEY, fieldsForCategory, labelFor, sourceHeaderFor, suggestMapping } from '../../domain/fields.js';
+import { FIELD_BY_KEY, fieldsForCategory, labelFor, SKIP_COLUMN, sourceHeaderFor, suggestMapping } from '../../domain/fields.js';
 import { resolveLayout } from '../../domain/sheet-layout.js';
 import { afterRecordsChanged } from '../../domain/records/changes.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
@@ -349,7 +349,7 @@ importsRouter.get('/:id', view, async (req, res) => {
   res.json({
     ...rest,
     importedBy: batch.importedBy.fullName,
-    columnMappings: batch.columnMappings.map((m) => ({ ...m, targetLabel: m.targetField ? fieldLabel(m.targetField, batch.category) : 'Preserved only' })),
+    columnMappings: batch.columnMappings.map((m) => ({ ...m, targetLabel: m.targetField === SKIP_COLUMN ? 'Not imported' : m.targetField ? fieldLabel(m.targetField, batch.category) : 'Kept as original value only' })),
     logLevels: Object.fromEntries(levels.map((l) => [l.level, l._count])),
     outcomes: Object.fromEntries(outcomes.map((o) => [o.outcome, o._count])),
     messageCodes: codes.map((c) => ({ code: c.code, level: c.level, count: c._count })),

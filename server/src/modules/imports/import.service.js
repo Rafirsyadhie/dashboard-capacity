@@ -1,4 +1,4 @@
-import { FIELD_BY_KEY, isWorkbookNoteHeader } from '../../domain/fields.js';
+import { FIELD_BY_KEY, SKIP_COLUMN } from '../../domain/fields.js';
 import { doneConflict, resolveValue } from '../../domain/dropdowns.js';
 import { getValueMaps } from '../../domain/mappings.js';
 import { createRecord, diffRecord, FULL_RECORD_INCLUDE, prepareOsInput, updateRecord, WriterCache } from '../../domain/records/writer.js';
@@ -25,7 +25,7 @@ export function validateMapping(category, columns) {
   const warnings = [];
   const seen = new Map();
   for (const c of columns) {
-    if (!c.targetField) continue;
+    if (!c.targetField || c.targetField === SKIP_COLUMN) continue;
     const f = FIELD_BY_KEY.get(c.targetField);
     if (!f || !f.categories.includes(category)) {
       errors.push(`Column ${columnLetter(c.columnIndex)} "${c.header}" is mapped to an unknown field "${c.targetField}".`);
@@ -48,27 +48,28 @@ export function validateMapping(category, columns) {
     }
   }
   if (category === 'DB' && !mapped.has('dbName')) warnings.push({ level: 'WARNING', code: 'DB_NAME_NOT_MAPPED', column: null, message: 'No column is mapped to DB Name; databases on the same server cannot be told apart.' });
-  const notes = columns.filter((c) => !c.targetField && c.header && isWorkbookNoteHeader(c.header));
-  if (notes.length) {
-    warnings.push({
-      level: 'INFO',
-      code: 'NOTE_COLUMNS_SKIPPED',
-      column: null,
-      message: `${notes.length} workbook note column(s) are not imported: ${notes.map((c) => `"${c.header}"`).join(', ')}.`,
-    });
-  }
-  const unmapped = columns.filter((c) => !c.targetField && c.header && !isWorkbookNoteHeader(c.header));
+  warnings.push(...columnChoiceMessages(columns));
+  return { errors, warnings };
+}
+
+/** File-level messages about the columns set to Don't import, kept as original values only, or without a header. */
+export function columnChoiceMessages(columns) {
+  const out = [];
+  const name = (c) => `"${c.header || `Column ${columnLetter(c.columnIndex)}`}"`;
+  const skipped = columns.filter((c) => c.targetField === SKIP_COLUMN);
+  if (skipped.length) out.push({ level: 'INFO', code: 'COLUMNS_NOT_IMPORTED', column: null, message: `${skipped.length} column(s) are not imported: ${skipped.map(name).join(', ')}.` });
+  const unmapped = columns.filter((c) => !c.targetField && c.header);
   if (unmapped.length) {
-    warnings.push({
+    out.push({
       level: 'INFO',
       code: 'COLUMNS_PRESERVED_ONLY',
       column: null,
-      message: `${unmapped.length} column(s) are not mapped to a field and will be preserved as original source values: ${unmapped.map((c) => `"${c.header}"`).join(', ')}.`,
+      message: `${unmapped.length} column(s) are not mapped to a field and will be preserved as original source values: ${unmapped.map(name).join(', ')}.`,
     });
   }
-  const noHeader = columns.filter((c) => !c.header);
-  if (noHeader.length) warnings.push({ level: 'WARNING', code: 'COLUMN_WITHOUT_HEADER', column: null, message: `${noHeader.length} column(s) have data but no header; their values are preserved under the column letter.` });
-  return { errors, warnings };
+  const noHeader = columns.filter((c) => !c.header && c.targetField !== SKIP_COLUMN);
+  if (noHeader.length) out.push({ level: 'WARNING', code: 'COLUMN_WITHOUT_HEADER', column: null, message: `${noHeader.length} column(s) have data but no header; their values are preserved under the column letter.` });
+  return out;
 }
 
 function convert(f, cell, colLabel, msgs) {
@@ -141,8 +142,10 @@ export async function buildPreview(args) {
     for (const h of headers) {
       const cell = cells.get(h.columnIndex);
       const colLabel = `${columnLetter(h.columnIndex)} ${h.header}`.trim();
-      if (cell?.text && !(h.header && isWorkbookNoteHeader(h.header))) sourceValues.push({ columnIndex: h.columnIndex, sourceColumn: (h.header || `Column ${columnLetter(h.columnIndex)}`).slice(0, 255), rawValue: cell.text });
       const choice = byIndex.get(h.columnIndex);
+      // Don't import: no field and no original value.
+      if (choice?.targetField === SKIP_COLUMN) continue;
+      if (cell?.text) sourceValues.push({ columnIndex: h.columnIndex, sourceColumn: (h.header || `Column ${columnLetter(h.columnIndex)}`).slice(0, 255), rawValue: cell.text });
       if (!choice?.targetField) continue;
       const f = FIELD_BY_KEY.get(choice.targetField);
       if (!f) continue;

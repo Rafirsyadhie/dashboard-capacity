@@ -9,7 +9,7 @@ export function EosImportDialog({ category, open, onOpenChange }) {
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-5xl">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>Import {CATEGORY_PAGE[category]}</DialogTitle>
-          <DialogDescription>Every column is kept, every row is checked, and nothing is saved until you confirm.</DialogDescription>
+          <DialogDescription>Every row is checked, and nothing is saved until you confirm.</DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
           <ImportWizard category={category} onClose={() => onOpenChange(false)} />

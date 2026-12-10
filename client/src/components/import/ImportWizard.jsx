@@ -26,6 +26,8 @@ const GROUP_LABEL = {
   monitoring: 'Monitoring & escalation',
 };
 const PRESERVE = '__preserve';
+/** Don't import: the column is not read, and its cells are not kept as original values. */
+const SKIP = '__skip';
 const STATUS_TEXT = {
   NEW: 'New record',
   UPDATE: 'Changes an existing record',
@@ -141,7 +143,7 @@ export function ImportWizard({ category, onClose }) {
 
   const duplicates = useMemo(() => {
     const seen = new Map();
-    for (const v of Object.values(mapping)) if (v) seen.set(v, (seen.get(v) ?? 0) + 1);
+    for (const v of Object.values(mapping)) if (v && v !== SKIP) seen.set(v, (seen.get(v) ?? 0) + 1);
     return new Set([...seen.entries()].filter(([, n]) => n > 1).map(([k]) => k));
   }, [mapping]);
   const hasIdentifier = Object.values(mapping).some((v) => v === 'assetName' || v === 'ipAddress' || v === 'ipAddressNormalized' || v === 'serialNumber');
@@ -308,7 +310,7 @@ export function ImportWizard({ category, onClose }) {
         <div className="space-y-4">
           <Panel
             title="Map workbook columns to fields"
-            description={`${analysis.columns.length} columns, ${analysis.dataRows.toLocaleString('en-US')} data rows. Columns you do not map are still stored as original source values — nothing is discarded.`}
+            description={`${analysis.columns.length} columns, ${analysis.dataRows.toLocaleString('en-US')} data rows. Columns not mapped to a field are kept as original values, unless set to Don't import.`}
             bodyClassName="p-0"
           >
             <div className="max-h-[60vh] overflow-auto scrollbar-thin">
@@ -331,7 +333,7 @@ export function ImportWizard({ category, onClose }) {
                         <td className="num px-3 py-2 text-xs text-muted-foreground">{c.letter}</td>
                         <td className="px-3 py-2">
                           <div className="max-w-72 break-words">{c.header || <span className="italic text-muted-foreground">(no header)</span>}</div>
-                          {c.matchedBy && <div className="text-[11px] text-muted-foreground">{{ alias: 'Recognised header', saved: 'Saved from an earlier import', repeat: 'Second “IP Address” = normalized IP', prefix: 'Recognised question header' }[c.matchedBy] ?? ''}</div>}
+                          {c.matchedBy && <div className="text-[11px] text-muted-foreground">{{ alias: 'Recognised header', saved: 'Saved from an earlier import', repeat: 'Second “IP Address” = normalized IP', prefix: 'Recognised question header', note: 'Workbook note column' }[c.matchedBy] ?? ''}</div>}
                         </td>
                         <td className="px-3 py-2">
                           <div className="max-w-80 space-y-0.5 font-mono text-xs text-muted-foreground">
@@ -340,10 +342,11 @@ export function ImportWizard({ category, onClose }) {
                         </td>
                         <td className="px-3 py-2">
                           <Select value={value} onValueChange={(v) => setMapping((m) => ({ ...m, [c.columnIndex]: v === PRESERVE ? null : v }))}>
-                            <SelectTrigger size="sm" className={cn('h-8 w-full bg-card', value === PRESERVE && 'text-muted-foreground', dup && 'border-sev-critical')} aria-label={`Field for column ${c.letter}`}>
+                            <SelectTrigger size="sm" className={cn('h-8 w-full bg-card', (value === PRESERVE || value === SKIP) && 'text-muted-foreground', dup && 'border-sev-critical')} aria-label={`Field for column ${c.letter}`}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent className="max-h-80">
+                              <SelectItem value={SKIP}>Don't import</SelectItem>
                               <SelectItem value={PRESERVE}>Keep as original value only</SelectItem>
                               {Object.entries(GROUP_LABEL).map(([g, gl]) => {
                                 const fs = analysis.fields.filter((f) => f.group === g);
