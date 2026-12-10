@@ -693,6 +693,57 @@ describe('Settings → Dropdown lists (2026-12-09)', () => {
     if (done) expect((await call('PATCH', `/settings/dropdowns/options/${done.id}`, { as: 'admin', body: { countsAs: 'IN_PROGRESS' } })).status).toBe(400);
   });
 
+  it('adds a word read as blank, and turns one into a choice; counts the original cells of each word', async () => {
+    const stamp = Date.now();
+    let l = await lists();
+    // Original cells: every word carries the number of imported rows whose cell held it (Settings only).
+    for (const w of [...l.EOS_STATUS.options.flatMap((o) => o.aliases), ...l.EOS_STATUS.blank]) expect(typeof w.originalRows, w.value).toBe('number');
+    const viewerLists = Object.fromEntries((await call('GET', '/settings/dropdowns', { as: 'viewer.ops' })).json.lists.map((x) => [x.key, x]));
+    expect(viewerLists.EOS_STATUS.options.flatMap((o) => o.aliases).every((a) => a.originalRows === 0)).toBe(true);
+    const sourceRows = await prisma.$queryRaw`SELECT COUNT(DISTINCT eos_record_id)::int AS n FROM eos_record_source_values WHERE LOWER(BTRIM(raw_value)) = '1. in progress' AND LOWER(source_column) = 'summary status' AND import_batch_id IS NULL`;
+    const inProgressWord = l.EOS_STATUS.options.flatMap((o) => o.aliases).find((a) => a.value === '1. In Progress');
+    if (inProgressWord) expect(inProgressWord.originalRows).toBeGreaterThanOrEqual(Number(sourceRows[0].n));
+
+    // + Add word: a word nobody uses yet is read as blank.
+    const add = (value) => call('POST', '/settings/dropdowns/PATCHING_TINDAK_LANJUT/values', { as: 'admin', body: { value, optionId: null } });
+    expect((await add(`zz kosong ${stamp}`)).status).toBe(201);
+    expect((await add('patch')).status).toBe(400);
+    l = await lists();
+    const blankWord = l.PATCHING_TINDAK_LANJUT.blank.find((b) => b.value === `zz kosong ${stamp}`);
+    expect(blankWord).toBeTruthy();
+    try {
+      // Read it as an existing choice instead.
+      const patchChoice = l.PATCHING_TINDAK_LANJUT.options.find((o) => o.label === 'Patch');
+      expect((await call('PATCH', `/settings/dropdowns/aliases/${blankWord.id}`, { as: 'cm.rina', body: { optionId: patchChoice.id } })).status).toBe(403);
+      expect((await call('PATCH', `/settings/dropdowns/aliases/${blankWord.id}`, { as: 'admin', body: { optionId: patchChoice.id } })).status).toBe(200);
+      l = await lists();
+      expect(l.PATCHING_TINDAK_LANJUT.blank.some((b) => b.id === blankWord.id)).toBe(false);
+      expect(l.PATCHING_TINDAK_LANJUT.options.find((o) => o.id === patchChoice.id).aliases.map((a) => a.value)).toContain(`zz kosong ${stamp}`);
+      // Only words read as blank are changed here.
+      expect((await call('PATCH', `/settings/dropdowns/aliases/${blankWord.id}`, { as: 'admin', body: { optionId: patchChoice.id } })).status).toBe(400);
+
+      // Add it as a new choice instead: the word becomes the choice's name.
+      expect((await add(`zz Belum ${stamp}`)).status).toBe(201);
+      l = await lists();
+      const second = l.PATCHING_TINDAK_LANJUT.blank.find((b) => b.value === `zz Belum ${stamp}`);
+      expect((await call('PATCH', `/settings/dropdowns/aliases/${second.id}`, { as: 'admin', body: { newChoice: true } })).status).toBe(200);
+      l = await lists();
+      expect(l.PATCHING_TINDAK_LANJUT.options.map((o) => o.label)).toContain(`zz Belum ${stamp}`);
+      expect(l.PATCHING_TINDAK_LANJUT.blank.some((b) => b.value === `zz Belum ${stamp}`)).toBe(false);
+      // Status choices count as In progress or Completed only.
+      const eosBlank = (await call('POST', '/settings/dropdowns/EOS_STATUS/values', { as: 'admin', body: { value: `zz tunggu ${stamp}`, optionId: null } }));
+      expect(eosBlank.status).toBe(201);
+      l = await lists();
+      const eosWord = l.EOS_STATUS.blank.find((b) => b.value === `zz tunggu ${stamp}`);
+      expect((await call('PATCH', `/settings/dropdowns/aliases/${eosWord.id}`, { as: 'admin', body: { newChoice: true, countsAs: 'PENDING' } })).status).toBe(400);
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'DROPDOWN_UPDATE', entityId: 'PATCHING_TINDAK_LANJUT', summary: { contains: `zz Belum ${stamp}` } }, orderBy: { id: 'desc' } });
+      expect(audit.summary).toContain('no longer read as blank, added as a choice');
+    } finally {
+      await prisma.dropdownOption.deleteMany({ where: { label: { contains: String(stamp) } } });
+      await prisma.dropdownAlias.deleteMany({ where: { value: { contains: String(stamp) } } });
+    }
+  });
+
   it('fixes values not in the list: rows take the choice name and EOS follow-ups are re-counted', async () => {
     const stamp = Date.now();
     const odd = `zz migrasi ${stamp}`;

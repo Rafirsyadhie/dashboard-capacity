@@ -12,10 +12,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, formErrorMessage } from '@/lib/api';
-import { countsAsLabel, useDropdowns } from '@/lib/dropdowns';
+import { countsAsLabel, normValue, useDropdowns } from '@/lib/dropdowns';
 import { cn } from '@/lib/utils';
 
 const rowsText = (n) => `${n} row${n === 1 ? '' : 's'}`;
+/** What a value that is not in the list shows as. */
+const notInListAs = (list) => (list.field === 'Status' ? 'Unmapped status' : 'Undecided');
+/** The choice or blank word a word already belongs to, case and spacing ignored. */
+function wordOwner(list, word) {
+  const k = normValue(word);
+  const option = list.options.find((o) => normValue(o.label) === k || o.aliases.some((a) => normValue(a.value) === k));
+  if (option) return `already read as ${option.label}`;
+  if (list.blank.some((b) => normValue(b.value) === k)) return 'already read as blank';
+  return null;
+}
 
 const CAPTION = {
   EOS_STATUS: 'Choices for Summary Status; Done is saved with the Tindak Lanjut, as in “Done Upgrade”.',
@@ -71,21 +81,65 @@ function OptionDialog({ list, option, onClose }) {
   const [countsAs, setCountsAs] = useState(option?.countsAs ?? null);
   const [aliases, setAliases] = useState((option?.aliases ?? []).map((a) => a.value).join('\n'));
   const [errors, setErrors] = useState({});
+  const [confirming, setConfirming] = useState(false);
   const change = useListChange();
   const renamed = option && label.trim() && label.trim() !== option.label;
+  const words = aliases.split('\n').map((a) => a.trim()).filter(Boolean);
+  // Words taken out of "Also read as": files that still use them show as Not in list after the next import.
+  const removed = (option?.aliases ?? []).filter((a) => !words.some((w) => normValue(w) === normValue(a.value)) && normValue(a.value) !== normValue(label));
   const save = (e) => {
-    e.preventDefault();
+    e?.preventDefault();
+    if (removed.length && !confirming) {
+      setConfirming(true);
+      return;
+    }
     setErrors({});
-    const body = { label, aliases: aliases.split('\n').map((a) => a.trim()).filter(Boolean), ...(list.countsAs ? { countsAs } : {}) };
+    const body = { label, aliases: words, ...(list.countsAs ? { countsAs } : {}) };
     change.mutate({
       method: option ? 'patch' : 'post',
       path: option ? `/settings/dropdowns/options/${option.id}` : `/settings/dropdowns/${list.key}/options`,
       body,
       done: option ? 'Choice saved' : 'Choice added',
       after: onClose,
-      onFieldErrors: setErrors,
+      onFieldErrors: (e) => {
+        setConfirming(false);
+        setErrors(e);
+      },
     });
   };
+  if (confirming) {
+    return (
+      <Dialog open onOpenChange={(o) => !o && !change.isPending && onClose()}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Remove {removed.length === 1 ? `“${removed[0].value}”` : `${removed.length} words`} from “{option.label}”?
+            </DialogTitle>
+            <DialogDescription>
+              Rows keep their value; a file that still says {removed.length === 1 ? 'it' : 'one of them'} shows as Not in list ({notInListAs(list)}) after the next import.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-1 text-sm">
+            {removed.map((a) => (
+              <li key={a.id} className="flex items-baseline justify-between gap-3">
+                <span className="rounded-sm border bg-muted/40 px-1.5 py-0.5 text-xs">{a.value}</span>
+                <span className="text-xs text-muted-foreground">{a.originalRows ? `in ${a.originalRows} imported row${a.originalRows === 1 ? '' : 's'}` : 'not in any imported row'}</span>
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirming(false)} disabled={change.isPending}>
+              Back
+            </Button>
+            <Button variant="destructive" onClick={() => save()} disabled={change.isPending}>
+              {change.isPending && <Loader2 className="animate-spin" />}
+              Remove and save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
   return (
     <Dialog open onOpenChange={(o) => !o && !change.isPending && onClose()}>
       <DialogContent className="sm:max-w-md">
@@ -199,7 +253,7 @@ function DeleteDialog({ list, option, onClose }) {
 function RemoveBlankDialog({ list, word, onClose }) {
   const change = useListChange();
   const remove = () => change.mutate({ method: 'delete', path: `/settings/dropdowns/aliases/${word.id}`, done: `“${word.value}” no longer reads as blank`, after: onClose });
-  const shownAs = list.key.endsWith('STATUS') ? 'Unmapped status' : 'undecided';
+  const shownAs = notInListAs(list);
   return (
     <Dialog open onOpenChange={(o) => !o && !change.isPending && onClose()}>
       <DialogContent className="sm:max-w-md">
@@ -216,6 +270,136 @@ function RemoveBlankDialog({ list, word, onClose }) {
           <Button variant="destructive" onClick={remove} disabled={change.isPending}>
             {change.isPending && <Loader2 className="animate-spin" />}
             Stop reading as blank
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Add a word read as blank: rows holding it become blank, and later imports read it as blank. */
+function AddBlankWordDialog({ list, onClose }) {
+  const [word, setWord] = useState('');
+  const [errors, setErrors] = useState({});
+  const change = useListChange();
+  const value = word.replace(/\s+/g, ' ').trim();
+  const taken = value ? wordOwner(list, value) : null;
+  const rows = value ? (list.notInList.find((v) => normValue(v.value) === normValue(value))?.rows ?? 0) : 0;
+  const add = (e) => {
+    e.preventDefault();
+    setErrors({});
+    change.mutate({
+      method: 'post',
+      path: `/settings/dropdowns/${list.key}/values`,
+      body: { value, optionId: null },
+      done: `“${value}” now reads as blank`,
+      after: onClose,
+      onFieldErrors: (e2) => setErrors({ word: e2.label ?? e2.value ?? Object.values(e2)[0] }),
+    });
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && !change.isPending && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add a word read as blank</DialogTitle>
+          <DialogDescription>A value with this word counts as {list.field === 'Status' ? 'Not started' : 'Undecided'}, in files and forms.</DialogDescription>
+        </DialogHeader>
+        <form id="dd-blank-add" onSubmit={add} className="space-y-1">
+          <Label htmlFor="dd-blank-word" required>
+            Word
+          </Label>
+          <Input id="dd-blank-word" value={word} maxLength={100} onChange={(e) => setWord(e.target.value)} placeholder="e.g. N/A" aria-invalid={!!(taken || errors.word) || undefined} autoFocus />
+          {taken || errors.word ? (
+            <p className="text-xs text-sev-critical">{taken ? `“${value}” is ${taken}.` : errors.word}</p>
+          ) : (
+            value && <p className="text-xs text-muted-foreground">{rows ? `${rowsText(rows)} hold “${value}”; they become blank.` : `No row holds “${value}” now.`}</p>
+          )}
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={change.isPending}>
+            Cancel
+          </Button>
+          <Button type="submit" form="dd-blank-add" disabled={change.isPending || !value || !!taken}>
+            {change.isPending && <Loader2 className="animate-spin" />}
+            {rows ? `Add and update ${rowsText(rows)}` : 'Add word'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A word read as blank: read it as a choice or a new choice instead, or stop reading it as blank. */
+function BlankWordDialog({ list, word, onClose }) {
+  const [how, setHow] = useState('choice');
+  const [optionId, setOptionId] = useState('');
+  const [countsAs, setCountsAs] = useState(null);
+  const change = useListChange();
+  const target = how === 'choice' ? list.options.find((o) => String(o.id) === optionId)?.label : how === 'new' ? `a new choice “${word.value}”` : null;
+  const apply = () => {
+    if (how === 'stop') {
+      change.mutate({ method: 'delete', path: `/settings/dropdowns/aliases/${word.id}`, done: `“${word.value}” no longer reads as blank`, after: onClose });
+      return;
+    }
+    change.mutate({
+      method: 'patch',
+      path: `/settings/dropdowns/aliases/${word.id}`,
+      body: how === 'new' ? { newChoice: true, ...(list.countsAs ? { countsAs } : {}) } : { optionId: Number(optionId) },
+      done: how === 'new' ? `“${word.value}” added as a choice` : `“${word.value}” now reads as ${target}`,
+      after: onClose,
+    });
+  };
+  const ready = how === 'stop' || (how === 'choice' && optionId) || (how === 'new' && (!list.countsAs || countsAs));
+  const radio = (value, text) => (
+    <label className="flex cursor-pointer items-center gap-2 text-sm">
+      <input type="radio" name="dd-blank" value={value} checked={how === value} onChange={() => setHow(value)} className="size-4 accent-primary" />
+      {text}
+    </label>
+  );
+  return (
+    <Dialog open onOpenChange={(o) => !o && !change.isPending && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Change “{word.value}”</DialogTitle>
+          <DialogDescription>It is read as blank now.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          {radio('choice', 'Read it as an existing choice')}
+          {how === 'choice' && (
+            <Select value={optionId} onValueChange={setOptionId}>
+              <SelectTrigger className="ml-6 w-[calc(100%-1.5rem)]" aria-label="Choice">
+                <SelectValue placeholder="Choose" />
+              </SelectTrigger>
+              <SelectContent>
+                {list.options.map((o) => (
+                  <SelectItem key={o.id} value={String(o.id)}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {radio('new', 'Add it as a new choice')}
+          {how === 'new' && list.countsAs && (
+            <div className="ml-6 space-y-1">
+              <Label htmlFor="dd-blank-counts">Counts as</Label>
+              <CountsAsSelect id="dd-blank-counts" list={list} value={countsAs} onChange={setCountsAs} />
+            </div>
+          )}
+          {radio('stop', 'Stop reading it as blank')}
+          <p className="text-xs text-muted-foreground">
+            {how === 'stop'
+              ? `Rows are not changed; from now on “${word.value}” is kept as written and shows as Not in list (${notInListAs(list)}).`
+              : `Rows that are blank now stay blank; the next import reads “${word.value}” as ${target ?? 'that choice'}.`}
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={change.isPending}>
+            Cancel
+          </Button>
+          <Button variant={how === 'stop' ? 'destructive' : 'default'} onClick={apply} disabled={change.isPending || !ready}>
+            {change.isPending && <Loader2 className="animate-spin" />}
+            {how === 'stop' ? 'Stop reading as blank' : 'Save'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -391,30 +575,43 @@ function ListPanel({ list }) {
         </div>
       )}
 
-      {list.blank.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t px-4 py-2.5 text-xs">
-          <span className="text-muted-foreground">Read as blank:</span>
-          {list.blank.map((b) => (
-            <span key={b.id} className="inline-flex items-center gap-0.5 rounded-sm border bg-muted/40 py-0.5 pr-0.5 pl-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 border-t px-4 py-2.5 text-xs">
+        <span className="text-muted-foreground">Read as blank:</span>
+        {list.blank.length === 0 && <span className="text-muted-foreground">none</span>}
+        {list.blank.map((b) => (
+          <span key={b.id} className="inline-flex items-center gap-0.5 rounded-sm border bg-muted/40 py-0.5 pr-0.5 pl-0.5">
+            <button
+              type="button"
+              className="rounded-sm px-1 underline-offset-2 hover:underline"
+              title="Read it as a choice instead, or stop reading it as blank"
+              aria-label={`Change ${b.value}`}
+              onClick={() => setDialog({ kind: 'blankWord', word: b })}
+            >
               {b.value}
-              <button
-                type="button"
-                className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label={`Stop reading ${b.value} as blank`}
-                disabled={change.isPending}
-                onClick={() => setDialog({ kind: 'blank', word: b })}
-              >
-                <X className="size-3" />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+            </button>
+            <button
+              type="button"
+              className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={`Stop reading ${b.value} as blank`}
+              disabled={change.isPending}
+              onClick={() => setDialog({ kind: 'blank', word: b })}
+            >
+              <X className="size-3" />
+            </button>
+          </span>
+        ))}
+        <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={() => setDialog({ kind: 'blankAdd' })}>
+          <Plus />
+          Add word
+        </Button>
+      </div>
 
       {dialog?.kind === 'option' && <OptionDialog list={list} option={dialog.option} onClose={close} />}
       {dialog?.kind === 'delete' && <DeleteDialog list={list} option={dialog.option} onClose={close} />}
       {dialog?.kind === 'fix' && <FixDialog list={list} item={dialog.item} onClose={close} />}
       {dialog?.kind === 'blank' && <RemoveBlankDialog list={list} word={dialog.word} onClose={close} />}
+      {dialog?.kind === 'blankWord' && <BlankWordDialog list={list} word={dialog.word} onClose={close} />}
+      {dialog?.kind === 'blankAdd' && <AddBlankWordDialog list={list} onClose={close} />}
     </Panel>
   );
 }

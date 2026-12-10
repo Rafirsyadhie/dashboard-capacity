@@ -16,7 +16,9 @@ import {
   statusOf,
   statusValue,
 } from '../domain/dropdowns.js';
+import { FIELD_BY_KEY } from '../domain/fields.js';
 import { invalidateValueMaps } from '../domain/mappings.js';
+import { mapPatchingHeaders } from '../domain/patching.js';
 import { afterRecordsChanged } from '../domain/records/changes.js';
 import { auditContext, writeAudit } from '../lib/audit.js';
 import { invalidateCache } from '../lib/cache.js';
@@ -64,7 +66,37 @@ async function usageOf(key, db = prisma) {
   return rows.map((r) => ({ value: r.v, rows: Number(r.n) }));
 }
 
-function describeList(key, state, usage) {
+/**
+ * How many imported rows had each word in their original cell (the source values), case and spacing
+ * ignored: rows store the choice's name, so this is where a file's own wording ("1. In Progress") is seen.
+ * EOS cells are found by the column mapping of their import (or the standard header when there is none).
+ */
+async function originalCounts(key) {
+  const t = TARGETS[key];
+  let rows;
+  if (t.eos) {
+    const fieldKey = key === 'EOS_STATUS' ? 'summaryStatus' : 'tindakLanjut';
+    const f = FIELD_BY_KEY.get(fieldKey);
+    const headers = [...new Set([f.source, f.label, ...(f.aliases ?? [])].filter(Boolean).map(normValue))];
+    rows = await prisma.$queryRaw`SELECT ${normSql(Prisma.sql`sv.raw_value`)} AS k, COUNT(DISTINCT sv.eos_record_id)::int AS n
+      FROM eos_record_source_values sv
+      LEFT JOIN import_column_mappings m ON m.batch_id = sv.import_batch_id AND m.column_index = sv.column_index
+      WHERE sv.raw_value IS NOT NULL
+        AND (m.target_field = ${fieldKey} OR (m.id IS NULL AND ${normSql(Prisma.sql`sv.source_column`)} IN (${Prisma.join(headers)})))
+      GROUP BY 1`;
+  } else {
+    const columnKey = key === 'PATCHING_STATUS' ? 'status' : 'tindakLanjut';
+    const columns = await prisma.$queryRaw`SELECT DISTINCT source_column AS c FROM patching_source_values`;
+    const headers = columns.map((r) => r.c).filter((c) => mapPatchingHeaders([{ columnIndex: 0, header: c }])[0].key === columnKey);
+    if (!headers.length) return new Map();
+    rows = await prisma.$queryRaw`SELECT ${normSql(Prisma.sql`raw_value`)} AS k, COUNT(DISTINCT patching_item_id)::int AS n
+      FROM patching_source_values WHERE raw_value IS NOT NULL AND source_column IN (${Prisma.join(headers)}) GROUP BY 1`;
+  }
+  return new Map(rows.map((r) => [r.k, Number(r.n)]));
+}
+
+function describeList(key, state, usage, originals = new Map()) {
+  const withOriginals = (words) => words.map((w) => ({ ...w, originalRows: originals.get(normValue(w.value)) ?? 0 }));
   const list = state[key];
   const optionRows = new Map();
   const notInList = new Map();
@@ -88,16 +120,19 @@ function describeList(key, state, usage) {
     countsAs: DROPDOWN_LISTS[key].countsAs,
     required: DROPDOWN_LISTS[key].required,
     tindakLanjut: DROPDOWN_LISTS[key].tindakLanjut ?? null,
-    options: list.options.map((o) => ({ id: o.id, label: o.label, countsAs: o.countsAs, sortOrder: o.sortOrder, aliases: o.aliases, rows: optionRows.get(o.id) ?? 0 })),
-    blank: list.blank,
+    options: list.options.map((o) => ({ id: o.id, label: o.label, countsAs: o.countsAs, sortOrder: o.sortOrder, aliases: withOriginals(o.aliases), rows: optionRows.get(o.id) ?? 0 })),
+    blank: withOriginals(list.blank),
     notInList: [...notInList.values()].map(({ value, rows }) => ({ value, rows })).sort((a, b) => b.rows - a.rows || a.value.localeCompare(b.value)),
   };
 }
 
-dropdownsRouter.get('/', view, async (_req, res) => {
+dropdownsRouter.get('/', view, async (req, res) => {
   const state = await refreshDropdowns(true);
   const usage = await Promise.all(LIST_KEYS.map((k) => usageOf(k)));
-  res.json({ lists: LIST_KEYS.map((k, i) => describeList(k, state, usage[i])) });
+  // Original-cell counts are only needed by the Settings page (administrators).
+  const settings = req.user.permissions?.includes(PERMISSIONS.SETTINGS_MANAGE);
+  const originals = settings ? await Promise.all(LIST_KEYS.map((k) => originalCounts(k))) : [];
+  res.json({ lists: LIST_KEYS.map((k, i) => describeList(k, state, usage[i], originals[i])) });
 });
 
 // ---------------------------------------------------------------------------
@@ -417,6 +452,45 @@ dropdownsRouter.post('/:list/values', manage, async (req, res) => {
     return [{ words: [body.value], to: option?.label ?? null }];
   });
   res.status(201).json(out);
+});
+
+const blankWordSchema = z.object({
+  optionId: z.coerce.number().int().positive().optional(),
+  newChoice: z.boolean().optional(),
+  countsAs: z.string().nullable().optional(),
+});
+
+/**
+ * Read a "read as blank" word as a choice instead: an existing one (optionId) or a new choice with the
+ * word as its name (newChoice). Rows that are blank now stay blank (decided 2026-12-10); later imports
+ * and forms read the word as the choice.
+ */
+dropdownsRouter.patch('/aliases/:id', manage, async (req, res) => {
+  const { id } = parse(idParam, req.params);
+  const body = parse(blankWordSchema, req.body);
+  const alias = await prisma.dropdownAlias.findUnique({ where: { id } });
+  if (!alias || !(alias.list in DROPDOWN_LISTS)) throw notFound('Word not found');
+  if (alias.optionId !== null) throw badRequest('Only a word read as blank can be changed here');
+  const key = alias.list;
+  const userId = currentUser(req).id;
+  if (body.newChoice) {
+    const countsAs = checkCountsAs(key, body.countsAs);
+    const out = await change(req, key, `"${alias.value}" no longer read as blank, added as a choice${countsAsText(countsAs)}`, async (tx, state) => {
+      await tx.dropdownAlias.delete({ where: { id } });
+      const last = state[key].options.at(-1);
+      await tx.dropdownOption.create({ data: { list: key, label: alias.value, countsAs, sortOrder: (last?.sortOrder ?? 0) + 1, updatedById: userId } });
+      return [{ words: [alias.value], to: alias.value }];
+    });
+    return res.json(out);
+  }
+  if (!body.optionId) throw badRequest('Choose a choice', [{ path: 'optionId', message: 'Choose a choice' }]);
+  const option = await findOption(body.optionId);
+  if (option.list !== key) throw badRequest('The choice must be in the same list');
+  const out = await change(req, key, `"${alias.value}" read as "${option.label}" instead of blank`, async (tx) => {
+    await tx.dropdownAlias.update({ where: { id }, data: { optionId: option.id, updatedById: userId } });
+    return [{ words: [alias.value], to: option.label }];
+  });
+  res.json(out);
 });
 
 /** Remove a "read as blank" word. Rows are not changed (they were already made blank). */
