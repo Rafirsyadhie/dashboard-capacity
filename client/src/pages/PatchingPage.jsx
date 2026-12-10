@@ -320,7 +320,7 @@ export function PatchingPage() {
       <EmptyState
         icon={ShieldCheck}
         title="No patching findings yet"
-        description={can('import.run') ? 'Import the patching sheet (IP Address … Note). Every row is checked before anything is saved.' : 'The Capacity Management team has not imported the patching sheet yet.'}
+        description={can('import.run') ? 'Import the patching file (IP Address … Validasi Tim VA). Every row is checked before anything is saved.' : 'The Capacity Management team has not imported the patching sheet yet.'}
         action={
           can('import.run') ? (
             <Button onClick={() => setImporting(true)}>

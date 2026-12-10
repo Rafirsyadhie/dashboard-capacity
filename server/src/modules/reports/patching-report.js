@@ -219,10 +219,10 @@ export async function patchingReport(req, res) {
       block(['Top 5 groups', 'Open', 'Completed'], top5(data.byGroup).map((r) => [r.label, r.open, r.resolved]));
       addTableSheet(wb, { name: 'Findings', columns, rows });
       addInfoSheet(wb, 'About this report', [
-        ['Source', 'MySQL database of the EOS Monitoring System.'],
+        ['Source', 'PostgreSQL database of the EOS Monitoring System.'],
         ['Computed values', 'SLA due (First Seen + 180 days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
-        ['Original values', 'The sheet columns (IP Address … Note) are exported as written.'],
-        ['Team notes (app)', 'Every note the team wrote on the finding in the app, newest first ("date · name: note"), next to Note.'],
+        ['Original values', 'The file columns (IP Address … Validasi Tim VA) are exported as written.'],
+        ['Team notes (app)', 'Every note the team wrote on the finding in the app, newest first ("date · name: note"), next to Status.'],
       ]);
       res.setHeader('Content-Disposition', `attachment; filename="${base}.xlsx"`);
       res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

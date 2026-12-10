@@ -202,7 +202,7 @@ async function sendWorkbook(res, fileName, reportTitle, meta, tiles, breakdowns,
   }
   addDetail(wb);
   addInfoSheet(wb, 'About this report', [
-    ['Source', 'MySQL database of the EOS Monitoring System.'],
+    ['Source', 'PostgreSQL database of the EOS Monitoring System.'],
     ['Derived values', 'Action status (Target date missed, Requires attention), priority, phase and recommendations are computed with the rules in force on the generation date.'],
     ['Original values', 'Workbook values such as Summary Status and Tindak Lanjut are exported as written.'],
     ['Team notes (app)', 'Every note the team wrote on the record in the app, newest first ("date · name: note"), next to Remark.'],

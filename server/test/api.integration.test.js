@@ -1,5 +1,5 @@
 /**
- * Integration tests against the real API and the development MySQL database.
+ * Integration tests against the real API and the development PostgreSQL database.
  * They read data and check authorisation. Writes (sign-in sessions, audit entries, test
  * inventory rows and patching findings, password changes) are undone or harmless. Requires the seeded database
  * (npm run db:seed).
