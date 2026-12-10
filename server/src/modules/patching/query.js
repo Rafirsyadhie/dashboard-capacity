@@ -36,6 +36,8 @@ export const SLA_STATUSES = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE', 'RESOLVE
  * not Done. Completed = Status Done, the same findings as Resolved.
  */
 export const PATCHING_TABS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed'];
+/** Status groups of the dashboard heatmap buttons (2026-12-10); a Status not in the list counts as Not started. */
+export const STATUS_GROUPS = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'];
 
 /** Columns that can be filtered by value (multi-select), keyed by filter name -> SQL column. */
 export const VALUE_FILTERS = {
@@ -61,6 +63,7 @@ export const filterSchema = z.object({
   tab: z.enum(PATCHING_TABS).optional().catch(undefined),
   priority: list.transform((v) => v.filter((x) => PATCHING_PRIORITIES.includes(x))),
   actionStatus: list.transform((v) => v.filter((x) => PATCHING_ACTION_STATUSES.includes(x))),
+  statusGroup: list.transform((v) => v.filter((x) => STATUS_GROUPS.includes(x))),
   /** Findings whose Status / Tindak Lanjut is not in the dropdown list (Settings → Dropdown lists, 2026-12-09). */
   notInList: list.transform((v) => v.filter((x) => x in NOT_IN_LIST)),
   ...Object.fromEntries(Object.keys(VALUE_FILTERS).map((k) => [k, list])),
@@ -83,6 +86,11 @@ export function countDaysSql(today) {
 /** Status (column O) read through the Patching Status list: blank = NOT_STARTED, a choice = what it counts as, otherwise UNMAPPED. */
 export function baseStatusSql() {
   return statusSql('PATCHING_STATUS', Prisma.sql`p.status`);
+}
+
+/** Status group (STATUS_GROUPS): blank and values not in the list are Not started. */
+export function statusGroupSql() {
+  return Prisma.sql`(CASE ${baseStatusSql()} WHEN 'COMPLETED' THEN 'COMPLETED' WHEN 'IN_PROGRESS' THEN 'IN_PROGRESS' ELSE 'NOT_STARTED' END)`;
 }
 
 /** Resolved: Status counts as Completed. Only Status decides (2026-11-27); Vuln Status is kept as written and not used. */
@@ -230,6 +238,7 @@ export function buildWhere(f, today, opts = {}) {
   if (opts.skip !== 'slaStatus' && f.slaStatus.length) c.push(Prisma.sql`${slaStatusSql(today)} IN (${Prisma.join(f.slaStatus)})`);
   if (f.priority.length) c.push(Prisma.sql`${prioritySql(today)} IN (${Prisma.join(f.priority)})`);
   if (f.actionStatus.length) c.push(Prisma.sql`${actionStatusSql(today)} IN (${Prisma.join(f.actionStatus)})`);
+  if (f.statusGroup.length) c.push(Prisma.sql`${statusGroupSql()} IN (${Prisma.join(f.statusGroup)})`);
   if (f.notInList?.length) c.push(Prisma.sql`(${Prisma.join(f.notInList.map((k) => notInListSql(NOT_IN_LIST[k][0], Prisma.raw(NOT_IN_LIST[k][1]))), ' OR ')})`);
   if (f.tab && opts.skip !== 'tab') c.push(tabConditionSql(f.tab, today));
   const conditions = c.filter((x) => x !== null);

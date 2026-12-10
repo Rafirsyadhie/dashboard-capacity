@@ -7,7 +7,7 @@ import { cached } from '../../lib/cache.js';
 import { addMonthsUtc, todayUtc, toIsoDate } from '../../lib/dates.js';
 import { parse } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
-import { actionStatusSql, buildWhere, EMPTY_TOKEN, filterSchema, FROM_SQL, prioritySql, priorityScoreSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, timelineMissedSql } from './query.js';
+import { actionStatusSql, buildWhere, EMPTY_TOKEN, filterSchema, FROM_SQL, prioritySql, priorityScoreSql, SLA_DUE_SQL, SLA_STATUSES, slaStatusSql, STATUS_GROUPS, statusGroupSql, timelineMissedSql } from './query.js';
 
 /**
  * Patching dashboard (BUSINESS_RULES §7, added 2026-11-26): separate from the EOS dashboard, since
@@ -20,7 +20,7 @@ function baseCte(where, today) {
   return Prisma.sql`WITH base AS (
     SELECT p.id, p.ip_address, p.ip_address_normalized, p.app_name, p.plugin_name, p.department, p.tindak_lanjut, p.vuln_status, p.priority_ciso, p.first_seen,
       ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla, ${actionStatusSql(today)} AS action, ${timelineMissedSql(today)} AS timeline_missed, ${prioritySql(today)} AS priority,
-      ${priorityScoreSql(today)} AS score
+      ${priorityScoreSql(today)} AS score, ${statusGroupSql()} AS sg
     ${FROM_SQL} ${where}
   )`;
 }
@@ -74,10 +74,11 @@ export async function patchingDashboardData(filters, today) {
     countBy(Prisma.sql`action`),
     // Resolved findings always score 0 (Low), so priority is counted on open findings only.
     countBy(Prisma.sql`CASE WHEN sla = 'RESOLVED' THEN NULL ELSE priority END`),
-    // Open findings per SLA due month and priority (the heatmap; the month totals feed the column chart).
+    // Findings per SLA due month, priority and status group (the heatmap and its buttons; the open
+    // findings also feed the column chart and the report).
     prisma.$queryRaw`${cte}
-      SELECT to_char(sla_due, 'YYYY-MM') AS m, priority, COUNT(*) AS c FROM base
-      WHERE sla <> 'RESOLVED' AND sla_due >= ${monthStart} AND sla_due < ${horizon} GROUP BY m, priority`,
+      SELECT to_char(sla_due, 'YYYY-MM') AS m, priority, sg, COUNT(*) AS c FROM base
+      WHERE sla_due >= ${monthStart} AND sla_due < ${horizon} GROUP BY m, priority, sg`,
     prisma.$queryRaw`${cte}
       SELECT to_char(first_seen, 'YYYY-MM') AS m, COUNT(*) FILTER (WHERE sla <> 'RESOLVED') AS open, COUNT(*) FILTER (WHERE sla = 'RESOLVED') AS resolved FROM base WHERE first_seen >= ${firstSeenFrom} GROUP BY m`,
     prisma.$queryRaw`${cte} SELECT ${listCols} FROM base WHERE sla = 'PASSED' ORDER BY sla_due ASC, score DESC, id LIMIT 6`,
@@ -96,7 +97,12 @@ export async function patchingDashboardData(filters, today) {
 
   const months = (from, length = 12) => Array.from({ length }, (_, i) => toIsoDate(addMonthsUtc(from, i)).slice(0, 7));
   const slaMonthKeys = months(monthStart, REPORT_HORIZON_MONTHS.PATCHING);
-  const inMonth = (m) => slaMonths.filter((r) => r.m === m);
+  const inMonth = (m) => slaMonths.filter((r) => r.m === m && r.sg !== 'COMPLETED');
+  const perPriority = (rows) => {
+    const out = {};
+    for (const r of rows) out[r.priority] = (out[r.priority] ?? 0) + n(r.c);
+    return out;
+  };
   const item = (r) => ({
     id: n(r.id),
     pluginName: r.plugin_name ?? null,
@@ -114,7 +120,11 @@ export async function patchingDashboardData(filters, today) {
     actionStatus: action,
     priority,
     slaByMonth: slaMonthKeys.map((m) => ({ month: m, count: inMonth(m).reduce((sum, r) => sum + n(r.c), 0) })),
-    slaByMonthPriority: slaMonthKeys.map((m) => ({ month: m, ...Object.fromEntries(inMonth(m).map((r) => [r.priority, n(r.c)])) })),
+    slaByMonthPriority: slaMonthKeys.map((m) => ({ month: m, ...perPriority(inMonth(m)) })),
+    /** The heatmap per button (2026-12-10): ALL, then each status group; Completed findings are always Low priority. */
+    slaHeatmap: Object.fromEntries(
+      ['ALL', ...STATUS_GROUPS].map((g) => [g, slaMonthKeys.map((m) => ({ month: m, ...perPriority(slaMonths.filter((r) => r.m === m && (g === 'ALL' || r.sg === g))) }))]),
+    ),
     firstSeenByMonth: months(firstSeenFrom).map((m) => {
       const r = firstSeenMonths.find((x) => x.m === m);
       return { month: m, open: n(r?.open), resolved: n(r?.resolved) };

@@ -20,6 +20,10 @@ export const STATUS_LABEL = {
 /** Same words as STATUS_LABEL since 2026-12-09 (EOS now says "Target date missed" too); kept for the Patching callers. */
 export const PATCHING_STATUS_LABEL = STATUS_LABEL;
 
+/** Status groups of the dashboard heatmap buttons and the Status group filter (2026-12-10). */
+export const STATUS_GROUP_LABEL = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', COMPLETED: 'Completed' };
+export const STATUS_GROUPS = Object.keys(STATUS_GROUP_LABEL);
+
 export const PHASE_LABEL = {
   REACHED: 'EOS reached',
   IMMEDIATE: 'Immediate action',

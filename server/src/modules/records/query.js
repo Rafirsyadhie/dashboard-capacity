@@ -36,6 +36,11 @@ export const MITIGATIONS = ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'];
 export const RECORD_TABS = ['all', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'];
 /** "EOS due" groups of the summary card (decided 2026-12-02, like Patching's SLA due). They never overlap. */
 export const EOS_DUE = ['PASSED', 'WITHIN_6', 'LATER', 'NO_DATE', 'COMPLETED'];
+/**
+ * Status groups of the dashboard heatmap buttons (2026-12-10), from the stored Summary Status: In progress
+ * also covers Pending and On hold; Not started also covers blank, no follow-up and values not in the list.
+ */
+export const STATUS_GROUPS = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'];
 
 export const filterSchema = z.object({
   category: enumList(CATEGORIES),
@@ -66,6 +71,7 @@ export const filterSchema = z.object({
   priority: enumList(PRIORITIES),
   phase: enumList(PHASES),
   eosDue: enumList(EOS_DUE),
+  statusGroup: enumList(STATUS_GROUPS),
   osName: list,
   osVersion: list,
   osNormalized: list,
@@ -127,6 +133,13 @@ export function tabConditionSql(tab, today) {
     default:
       return null;
   }
+}
+
+/** Status group of a record's primary follow-up (STATUS_GROUPS). */
+export function statusGroupSql(alias = 'pa') {
+  const t = Prisma.raw(alias);
+  return Prisma.sql`(CASE WHEN ${t}.status = 'COMPLETED' THEN 'COMPLETED'
+    WHEN ${t}.status IN ('IN_PROGRESS', 'PENDING', 'ON_HOLD') THEN 'IN_PROGRESS' ELSE 'NOT_STARTED' END)`;
 }
 
 /**
@@ -197,6 +210,7 @@ export function buildWhere(f, today = todayUtc()) {
   c.push(inList(Prisma.sql`rec.priority`, f.priority));
   c.push(inList(Prisma.sql`rec.phase`, f.phase));
   if (f.eosDue.length) c.push(Prisma.sql`${eosDueSql(today)} IN (${Prisma.join(f.eosDue)})`);
+  if (f.statusGroup.length) c.push(Prisma.sql`${statusGroupSql()} IN (${Prisma.join(f.statusGroup)})`);
   c.push(inList(Prisma.sql`od.os_name`, f.osName));
   c.push(inList(Prisma.sql`od.os_version`, f.osVersion));
   c.push(inList(Prisma.sql`od.os_normalized`, f.osNormalized));

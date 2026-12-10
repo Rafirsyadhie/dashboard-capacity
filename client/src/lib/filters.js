@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
-import { EOS_DUE_LABEL, MITIGATION_LABEL, PHASE_LABEL, PRIORITY_LABEL, STATUS_LABEL } from './format';
+import { EOS_DUE_LABEL, MITIGATION_LABEL, PHASE_LABEL, PRIORITY_LABEL, STATUS_GROUP_LABEL, STATUS_LABEL } from './format';
 
 const opts = (rec) => Object.entries(rec).map(([value, label]) => ({ value, label, count: NaN }));
 
@@ -24,6 +24,8 @@ export const FILTERS = [
     group: 'Follow-up',
     staticOptions: opts(Object.fromEntries(Object.entries(STATUS_LABEL).filter(([k]) => k !== 'UNMAPPED'))),
   },
+  /** From the EOS dashboard heatmap (2026-12-10): In progress also covers Pending and On hold. */
+  { key: 'statusGroup', label: 'Status group', group: 'Follow-up', staticOptions: opts(STATUS_GROUP_LABEL) },
   { key: 'escalationTrigger', label: 'Escalation trigger', group: 'Follow-up', allowEmpty: true },
   { key: 'notInList', label: 'Not in list', group: 'Follow-up', staticOptions: opts({ tindakLanjut: 'Tindak Lanjut', summaryStatus: 'Summary Status' }) },
   { key: 'serverLocation', label: 'Server location', group: 'Infrastructure', allowEmpty: true },

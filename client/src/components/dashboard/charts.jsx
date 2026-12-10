@@ -37,6 +37,30 @@ export function CategoryLegend({ categories, className }) {
   );
 }
 
+/** Buttons above a heatmap (All, then each status group) with their counts (2026-12-10). */
+export function GroupSwitch({ label, value, onChange, options }) {
+  return (
+    <div className="mb-2 flex w-fit max-w-full flex-wrap gap-0.5 rounded-md border p-0.5" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          onClick={() => onChange(o.key)}
+          aria-pressed={value === o.key}
+          title={o.hint}
+          className={cn(
+            'flex items-center gap-1.5 whitespace-nowrap rounded-[4px] px-2 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+            value === o.key ? 'bg-primary font-medium text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {o.label}
+          <span className={cn('num', value === o.key ? 'text-primary-foreground/80' : 'text-muted-foreground/80')}>{fmt(o.count)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Panel with a chart/table toggle. Tables are the accessible twin of every chart. */
 export function ChartPanel({
   title,

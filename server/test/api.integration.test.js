@@ -411,6 +411,24 @@ describe('data integrity', () => {
       expect(d.byMonth.reduce((sum, m) => sum + m[category], 0), category).toBe(n);
     }
   });
+  it('heatmap buttons (2026-12-10): the status groups add up to All, and a cell opens the same records', async () => {
+    const d = (await call('GET', '/dashboard', { as: 'viewer.ops' })).json;
+    const groups = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'];
+    for (const [i, m] of d.byMonth.entries()) {
+      for (const c of ['OS', 'DB', 'HW']) expect(groups.reduce((sum, g) => sum + d.byMonthGroup[g][i][c], 0), `${m.month} ${c}`).toBe(m[c]);
+    }
+    const statusOf = { NOT_STARTED: [null, 'NOT_STARTED', 'UNMAPPED'], IN_PROGRESS: ['IN_PROGRESS', 'PENDING', 'ON_HOLD'], COMPLETED: ['COMPLETED'] };
+    for (const g of groups) {
+      const cell = d.byMonthGroup[g].find((m) => m.OS > 0);
+      if (!cell) continue;
+      const [y, mo] = cell.month.split('-').map(Number);
+      const last = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
+      const list = await call('GET', `/records?category=OS&eosFrom=${cell.month}-01&eosTo=${last}&statusGroup=${g}&pageSize=100`, { as: 'viewer.ops' });
+      expect(list.json.total, `${g} ${cell.month}`).toBe(cell.OS);
+      for (const r of list.json.items) expect(statusOf[g], `${g} record ${r.id}`).toContain(r.actionStatus ?? null);
+    }
+  });
+
   it('computes Q EOES and Q Penyelesaian from EOS OS Date and Timeline', async () => {
     const label = (iso) => (iso ? `${iso.slice(2, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}` : null);
     const list = await call('GET', '/records?category=OS&pageSize=200', { as: 'viewer.ops' });
@@ -994,6 +1012,26 @@ describe('patching', () => {
         const list = await call('GET', `/patching?${q}`, { as: PATCH_VIEWER });
         expect(list.json.total, `${row.month} ${priority}`).toBe(count);
         for (const r of list.json.items) expect(r.slaDue.slice(0, 7)).toBe(row.month);
+      }
+    }
+  });
+
+  it('heatmap buttons (2026-12-10): All = the three status groups; Completed is not in the open heatmap; a cell opens the same findings', async () => {
+    const d = (await call('GET', '/dashboard/patching', { as: PATCH_VIEWER })).json;
+    const groups = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'];
+    const priorities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+    for (const [i, m] of d.slaHeatmap.ALL.entries()) {
+      for (const p of priorities) {
+        expect(groups.reduce((sum, g) => sum + (d.slaHeatmap[g][i][p] ?? 0), 0), `${m.month} ${p}`).toBe(m[p] ?? 0);
+        expect((d.slaHeatmap.NOT_STARTED[i][p] ?? 0) + (d.slaHeatmap.IN_PROGRESS[i][p] ?? 0)).toBe(d.slaByMonthPriority[i][p] ?? 0);
+      }
+    }
+    for (const g of groups) {
+      for (const row of d.slaHeatmap[g]) {
+        for (const p of priorities.filter((x) => row[x])) {
+          const list = await call('GET', `/patching?slaDueMonth=${row.month}&priority=${p}&statusGroup=${g}&pageSize=200`, { as: PATCH_VIEWER });
+          expect(list.json.total, `${g} ${row.month} ${p}`).toBe(row[p]);
+        }
       }
     }
   });

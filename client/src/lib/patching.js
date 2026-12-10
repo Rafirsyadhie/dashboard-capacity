@@ -1,4 +1,4 @@
-import { PATCHING_STATUS_LABEL, PRIORITY_LABEL } from './format';
+import { PATCHING_STATUS_LABEL, PRIORITY_LABEL, STATUS_GROUP_LABEL } from './format';
 
 /** The 18 columns of the patching sheet (A–R), with the sheet's headers and order (Dept shown as Department). */
 export const PATCHING_FIELDS = [
@@ -82,6 +82,8 @@ export const PATCHING_FILTERS = [
   { key: 'ip', label: 'ip', group: 'Finding' },
   { key: 'priority', label: 'Priority', group: 'Follow-up', staticOptions: opts(PRIORITY_LABEL) },
   { key: 'actionStatus', label: 'Action status (app)', group: 'Follow-up', staticOptions: opts(PATCHING_ACTION_STATUS_LABEL) },
+  /** From the Patching dashboard heatmap (2026-12-10): Status as its list counts it; not in the list = Not started. */
+  { key: 'statusGroup', label: 'Status group', group: 'Follow-up', staticOptions: opts(STATUS_GROUP_LABEL) },
   { key: 'tindakLanjut', label: 'Tindak Lanjut', group: 'Follow-up', allowEmpty: true },
   { key: 'status', label: 'Status', group: 'Follow-up', allowEmpty: true },
   { key: 'dac', label: 'DAC', group: 'Follow-up', allowEmpty: true },

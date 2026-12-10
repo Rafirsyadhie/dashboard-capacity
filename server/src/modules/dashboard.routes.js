@@ -8,7 +8,7 @@ import { cached } from '../lib/cache.js';
 import { addDaysUtc, addMonthsUtc, todayUtc, toIsoDate } from '../lib/dates.js';
 import { parse } from '../lib/http.js';
 import { prisma } from '../lib/prisma.js';
-import { buildWhere, displayStatusSql, filterSchema, FROM_SQL } from './records/query.js';
+import { buildWhere, displayStatusSql, filterSchema, FROM_SQL, STATUS_GROUPS, statusGroupSql } from './records/query.js';
 
 /**
  * Executive dashboard. Every number is computed from the database with GROUP BY
@@ -23,7 +23,7 @@ export function baseCte(f, today) {
   return Prisma.sql`WITH base AS (
     SELECT r.id, r.category, r.eos_date, r.eos_year, r.eos_quarter, r.criticality, r.support_group, r.server_location,
       r.application_id, pa.mitigation_type, pa.status AS action_status, pa.target_date,
-      rec.priority, rec.phase, ${displayStatusSql(today)} AS ds
+      rec.priority, rec.phase, ${displayStatusSql(today)} AS ds, ${statusGroupSql()} AS sg
     ${FROM_SQL} ${buildWhere(f, today)}
   )`;
 }
@@ -102,14 +102,14 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
     const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
     const monthKeys = Array.from({ length: REPORT_HORIZON_MONTHS.EOS }, (_, i) => toIsoDate(addMonthsUtc(monthStart, i)).slice(0, 7));
 
-    const [kpis, byMonth, byYear, openByYear, byQuarter, byCriticality, byApplication, bySupportGroup, byMitigation, byStatus, byPriority, byPhase, byLocation] =
+    const heatmapWhere = Prisma.sql`WHERE eos_date >= ${monthStart} AND eos_date < ${addMonthsUtc(monthStart, REPORT_HORIZON_MONTHS.EOS)}`;
+
+    const [kpis, byMonth, byMonthGroup, byYear, openByYear, byQuarter, byCriticality, byApplication, bySupportGroup, byMitigation, byStatus, byPriority, byPhase, byLocation] =
       await Promise.all([
         loadKpis(cte, today, approachEnd),
-        grouped(
-          cte,
-          Prisma.sql`to_char(eos_date, 'YYYY-MM')`,
-          Prisma.sql`WHERE eos_date >= ${monthStart} AND eos_date < ${addMonthsUtc(monthStart, REPORT_HORIZON_MONTHS.EOS)}`,
-        ),
+        grouped(cte, Prisma.sql`to_char(eos_date, 'YYYY-MM')`, heatmapWhere),
+        // The same cells per status group, for the heatmap's buttons (2026-12-10).
+        grouped(cte, Prisma.sql`to_char(eos_date, 'YYYY-MM') || '|' || sg`, heatmapWhere),
         grouped(cte, Prisma.sql`eos_year`),
         grouped(cte, Prisma.sql`eos_year`, Prisma.sql`WHERE ds <> 'COMPLETED'`),
         grouped(
@@ -153,6 +153,8 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
       kpis,
       byYear: yearRows,
       byMonth: monthKeys.map((month) => ({ month, ...(byMonth.get(month) ?? zero()) })),
+      /** byMonth per status group (Not started / In progress / Completed): the heatmap's buttons. */
+      byMonthGroup: Object.fromEntries(STATUS_GROUPS.map((g) => [g, monthKeys.map((month) => ({ month, ...(byMonthGroup.get(`${month}|${g}`) ?? zero()) }))])),
       noDate: byYear.get('__EMPTY__') ?? zero(),
       byQuarter: quarterRows,
       byCriticality: toRows(byCriticality, ['Critical', 'Moderate', 'Non Critical']),

@@ -1,16 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ArrowRight, SearchX, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, PageHeader } from '@/components/common/states';
-import { ChartPanel, Heatmap, monthColumns } from '@/components/dashboard/charts';
+import { ChartPanel, GroupSwitch, Heatmap, monthColumns } from '@/components/dashboard/charts';
 import { SeriesBarsH, SeriesColumns, SeriesLegend, seriesTable } from '@/components/dashboard/seriesCharts';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, toQuery } from '@/lib/api';
 import { useUrlFilters } from '@/lib/filters';
-import { formatDate, formatRelativeDays, PRIORITY_LABEL } from '@/lib/format';
+import { formatDate, formatRelativeDays, PRIORITY_LABEL, STATUS_GROUP_LABEL, STATUS_GROUPS } from '@/lib/format';
 import { PATCHING_ACTION_STATUS_LABEL, PATCHING_FILTER_KEYS, PATCHING_FILTERS, PATCHING_PRIMARY, SLA_STATUS_HINT, SLA_STATUS_LABEL } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +42,13 @@ const PRIORITY_ROWS = [
 ];
 /** SLA statuses of a finding that is not completed. */
 const OPEN_SLA = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE'];
+/** Tooltips of the heatmap buttons. */
+const PATCHING_GROUP_HINT = {
+  ALL: 'Every finding, whatever its Status',
+  NOT_STARTED: 'Status Not Started, blank or not in the list',
+  IN_PROGRESS: 'Status counts as In progress',
+  COMPLETED: 'Status Done; completed findings are always Low priority',
+};
 
 const COUNT = [{ key: 'count', label: 'Findings', color: '#2f5d9e' }];
 const OPEN_RESOLVED = [
@@ -84,6 +92,8 @@ export function PatchingDashboardPage() {
   /** Open the Patching page with the dashboard filters plus the selected dimension. */
   const open = (extra) => navigate(`/monitoring/patching${toQuery({ ...params, ...extra })}`);
   const pageLink = (extra = {}) => `/monitoring/patching${toQuery({ ...params, ...extra })}`;
+  /** Button above the SLA due heatmap: ALL or a status group (2026-12-10). */
+  const [heatGroup, setHeatGroup] = useState('ALL');
 
   const d = dash.data;
   const noData = !!d && d.kpis.total === 0;
@@ -91,6 +101,8 @@ export function PatchingDashboardPage() {
   const k = d?.kpis;
   const pct = (v) => (k && k.total ? Math.round((v / k.total) * 100) : 0);
   const thisMonth = d?.asOf.slice(0, 7);
+  const heatRows = d?.slaHeatmap[heatGroup] ?? [];
+  const heatTotal = (rows) => rows.reduce((sum, m) => sum + PRIORITY_ROWS.reduce((s, p) => s + (m[p.key] ?? 0), 0), 0);
   const valueRows = (rows, counts, label) =>
     rows.map((r) => ({ key: r.key, label: label(r.key), color: r.color, values: { count: counts[r.key] ?? 0 } }));
 
@@ -213,20 +225,28 @@ export function PatchingDashboardPage() {
           <div className="grid gap-4 xl:grid-cols-3">
             <ChartPanel
               className="xl:col-span-2"
-              title={`SLA due per month, next ${d.slaByMonthPriority.length} months`}
-              subtitle="Open findings whose SLA falls due in each month of the 6-month report, per priority. Darker cells hold more findings. Select a cell to open them."
+              title={`SLA due per month, next ${heatRows.length} months`}
+              subtitle="Findings whose SLA falls due in each month, per priority; darker cells hold more findings."
               table={{
                 columns: ['Month', ...PRIORITY_ROWS.map((p) => PRIORITY_LABEL[p.key]), 'Total'],
-                rows: d.slaByMonthPriority.map((m) => [monthLabel(m.month, true), ...PRIORITY_ROWS.map((p) => m[p.key] ?? 0), PRIORITY_ROWS.reduce((sum, p) => sum + (m[p.key] ?? 0), 0)]),
+                rows: heatRows.map((m) => [monthLabel(m.month, true), ...PRIORITY_ROWS.map((p) => m[p.key] ?? 0), PRIORITY_ROWS.reduce((sum, p) => sum + (m[p.key] ?? 0), 0)]),
               }}
             >
+              <div className="px-2 pt-1">
+                <GroupSwitch
+                  label="Findings shown in the heatmap"
+                  value={heatGroup}
+                  onChange={setHeatGroup}
+                  options={['ALL', ...STATUS_GROUPS].map((g) => ({ key: g, label: g === 'ALL' ? 'All' : STATUS_GROUP_LABEL[g], hint: PATCHING_GROUP_HINT[g], count: heatTotal(d.slaHeatmap[g]) }))}
+                />
+              </div>
               <div className="pt-1">
                 <Heatmap
                   rows={PRIORITY_ROWS.map((p) => ({ key: p.key, label: PRIORITY_LABEL[p.key], color: p.color }))}
-                  columns={monthColumns(d.slaByMonthPriority.map((m) => m.month), thisMonth)}
-                  value={(p, m) => d.slaByMonthPriority.find((x) => x.month === m)?.[p] ?? 0}
-                  describe={(r, col, v) => `${r.label} priority, SLA due in ${monthLabel(col.key, true)}: ${v.toLocaleString('en-US')} open finding${v === 1 ? '' : 's'}`}
-                  onSelect={(p, m) => open({ slaDueMonth: m, priority: p, slaStatus: OPEN_SLA })}
+                  columns={monthColumns(heatRows.map((m) => m.month), thisMonth)}
+                  value={(p, m) => heatRows.find((x) => x.month === m)?.[p] ?? 0}
+                  describe={(r, col, v) => `${r.label} priority, SLA due in ${monthLabel(col.key, true)}${heatGroup === 'ALL' ? '' : `, ${STATUS_GROUP_LABEL[heatGroup].toLowerCase()}`}: ${v.toLocaleString('en-US')} finding${v === 1 ? '' : 's'}`}
+                  onSelect={(p, m) => open({ slaDueMonth: m, priority: p, ...(heatGroup === 'ALL' ? {} : { statusGroup: heatGroup }) })}
                 />
               </div>
             </ChartPanel>

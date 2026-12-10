@@ -1,15 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ArrowRight, SearchX } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CategoryTag, PriorityBadge } from '@/components/common/badges';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, ErrorState, NoDataYet, PageHeader } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
-import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, Heatmap, monthColumns, StackedBarsH, StackedColumns } from '@/components/dashboard/charts';
+import { CAT_COLOR, CAT_NAME, CATEGORIES, CategoryLegend, catTable, ChartPanel, GroupSwitch, Heatmap, monthColumns, StackedBarsH, StackedColumns } from '@/components/dashboard/charts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, toQuery } from '@/lib/api';
 import { useUrlFilters } from '@/lib/filters';
-import { CATEGORY_PATH, formatDate, formatRelativeDays } from '@/lib/format';
+import { CATEGORY_PATH, formatDate, formatRelativeDays, STATUS_GROUP_LABEL, STATUS_GROUPS } from '@/lib/format';
 import { PROGRESS_STATES } from '@/lib/progress';
 import { cn } from '@/lib/utils';
 
@@ -136,6 +137,14 @@ function StateCards({ kpis, categories, onOpen }) {
   );
 }
 
+/** Tooltips of the heatmap buttons. */
+const EOS_GROUP_HINT = {
+  ALL: 'Every record, whatever its status',
+  NOT_STARTED: 'Summary Status Not Started, blank or not in the list',
+  IN_PROGRESS: 'Summary Status In progress, Pending or On hold',
+  COMPLETED: 'Summary Status counts as Completed',
+};
+
 export function DashboardPage() {
   const navigate = useNavigate();
   const [sp, setSp] = useSearchParams();
@@ -147,6 +156,8 @@ export function DashboardPage() {
   const dash = useQuery({ queryKey: ['dashboard', params], queryFn: () => api.get(`/dashboard${toQuery(params)}`), placeholderData: keepPreviousData });
   const timeline = useQuery({ queryKey: ['dashboard-timeline', params], queryFn: () => api.get(`/dashboard/timeline${toQuery(params)}`), placeholderData: keepPreviousData });
   const options = useQuery({ queryKey: ['filter-options', params], queryFn: () => api.get(`/records/filter-options${toQuery(params)}`), staleTime: 60_000, placeholderData: keepPreviousData });
+  /** Button above the EOS per month heatmap: ALL or a status group (2026-12-10). */
+  const [heatGroup, setHeatGroup] = useState('ALL');
 
   /** Open the monitoring list for a category with the dashboard filters plus the clicked dimension. */
   const open = (cat, extra) => {
@@ -164,6 +175,7 @@ export function DashboardPage() {
     );
 
   const d = dash.data;
+  const heatRows = d ? (heatGroup === 'ALL' ? d.byMonth : d.byMonthGroup[heatGroup]) : [];
   const noData = !!d && d.kpis.total.total === 0;
   const unfiltered = filters.activeCount === 0 && !category;
   const yearRows = d ? d.byYear.map((y) => ({ key: String(y.year), label: String(y.year), OS: y.OS, DB: y.DB, HW: y.HW, total: y.total })) : [];
@@ -303,21 +315,34 @@ export function DashboardPage() {
 
           {/* Concentration per month over the team's 24-month report */}
           <ChartPanel
-            title={`EOS per month, next ${d.byMonth.length} months`}
+            title={`EOS per month, next ${heatRows.length} months`}
             subtitle="EOS dates per month; darker cells hold more records"
             table={{
               columns: ['Month', ...categories, ...(categories.length > 1 ? ['Total'] : [])],
-              rows: d.byMonth.map((m) => [monthLabel(m.month, true), ...categories.map((c) => m[c]), ...(categories.length > 1 ? [m.total] : [])]),
+              rows: heatRows.map((m) => [monthLabel(m.month, true), ...categories.map((c) => m[c]), ...(categories.length > 1 ? [m.total] : [])]),
             }}
           >
+            <div className="px-2 pt-1">
+              <GroupSwitch
+                label="Records shown in the heatmap"
+                value={heatGroup}
+                onChange={setHeatGroup}
+                options={['ALL', ...STATUS_GROUPS].map((g) => ({
+                  key: g,
+                  label: g === 'ALL' ? 'All' : STATUS_GROUP_LABEL[g],
+                  hint: EOS_GROUP_HINT[g],
+                  count: (g === 'ALL' ? d.byMonth : d.byMonthGroup[g]).reduce((sum, m) => sum + categories.reduce((s, c) => s + m[c], 0), 0),
+                }))}
+              />
+            </div>
             <div className="pt-1">
               <Heatmap
                 compact
                 rows={categories.map((c) => ({ key: c, label: CAT_NAME[c], color: CAT_COLOR[c] }))}
-                columns={monthColumns(d.byMonth.map((m) => m.month), d.asOf.slice(0, 7))}
-                value={(c, m) => d.byMonth.find((x) => x.month === m)?.[c] ?? 0}
-                describe={(r, col, v) => `${r.label}, EOS in ${monthLabel(col.key, true)}: ${v.toLocaleString('en-US')} record${v === 1 ? '' : 's'}`}
-                onSelect={(c, m) => open(c, monthRange(m))}
+                columns={monthColumns(heatRows.map((m) => m.month), d.asOf.slice(0, 7))}
+                value={(c, m) => heatRows.find((x) => x.month === m)?.[c] ?? 0}
+                describe={(r, col, v) => `${r.label}, EOS in ${monthLabel(col.key, true)}${heatGroup === 'ALL' ? '' : `, ${STATUS_GROUP_LABEL[heatGroup].toLowerCase()}`}: ${v.toLocaleString('en-US')} record${v === 1 ? '' : 's'}`}
+                onSelect={(c, m) => open(c, { ...monthRange(m), ...(heatGroup === 'ALL' ? {} : { statusGroup: heatGroup }) })}
               />
             </div>
           </ChartPanel>
