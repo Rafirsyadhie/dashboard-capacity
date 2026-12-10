@@ -195,6 +195,34 @@ function DeleteDialog({ list, option, onClose }) {
   );
 }
 
+/** Stop reading a word as blank: asks first (a word removed by mistake on 2026-12-10). */
+function RemoveBlankDialog({ list, word, onClose }) {
+  const change = useListChange();
+  const remove = () => change.mutate({ method: 'delete', path: `/settings/dropdowns/aliases/${word.id}`, done: `“${word.value}” no longer reads as blank`, after: onClose });
+  const shownAs = list.key.endsWith('STATUS') ? 'Unmapped status' : 'undecided';
+  return (
+    <Dialog open onOpenChange={(o) => !o && !change.isPending && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Stop reading “{word.value}” as blank?</DialogTitle>
+          <DialogDescription>
+            Rows are not changed; from now on “{word.value}” is kept as written and shows as Not in list ({shownAs}).
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={change.isPending}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={remove} disabled={change.isPending}>
+            {change.isPending && <Loader2 className="animate-spin" />}
+            Stop reading as blank
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Fix a value that is not in the list: read it as a choice, add it as a new choice, or read it as blank. */
 function FixDialog({ list, item, onClose }) {
   const [how, setHow] = useState('choice');
@@ -374,7 +402,7 @@ function ListPanel({ list }) {
                 className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                 aria-label={`Stop reading ${b.value} as blank`}
                 disabled={change.isPending}
-                onClick={() => change.mutate({ method: 'delete', path: `/settings/dropdowns/aliases/${b.id}`, done: `“${b.value}” no longer reads as blank` })}
+                onClick={() => setDialog({ kind: 'blank', word: b })}
               >
                 <X className="size-3" />
               </button>
@@ -386,6 +414,7 @@ function ListPanel({ list }) {
       {dialog?.kind === 'option' && <OptionDialog list={list} option={dialog.option} onClose={close} />}
       {dialog?.kind === 'delete' && <DeleteDialog list={list} option={dialog.option} onClose={close} />}
       {dialog?.kind === 'fix' && <FixDialog list={list} item={dialog.item} onClose={close} />}
+      {dialog?.kind === 'blank' && <RemoveBlankDialog list={list} word={dialog.word} onClose={close} />}
     </Panel>
   );
 }
