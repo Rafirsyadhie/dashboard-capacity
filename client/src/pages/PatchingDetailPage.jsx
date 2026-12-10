@@ -86,7 +86,7 @@ function Tile({ label, children, sub, hint }) {
 
 /**
  * "Remarks and notes" under Monitoring history, laid out like the panel on an EOS record (2026-11-27):
- * the sheet's Remark and Note on top, then the Team notes.
+ * Remarks, Response SME and Validasi Tim VA on top (2026-12-10), then the Team notes.
  */
 function RemarksNotesPanel({ d, canEdit }) {
   const qc = useQueryClient();
@@ -103,15 +103,17 @@ function RemarksNotesPanel({ d, canEdit }) {
   return (
     <Panel title="Remarks and notes">
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <div className="mb-1 text-xs text-muted-foreground">Remark (sheet)</div>
-            <p className="whitespace-pre-line break-words text-sm">{d.remark ?? <span className="text-muted-foreground">No remark recorded.</span>}</p>
-          </div>
-          <div>
-            <div className="mb-1 text-xs text-muted-foreground">Note (sheet)</div>
-            <p className="whitespace-pre-line break-words text-sm">{d.note ?? <span className="text-muted-foreground">No note recorded.</span>}</p>
-          </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            ['Remarks', d.remark, 'No remarks recorded.'],
+            ['Response SME', d.responseSme, 'No response recorded.'],
+            ['Validasi Tim VA', d.validasiTimVa, 'No validation recorded.'],
+          ].map(([label, text, empty]) => (
+            <div key={label}>
+              <div className="mb-1 text-xs text-muted-foreground">{label}</div>
+              <p className="whitespace-pre-line break-words text-sm">{text ?? <span className="text-muted-foreground">{empty}</span>}</p>
+            </div>
+          ))}
         </div>
         <div className="border-t pt-4">
           <div className="mb-2 text-xs font-medium text-muted-foreground">Team notes</div>
@@ -156,7 +158,6 @@ function FollowUpCard({ d, canEdit, onEdit }) {
     targetFact(d.timeline, d.actionStatus === 'COMPLETED'),
   ];
   if (d.status) facts.push({ label: 'Status', value: d.status });
-  if (d.dac) facts.push({ label: 'DAC', value: d.dac });
   return (
     <FollowUpCardView
       title="Patching follow-up"
@@ -165,7 +166,11 @@ function FollowUpCard({ d, canEdit, onEdit }) {
       actionLabel="Update follow-up"
       onEdit={canEdit ? onEdit : undefined}
       facts={facts}
-      notes={[{ label: 'Remark', text: d.remark ?? '' }, { label: 'Note', text: d.note ?? '' }]}
+      notes={[
+        { label: 'Remarks', text: d.remark ?? '' },
+        { label: 'Response SME', text: d.responseSme ?? '' },
+        { label: 'Validasi Tim VA', text: d.validasiTimVa ?? '' },
+      ]}
       updatedAt={d.provenance.updatedAt}
       updatedBy={d.provenance.updatedBy}
       historyCount={d.history.length}
@@ -218,7 +223,7 @@ export function PatchingDetailPage() {
     if (typeof v === 'number') return formatNumber(v);
     return <span className="whitespace-pre-line">{v}</span>;
   };
-  // The sheet's columns in order.
+  // File columns A–O, then the follow-up columns.
   const sheetItems = PATCHING_FIELDS.map((f) => ({
     label: f.header,
     value: value(f.key),
@@ -251,7 +256,6 @@ export function PatchingDetailPage() {
           <div className="min-w-0 max-w-4xl flex-1">
             <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <span>Patching finding</span>
-              {d.priorityCiso && <span>· <span className="text-foreground">{d.priorityCiso}</span></span>}
               {d.vulnStatus && <span>· {d.vulnStatus}</span>}
             </div>
             <h1 className="break-words text-[22px] font-semibold leading-tight tracking-[-0.01em]">{findingLabel(d)}</h1>
@@ -259,6 +263,7 @@ export function PatchingDetailPage() {
               {d.pluginName && d.ipAddress && <span className="font-mono">{d.ipAddress}</span>}
               {d.appName && <span>{d.appName}</span>}
               {d.pic && <span>{d.pic}</span>}
+              {d.groupName && <span>{d.groupName}</span>}
             </div>
           </div>
           {/* Same buttons, order and permissions as an EOS record. Stay top-right however long the title is. */}
@@ -285,20 +290,20 @@ export function PatchingDetailPage() {
         </div>
 
         <div className="grid grid-cols-1 divide-y rounded-lg border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x [&>*]:border-border">
-          <Tile label="Aging Status" sub={d.slaCiso !== null ? `SLA CISO ${d.slaCiso} days` : undefined}>
-            {d.agingStatus && <span className={cn(d.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{d.agingStatus}</span>}
+          <Tile label="Aging Days" sub={d.exploitAvailable ? `Exploit Available ${d.exploitAvailable}` : undefined}>
+            {d.agingDays != null ? <span className="num">{formatNumber(d.agingDays)}</span> : null}
           </Tile>
-          <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen or SLA CISO is empty'}>
+          <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen is empty'}>
             {d.slaDue && <SlaDate date={d.slaDue} status={d.slaStatus} />}
           </Tile>
           <Tile label="Tindak Lanjut" sub={[d.timeline ? `Target completion date ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
             {d.tindakLanjut}
             {d.notInList?.includes('tindakLanjut') && <NotInListMark className="ml-1.5" />}
           </Tile>
-          <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}${d.priorityCiso ? ` · ${d.priorityCiso}` : ''}`}>
+          <Tile label="Priority · app" hint={APP_COLUMN_HINT.priority} sub={`Score ${d.priorityScore}`}>
             <PriorityBadge priority={d.priority} />
           </Tile>
-          <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'} · DAC ${d.dac || '—'}`}>
+          <Tile label="Action status · app" hint={APP_COLUMN_HINT.actionStatus} sub={`Status ${d.status || '—'}`}>
             <StatusBadge status={d.actionStatus} patching />
             {d.notInList?.includes('status') && <NotInListMark className="ml-1.5" />}
           </Tile>
@@ -394,7 +399,7 @@ export function PatchingDetailPage() {
         </Panel>
       </div>
 
-      <Panel title="Patching sheet" description="All columns in the sheet's order.">
+      <Panel title="Patching sheet" description="File columns A–O, then the follow-up.">
         <DefinitionColumns left={sheetItems.slice(0, 10)} right={sheetItems.slice(10)} />
       </Panel>
 
@@ -414,7 +419,6 @@ export function PatchingDetailPage() {
                       <PriorityBadge priority={f.priority} />
                       <StatusBadge status={f.actionStatus} patching />
                       {f.tindakLanjut && <span>{f.tindakLanjut}</span>}
-                      {f.agingStatus && <span className={cn(f.agingStatus.trim().toLowerCase() === 'overdue' && 'text-sev-critical')}>{f.agingStatus}</span>}
                       {f.vulnStatus && <span>{f.vulnStatus}</span>}
                       <span>
                         SLA due <SlaDate date={f.slaDue} status={f.slaStatus} />

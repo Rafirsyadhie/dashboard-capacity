@@ -387,11 +387,11 @@ function patchingReport(d, req) {
   const slaDueText = d.slaDue ? fmtShort(d.slaDue) : null;
 
   const tiles = [
-    { label: 'Aging Status', value: d.agingStatus, sub: d.slaCiso !== null ? `SLA CISO ${d.slaCiso} days` : null, danger: d.agingStatus?.trim().toLowerCase() === 'overdue' },
-    { label: 'SLA due · app', value: slaDueText, sub: d.slaDue ? `${SLA_STATUS[d.slaStatus] ?? d.slaStatus} · ${relDays(slaDays)}` : 'First Seen or SLA CISO is empty', danger: d.slaStatus === 'PASSED' },
+    { label: 'Aging Days', value: d.agingDays !== null ? d.agingDays.toLocaleString('en-US') : null, sub: d.exploitAvailable ? `Exploit Available ${d.exploitAvailable}` : null },
+    { label: 'SLA due · app', value: slaDueText, sub: d.slaDue ? `${SLA_STATUS[d.slaStatus] ?? d.slaStatus} · ${relDays(slaDays)}` : 'First Seen is empty', danger: d.slaStatus === 'PASSED' },
     { label: 'Tindak Lanjut', value: d.tindakLanjut, sub: joinParts(d.timeline && `Target completion date ${fmtShort(d.timeline)}`, d.countDays !== null && `Count Days ${d.countDays}`) },
-    { label: 'Priority · app', value: PATCHING_PRIORITY_LABEL[d.priority] ?? d.priority, sub: joinParts(`Score ${d.priorityScore}`, d.priorityCiso) },
-    { label: 'Action status · app', value: actionStatusText, sub: `Status ${d.status || DASH} · DAC ${d.dac || DASH}`, danger: d.actionStatus === 'SLA_OVERDUE' || d.actionStatus === 'OVERDUE' },
+    { label: 'Priority · app', value: PATCHING_PRIORITY_LABEL[d.priority] ?? d.priority, sub: `Score ${d.priorityScore}` },
+    { label: 'Action status · app', value: actionStatusText, sub: `Status ${d.status || DASH}`, danger: d.actionStatus === 'SLA_OVERDUE' || d.actionStatus === 'OVERDUE' },
   ];
 
   const sections = [];
@@ -442,16 +442,16 @@ function patchingReport(d, req) {
           ['Tindak Lanjut', d.tindakLanjut ?? 'Not set'],
           ['Target', d.timeline ? joinParts(fmtDate(d.timeline), d.actionStatus !== 'COMPLETED' && relDays(timelineDays)) : 'Not set'],
           ...(d.status ? [['Status', d.status]] : []),
-          ...(d.dac ? [['DAC', d.dac]] : []),
-          ['Remark', d.remark],
-          ['Note', d.note],
+          ['Remarks', d.remark],
+          ['Response SME', d.responseSme],
+          ['Validasi Tim VA', d.validasiTimVa],
           ['Last updated', joinParts(fmtDateTime(d.provenance.updatedAt), d.provenance.updatedBy, d.history.length ? `${d.history.length} ${d.history.length === 1 ? 'change' : 'changes'}` : null)],
         ],
       },
     ],
   });
 
-  // The sheet's 18 columns in order, as the "Patching sheet" panel.
+  // Every column in order (file columns A–O, then the follow-up), as the "Patching sheet" panel.
   const sheetValue = (key) => {
     if (key === 'firstSeen') return d.firstSeen ? fmtFirstSeen(d.firstSeen) : d.firstSeenRaw ? `${d.firstSeenRaw} (not a date)` : null;
     if (key === 'timeline') return d.timeline ? fmtShort(d.timeline) : d.timelineRaw ? `${d.timelineRaw} (not a date)` : null;
@@ -470,9 +470,9 @@ function patchingReport(d, req) {
     description: d.ipAddressNormalized ? `Same IP Address (${d.ipAddressNormalized}).` : undefined,
     blocks: [{
       kind: 'table',
-      headers: ['Plugin Name', 'Priority', 'Action status', 'Tindak Lanjut', 'Aging Status', 'Vuln Status', 'SLA due'],
-      widths: ['*', 40, 58, 52, 46, 46, 46],
-      rows: d.sameHost.map((f) => [f.pluginName ?? `Finding #${f.id}`, PATCHING_PRIORITY_LABEL[f.priority] ?? f.priority, PATCHING_ACTION_STATUS_LABEL[f.actionStatus] ?? f.actionStatus, f.tindakLanjut, f.agingStatus, f.vulnStatus, fmtShort(f.slaDue)]),
+      headers: ['Plugin Name', 'Priority', 'Action status', 'Tindak Lanjut', 'Vuln Status', 'SLA due'],
+      widths: ['*', 40, 58, 52, 46, 46],
+      rows: d.sameHost.map((f) => [f.pluginName ?? `Finding #${f.id}`, PATCHING_PRIORITY_LABEL[f.priority] ?? f.priority, PATCHING_ACTION_STATUS_LABEL[f.actionStatus] ?? f.actionStatus, f.tindakLanjut, f.vulnStatus, fmtShort(f.slaDue)]),
       empty: d.ipAddressNormalized ? 'No other finding on this host.' : 'This finding has no valid IP Address, so other findings cannot be looked up.',
     }],
   });
@@ -480,8 +480,9 @@ function patchingReport(d, req) {
   sections.push({
     title: 'Remarks and notes',
     blocks: [
-      { kind: 'text', label: 'Remark (sheet)', text: d.remark, empty: 'No remark recorded.' },
-      { kind: 'text', label: 'Note (sheet)', text: d.note, empty: 'No note recorded.' },
+      { kind: 'text', label: 'Remarks', text: d.remark, empty: 'No remarks recorded.' },
+      { kind: 'text', label: 'Response SME', text: d.responseSme, empty: 'No response recorded.' },
+      { kind: 'text', label: 'Validasi Tim VA', text: d.validasiTimVa, empty: 'No validation recorded.' },
       teamNotesTable(d.notes, STATUS),
     ],
   });
@@ -511,7 +512,7 @@ function patchingReport(d, req) {
   return {
     kind: 'Patching finding report',
     title,
-    subtitle: [d.pluginName ? d.ipAddress : null, d.appName, d.pic, d.priorityCiso, d.vulnStatus].filter((x) => !!x),
+    subtitle: [d.pluginName ? d.ipAddress : null, d.appName, d.pic, d.groupName, d.vulnStatus].filter((x) => !!x),
     meta: meta(req),
     tiles,
     sections,

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
  * have no tab, so they toggle the Action status filter and show only when there are any.
  */
 const STATUS_ITEMS = [
-  { key: 'SLA_OVERDUE', tab: 'slaPassed', label: 'SLA overdue', color: 'bg-sev-critical-fill', hint: 'SLA due (First Seen + SLA CISO days) is overdue and Status is not Done.' },
+  { key: 'SLA_OVERDUE', tab: 'slaPassed', label: 'SLA overdue', color: 'bg-sev-critical-fill', hint: 'SLA due (First Seen + 180 days) is overdue and Status is not Done.' },
   { key: 'OVERDUE', tab: 'overdue', label: 'Target date missed', color: 'bg-st-overdue', hint: 'Target completion date overdue, SLA not overdue yet, and Status is not Done. The Target date missed tab also lists SLA overdue findings whose target date is missed.' },
   { key: 'IN_PROGRESS', label: 'In progress', color: 'bg-st-progress', hint: 'Status says the work is ongoing, nothing overdue.', optional: true },
   { key: 'NOT_STARTED', tab: 'notStarted', label: 'Not started', color: 'bg-st-notstarted', hint: 'Status is blank and the target completion date is not overdue yet.' },

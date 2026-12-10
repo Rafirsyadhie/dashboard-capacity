@@ -18,7 +18,7 @@ export const patchingDashboardRouter = Router();
 
 function baseCte(where, today) {
   return Prisma.sql`WITH base AS (
-    SELECT p.id, p.ip_address, p.ip_address_normalized, p.app_name, p.plugin_name, p.department, p.tindak_lanjut, p.vuln_status, p.priority_ciso, p.first_seen,
+    SELECT p.id, p.ip_address, p.ip_address_normalized, p.app_name, p.plugin_name, p.group_name, p.tindak_lanjut, p.vuln_status, p.exploit_available, p.first_seen,
       ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla, ${actionStatusSql(today)} AS action, ${timelineMissedSql(today)} AS timeline_missed, ${prioritySql(today)} AS priority,
       ${priorityScoreSql(today)} AS score, ${statusGroupSql()} AS sg
     ${FROM_SQL} ${where}
@@ -58,7 +58,7 @@ export async function patchingDashboardData(filters, today) {
   const firstSeenFrom = addMonthsUtc(monthStart, -11);
   const listCols = Prisma.sql`id, plugin_name, ip_address, app_name, sla_due, (sla_due - ${today}::date) AS days, priority`;
 
-  const [kpiRows, sla, action, priority, slaMonths, firstSeenMonths, pastSla, nextSla, byTindakLanjut, byDepartment, byVulnStatus, byPriorityCiso, byApplication, byPlugin] = await Promise.all([
+  const [kpiRows, sla, action, priority, slaMonths, firstSeenMonths, pastSla, nextSla, byTindakLanjut, byGroup, byVulnStatus, byExploitAvailable, byApplication, byPlugin] = await Promise.all([
     prisma.$queryRaw`${cte} SELECT
         COUNT(*) AS total,
         COUNT(DISTINCT COALESCE(ip_address_normalized, ip_address)) AS hosts,
@@ -84,9 +84,9 @@ export async function patchingDashboardData(filters, today) {
     prisma.$queryRaw`${cte} SELECT ${listCols} FROM base WHERE sla = 'PASSED' ORDER BY sla_due ASC, score DESC, id LIMIT 6`,
     prisma.$queryRaw`${cte} SELECT ${listCols} FROM base WHERE sla IN ('WITHIN_30', 'LATER') ORDER BY sla_due ASC, score DESC, id LIMIT 6`,
     split('tindak_lanjut'),
-    split('department', 10),
+    split('group_name', 10),
     split('vuln_status'),
-    split('priority_ciso'),
+    split('exploit_available'),
     split('app_name', 8),
     split('plugin_name', 8),
   ]);
@@ -132,9 +132,9 @@ export async function patchingDashboardData(filters, today) {
     pastSla: pastSla.map(item),
     nextSla: nextSla.map(item),
     byTindakLanjut,
-    byDepartment,
+    byGroup,
     byVulnStatus,
-    byPriorityCiso,
+    byExploitAvailable,
     byApplication,
     byPlugin,
   };

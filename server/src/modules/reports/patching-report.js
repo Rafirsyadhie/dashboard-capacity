@@ -19,7 +19,7 @@ import { patchingTeamNotes, teamNotesPdf, withTeamNotesColumn } from './team-not
  * page with its filters and tab, like the reports of the EOS pages. The PDF opens with the Patching
  * dashboard's important parts: the key figures; SLA status, action status and priority; the open
  * findings per SLA due month and priority over the 6-month patching report (§8); the top 5
- * applications (App Name) and departments; then every matching finding. Every figure comes from the
+ * applications (App Name) and groups; then every matching finding. Every figure comes from the
  * Patching dashboard's own queries (patching-dashboard.routes.js).
  */
 
@@ -140,7 +140,7 @@ function summaryContent(data) {
     unbreakable: true,
   });
 
-  return [tileRow, statusRow, heatmap, { columns: [top('Top 5 applications', top5(data.byApplication)), top('Top 5 departments', top5(data.byDepartment))], columnGap: 26 }];
+  return [tileRow, statusRow, heatmap, { columns: [top('Top 5 applications', top5(data.byApplication)), top('Top 5 groups', top5(data.byGroup))], columnGap: 26 }];
 }
 
 const formatQuery = z.object({ format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx') });
@@ -165,9 +165,9 @@ export async function patchingReport(req, res) {
     ['Scope', 'All patching findings matching the filters and the selected tab.'],
   ];
   const base = `Patching-Report-${fileStamp()}`;
-  // Team notes next to the sheet's Note column (2026-12-01).
+  // Team notes after the last stored column, before the app columns (2026-12-01; after Status since the Note column went, 2026-12-10).
   const notes = await patchingTeamNotes(rows.map((r) => r.id));
-  const columns = withTeamNotesColumn(exportColumns(), notes, 'Note');
+  const columns = withTeamNotesColumn(exportColumns(), notes, 'Status');
 
   if (format === 'csv') {
     res.setHeader('Content-Disposition', `attachment; filename="${base}.csv"`);
@@ -216,11 +216,11 @@ export async function patchingReport(req, res) {
         }),
       );
       block(['Top 5 applications', 'Open', 'Completed'], top5(data.byApplication).map((r) => [r.label, r.open, r.resolved]));
-      block(['Top 5 departments', 'Open', 'Completed'], top5(data.byDepartment).map((r) => [r.label, r.open, r.resolved]));
+      block(['Top 5 groups', 'Open', 'Completed'], top5(data.byGroup).map((r) => [r.label, r.open, r.resolved]));
       addTableSheet(wb, { name: 'Findings', columns, rows });
       addInfoSheet(wb, 'About this report', [
         ['Source', 'MySQL database of the EOS Monitoring System.'],
-        ['Computed values', 'SLA due (First Seen + SLA CISO days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
+        ['Computed values', 'SLA due (First Seen + 180 days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
         ['Original values', 'The sheet columns (IP Address … Note) are exported as written.'],
         ['Team notes (app)', 'Every note the team wrote on the finding in the app, newest first ("date · name: note"), next to Note.'],
       ]);

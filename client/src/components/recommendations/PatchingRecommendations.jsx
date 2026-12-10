@@ -43,8 +43,7 @@ function RulesDialog({ open, onOpenChange, rules }) {
     [`Urgent: ${ph.urgentFromMonths}+ months since First Seen`, `+${p.phase.URGENT}`],
     [`Upcoming: ${ph.upcomingFromMonths}–${ph.urgentFromMonths} months since First Seen`, `+${p.phase.UPCOMING}`],
     [`Planned: under ${ph.upcomingFromMonths} months since First Seen`, `+${p.phase.PLANNED}`],
-    ['No SLA date (First Seen or SLA CISO empty)', `+${p.phase.NO_DATE}`],
-    ['Priority CISO Critical / High / Medium / Low / other or blank', `+${p.ciso.critical} / +${p.ciso.high} / +${p.ciso.medium} / +${p.ciso.low} / +${p.ciso.other}`],
+    ['No SLA date (First Seen empty)', `+${p.phase.NO_DATE}`],
     ['Tindak Lanjut blank', `+${p.noTindakLanjut}`],
     ['Target date missed', `+${p.timelinePassed}`],
     ['Start overdue: the suggested start is overdue and work has not started', `+${p.startPassedNotStarted}`],
@@ -72,8 +71,8 @@ function RulesDialog({ open, onOpenChange, rules }) {
             </tbody>
           </table>
           <p className="text-xs text-muted-foreground">
-            Action timing: start {t.startMonths} months after First Seen ({Math.max(0, t.startMonths - t.criticalEarlierMonths)} for Priority CISO Critical or High), finish {t.finishBufferDays} days before the SLA due.
-            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A completed finding (Status Done) scores 0. SLA due = First Seen + SLA CISO days.
+            Action timing: start {t.startMonths} months after First Seen, finish {t.finishBufferDays} days before the SLA due.
+            Priority: Critical ≥ {rules.cutoffs.critical}, High ≥ {rules.cutoffs.high}, Medium ≥ {rules.cutoffs.medium}, otherwise Low. A completed finding (Status Done) scores 0. SLA due = First Seen + 180 days.
           </p>
         </section>
         <EditRulesLink type="patching" />
@@ -102,7 +101,7 @@ function Summary({ c }) {
 
 function HostRow({ row, from }) {
   const [open, setOpen] = useState(false);
-  const owner = [row.appNames.join(', '), row.pics.join(', ') || row.departments.join(', ')].filter(Boolean).join(' · ');
+  const owner = [row.appNames.join(', '), row.pics.join(', ') || row.groups.join(', ')].filter(Boolean).join(' · ');
   const hostLink = row.host ? `/monitoring/patching?${new URLSearchParams({ ip: row.host }).toString()}` : null;
   const topReason = row.reasons[0]?.label;
   return (

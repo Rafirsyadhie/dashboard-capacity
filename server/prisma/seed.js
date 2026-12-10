@@ -613,21 +613,28 @@ async function seedInventory() {
 }
 
 // --- Patching (fictional findings on their own hosts; not linked to inventory or EOS) --
-// Vulnerability names are public scanner plugin titles; hosts, PICs and remarks are invented.
+// Vulnerability names and CVEs are public scanner plugin titles; hosts, PICs, plugin output and remarks
+// are invented. Columns follow the patching file of 2026-12-10 (A–O).
+// [pluginName, solution, pluginText, cve (blank when not given), exploitAvailable]
 const WINDOWS_PLUGINS = [
-  ['KB5053603: Windows Server 2022 / Azure Stack HCI 22H2 Security Update (March 2025)', 'Apply Security Update 5053603'],
-  ['KB5055526: Windows Server 2022 / Azure Stack HCI 22H2 Security Update (April 2025)', 'Apply Security Update 5055526'],
-  ['MS15-051: Vulnerabilities in Windows Kernel-Mode Drivers Could Allow Elevation of Privilege', 'Microsoft has released a set of patches for Windows Server 2008, 2008 R2, 2012 and 2012 R2.'],
-  ['Microsoft Edge (Chromium) < 103.0.1264.49 Vulnerability', 'Upgrade to Microsoft Edge version 103.0.1264.49 or later.'],
-  ['Security Updates for Microsoft Office Products (April 2017)', 'Microsoft has released a set of patches for Microsoft Office.'],
-  ['Oracle Java SE Multiple Vulnerabilities (February 2013 CPU)', 'Update to JDK / JRE 7 Update 13 or 6 Update 39 or later.'],
+  ['KB5053603: Windows Server 2022 / Azure Stack HCI 22H2 Security Update (March 2025)', 'Apply Security Update 5053603', 'The remote host is missing security update 5053603.', 'CVE-2025-24983, CVE-2025-24985', 'true'],
+  ['KB5055526: Windows Server 2022 / Azure Stack HCI 22H2 Security Update (April 2025)', 'Apply Security Update 5055526', 'The remote host is missing security update 5055526.', 'CVE-2025-29824', 'true'],
+  ['MS15-051: Vulnerabilities in Windows Kernel-Mode Drivers Could Allow Elevation of Privilege', 'Microsoft has released a set of patches for Windows Server 2008, 2008 R2, 2012 and 2012 R2.', 'The remote Windows host is missing the MS15-051 security update.', 'CVE-2015-1701', 'true'],
+  ['Microsoft Edge (Chromium) < 103.0.1264.49 Vulnerability', 'Upgrade to Microsoft Edge version 103.0.1264.49 or later.', 'Installed version of Microsoft Edge is older than 103.0.1264.49.', 'CVE-2022-2294', 'true'],
+  ['Security Updates for Microsoft Office Products (April 2017)', 'Microsoft has released a set of patches for Microsoft Office.', 'The installed Microsoft Office product is missing the April 2017 security updates.', 'CVE-2017-0199', 'true'],
+  ['Oracle Java SE Multiple Vulnerabilities (February 2013 CPU)', 'Update to JDK / JRE 7 Update 13 or 6 Update 39 or later.', 'The installed Java SE runtime is older than 7 Update 13.', null, 'false'],
 ];
 const LINUX_PLUGINS = [
-  ['RHEL 8 : kernel (RHSA-2024:1404)', 'Update the RHEL kernel package based on the guidance in RHSA-2024:1404.'],
-  ['RHEL 8 : kernel (RHSA-2024:1607)', 'Update the affected packages.'],
-  ['RHEL 8 : openssh (RHSA-2024:4312)', 'Update the RHEL openssh packages based on the guidance in RHSA-2024:4312.'],
-  ['OpenSSL 1.1.1 < 1.1.1w Vulnerability', 'Upgrade to OpenSSL version 1.1.1w or later.'],
-  ['Apache Tomcat 9.0.0.M1 < 9.0.83 Multiple Vulnerabilities', 'Upgrade to Apache Tomcat version 9.0.83 or later.'],
+  ['RHEL 8 : kernel (RHSA-2024:1404)', 'Update the RHEL kernel package based on the guidance in RHSA-2024:1404.', 'The installed kernel package is older than the version in RHSA-2024:1404.', null, 'false'],
+  ['RHEL 8 : kernel (RHSA-2024:1607)', 'Update the affected packages.', 'The installed kernel package is older than the version in RHSA-2024:1607.', null, 'false'],
+  ['RHEL 8 : openssh (RHSA-2024:4312)', 'Update the RHEL openssh packages based on the guidance in RHSA-2024:4312.', 'The installed openssh packages are older than the version in RHSA-2024:4312.', null, 'false'],
+  ['OpenSSL 1.1.1 < 1.1.1w Vulnerability', 'Upgrade to OpenSSL version 1.1.1w or later.', 'The installed OpenSSL version is older than 1.1.1w.', 'CVE-2023-4807', 'false'],
+  ['Apache Tomcat 9.0.0.M1 < 9.0.83 Multiple Vulnerabilities', 'Upgrade to Apache Tomcat version 9.0.83 or later.', 'The installed Apache Tomcat version is older than 9.0.83.', 'CVE-2023-46589', 'false'],
+];
+const SME_RESPONSES = [
+  'Sudah dijadwalkan pada window maintenance bulan depan',
+  'Aplikasi belum support versi terbaru, menunggu konfirmasi vendor',
+  'Setuju untuk dipatch setelah UAT selesai',
 ];
 const PATCH_REMARKS = [
   'Rencana patch pada window maintenance berikutnya',
@@ -663,13 +670,12 @@ async function seedPatching() {
     const catalog = h.windows ? WINDOWS_PLUGINS : LINUX_PLUGINS;
     const count = 1 + Math.floor(r() * 4);
     const plugins = [...catalog].sort(() => r() - 0.5).slice(0, count);
-    for (const [pluginName, solution] of plugins) {
+    for (const [pluginName, solution, pluginText, cve, exploitAvailable] of plugins) {
       // The team's patching report covers 6 months (REPORT_HORIZON_MONTHS.PATCHING, Rafi 2026-11-26):
       // every SLA due date (First Seen + sla_ciso) falls between today and the end of that horizon.
       const sla = 180;
       const slaDue = addDaysUtc(today, Math.floor(r() * (patchWindowDays + 1)));
       const firstSeen = new Date(addDaysUtc(slaDue, -sla).getTime() + Math.floor(r() * 86_400) * 1000);
-      const overdue = addDaysUtc(firstSeen, sla) < today;
       const tindakLanjut = pk(['Patch', 'Patch', 'Patch', 'Terminate', 'Assessment', null]);
       const planned = tindakLanjut === 'Patch' && r() < 0.6 ? addDaysUtc(today, Math.floor(-40 + r() * 60)) : null;
       const done = planned !== null && planned < today && r() < 0.4;
@@ -678,21 +684,24 @@ async function seedPatching() {
         ipAddressNormalized: h.ipAddressNormalized,
         appName: h.application,
         pluginName,
+        pluginText,
         solution,
+        pic: email(h.pic),
+        groupName: h.groupName,
+        vulnStatus: done ? 'CLOSED' : 'OPEN',
         firstSeen,
         firstSeenRaw: null,
-        pic: email(h.pic),
-        department: h.groupName,
-        agingStatus: overdue ? 'Overdue' : 'On Track',
-        slaCiso: sla,
-        vulnStatus: done ? 'CLOSED' : 'OPEN',
-        priorityCiso: pk(['Priority 1 (High)', 'Priority 1 (High)', 'Priority 2 (Medium)']),
+        // Days since First Seen, as the scanner export writes it (kept as written on import).
+        agingDays: Math.max(0, Math.floor((today.getTime() - firstSeen.getTime()) / 86_400_000)),
+        cve,
+        exploitAvailable,
+        responseSme: tindakLanjut && r() < 0.6 ? pk(SME_RESPONSES) : null,
+        // SLA CISO is always 180 days, stored automatically (the column default).
         tindakLanjut,
         timeline: planned,
         timelineRaw: null,
         // Done follows the Tindak Lanjut ("Done Patch", 2026-12-10).
         status: planned ? (done ? `Done ${tindakLanjut}` : 'In Progress') : null,
-        dac: planned && r() < 0.5 ? 'Done' : null,
         remark:
           tindakLanjut === 'Terminate'
             ? 'Tindak lanjut dengan pemenuhan dokumen security control'
@@ -701,7 +710,7 @@ async function seedPatching() {
               : tindakLanjut === 'Patch'
                 ? pk(PATCH_REMARKS)
                 : null,
-        note: planned && r() < 0.25 ? 'Jadwal patch diubah setelah approval kepala divisi' : null,
+        validasiTimVa: done ? 'Sudah divalidasi, vulnerability tidak ditemukan pada scan ulang' : null,
         // Done = 100% (like the EOS follow-up); a planned patch shows some progress.
         progressPercent: done ? 100 : planned ? Math.round((20 + r() * 60) / 5) * 5 : 0,
         identityKey: patchingKey({ ipAddressNormalized: h.ipAddressNormalized, pluginName }) ?? '',

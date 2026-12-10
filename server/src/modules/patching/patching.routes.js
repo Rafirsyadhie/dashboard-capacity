@@ -11,6 +11,7 @@ import {
   PATCHING_ACTION_STATUS_LABEL,
   PATCHING_COLUMN,
   PATCHING_COLUMNS,
+  PATCHING_FILE_COLUMNS,
   PATCHING_FOLLOW_UP_KEYS,
   PATCHING_LAYOUT,
   PATCHING_PRIORITY_LABEL,
@@ -43,7 +44,7 @@ const viewRecommendations = requirePermission(PERMISSIONS.PATCHING_VIEW, PERMISS
 const ADVICE_KEYS = ['suggestedStart', 'recommendedFinish'];
 const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
 const actionsEdit = requirePermission(PERMISSIONS.ACTIONS_EDIT);
-/** Audit field that carries the follow-up change note; the sheet's own Note column is `note`. */
+/** Audit field that carries the follow-up change note (Team notes are a separate table). */
 const CHANGE_NOTE_FIELD = 'changeNote';
 const exportPerm = requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.PATCHING_VIEW);
 const importPerm = requirePermission(PERMISSIONS.IMPORT_RUN);
@@ -72,9 +73,8 @@ async function summaryFor(filters, today) {
     return Object.fromEntries(rows.filter((r) => r.s).map((r) => [r.s, Number(r.n)]));
   };
   const chartsPromise = Promise.all([countBy(actionStatusSql(today)), countBy(prioritySql(today)), countBy(slaStatusSql(today))]);
-  const [totals, agingStatus, vulnStatus, sla, tabRows] = await Promise.all([
+  const [totals, vulnStatus, sla, tabRows] = await Promise.all([
     prisma.$queryRaw`SELECT COUNT(*) AS n, COUNT(DISTINCT COALESCE(p.ip_address_normalized, p.ip_address)) AS hosts ${FROM_SQL} ${buildWhere(filters, today)}`,
-    by('aging_status', 'agingStatus'),
     by('vuln_status', 'vulnStatus'),
     prisma.$queryRaw`SELECT ${slaStatusSql(today)} AS s, COUNT(*) AS n ${FROM_SQL} ${buildWhere(filters, today, { skip: 'slaStatus' })} GROUP BY s`,
     // Tab counts: every filter except the tab itself.
@@ -84,7 +84,7 @@ async function summaryFor(filters, today) {
   const slaStatus = Object.fromEntries(SLA_STATUSES.map((s) => [s, 0]));
   for (const r of sla) slaStatus[r.s] = Number(r.n);
   const [chartAction, chartPriority, chartSla] = await chartsPromise;
-  return { total: Number(totals[0]?.n ?? 0), hosts: Number(totals[0]?.hosts ?? 0), agingStatus, vulnStatus, slaStatus, tabs, charts: { actionStatus: chartAction, priority: chartPriority, sla: chartSla } };
+  return { total: Number(totals[0]?.n ?? 0), hosts: Number(totals[0]?.hosts ?? 0), vulnStatus, slaStatus, tabs, charts: { actionStatus: chartAction, priority: chartPriority, sla: chartSla } };
 }
 
 patchingRouter.get('/', view, async (req, res) => {
@@ -156,32 +156,33 @@ const TEMPLATE_HINTS = {
   ipAddress: 'IPv4 address of the host, e.g. 10.20.30.40',
   appName: 'Application name',
   pluginName: 'Vulnerability (plugin) name, e.g. "KB5053603: Windows Server 2022 ..."',
+  pluginText: 'Plugin output given by the scanner',
   solution: 'Solution given by the scanner',
-  firstSeen: 'Date and time, e.g. Oct 29, 2026 @ 05:20:17.000 (or an Excel date)',
   pic: 'PIC e-mail address',
-  agingStatus: 'e.g. On Track / Overdue',
-  slaCiso: 'Number of days, e.g. 180',
+  groupName: 'Group of the PIC, e.g. Infrastructure',
   vulnStatus: 'e.g. OPEN',
-  priorityCiso: 'e.g. Priority 1 (High)',
-  tindakLanjut: 'e.g. Patch / Terminate / Assessment',
-  timeline: 'Date, e.g. 22-Oct-26',
-  countDays: 'Computed by the app: the number of days between Timeline and today (=IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY()))). A value here is not imported.',
-  status: 'e.g. Done / Not Done',
-  dac: 'e.g. Done',
-  note: 'Free-text note',
+  firstSeen: 'Date and time, e.g. Oct 29, 2026 @ 05:20:17.000 (or an Excel date)',
+  agingDays: 'Number of days, kept as written',
+  cve: 'CVE numbers, e.g. CVE-2025-21311',
+  exploitAvailable: 'Kept as written, e.g. true / false',
+  responseSme: 'Response of the SME',
+  remark: 'Free text',
+  validasiTimVa: 'Validation by the VA team',
 };
 
 patchingRouter.get('/template', view, async (_req, res) => {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'EOS Monitoring System';
   const ws = wb.addWorksheet('Patching', { views: [{ state: 'frozen', ySplit: 1 }] });
-  ws.columns = PATCHING_COLUMNS.map((c) => ({ header: c.header, width: c.type === 'longtext' || c.key === 'pluginName' ? 40 : Math.max(12, c.header.length + 4) }));
+  ws.columns = PATCHING_FILE_COLUMNS.map((c) => ({ header: c.header, width: c.type === 'longtext' || c.key === 'pluginName' ? 40 : Math.max(12, c.header.length + 4) }));
   styleHeader(ws.getRow(1));
   const notes = wb.addWorksheet('How to fill');
   notes.columns = [{ header: 'Column', width: 18 }, { header: 'Values', width: 70 }];
   styleHeader(notes.getRow(1));
-  for (const c of PATCHING_COLUMNS) notes.addRow([c.header, TEMPLATE_HINTS[c.key] ?? 'Text']);
+  for (const c of PATCHING_FILE_COLUMNS) notes.addRow([c.header, TEMPLATE_HINTS[c.key] ?? 'Text']);
   notes.addRow([]);
+  notes.addRow(['Follow-up', 'Tindak Lanjut, Timeline and Status are filled in the app. A file that has them still imports them.']);
+  notes.addRow(['SLA', 'SLA CISO is always 180 days: the SLA due is First Seen + 180 days.']);
   notes.addRow(['Rows', 'One row per finding: a vulnerability (Plugin Name) on a host (IP Address). A row needs an IP Address or a Plugin Name; IP Address + Plugin Name identify the finding on the next import.']);
   res.setHeader('Content-Disposition', 'attachment; filename="Patching-template.xlsx"');
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -235,7 +236,7 @@ patchingRouter.get('/export', exportPerm, async (req, res) => {
     ['Generated by', `${user.fullName} (${user.username})`],
     ['Rows', String(rows.length)],
     ['Filters', filterText],
-    ['Note', 'Computed by the app on the export date: Count Days = days between Timeline and today (the sheet formula), SLA due (app) = First Seen + SLA CISO days, Priority (app) and Action status (app) from SLA due, Priority CISO, Tindak Lanjut, Timeline, Status and Vuln Status.'],
+    ['Note', 'Computed by the app on the export date: Count Days = days between Timeline and today (the sheet formula), SLA due (app) = First Seen + 180 days (SLA CISO), Priority (app) and Action status (app) from SLA due, Tindak Lanjut, Timeline and Status.'],
   ]);
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   await wb.xlsx.write(res);
@@ -388,7 +389,7 @@ export async function loadPatchingDetail(id, seeAdvice) {
 
   return {
     ...(seeAdvice ? { ...row, recommendation: recommendFinding(row, toIsoDate(today) ?? '') } : { ...withoutKeys(row, ADVICE_KEYS), recommendation: null }),
-    sameHost: sameHost.map(mapRow).map((r) => ({ id: r.id, pluginName: r.pluginName, tindakLanjut: r.tindakLanjut, agingStatus: r.agingStatus, vulnStatus: r.vulnStatus, firstSeen: r.firstSeen, slaDue: r.slaDue, slaStatus: r.slaStatus, priority: r.priority, actionStatus: r.actionStatus })),
+    sameHost: sameHost.map(mapRow).map((r) => ({ id: r.id, pluginName: r.pluginName, tindakLanjut: r.tindakLanjut, vulnStatus: r.vulnStatus, firstSeen: r.firstSeen, slaDue: r.slaDue, slaStatus: r.slaStatus, priority: r.priority, actionStatus: r.actionStatus })),
     sourceValues: item.sourceValues.map((s) => ({ columnIndex: s.columnIndex, sourceColumn: s.sourceColumn, rawValue: s.rawValue })),
     provenance: {
       origin: item.origin,

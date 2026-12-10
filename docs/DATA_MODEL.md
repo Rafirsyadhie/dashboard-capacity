@@ -113,10 +113,13 @@ erDiagram
         varchar ip_address_normalized
         varchar app_name "App Name"
         varchar plugin_name "Plugin Name"
+        varchar group_name "Group"
         datetime first_seen "First Seen"
-        varchar aging_status "Aging Status"
-        int SLA CISO
-        varchar Vuln Status
+        int aging_days "Aging Days (as written)"
+        text cve "CVE"
+        varchar exploit_available "Exploit Available"
+        int sla_ciso "always 180, automatic"
+        varchar vuln_status "Vuln Status"
         varchar tindak_lanjut "Tindak Lanjut"
         date timeline
         varchar identity_key "IP + Plugin Name"

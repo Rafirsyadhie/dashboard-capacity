@@ -37,10 +37,7 @@ export function findingReasons(r, today) {
   else if (r.slaPhase === 'URGENT') out.push({ label: `Urgent: ${ph.urgentFromMonths}+ months since First Seen, SLA due ${show(r.slaDue)}`, points: pts.phase.URGENT });
   else if (r.slaPhase === 'UPCOMING') out.push({ label: `Upcoming: ${ph.upcomingFromMonths}–${ph.urgentFromMonths} months since First Seen`, points: pts.phase.UPCOMING });
   else if (r.slaPhase === 'PLANNED') out.push({ label: `Planned: under ${ph.upcomingFromMonths} months since First Seen`, points: pts.phase.PLANNED });
-  else if (r.slaPhase === 'NO_DATE') out.push({ label: 'No SLA date (First Seen or SLA CISO empty)', points: pts.phase.NO_DATE });
-  const ciso = (r.priorityCiso ?? '').toLowerCase();
-  const level = ciso.includes('critical') ? 'critical' : ciso.includes('high') ? 'high' : ciso.includes('medium') ? 'medium' : ciso.includes('low') ? 'low' : 'other';
-  out.push({ label: isBlank(r.priorityCiso) ? 'Priority CISO blank' : `Priority CISO "${r.priorityCiso}"`, points: pts.ciso[level] });
+  else if (r.slaPhase === 'NO_DATE') out.push({ label: 'No SLA date (First Seen empty)', points: pts.phase.NO_DATE });
   if (tlUndecided(r.tindakLanjut)) out.push({ label: tlNotInList(r.tindakLanjut) ? `Tindak Lanjut "${r.tindakLanjut}" not in the list` : 'Tindak Lanjut blank', points: pts.noTindakLanjut });
   if (r.timeline && r.timeline < today) out.push({ label: `Target date missed (${show(r.timeline)})`, points: pts.timelinePassed });
   if (startPassed(r, today)) out.push({ label: `Start overdue: the suggested start (${show(r.suggestedStart)}) is overdue and work has not started`, points: pts.startPassedNotStarted });
@@ -80,7 +77,7 @@ function nextSteps(open, c, today) {
     steps.push(soon.length === 1 ? `1 finding reaches its SLA within 30 days (on ${first}).` : `${soon.length} findings reach their SLA within 30 days (the first on ${first}).`);
   }
   if (c.unmapped) steps.push(`Status not in the list on ${findingsOf(c.unmapped)}: choose a Status from the list.`);
-  if (c.noSlaDate) steps.push(`First Seen or SLA CISO is empty on ${findingsOf(c.noSlaDate)}: the SLA due cannot be computed.`);
+  if (c.noSlaDate) steps.push(`First Seen is empty on ${findingsOf(c.noSlaDate)}: the SLA due cannot be computed.`);
   const oldest = minDate(open.map((r) => r.firstSeen?.slice(0, 10) ?? null));
   if (oldest && daysBetween(today, oldest) > 365) {
     steps.push(`The oldest open finding was first seen on ${show(oldest)} (${daysBetween(today, oldest)} days ago): this host may have missed several patch cycles.`);
@@ -107,7 +104,7 @@ export function recommendFinding(r, today) {
   if (startPassed(r, today)) steps.push(`Start patching: the suggested start (${show(r.suggestedStart)}) is overdue and work has not started (Start overdue).`);
   if (r.slaStatus === 'WITHIN_30') steps.push(`Patch before the SLA due on ${show(r.slaDue)} (${daysBetween(r.slaDue, today)} days left).`);
   if (status === 'UNMAPPED') steps.push(`Status "${r.status}" is not in the list: choose a Status from the list.`);
-  if (r.slaStatus === 'NO_DATE') steps.push('First Seen or SLA CISO is empty: the SLA due cannot be computed.');
+  if (r.slaStatus === 'NO_DATE') steps.push('First Seen is empty: the SLA due cannot be computed.');
   const firstSeen = r.firstSeen?.slice(0, 10) ?? null;
   if (firstSeen && daysBetween(today, firstSeen) > 365) steps.push(`First seen on ${show(firstSeen)} (${daysBetween(today, firstSeen)} days ago).`);
   if (steps.length === 0) {
@@ -156,7 +153,7 @@ export function recommendHosts(rows, today) {
       host: key || null,
       appNames: distinct(findings.map((r) => r.appName)),
       pics: distinct(findings.map((r) => r.pic)),
-      departments: distinct(findings.map((r) => r.department)),
+      groups: distinct(findings.map((r) => r.groupName)),
       priority: top.priority,
       score: top.priorityScore,
       topFindingId: top.id,

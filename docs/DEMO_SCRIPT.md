@@ -67,11 +67,11 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 
 | No | Skenario | Langkah | Hasil yang diharapkan | ✓ |
 |---|---|---|---|---|
-| E1 | Input finding | Patching → **Add finding** → IP Address `10.10.10.50`, Plugin Name `Demo Vulnerability`, First Seen hari ini, SLA CISO `180`, Priority CISO `Priority 1 (High)` → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
+| E1 | Input finding | Patching → **Add finding** → IP Address `10.10.10.50`, Plugin Name `Demo Vulnerability`, First Seen hari ini, Group `INFRA`, CVE `CVE-2025-29824` → simpan | Finding muncul; SLA due = First Seen + 180 hari | |
 | E2 | Input duplikat | **Add finding** dengan IP Address + Plugin Name sama seperti E1 | Ditolak: finding sudah ada | |
 | E3 | Field wajib kosong | **Add finding** → isi IP Address saja, Plugin Name kosong → simpan | Ditolak: "Plugin Name is required" | |
 | E4 | Edit finding | Buka finding → **Edit finding** → ubah field → simpan | Data berubah | |
-| E5 | Update follow-up | **Update follow-up** → Status `Done` → simpan | Pindah ke tab **Completed** | |
+| E5 | Update follow-up | **Update follow-up** → isi Response SME, Status `Done` → simpan | Pindah ke tab **Completed**; Response SME tampil di halaman finding | |
 | E6 | Tambah catatan | **Add note** → simpan | Catatan muncul | |
 | E7 | Hapus finding | **Delete** → konfirmasi | Finding hilang | |
 

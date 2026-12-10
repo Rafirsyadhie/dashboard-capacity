@@ -161,12 +161,9 @@ const patchingScoringSchema = z.object({
   phases: z
     .object({ upcomingFromMonths: month.min(1), urgentFromMonths: month.min(1) })
     .refine((p) => p.upcomingFromMonths < p.urgentFromMonths, { message: 'Phases must increase: Upcoming starts before Urgent' }),
-  timing: z
-    .object({ startMonths: month, criticalEarlierMonths: month, finishBufferDays: z.number().int().min(0).max(179) })
-    .refine((t) => t.criticalEarlierMonths <= t.startMonths, { message: 'Starting earlier for Critical or High cannot go before First Seen' }),
+  timing: z.object({ startMonths: month, finishBufferDays: z.number().int().min(0).max(179) }),
   points: z.object({
     phase: z.object({ PASSED: pt, URGENT: pt, UPCOMING: pt, PLANNED: pt, NO_DATE: pt }),
-    ciso: z.object({ critical: pt, high: pt, medium: pt, low: pt, other: pt }),
     noTindakLanjut: pt,
     timelinePassed: pt,
     startPassedNotStarted: pt,

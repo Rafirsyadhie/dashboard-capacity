@@ -1,61 +1,61 @@
 import { describe, expect, it } from 'vitest';
-import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_LAYOUT, PATCHING_STORED_COLUMNS, patchingKey } from '../src/domain/patching.js';
+import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_FILE_COLUMNS, PATCHING_LAYOUT, PATCHING_STORED_COLUMNS, patchingKey } from '../src/domain/patching.js';
 import { parseDateCell } from '../src/lib/dates.js';
 import { diffPatching, parsePatchingValue, withDerived } from '../src/modules/patching/patching.service.js';
 
-/** Headers as the app shows and templates them: the sheet's columns A–R, tidied (2026-11-30), Dept shown as Department. */
-const SHEET_HEADERS = [
-  'IP Address', 'App Name', 'Plugin Name', 'Solution', 'First Seen', 'PIC', 'Department', 'Aging Status', 'SLA CISO', 'Vuln Status',
-  'Priority CISO', 'Tindak Lanjut', 'Timeline', 'Count Days', 'Status', 'DAC', 'Remark', 'Note',
+/** The file's columns A–O as the app shows and templates them (structure of 2026-12-10). */
+const FILE_HEADERS = [
+  'IP Address', 'App Name', 'Plugin Name', 'Plugin Text', 'Solution', 'PIC', 'Group', 'Vuln Status', 'First Seen', 'Aging Days',
+  'CVE', 'Exploit Available', 'Response SME', 'Remarks', 'Validasi Tim VA',
 ];
-/** The team's own headers for the same columns (CISO misspelled as cisa). */
-const TEAM_NAME = {
-  'IP Address': 'ip', 'App Name': 'appname', 'Plugin Name': 'pluginName', Solution: 'solution', PIC: 'pic', Department: 'Dept',
-  'Aging Status': 'agingStatus', 'SLA CISO': 'sla_cisa', 'Vuln Status': 'vuln_status', 'Priority CISO': 'priority_cisa',
-};
+/** The follow-up columns filled in the app, and Count Days. */
+const FOLLOW_UP_HEADERS = ['Tindak Lanjut', 'Timeline', 'Count Days', 'Status'];
+/** The headers as written in the team's file. */
+const TEAM_FILE = [
+  'ip', 'appname', 'pluginName', 'pluginText', 'solution', 'pic', 'group', 'vuln_status', 'firstSeen', 'agingDays',
+  'cve', 'exploitAvailable', 'Response SME', 'Remarks', 'Validasi Tim VA',
+];
 
 describe('patching sheet layout', () => {
-  it('has the 18 sheet columns in order, then the app columns SLA due, Priority and Action status', () => {
-    expect(PATCHING_COLUMNS.map((c) => c.header)).toEqual(SHEET_HEADERS);
-    expect(PATCHING_LAYOUT.map((c) => c.header)).toEqual([...SHEET_HEADERS, 'SLA due', 'Priority', 'Action status']);
+  it('has the file columns A–O, then the follow-up, then the app columns SLA due, Priority and Action status', () => {
+    expect(PATCHING_COLUMNS.map((c) => c.header)).toEqual([...FILE_HEADERS, ...FOLLOW_UP_HEADERS]);
+    expect(PATCHING_FILE_COLUMNS.map((c) => c.header)).toEqual(FILE_HEADERS);
+    expect(PATCHING_LAYOUT.map((c) => c.header)).toEqual([...FILE_HEADERS, ...FOLLOW_UP_HEADERS, 'SLA due', 'Priority', 'Action status']);
     expect(PATCHING_LAYOUT.filter((c) => c.app).map((c) => c.id)).toEqual(['slaDue', 'priority', 'actionStatus']);
+  });
+  it('has no SLA CISO, Aging Status, Priority CISO, DAC or Note column', () => {
+    for (const key of ['slaCiso', 'agingStatus', 'priorityCiso', 'dac', 'note', 'department']) expect(PATCHING_COLUMN.has(key)).toBe(false);
   });
   it('computes Count Days (the sheet formula) instead of storing it', () => {
     expect(PATCHING_COLUMNS.filter((c) => c.computed).map((c) => c.key)).toEqual(['countDays']);
     expect(PATCHING_STORED_COLUMNS.map((c) => c.key)).not.toContain('countDays');
   });
-  it('reads the sheet headers and a template round-trips', () => {
-    const mapped = mapPatchingHeaders(SHEET_HEADERS.map((header, i) => ({ columnIndex: i + 1, header })));
+  it('reads the app headers and a template round-trips', () => {
+    const mapped = mapPatchingHeaders([...FILE_HEADERS, ...FOLLOW_UP_HEADERS].map((header, i) => ({ columnIndex: i + 1, header })));
     expect(mapped.map((m) => m.key)).toEqual(PATCHING_COLUMNS.map((c) => c.key));
   });
-  it("reads the team's sheet: Dept as Department, sla_cisa / priority_cisa (CISO misspelled) as the CISO columns, Column2 and Column3 not imported", () => {
-    const team = [...SHEET_HEADERS.map((h) => TEAM_NAME[h] ?? h), 'Column2', 'Column3'];
-    const mapped = mapPatchingHeaders(team.map((header, i) => ({ columnIndex: i + 1, header })));
-    expect(mapped.map((m) => m.key)).toEqual([...PATCHING_COLUMNS.map((c) => c.key), null, null]);
+  it("reads the team's file headers A–O", () => {
+    const mapped = mapPatchingHeaders(TEAM_FILE.map((header, i) => ({ columnIndex: i + 1, header })));
+    expect(mapped.map((m) => m.key)).toEqual(PATCHING_FILE_COLUMNS.map((c) => c.key));
   });
-  it('still reads the earlier app headers ip, appname, pluginName, sla_ciso, vuln_status, priority_ciso', () => {
-    const old = ['ip', 'appname', 'pluginName', 'solution', 'pic', 'agingStatus', 'sla_ciso', 'vuln_status', 'priority_ciso'];
+  it('reads the old Dept / Department header as Group; the removed columns are kept only as original values', () => {
+    const old = ['ip', 'Dept', 'agingStatus', 'sla_ciso', 'priority_ciso', 'DAC', 'Note', 'Remark'];
     const mapped = mapPatchingHeaders(old.map((header, i) => ({ columnIndex: i + 1, header })));
-    expect(mapped.map((m) => m.key)).toEqual(['ipAddress', 'appName', 'pluginName', 'solution', 'pic', 'agingStatus', 'slaCiso', 'vulnStatus', 'priorityCiso']);
+    expect(mapped.map((m) => m.key)).toEqual(['ipAddress', 'groupName', null, null, null, null, null, 'remark']);
+    expect(mapPatchingHeaders([{ columnIndex: 1, header: 'Department' }])[0].key).toBe('groupName');
   });
   it('recognises variants, ignores unknown headers and repeated columns', () => {
     const mapped = mapPatchingHeaders([
       { columnIndex: 1, header: 'IP Address' },
       { columnIndex: 2, header: 'Plugin Name' },
-      { columnIndex: 3, header: 'Dept' },
-      { columnIndex: 4, header: 'Aging Status' },
+      { columnIndex: 3, header: 'GROUP' },
+      { columnIndex: 4, header: 'aging_days' },
       { columnIndex: 5, header: 'Something else' },
       { columnIndex: 6, header: 'ip' },
     ]);
-    // IP Address is the app's own header, so it wins over the sheet's ip.
-    expect(mapped.map((m) => m.key)).toEqual(['ipAddress', 'pluginName', 'department', 'agingStatus', null, null]);
+    // IP Address is the app's own header, so it wins over the file's ip.
+    expect(mapped.map((m) => m.key)).toEqual(['ipAddress', 'pluginName', 'groupName', 'agingDays', null, null]);
     expect(mapped[5].duplicate).toBe(true);
-  });
-  it('reads the CISO columns under both spellings, in any case', () => {
-    for (const headers of [['sla_cisa', 'priority_cisa'], ['SLA CISA', 'Priority CISA'], ['SLA_CISO', 'PRIORITY_CISO'], ['sla_ciso', 'priority_ciso']]) {
-      const mapped = mapPatchingHeaders(headers.map((header, i) => ({ columnIndex: i + 1, header })));
-      expect(mapped.map((m) => m.key)).toEqual(['slaCiso', 'priorityCiso']);
-    }
   });
 });
 
@@ -73,10 +73,10 @@ describe('patching values', () => {
     expect(parsePatchingValue(PATCHING_COLUMN.get('timeline'), '22-Oct-26').value).toEqual(new Date('2026-10-22T00:00:00Z'));
   });
   it('reads numbers and flags bad ones', () => {
-    expect(parsePatchingValue(PATCHING_COLUMN.get('slaCiso'), '180')).toEqual({ value: 180 });
-    expect(parsePatchingValue(PATCHING_COLUMN.get('slaCiso'), 180)).toEqual({ value: 180 });
-    expect(parsePatchingValue(PATCHING_COLUMN.get('slaCiso'), 'banyak')).toMatchObject({ value: null, problem: 'invalid-number' });
-    expect(parsePatchingValue(PATCHING_COLUMN.get('slaCiso'), '2.5')).toMatchObject({ value: 3, problem: 'not-integer' });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('agingDays'), '180')).toEqual({ value: 180 });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('agingDays'), 180)).toEqual({ value: 180 });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('agingDays'), 'banyak')).toMatchObject({ value: null, problem: 'invalid-number' });
+    expect(parsePatchingValue(PATCHING_COLUMN.get('agingDays'), '2.5')).toMatchObject({ value: 3, problem: 'not-integer' });
   });
   it('keeps line breaks in long text and flags Excel errors and invalid IPs', () => {
     expect(parsePatchingValue(PATCHING_COLUMN.get('remark'), 'Baris 1\r\n  Baris 2 ').value).toBe('Baris 1\nBaris 2');
@@ -91,6 +91,6 @@ describe('patching values', () => {
     expect(patchingKey({})).toBeNull();
   });
   it('lists only the fields that changed', () => {
-    expect(diffPatching({ tindakLanjut: 'Patch', slaCiso: 180 }, { tindakLanjut: 'Terminate', slaCiso: 180 })).toEqual([{ field: 'tindakLanjut', oldValue: 'Patch', newValue: 'Terminate' }]);
+    expect(diffPatching({ tindakLanjut: 'Patch', agingDays: 180 }, { tindakLanjut: 'Terminate', agingDays: 180 })).toEqual([{ field: 'tindakLanjut', oldValue: 'Patch', newValue: 'Terminate' }]);
   });
 });

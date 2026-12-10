@@ -855,25 +855,32 @@ model PatchingItem {
   /// Sheet column "appname".
   appName             String?     @map("app_name") @db.VarChar(200)
   pluginName          String?     @map("plugin_name") @db.VarChar(500)
+  pluginText          String?     @map("plugin_text") @db.Text
   solution            String?     @db.Text
   /// Sheet column "First Seen", e.g. "Oct 29, 2026 @ 05:20:17.000" (wall-clock time kept in UTC).
   firstSeen           DateTime?   @map("first_seen") @db.Timestamp(0)
   firstSeenRaw        String?     @map("first_seen_raw") @db.VarChar(100)
   pic                 String?     @db.VarChar(150)
-  /// Sheet column "Dept", shown as "Department".
-  department          String?     @db.VarChar(100)
-  agingStatus         String?     @map("aging_status") @db.VarChar(50)
-  /// Sheet column "sla_ciso" (days).
-  slaCiso             Int?        @map("sla_ciso")
+  /// File column "group" (was "Dept" / Department until 2026-12-10).
+  groupName           String?     @map("group_name") @db.VarChar(100)
+  /// SLA CISO in days: always 180, stored automatically (not a file column since 2026-12-10).
+  slaCiso             Int         @default(180) @map("sla_ciso")
   vulnStatus          String?     @map("vuln_status") @db.VarChar(50)
-  priorityCiso        String?     @map("priority_ciso") @db.VarChar(100)
+  /// File column "agingDays", kept as written in the file.
+  agingDays           Int?        @map("aging_days")
+  cve                 String?     @db.Text
+  /// File column "exploitAvailable", kept as written in the file.
+  exploitAvailable    String?     @map("exploit_available") @db.VarChar(50)
+  /// File column "Response SME"; also changed in the app (Update follow-up).
+  responseSme         String?     @map("response_sme") @db.Text
+  /// File column "Validasi Tim VA"; also changed in the app (Update follow-up).
+  validasiTimVa       String?     @map("validasi_tim_va") @db.Text
   tindakLanjut        String?     @map("tindak_lanjut") @db.VarChar(100)
   timeline            DateTime?   @db.Date
   timelineRaw         String?     @map("timeline_raw") @db.VarChar(100)
   status              String?     @db.VarChar(100)
-  dac                 String?     @db.VarChar(100)
+  /// File column "Remarks".
   remark              String?     @db.Text
-  note                String?     @db.Text
   /// Progress (%) of the follow-up; not a sheet column. Status Done sets it to 100 (like the EOS follow-up).
   progressPercent     Int         @default(0) @map("progress_percent")
   /// Duplicate detection on import: IP + pluginName.
@@ -893,9 +900,7 @@ model PatchingItem {
   @@index([identityKey])
   @@index([ipAddressNormalized])
   @@index([appName])
-  @@index([agingStatus])
   @@index([vulnStatus])
-  @@index([priorityCiso])
   @@index([tindakLanjut])
   @@index([firstSeen])
   @@index([timeline])

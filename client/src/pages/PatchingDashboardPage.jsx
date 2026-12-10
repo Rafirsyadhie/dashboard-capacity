@@ -291,9 +291,9 @@ export function PatchingDashboardPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-            <SplitPanel title="Department" subtitle="Department responsible for each finding." first="Department" rows={d.byDepartment} labelWidth={96} onSelect={(r) => open({ department: r.key })} noun="departments" />
-            <SplitPanel title="Vuln Status" subtitle="Scanner status as written in the sheet." first="Vuln Status" rows={d.byVulnStatus} labelWidth={96} onSelect={(r) => open({ vulnStatus: r.key })} />
-            <SplitPanel title="Priority CISO" subtitle="CISO priority as written in the sheet." first="Priority CISO" rows={d.byPriorityCiso} labelWidth={120} onSelect={(r) => open({ priorityCiso: r.key })} />
+            <SplitPanel title="Group" subtitle="Group responsible for each finding." first="Group" rows={d.byGroup} labelWidth={96} onSelect={(r) => open({ groupName: r.key })} noun="groups" />
+            <SplitPanel title="Vuln Status" subtitle="Scanner status as written in the file." first="Vuln Status" rows={d.byVulnStatus} labelWidth={96} onSelect={(r) => open({ vulnStatus: r.key })} />
+            <SplitPanel title="Exploit Available" subtitle="As written in the file." first="Exploit Available" rows={d.byExploitAvailable} labelWidth={120} onSelect={(r) => open({ exploitAvailable: r.key })} />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">

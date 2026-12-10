@@ -118,23 +118,24 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
               <p className="text-xs text-muted-foreground">Kept as written. Only Status decides Completed, also for the SLA.</p>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="pf-dac">DAC</Label>
-              {text('dac', 100)}
-            </div>
-            <div className="space-y-1">
               <Label htmlFor="pf-pic">Responsible PIC</Label>
               {text('pic', 150)}
             </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="pf-remark">Remark</Label>
+            <Label htmlFor="pf-remark">Remarks</Label>
             <Textarea id="pf-remark" rows={3} maxLength={10_000} value={form.remark} onChange={(e) => set('remark', e.target.value)} />
             {err('remark')}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="pf-note">Note</Label>
-            <Textarea id="pf-note" rows={2} maxLength={10_000} value={form.note} onChange={(e) => set('note', e.target.value)} />
-            {err('note')}
+            <Label htmlFor="pf-responseSme">Response SME</Label>
+            <Textarea id="pf-responseSme" rows={2} maxLength={10_000} value={form.responseSme} onChange={(e) => set('responseSme', e.target.value)} />
+            {err('responseSme')}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="pf-validasiTimVa">Validasi Tim VA</Label>
+            <Textarea id="pf-validasiTimVa" rows={2} maxLength={10_000} value={form.validasiTimVa} onChange={(e) => set('validasiTimVa', e.target.value)} />
+            {err('validasiTimVa')}
           </div>
           <div className="space-y-1">
             <Label htmlFor="pf-change-note">Change note</Label>

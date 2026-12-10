@@ -37,17 +37,7 @@ const POINT_GROUPS = [
       { path: 'points.phase.URGENT', label: 'Urgent' },
       { path: 'points.phase.UPCOMING', label: 'Upcoming' },
       { path: 'points.phase.PLANNED', label: 'Planned' },
-      { path: 'points.phase.NO_DATE', label: 'No SLA date', note: 'First Seen or SLA CISO empty' },
-    ],
-  },
-  {
-    title: 'Priority CISO',
-    rows: [
-      { path: 'points.ciso.critical', label: 'Critical' },
-      { path: 'points.ciso.high', label: 'High' },
-      { path: 'points.ciso.medium', label: 'Medium' },
-      { path: 'points.ciso.low', label: 'Low' },
-      { path: 'points.ciso.other', label: 'Blank or another value' },
+      { path: 'points.phase.NO_DATE', label: 'No SLA date', note: 'First Seen empty' },
     ],
   },
   {
@@ -77,8 +67,7 @@ function phasesError(r) {
 }
 function timingError(r) {
   const t = r.timing;
-  if (!whole(t.startMonths, 0, 5) || !whole(t.criticalEarlierMonths, 0, 5)) return 'Months must be whole numbers from 0 to 5.';
-  if (t.criticalEarlierMonths > t.startMonths) return 'Starting earlier for Critical or High cannot go before First Seen.';
+  if (!whole(t.startMonths, 0, 5)) return 'Months must be whole numbers from 0 to 5.';
   if (!whole(t.finishBufferDays, 0, 179)) return 'The finish buffer must be a whole number of days from 0 to 179.';
   return null;
 }
@@ -173,8 +162,6 @@ export function PatchingScoringTab() {
   );
 
   const up = form.phases.upcomingFromMonths;
-  const t = form.timing;
-  const earlyStart = Math.max(0, t.startMonths - t.criticalEarlierMonths);
   const cutoffOrderBad = !(form.cutoffs.medium < form.cutoffs.high && form.cutoffs.high < form.cutoffs.critical);
 
   return (
@@ -221,14 +208,6 @@ export function PatchingScoringTab() {
                   </div>
                 </li>
                 <li className="flex gap-2">
-                  <Marker className="border-t-sev-critical" />
-                  <div className="leading-8">
-                    {field('timing.criticalEarlierMonths', 'Months earlier when Priority CISO is Critical or High', !!tErr)} months earlier when Priority CISO is Critical or High
-                    {hint('timing.criticalEarlierMonths')}
-                    <span className="block text-xs leading-5 text-muted-foreground">= month {Number.isFinite(earlyStart) ? earlyStart : '—'} after First Seen</span>
-                  </div>
-                </li>
-                <li className="flex gap-2">
                   <Marker className="border-t-blue-600" />
                   <div className="leading-8">
                     Finish {field('timing.finishBufferDays', 'Finish days before the SLA due', !!tErr)} days before the SLA due{hint('timing.finishBufferDays')}
@@ -247,7 +226,7 @@ export function PatchingScoringTab() {
         description="Points added to a finding’s priority score when the condition applies. The total is capped at 100; a Completed finding (Status Done) always scores 0."
         actions={resetButton(['points', 'cutoffs'])}
       >
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid gap-5 lg:grid-cols-2">
           {POINT_GROUPS.map((g) => (
             <section key={g.title} className="min-w-0 space-y-2">
               <h3 className={SECTION_TITLE}>{g.title}</h3>
@@ -355,7 +334,6 @@ function PhaseBar({ rules, bad }) {
     { key: 'PASSED', from: SLA_MONTHS, to: span },
   ];
   const markers = [
-    { at: Math.max(0, (t.startMonths || 0) - (t.criticalEarlierMonths || 0)), label: 'Start, Priority CISO Critical or High', className: 'border-t-sev-critical' },
     { at: t.startMonths || 0, label: 'Start', className: 'border-t-foreground' },
     { at: SLA_MONTHS - (t.finishBufferDays || 0) / MONTH_DAYS, label: 'Finish', className: 'border-t-blue-600' },
   ];
@@ -417,7 +395,6 @@ function Example({ rules, firstSeen, onFirstSeen, invalid }) {
     const t = rules.timing;
     const due = isoDay(new Date(fs.getTime() + SLA_DAYS * DAY));
     const start = isoDay(addMonthsUtc(fs, t.startMonths));
-    const startCritical = isoDay(addMonthsUtc(fs, Math.max(0, t.startMonths - t.criticalEarlierMonths)));
     const finish = isoDay(new Date(fs.getTime() + (SLA_DAYS - t.finishBufferDays) * DAY));
     const phase = phaseOf(fs, today, rules);
     const passed = (d) => (d < todayIso() ? <span className="text-sev-high"> (already overdue)</span> : null);
@@ -427,8 +404,6 @@ function Example({ rules, firstSeen, onFirstSeen, invalid }) {
         <dd className={cn('font-medium', PHASE_TEXT[phase])}>{SLA_PHASE_LABEL[phase]}</dd>
         <dt className="text-muted-foreground">Start by</dt>
         <dd className="tabular-nums">{formatDate(start)}{passed(start)}</dd>
-        <dt className="text-muted-foreground">Critical or High</dt>
-        <dd className="tabular-nums">{formatDate(startCritical)}{passed(startCritical)}</dd>
         <dt className="text-muted-foreground">Finish by</dt>
         <dd className="tabular-nums">{formatDate(finish)}{passed(finish)}</dd>
         <dt className="text-muted-foreground">SLA due</dt>

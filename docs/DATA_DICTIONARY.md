@@ -130,28 +130,29 @@ Sheet columns A–V, stored in `inventory_items` (the "Hostname" of the sheet is
 
 ## Patching
 
-Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin Name on an IP Address; sheet column Dept is shown as Department; sheet columns Column2 and Column3 are not imported); every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.
+File columns A–O, then the follow-up columns filled in the app (Tindak Lanjut, Timeline, Status), stored in `patching_items` (one row per finding: a Plugin Name on an IP Address). SLA CISO is not a file column: it is always 180 days, stored automatically. Every original cell is also kept in `patching_source_values`. Header variants listed under "Also accepted" are recognised on import.
 
 | Sheet header | Field | Column | Type | Also accepted |
 |---|---|---|---|---|
 | IP Address | `ipAddress` | `ip_address` | ip (≤ 100) | ip, IP, IP_Address, Host IP |
 | App Name | `appName` | `app_name` | text (≤ 200) | appname, app_name, Application, Aplikasi |
 | Plugin Name | `pluginName` | `plugin_name` | text (≤ 500) | pluginName, plugin_name, Plugin, Vulnerability |
+| Plugin Text | `pluginText` | `plugin_text` | longtext (≤ 10000) | pluginText, plugin_text, Plugin Output |
 | Solution | `solution` | `solution` | longtext (≤ 10000) | solution, Solusi |
-| First Seen | `firstSeen` | `first_seen` | datetime | FirstSeen, first_seen |
 | PIC | `pic` | `pic` | text (≤ 150) | pic, PIC Email |
-| Department | `department` | `department` | text (≤ 100) | Dept, Dep, Departemen |
-| Aging Status | `agingStatus` | `aging_status` | text (≤ 50) | agingStatus, aging_status, Aging |
-| SLA CISO | `slaCiso` | `sla_ciso` | int | sla_ciso, slaCiso, SLA, sla_cisa, SLA CISA, slaCisa |
+| Group | `groupName` | `group_name` | text (≤ 100) | group, group_name, Department, Dept, Dep, Departemen |
 | Vuln Status | `vulnStatus` | `vuln_status` | text (≤ 50) | vuln_status, vulnStatus, Vulnerability Status |
-| Priority CISO | `priorityCiso` | `priority_ciso` | text (≤ 100) | priority_ciso, priorityCiso, Priority, priority_cisa, Priority CISA, priorityCisa |
+| First Seen | `firstSeen` | `first_seen` | datetime | FirstSeen, first_seen |
+| Aging Days | `agingDays` | `aging_days` | int | agingDays, aging_days, Aging |
+| CVE | `cve` | `cve` | longtext (≤ 10000) | CVEs, cve_id |
+| Exploit Available | `exploitAvailable` | `exploit_available` | text (≤ 50) | exploitAvailable, exploit_available, Exploit |
+| Response SME | `responseSme` | `response_sme` | longtext (≤ 10000) | responseSme, response_sme, SME Response |
+| Remarks | `remark` | `remark` | longtext (≤ 10000) | Remark |
+| Validasi Tim VA | `validasiTimVa` | `validasi_tim_va` | longtext (≤ 10000) | validasiTimVa, validasi_tim_va, Validasi VA |
 | Tindak Lanjut | `tindakLanjut` | `tindak_lanjut` | text (≤ 100) | TindakLanjut, Follow Up, Follow-up |
 | Timeline | `timeline` | `timeline` | date | Target Date |
 | Count Days | `countDays` | — (computed, not stored) | int | CountDays, count_days |
 | Status | `status` | `status` | text (≤ 100) |  |
-| DAC | `dac` | `dac` | text (≤ 100) |  |
-| Remark | `remark` | `remark` | longtext (≤ 10000) | Remarks |
-| Note | `note` | `note` | longtext (≤ 10000) | Notes, Catatan |
 
 ## Derived columns (computed, never typed in by users)
 
@@ -175,7 +176,7 @@ Sheet columns A–R, stored in `patching_items` (one row per finding: a Plugin N
 | Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |
 | Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |
 | Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
-| SLA due (not stored) | First Seen + SLA CISO days | SLA column, filter and summary on the Patching page |
-| Priority (not stored) | Score from SLA due, Priority CISO, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
+| SLA due (not stored) | First Seen + 180 days (SLA CISO, stored automatically) | SLA column, filter and summary on the Patching page |
+| Priority (not stored) | Score from SLA due, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
 | Action status (not stored) | Status by what its dropdown choice counts as (blank → Not started, not in the list → Unmapped), SLA overdue when the SLA due is overdue, else Target date missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |
 | Progress (`progress_percent`, stored) | 0–100; Status becoming Done sets 100 (BUSINESS_RULES §7) | Not shown since 2026-11-30 (kept in the database) |

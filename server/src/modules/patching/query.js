@@ -13,7 +13,7 @@ import { escapeLike, fieldOrderSql } from '../../lib/sql.js';
 /**
  * Patching list queries. Filters are bound parameters (Prisma.sql), never concatenated.
  * Computed on the day: Count Days = |Timeline − today| (the sheet formula) and the SLA due
- * date = First Seen (calendar date) + SLA CISO days, and the finding's action status and priority
+ * date = First Seen (calendar date) + SLA CISO days (always 180), and the finding's action status and priority
  * (BUSINESS_RULES §7).
  */
 
@@ -43,14 +43,11 @@ export const STATUS_GROUPS = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'];
 export const VALUE_FILTERS = {
   appName: 'p.app_name',
   pic: 'p.pic',
-  department: 'p.department',
-  agingStatus: 'p.aging_status',
-  slaCiso: 'p.sla_ciso',
+  groupName: 'p.group_name',
   vulnStatus: 'p.vuln_status',
-  priorityCiso: 'p.priority_ciso',
+  exploitAvailable: 'p.exploit_available',
   tindakLanjut: 'p.tindak_lanjut',
   status: 'p.status',
-  dac: 'p.dac',
 };
 
 export const filterSchema = z.object({
@@ -75,7 +72,7 @@ const NOT_IN_LIST = { status: ['PATCHING_STATUS', 'p.status'], tindakLanjut: ['P
 export const FROM_SQL = Prisma.sql`FROM patching_items p`;
 
 /** date + integer = that many days later (PostgreSQL). */
-export const SLA_DUE_SQL = Prisma.sql`(CASE WHEN p.first_seen IS NULL OR p.sla_ciso IS NULL THEN NULL ELSE p.first_seen::date + p.sla_ciso END)`;
+export const SLA_DUE_SQL = Prisma.sql`(CASE WHEN p.first_seen IS NULL THEN NULL ELSE p.first_seen::date + p.sla_ciso END)`;
 
 /** The sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (§5 Q13, decided 2026-11-25). */
 export function countDaysSql(today) {
@@ -115,9 +112,6 @@ export function timelineMissedSql(today) {
 }
 
 const MONTH_DAYS = 30.4375;
-const CISO_SQL = Prisma.sql`LOWER(COALESCE(p.priority_ciso, ''))`;
-/** Priority CISO Critical or High: action timing starts earlier. */
-const CISO_CRITICAL_SQL = Prisma.sql`(${CISO_SQL} LIKE '%critical%' OR ${CISO_SQL} LIKE '%high%')`;
 
 /**
  * SLA phase (2026-11-27) by the months since First Seen: Planned, Upcoming, Urgent, then SLA passed
@@ -135,12 +129,10 @@ export function slaPhaseSql(today, scoring = patchingScoring()) {
     ELSE 'PLANNED' END)`;
 }
 
-/** Suggested start (action timing): First Seen + start months, earlier for Priority CISO Critical or High. */
+/** Suggested start (action timing): First Seen + start months. */
 export function suggestedStartSql(scoring = patchingScoring()) {
-  const t = scoring.timing;
-  const early = Math.max(0, t.startMonths - t.criticalEarlierMonths);
   return Prisma.sql`(CASE WHEN p.first_seen IS NULL THEN NULL
-    ELSE (p.first_seen::date + make_interval(months => (CASE WHEN ${CISO_CRITICAL_SQL} THEN ${early}::int ELSE ${t.startMonths}::int END)))::date END)`;
+    ELSE (p.first_seen::date + make_interval(months => ${scoring.timing.startMonths}::int))::date END)`;
 }
 
 /** Recommended finish (action timing): the SLA due minus the finish buffer. */
@@ -169,14 +161,11 @@ export function actionStatusSql(today) {
 export function priorityScoreSql(today, scoring = patchingScoring()) {
   const pts = scoring.points;
   const phase = slaPhaseSql(today, scoring);
-  const ciso = CISO_SQL;
   return Prisma.sql`(CASE
     WHEN ${resolvedSql()} THEN 0
     ELSE LEAST(100,
       (CASE ${phase} WHEN 'PASSED' THEN ${pts.phase.PASSED} WHEN 'URGENT' THEN ${pts.phase.URGENT} WHEN 'UPCOMING' THEN ${pts.phase.UPCOMING}
               WHEN 'PLANNED' THEN ${pts.phase.PLANNED} WHEN 'NO_DATE' THEN ${pts.phase.NO_DATE} ELSE 0 END)
-      + (CASE WHEN ${ciso} LIKE '%critical%' THEN ${pts.ciso.critical} WHEN ${ciso} LIKE '%high%' THEN ${pts.ciso.high}
-              WHEN ${ciso} LIKE '%medium%' THEN ${pts.ciso.medium} WHEN ${ciso} LIKE '%low%' THEN ${pts.ciso.low} ELSE ${pts.ciso.other} END)
       + (CASE WHEN ${notAChoiceSql('PATCHING_TINDAK_LANJUT', Prisma.sql`p.tindak_lanjut`)} THEN ${pts.noTindakLanjut} ELSE 0 END)
       + (CASE WHEN ${timelinePassed(today)} THEN ${pts.timelinePassed} ELSE 0 END)
       + (CASE WHEN ${startPassedSql(today, scoring)} THEN ${pts.startPassedNotStarted} ELSE 0 END)
@@ -226,7 +215,7 @@ export function buildWhere(f, today, opts = {}) {
   if (f.q) {
     const like = escapeLike(f.q);
     c.push(Prisma.sql`(p.ip_address ILIKE ${like} OR p.ip_address_normalized ILIKE ${like} OR p.app_name ILIKE ${like}
-      OR p.plugin_name ILIKE ${like} OR p.pic ILIKE ${like} OR p.remark ILIKE ${like} OR p.solution ILIKE ${like})`);
+      OR p.plugin_name ILIKE ${like} OR p.pic ILIKE ${like} OR p.remark ILIKE ${like} OR p.solution ILIKE ${like} OR p.cve ILIKE ${like})`);
   }
   c.push(inList(Prisma.sql`COALESCE(p.ip_address_normalized, p.ip_address)`, f.ip));
   for (const [key, column] of Object.entries(VALUE_FILTERS)) {
@@ -249,13 +238,12 @@ export function buildWhere(f, today, opts = {}) {
 // Sorting
 // ---------------------------------------------------------------------------
 
-const COLUMN_SQL = Object.fromEntries(
-  PATCHING_STORED_COLUMNS.map((c) => [c.key, `p.${c.key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`]),
-);
+const snake = (key) => key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+const COLUMN_SQL = Object.fromEntries(PATCHING_STORED_COLUMNS.map((c) => [c.key, `p.${snake(c.key)}`]));
 COLUMN_SQL.ipAddress = 'inet_aton(p.ip_address_normalized)';
 COLUMN_SQL.progressPercent = 'p.progress_percent';
 // Long text columns sort by their first characters.
-for (const k of ['solution', 'remark', 'note']) COLUMN_SQL[k] = `LEFT(p.${k}, 100)`;
+for (const c of PATCHING_STORED_COLUMNS) if (c.type === 'longtext') COLUMN_SQL[c.key] = `LEFT(p.${snake(c.key)}, 100)`;
 
 /** Sort expressions; some depend on the day. */
 export const SORTS = {
@@ -310,23 +298,24 @@ export function mapRow(r) {
     ipAddressNormalized: str(r.ip_address_normalized),
     appName: str(r.app_name),
     pluginName: str(r.plugin_name),
+    pluginText: str(r.plugin_text),
     solution: str(r.solution),
+    pic: str(r.pic),
+    groupName: str(r.group_name),
+    vulnStatus: str(r.vuln_status),
     firstSeen: dateTime(r.first_seen),
     firstSeenRaw: str(r.first_seen_raw),
-    pic: str(r.pic),
-    department: str(r.department),
-    agingStatus: str(r.aging_status),
-    slaCiso: num(r.sla_ciso),
-    vulnStatus: str(r.vuln_status),
-    priorityCiso: str(r.priority_ciso),
+    agingDays: num(r.aging_days),
+    cve: str(r.cve),
+    exploitAvailable: str(r.exploit_available),
+    responseSme: str(r.response_sme),
+    remark: str(r.remark),
+    validasiTimVa: str(r.validasi_tim_va),
     tindakLanjut: str(r.tindak_lanjut),
     timeline: date(r.timeline),
     timelineRaw: str(r.timeline_raw),
     countDays: num(r.count_days),
     status: str(r.status),
-    dac: str(r.dac),
-    remark: str(r.remark),
-    note: str(r.note),
     progressPercent: num(r.progress_percent) ?? 0,
     origin: str(r.origin),
     updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : null,

@@ -13,7 +13,12 @@ describe('parsePatchingScoring', () => {
     expect(s.phases).toEqual({ ...DEFAULT_PATCHING_SCORING.phases, urgentFromMonths: 4 });
     expect(s.timing).toEqual(DEFAULT_PATCHING_SCORING.timing);
     expect(s.points.noTindakLanjut).toBe(DEFAULT_PATCHING_SCORING.points.noTindakLanjut);
-    expect(s.points.ciso).toEqual(DEFAULT_PATCHING_SCORING.points.ciso);
     expect(s.cutoffs).toEqual({ ...DEFAULT_PATCHING_SCORING.cutoffs, critical: 80 });
+  });
+
+  it('ignores the Priority CISO points and the earlier start of rules saved before 2026-12-10', () => {
+    const s = parsePatchingScoring(JSON.stringify({ timing: { startMonths: 2, criticalEarlierMonths: 1 }, points: { ciso: { critical: 30 } } }));
+    expect(s.points).not.toHaveProperty('ciso');
+    expect(s.timing).toEqual({ ...DEFAULT_PATCHING_SCORING.timing, startMonths: 2 });
   });
 });

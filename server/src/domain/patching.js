@@ -2,57 +2,63 @@ import { normalizeIpv4 } from '../lib/ip.js';
 import { normKey } from '../lib/text.js';
 
 /**
- * Patching (vulnerability assessment): one row per finding, with the columns of the patching
- * sheet (reference-data/patching, columns A–R) and their headers as written in the sheet. Column G is shown as
- * "Department" (the sheet's "Dept", decided 2026-11-24); the sheet's Column2 and Column3 are
- * not imported (decided 2026-11-24): their cells are only kept as original values.
+ * Patching (vulnerability assessment): one row per finding. The file has columns A–O (structure of
+ * 2026-12-10): ip, appname, pluginName, pluginText, solution, pic, group, vuln_status, firstSeen,
+ * agingDays, cve, exploitAvailable, Response SME, Remarks, Validasi Tim VA. The follow-up columns
+ * (Tindak Lanjut, Timeline, Status) are filled in the app; a file that has them still imports them.
+ * Any other column of a file is only kept as an original value.
  * A finding is a vulnerability (pluginName) found on a host (ip).
  *
  * Computed on the day and never stored:
- *   Count Days  the sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (decided
- *               2026-11-25, §5 Q13); stays in its sheet position (column N).
- *   SLA due     First Seen + SLA CISO days (shown at the far right, marked "app").
+ *   Count Days  =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (decided 2026-11-25, §5 Q13).
+ *   SLA due     First Seen + 180 days (SLA CISO, always 180, stored automatically; far right, "app").
  *   Priority and Action status (far right, marked "app"), see the Status list below and
- *               PATCHING_PRIORITY_POINTS below.
- * Aging Status and the other sheet values are kept as written.
+ *               DEFAULT_PATCHING_POINTS below.
+ * Aging Days, Exploit Available and the other file values are kept as written.
  */
 
 const LONG = 10_000;
 
-// Headers tidied 2026-11-30 (ip -> IP Address, appname -> App Name, sla_ciso -> SLA CISO, ...); the
-// patching sheet's own headers are kept as aliases, so its files still import unchanged.
+// Headers tidied (ip -> IP Address, appname -> App Name, group -> Group, ...); the file's own
+// headers are kept as aliases, so its files import unchanged. `followUp` columns are filled in the
+// app and are not in the import template (2026-12-10).
 export const PATCHING_COLUMNS = [
   { key: 'ipAddress', header: 'IP Address', type: 'ip', maxLength: 100, aliases: ['ip', 'IP', 'IP_Address', 'Host IP'] },
   { key: 'appName', header: 'App Name', type: 'text', maxLength: 200, aliases: ['appname', 'app_name', 'Application', 'Aplikasi'] },
   { key: 'pluginName', header: 'Plugin Name', type: 'text', maxLength: 500, aliases: ['pluginName', 'plugin_name', 'Plugin', 'Vulnerability'] },
+  { key: 'pluginText', header: 'Plugin Text', type: 'longtext', maxLength: LONG, aliases: ['pluginText', 'plugin_text', 'Plugin Output'] },
   { key: 'solution', header: 'Solution', type: 'longtext', maxLength: LONG, aliases: ['solution', 'Solusi'] },
-  { key: 'firstSeen', header: 'First Seen', type: 'datetime', aliases: ['FirstSeen', 'first_seen'] },
   { key: 'pic', header: 'PIC', type: 'text', maxLength: 150, aliases: ['pic', 'PIC Email'] },
-  { key: 'department', header: 'Department', type: 'text', maxLength: 100, aliases: ['Dept', 'Dep', 'Departemen'] },
-  { key: 'agingStatus', header: 'Aging Status', type: 'text', maxLength: 50, aliases: ['agingStatus', 'aging_status', 'Aging'] },
-  // The original patching sheet misspells CISO as "cisa" (sla_cisa, priority_cisa); those headers still import.
-  { key: 'slaCiso', header: 'SLA CISO', type: 'int', aliases: ['sla_ciso', 'slaCiso', 'SLA', 'sla_cisa', 'SLA CISA', 'slaCisa'] },
+  // Was "Department" (the old sheet's "Dept") until 2026-12-10; those headers still import.
+  { key: 'groupName', header: 'Group', type: 'text', maxLength: 100, aliases: ['group', 'group_name', 'Department', 'Dept', 'Dep', 'Departemen'] },
   { key: 'vulnStatus', header: 'Vuln Status', type: 'text', maxLength: 50, aliases: ['vuln_status', 'vulnStatus', 'Vulnerability Status'] },
-  { key: 'priorityCiso', header: 'Priority CISO', type: 'text', maxLength: 100, aliases: ['priority_ciso', 'priorityCiso', 'Priority', 'priority_cisa', 'Priority CISA', 'priorityCisa'] },
-  { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100, aliases: ['TindakLanjut', 'Follow Up', 'Follow-up'] },
-  { key: 'timeline', header: 'Timeline', type: 'date', aliases: ['Target Date'] },
+  { key: 'firstSeen', header: 'First Seen', type: 'datetime', aliases: ['FirstSeen', 'first_seen'] },
+  { key: 'agingDays', header: 'Aging Days', type: 'int', aliases: ['agingDays', 'aging_days', 'Aging'] },
+  { key: 'cve', header: 'CVE', type: 'longtext', maxLength: LONG, aliases: ['CVEs', 'cve_id'] },
+  { key: 'exploitAvailable', header: 'Exploit Available', type: 'text', maxLength: 50, aliases: ['exploitAvailable', 'exploit_available', 'Exploit'] },
+  { key: 'responseSme', header: 'Response SME', type: 'longtext', maxLength: LONG, aliases: ['responseSme', 'response_sme', 'SME Response'] },
+  { key: 'remark', header: 'Remarks', type: 'longtext', maxLength: LONG, aliases: ['Remark'] },
+  { key: 'validasiTimVa', header: 'Validasi Tim VA', type: 'longtext', maxLength: LONG, aliases: ['validasiTimVa', 'validasi_tim_va', 'Validasi VA'] },
+  { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100, aliases: ['TindakLanjut', 'Follow Up', 'Follow-up'], followUp: true },
+  { key: 'timeline', header: 'Timeline', type: 'date', aliases: ['Target Date'], followUp: true },
   { key: 'countDays', header: 'Count Days', type: 'int', aliases: ['CountDays', 'count_days'], computed: true },
-  { key: 'status', header: 'Status', type: 'text', maxLength: 100 },
-  { key: 'dac', header: 'DAC', type: 'text', maxLength: 100 },
-  { key: 'remark', header: 'Remark', type: 'longtext', maxLength: LONG, aliases: ['Remarks'] },
-  { key: 'note', header: 'Note', type: 'longtext', maxLength: LONG, aliases: ['Notes', 'Catatan'] },
+  { key: 'status', header: 'Status', type: 'text', maxLength: 100, followUp: true },
 ];
 
 export const PATCHING_COLUMN = new Map(PATCHING_COLUMNS.map((c) => [c.key, c]));
 /** The columns stored in patching_items (everything except the computed ones). */
 export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.computed);
+/** The file's columns A–O: the import template (follow-up and computed columns left out). */
+export const PATCHING_FILE_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.computed && !c.followUp);
+/** SLA CISO: always 180 days, stored automatically (not a file column since 2026-12-10). */
+export const PATCHING_SLA_DAYS = 180;
 
 /**
- * Columns the "Update follow-up" dialog may change. Vuln Status is the one scanner column in it
- * (added 2026-11-26; kept as written, it does not decide Completed); the other scanner columns and Department
- * are left to the full Edit form; Count Days is computed.
+ * Columns the "Update follow-up" dialog may change: the follow-up, Vuln Status (kept as written, it
+ * does not decide Completed), PIC, Remarks, Response SME and Validasi Tim VA (2026-12-10). The other
+ * file columns are left to the full Edit form; Count Days is computed.
  */
-export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'dac', 'pic', 'remark', 'note', 'progressPercent'];
+export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'pic', 'remark', 'responseSme', 'validasiTimVa', 'progressPercent'];
 
 /**
  * Progress (%) of a finding (added 2026-11-25): not a sheet column. Status becoming Done sets it
@@ -115,13 +121,16 @@ export const PATCHING_SLA_MONTHS = 180 / 30.4375;
  * Settings → Recommendations → Patching (domain/patching-scoring.js).
  */
 export const DEFAULT_PATCHING_PHASES = { upcomingFromMonths: 3, urgentFromMonths: 5 };
-export const DEFAULT_PATCHING_TIMING = { startMonths: 3, criticalEarlierMonths: 1, finishBufferDays: 30 };
+export const DEFAULT_PATCHING_TIMING = { startMonths: 3, finishBufferDays: 30 };
+/**
+ * Priority CISO is no longer a column (2026-12-10): its points were removed and the others raised,
+ * with the same cut-offs, so an SLA-overdue finding with no follow-up is still Critical.
+ */
 export const DEFAULT_PATCHING_POINTS = {
-  phase: { PASSED: 35, URGENT: 20, UPCOMING: 10, PLANNED: 5, NO_DATE: 10 },
-  ciso: { critical: 30, high: 30, medium: 15, low: 5, other: 10 },
-  noTindakLanjut: 15,
-  timelinePassed: 15,
-  startPassedNotStarted: 10,
+  phase: { PASSED: 50, URGENT: 30, UPCOMING: 15, PLANNED: 5, NO_DATE: 15 },
+  noTindakLanjut: 20,
+  timelinePassed: 20,
+  startPassedNotStarted: 15,
   unmappedStatus: 5,
 };
 /** Same as the EOS defaults; a Resolved finding (Status Done) is always Low (score 0). */

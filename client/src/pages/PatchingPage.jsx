@@ -35,7 +35,6 @@ import {
 } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
-const isOverdue = (v) => !!v && v.trim().toLowerCase() === 'overdue';
 
 function AppHeader({ label, hint }) {
   return (
@@ -68,7 +67,6 @@ function cellFor(c, r) {
   const v = r[c.id];
   if (v === null || v === undefined || v === '') return null;
   if (c.type === 'int') return <span className="num">{formatNumber(v)}</span>;
-  if (c.id === 'agingStatus') return <span className={cn('whitespace-nowrap', isOverdue(String(v)) && 'font-medium text-sev-critical')}>{String(v)}</span>;
   if (c.id === 'pluginName') return <Truncated value={String(v)} width="max-w-[340px]" />;
   if (c.type === 'longtext') return <Truncated value={String(v)} width="max-w-[300px]" />;
   return <Truncated value={String(v)} />;
@@ -121,7 +119,7 @@ const TABS = [
 const TAB_HELP = {
   all: 'Every finding of the patching sheet.',
   overdue: 'Target completion date overdue and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
-  slaPassed: 'SLA due (First Seen + SLA CISO days) is overdue and Status is not Done.',
+  slaPassed: 'SLA due (First Seen + 180 days) is overdue and Status is not Done.',
   dueSoon: 'SLA due falls in the next 30 days and Status is not Done.',
   notStarted: 'Status is blank and the target completion date is not overdue yet.',
   completed: 'Status is Done.',
@@ -223,7 +221,7 @@ function compactColumns(from, canUpdate, onUpdate) {
         <div>
           <StatusBadge status={r.actionStatus} patching />
           <div className="mt-0.5 max-w-[130px] truncate text-[11px] text-muted-foreground">
-            Status {r.status || '—'} · DAC {r.dac || '—'}
+            Status {r.status || '—'}
           </div>
           {r.notInList?.includes('status') && <NotInListMark />}
         </div>
@@ -236,12 +234,12 @@ function compactColumns(from, canUpdate, onUpdate) {
       headClassName: head,
       skeleton: 'w-24',
       cell: (r) =>
-        r.pic || r.department ? (
+        r.pic || r.groupName ? (
           <div className="min-w-0 max-w-[130px]">
             <div className="truncate" title={r.pic ?? undefined}>
               {r.pic ?? '—'}
             </div>
-            {r.department && <div className="truncate text-xs text-muted-foreground">{r.department}</div>}
+            {r.groupName && <div className="truncate text-xs text-muted-foreground">{r.groupName}</div>}
           </div>
         ) : (
           dash
@@ -277,7 +275,6 @@ function MobileCard({ row }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <PriorityBadge priority={row.priority} />
         <StatusBadge status={row.actionStatus} patching />
-        {row.agingStatus && <span className={cn(isOverdue(row.agingStatus) && 'font-medium text-sev-critical')}>{row.agingStatus}</span>}
         <span>
           SLA due <SlaDate date={row.slaDue} status={row.slaStatus} />
         </span>

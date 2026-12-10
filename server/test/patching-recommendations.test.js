@@ -11,23 +11,24 @@ function finding(p) {
     ipAddressNormalized: '10.204.2.248',
     appName: 'DWH Domestik',
     pluginName: 'Plugin',
+    pluginText: null,
     solution: null,
+    pic: 'pic@example.com',
+    groupName: 'DATA',
+    vulnStatus: 'OPEN',
     firstSeen: '2026-08-01T06:25:33',
     firstSeenRaw: null,
-    pic: 'pic@example.com',
-    department: 'DATA',
-    agingStatus: null,
-    slaCiso: 180,
-    vulnStatus: 'OPEN',
-    priorityCiso: 'Priority 1 (High)',
+    agingDays: 117,
+    cve: null,
+    exploitAvailable: 'false',
+    responseSme: null,
+    remark: null,
+    validasiTimVa: null,
     tindakLanjut: 'Patch',
     timeline: null,
     timelineRaw: null,
     countDays: null,
     status: 'Not Done',
-    dac: null,
-    remark: null,
-    note: null,
     progressPercent: 0,
     origin: 'IMPORT',
     updatedAt: null,
@@ -35,8 +36,8 @@ function finding(p) {
     slaStatus: 'LATER',
     // 1 Aug -> 26 Nov is ~3.9 months since First Seen: Upcoming (defaults 3 / 5 months).
     slaPhase: 'UPCOMING',
-    // First Seen + 3 months, 1 earlier for priority_ciso High; SLA due − 30 days.
-    suggestedStart: '2026-10-01',
+    // First Seen + 3 months; SLA due − 30 days.
+    suggestedStart: '2026-11-01',
     recommendedFinish: '2026-12-29',
     priority: 'MEDIUM',
     priorityScore: 30,
@@ -52,8 +53,8 @@ function finding(p) {
 describe('patching recommendations', () => {
   it('explains the score with the same points as the SQL', () => {
     const r = finding({ slaStatus: 'PASSED', slaDue: '2026-10-01', tindakLanjut: null, timeline: '2026-11-01', status: 'Pending' });
-    expect(findingReasons(r, TODAY).map((x) => x.points)).toEqual([35, 30, 15, 15, 5]);
-    expect(r.priorityScore).toBe(100);
+    expect(findingReasons(r, TODAY).map((x) => x.points)).toEqual([50, 20, 20, 5]);
+    expect(r.priorityScore).toBe(95);
     expect(r.priority).toBe('CRITICAL');
     expect(findingReasons(finding({ slaStatus: 'RESOLVED', status: 'Done', actionStatus: 'COMPLETED' }), TODAY)).toEqual([]);
   });
@@ -113,7 +114,7 @@ describe('patching recommendations', () => {
     expect(late.nextSteps[0]).toBe('Patch this finding now: its SLA is overdue (due 1 Oct 2026).');
     expect(late.nextSteps).toContain('The target completion date (1 Nov 2026) was missed: update it or escalate.');
     expect(late.nextSteps).toContain('Decide the Tindak Lanjut (Assessment, Patch, Terminate or Upgrade).');
-    expect(late.reasons.map((r) => r.points)).toEqual([35, 30, 15, 15]);
+    expect(late.reasons.map((r) => r.points)).toEqual([50, 20, 20]);
 
     expect(recommendFinding(finding({ slaStatus: 'WITHIN_30', slaDue: '2026-12-06' }), TODAY).nextSteps[0]).toBe('Patch before the SLA due on 6 Dec 2026 (10 days left).');
     expect(recommendFinding(finding({}), TODAY).nextSteps).toEqual(['On track: finish by 29 Dec 2026 (SLA due 28 Jan 2027).']);
@@ -138,17 +139,17 @@ describe('patching recommendations', () => {
 
   it('scores the SLA phase and a passed suggested start (action timing)', () => {
     const points = (p) => findingReasons(finding(p), TODAY).map((x) => x.points);
-    // priority_ciso High (+30) plus the phase.
-    expect(points({ slaPhase: 'PLANNED' })).toEqual([5, 30]);
-    expect(points({ slaPhase: 'UPCOMING' })).toEqual([10, 30]);
-    expect(points({ slaPhase: 'URGENT' })).toEqual([20, 30]);
-    // Not started (Status blank) and the suggested start is overdue: +10, and a next step says so.
-    expect(points({ status: null, actionStatus: 'NOT_STARTED' })).toEqual([10, 30, 10]);
+    // The phase alone (Priority CISO no longer counts, 2026-12-10).
+    expect(points({ slaPhase: 'PLANNED' })).toEqual([5]);
+    expect(points({ slaPhase: 'UPCOMING' })).toEqual([15]);
+    expect(points({ slaPhase: 'URGENT' })).toEqual([30]);
+    // Not started (Status blank) and the suggested start is overdue: +15, and a next step says so.
+    expect(points({ status: null, actionStatus: 'NOT_STARTED' })).toEqual([15, 15]);
     const rec = recommendFinding(finding({ status: null, actionStatus: 'NOT_STARTED' }), TODAY);
-    expect(rec.nextSteps[0]).toBe('Start patching: the suggested start (1 Oct 2026) is overdue and work has not started (Start overdue).');
+    expect(rec.nextSteps[0]).toBe('Start patching: the suggested start (1 Nov 2026) is overdue and work has not started (Start overdue).');
     // Not started but the suggested start is still ahead: no points, and the step says when to start.
     const ahead = finding({ status: null, actionStatus: 'NOT_STARTED', suggestedStart: '2026-12-15' });
-    expect(findingReasons(ahead, TODAY).map((x) => x.points)).toEqual([10, 30]);
+    expect(findingReasons(ahead, TODAY).map((x) => x.points)).toEqual([15]);
     expect(recommendFinding(ahead, TODAY).nextSteps).toEqual(['On track: start by 15 Dec 2026 and finish by 29 Dec 2026 (SLA due 28 Jan 2027).']);
   });
 });
