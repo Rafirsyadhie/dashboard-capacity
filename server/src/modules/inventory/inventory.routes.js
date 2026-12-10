@@ -1,12 +1,9 @@
-import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { Router } from 'express';
-import multer from 'multer';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware.js';
 import { PERMISSIONS } from '../../auth/permissions.js';
-import { env } from '../../config/env.js';
 import { INVENTORY_COLUMN, INVENTORY_COLUMNS, INVENTORY_SHEET, VIEW_EOS, VIEW_LAYOUT } from '../../domain/inventory.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
 import { cached, invalidateCache } from '../../lib/cache.js';
@@ -17,8 +14,7 @@ import { bulkIdsSchema, runBulkDelete } from '../../lib/bulk-delete.js';
 import { prisma } from '../../lib/prisma.js';
 import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes.js';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular.js';
-import { parseCsv, parseXlsx } from '../imports/parser.js';
-import { buildPreview, commitPreview, diffInventory, dropPreview, getPreview, labelOf, parseInventoryValue, summarizePreview, toData, withDerived } from './inventory.service.js';
+import { diffInventory, labelOf, parseInventoryValue, toData, withDerived } from './inventory.service.js';
 import { buildWhere, EOS_MATCH, EOS_STATUSES, eosStatusSql, filterSchema, FROM_SQL, listQuerySchema, mapRow, orderBySql, selectSql, VALUE_FILTERS, viewCondition, viewEosSql, viewSchema } from './query.js';
 
 export const inventoryRouter = Router();
@@ -26,9 +22,6 @@ export const inventoryRouter = Router();
 const view = requirePermission(PERMISSIONS.RECORDS_VIEW);
 const edit = requirePermission(PERMISSIONS.RECORDS_EDIT);
 const exportPerm = requirePermission(PERMISSIONS.REPORTS_EXPORT, PERMISSIONS.RECORDS_VIEW);
-const importPerm = requirePermission(PERMISSIONS.IMPORT_RUN);
-
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.IMPORT_MAX_FILE_MB * 1024 * 1024, files: 1 } });
 
 // ---------------------------------------------------------------------------
 // Layout, list, summary, filter options
@@ -188,71 +181,6 @@ inventoryRouter.get('/export', exportPerm, async (req, res) => {
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   await wb.xlsx.write(res);
   res.end();
-});
-
-// ---------------------------------------------------------------------------
-// Import: upload -> preview -> commit
-// ---------------------------------------------------------------------------
-const importOptions = z.object({
-  mode: z.enum(['UPSERT', 'INSERT_ONLY']).default('UPSERT'),
-  sheetName: z.string().trim().max(200).optional().transform((v) => v || undefined),
-});
-
-function previewResponse(p) {
-  const problemRows = p.rows.filter((r) => r.messages.length || r.outcome === 'FAILED' || r.outcome === 'DUPLICATE');
-  const shown = [...problemRows, ...p.rows.filter((r) => !problemRows.includes(r) && r.outcome !== 'UNCHANGED')].slice(0, 500);
-  shown.sort((a, b) => a.rowNumber - b.rowNumber);
-  return {
-    token: p.token,
-    fileName: p.fileName,
-    sheetName: p.sheetName,
-    headerRow: p.headerRow,
-    options: p.options,
-    columns: p.columns,
-    summary: summarizePreview(p),
-    rows: shown.map((r) => ({ rowNumber: r.rowNumber, outcome: r.outcome, label: r.label, existingId: r.existingId, changes: r.changes, messages: r.messages })),
-    rowsShown: shown.length,
-  };
-}
-
-inventoryRouter.post('/import/preview', importPerm, upload.single('file'), async (req, res) => {
-  const user = currentUser(req);
-  const options = parse(importOptions, req.body ?? {});
-  const file = req.file;
-  if (!file) throw badRequest('Choose an Excel (.xlsx) or CSV file to upload.');
-  const ext = path.extname(file.originalname).toLowerCase();
-  if (ext === '.xls') throw badRequest('Legacy .xls files are not supported. Open the file in Excel and save it as .xlsx.');
-  if (!['.xlsx', '.xlsm', '.csv'].includes(ext)) throw badRequest('Only .xlsx and .csv files can be imported.');
-  let parsed;
-  try {
-    parsed = ext === '.csv' ? parseCsv(file.buffer, file.originalname) : await parseXlsx(file.buffer);
-  } catch {
-    throw badRequest('The file could not be read. Check that it is a valid, unprotected Excel or CSV file.');
-  }
-  if (parsed.sheets.every((s) => s.rowCount === 0)) throw badRequest('The file does not contain any data.');
-  const { sheetName, ...opts } = options;
-  const result = await buildPreview({ file: parsed, fileName: file.originalname.slice(0, 255), userId: user.id, sheetName, options: opts });
-  if ('error' in result) throw badRequest(result.error);
-  res.json({ ...previewResponse(result), sheets: parsed.sheets.filter((s) => s.rowCount > 0).map((s) => s.name) });
-});
-
-const commitSchema = z.object({ token: z.string().uuid() });
-
-inventoryRouter.post('/import/commit', importPerm, async (req, res) => {
-  const user = currentUser(req);
-  const { token } = parse(commitSchema, req.body);
-  const p = getPreview(token, user.id);
-  if (!p) throw conflict('This preview has expired. Upload the file again.');
-  dropPreview(token);
-  const counts = await commitPreview(p, user.id);
-  const s = summarizePreview(p);
-  await writeAudit(prisma, auditContext(req), {
-    action: 'INVENTORY_IMPORT',
-    entityType: 'inventory_item',
-    summary: `Imported inventory "${p.fileName}" (sheet ${p.sheetName}): ${counts.created} new, ${counts.updated} updated, ${s.UNCHANGED} unchanged, ${s.SKIPPED} skipped, ${s.FAILED} failed, ${s.DUPLICATE} duplicate`,
-  });
-  invalidateCache('inventory-filters');
-  res.json({ ...counts, unchanged: s.UNCHANGED, skipped: s.SKIPPED, failed: s.FAILED, duplicate: s.DUPLICATE });
 });
 
 // ---------------------------------------------------------------------------

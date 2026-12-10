@@ -81,6 +81,15 @@ enum MappingType {
   CRITICALITY
 }
 
+/// What an import is for: an EOS sheet (OS, DB, HW), Patching or Inventory (2026-12-10).
+enum ImportKind {
+  OS
+  DB
+  HW
+  PATCHING
+  INVENTORY
+}
+
 enum ImportStatus {
   UPLOADED
   PREVIEWED
@@ -567,7 +576,7 @@ model ValueMapping {
 /// "occurrence" disambiguates repeated headers such as the two "IP_Address" columns.
 model SourceColumnMapping {
   id           Int         @id @default(autoincrement())
-  category     EosCategory
+  category     ImportKind
   sourceHeader String      @map("source_header") @db.VarChar(255)
   occurrence   Int         @default(1) @db.SmallInt
   targetField  String      @map("target_field") @db.VarChar(64)
@@ -595,7 +604,7 @@ model AppSetting {
 
 model ImportBatch {
   id                Int             @id @default(autoincrement())
-  category          EosCategory
+  category          ImportKind
   fileName          String          @map("file_name") @db.VarChar(255)
   fileSize          Int             @map("file_size")
   fileHash          String          @map("file_hash") @db.Char(64)
@@ -663,12 +672,19 @@ model ImportRowResult {
   rowNumber   Int              @map("row_number")
   outcome     ImportRowOutcome
   eosRecordId Int?             @map("eos_record_id")
+  /// Patching and Inventory imports (2026-12-10): the finding or inventory row of the outcome.
+  patchingItemId  Int?         @map("patching_item_id")
+  inventoryItemId Int?         @map("inventory_item_id")
   message     String?          @db.VarChar(1000)
   batch       ImportBatch      @relation(fields: [batchId], references: [id], onDelete: Cascade)
   record      EosRecord?       @relation(fields: [eosRecordId], references: [id], onDelete: SetNull)
+  patchingItem  PatchingItem?  @relation(fields: [patchingItemId], references: [id], onDelete: SetNull)
+  inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
 
   @@index([batchId, outcome])
   @@index([eosRecordId])
+  @@index([patchingItemId])
+  @@index([inventoryItemId])
   @@map("import_row_results")
 }
 
@@ -812,6 +828,7 @@ model InventoryItem {
   createdBy    User?                  @relation("InventoryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy    User?                  @relation("InventoryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   sourceValues InventorySourceValue[]
+  importRows   ImportRowResult[]
 
   @@index([identityKey])
   @@index([osName])
@@ -896,6 +913,7 @@ model PatchingItem {
   updatedBy    User?                 @relation("PatchingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   sourceValues PatchingSourceValue[]
   notes        PatchingItemNote[]
+  importRows   ImportRowResult[]
 
   @@index([identityKey])
   @@index([ipAddressNormalized])

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileUp, Plus, Server } from 'lucide-react';
+import { FileUp, History, Plus, Server } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { BulkDeleteBar, BulkDeleteButton, useRowSelection } from '@/components/common/BulkDelete';
@@ -9,7 +9,7 @@ import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, PageHeader } from '@/components/common/states';
 import { EosDate } from '@/components/inventory/EosDate';
 import { InventoryFormDialog } from '@/components/inventory/InventoryFormDialog';
-import { InventoryImportDialog } from '@/components/inventory/InventoryImportDialog';
+import { ImportDialog } from '@/components/import/ImportDialog';
 import { Button } from '@/components/ui/button';
 import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -226,6 +226,14 @@ export function InventoryPage({ view }) {
         description={VIEW_DESCRIPTION[view]}
         actions={
           <>
+            {can('import.view') && (
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/import?category=INVENTORY">
+                  <History />
+                  Import history
+                </Link>
+              </Button>
+            )}
             {can('import.run') && (
               <Button size="sm" variant="outline" onClick={() => setImporting(true)}>
                 <FileUp />
@@ -306,7 +314,7 @@ export function InventoryPage({ view }) {
         )}
       </div>
       {creating && <InventoryFormDialog open onOpenChange={setCreating} defaults={ADD_DEFAULTS[view]} fromView={VIEW_NAV[view]} onSaved={(id) => navigate(`/inventory/${id}`, { state: { from } })} />}
-      {importing && <InventoryImportDialog open onOpenChange={setImporting} />}
+      {importing && <ImportDialog kind="INVENTORY" open onOpenChange={setImporting} />}
     </>
   );
 }

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, errorMessage } from '@/lib/api';
+import { IMPORT_KIND } from '@/lib/imports';
 import { DataTab } from '@/components/settings/DataTab';
 import { DropdownListsTab } from '@/components/settings/DropdownListsTab';
 import { PatchingScoringTab } from '@/components/settings/PatchingScoringTab';
@@ -300,13 +301,13 @@ function ColumnMappingsTab() {
   return (
     <Panel title="Saved column mappings" description="Header choices remembered from earlier imports. Built-in header names (from the workbook) are recognised automatically and are not listed here." bodyClassName="p-0">
       {q.data && q.data.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-muted-foreground">No saved mappings yet. They are created when you confirm a column mapping while importing an EOS sheet.</p>
+        <p className="px-4 py-6 text-sm text-muted-foreground">No saved mappings yet. They are created when you confirm a column mapping while importing a file.</p>
       ) : (
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/60 text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2 font-medium">Category</th>
-              <th className="px-4 py-2 font-medium">Workbook header</th>
+              <th className="px-4 py-2 font-medium">Import</th>
+              <th className="px-4 py-2 font-medium">Header</th>
               <th className="px-4 py-2 font-medium">Mapped to</th>
               <th className="px-4 py-2 font-medium">Updated</th>
               <th className="w-12" />
@@ -315,7 +316,7 @@ function ColumnMappingsTab() {
           <tbody>
             {q.data?.map((m) => (
               <tr key={m.id} className="border-b last:border-0">
-                <td className="px-4 py-1.5">{m.category}</td>
+                <td className="px-4 py-1.5">{IMPORT_KIND[m.category]?.label ?? m.category}</td>
                 <td className="px-4 py-1.5 font-mono text-xs">
                   {m.sourceHeader}
                   {m.occurrence > 1 ? ` (#${m.occurrence})` : ''}

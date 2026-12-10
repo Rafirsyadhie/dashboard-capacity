@@ -32,8 +32,9 @@ const n = (count, word, plural = `${word}s`) => `${formatNumber(count)} ${count 
 function describe(scope, d) {
   const c = d[scope];
   if (EOS_SCOPES.includes(scope)) return { headline: n(c.total, 'record'), empty: c.total + c.imports + c.reports + (c.demoHardwareModels ?? 0) === 0 };
-  if (INVENTORY_SCOPES.includes(scope)) return { headline: n(c.total, 'row'), empty: c.total === 0 };
-  return { headline: n(c.total, 'finding'), empty: c.total + c.reports === 0 };
+  // Inventory Operating System and Patching also remove their import history (2026-12-10).
+  if (INVENTORY_SCOPES.includes(scope)) return { headline: n(c.total, 'row'), empty: c.total + (c.imports ?? 0) === 0 };
+  return { headline: n(c.total, 'finding'), empty: c.total + (c.imports ?? 0) + c.reports === 0 };
 }
 
 function ScopeRow({ row, label, checked, disabled, onChange, nested }) {

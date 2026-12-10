@@ -9,6 +9,7 @@ import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
 import { columnLetter, headersOf } from './parser.js';
 
+/** Previews of every import kind (EOS, Patching, Inventory), by import batch. */
 const previews = new Map();
 const TTL = 60 * 60_000;
 
@@ -307,9 +308,7 @@ export async function commitPreview(p, decisions, userId) {
           rowResults.push({ rowNumber: row.rowNumber, outcome: 'FAILED', eosRecordId: null, message: firstError });
         } else if (plan === 'SKIP') {
           result.skipped++;
-          const why =
-            row.status === 'DUPLICATE_IN_FILE' ? 'Duplicate of an earlier row in the file' : row.status === 'CONFLICT' ? 'Several existing records match; skipped for review' : decisions[row.rowNumber] === 'skip' ? 'Skipped by reviewer' : 'Existing record kept (strategy: insert new records only / review)';
-          rowResults.push({ rowNumber: row.rowNumber, outcome: 'SKIPPED', eosRecordId: row.matchedRecordIds[0] ?? null, message: why });
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'SKIPPED', eosRecordId: row.matchedRecordIds[0] ?? null, message: skipReason(row, decisions[row.rowNumber]) });
         } else if (plan === 'UNCHANGED') {
           result.unchanged++;
           await tx.eosRecord.update({ where: { id: row.matchedRecordIds[0] }, data: { lastImportBatchId: p.batchId } });
@@ -328,16 +327,29 @@ export async function commitPreview(p, decisions, userId) {
         }
       }
 
-      await tx.importRowResult.createMany({ data: rowResults.map((r) => ({ ...r, batchId: p.batchId })) });
-      const logs = [
-        ...p.batchMessages.map((m) => ({ batchId: p.batchId, rowNumber: null, level: m.level, code: m.code, columnName: m.column, message: m.message.slice(0, 1000), rawValue: m.rawValue ?? null })),
-        ...p.rows.flatMap((r) =>
-          r.messages.map((m) => ({ batchId: p.batchId, rowNumber: r.rowNumber, level: m.level, code: m.code, columnName: m.column?.slice(0, 255) ?? null, message: m.message.slice(0, 1000), rawValue: m.rawValue ?? null })),
-        ),
-      ];
-      for (let i = 0; i < logs.length; i += 1000) await tx.importLog.createMany({ data: logs.slice(i, i + 1000) });
+      await saveImportResults(tx, p, rowResults);
     },
     { timeout: 15 * 60_000, maxWait: 30_000 },
   );
   return result;
+}
+
+/** Why a row was skipped, for its row outcome (every import kind). */
+export function skipReason(row, decision) {
+  if (row.status === 'DUPLICATE_IN_FILE') return 'Duplicate of an earlier row in the file';
+  if (row.status === 'CONFLICT') return 'Several existing records match; skipped for review';
+  if (decision === 'skip') return 'Skipped by reviewer';
+  return 'Existing record kept (strategy: insert new records only / review)';
+}
+
+/** Stores each row's outcome and every message of the preview with the import batch. */
+export async function saveImportResults(tx, p, rowResults) {
+  for (let i = 0; i < rowResults.length; i += 1000) await tx.importRowResult.createMany({ data: rowResults.slice(i, i + 1000).map((r) => ({ ...r, batchId: p.batchId })) });
+  const logs = [
+    ...p.batchMessages.map((m) => ({ batchId: p.batchId, rowNumber: null, level: m.level, code: m.code, columnName: m.column, message: m.message.slice(0, 1000), rawValue: m.rawValue ?? null })),
+    ...p.rows.flatMap((r) =>
+      r.messages.map((m) => ({ batchId: p.batchId, rowNumber: r.rowNumber, level: m.level, code: m.code, columnName: m.column?.slice(0, 255) ?? null, message: m.message.slice(0, 1000), rawValue: m.rawValue ?? null })),
+    ),
+  ];
+  for (let i = 0; i < logs.length; i += 1000) await tx.importLog.createMany({ data: logs.slice(i, i + 1000) });
 }

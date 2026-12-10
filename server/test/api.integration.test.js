@@ -71,6 +71,31 @@ async function call(method, path, opts = {}) {
   return { status: res.status, json: json, headers: res.headers };
 }
 
+/** Runs a file through the import wizard's steps: upload, analyze, preview, then commit unless told not to. */
+async function wizardImport(as, kind, buffer, { fileName = 'import-test.xlsx', strategy = 'UPSERT', mapping = (cols) => cols, decisions = {}, commit = true } = {}) {
+  const form = new FormData();
+  form.append('category', kind);
+  form.append('file', new Blob([buffer]), fileName);
+  const res = await fetch(`${base}/api/imports`, { method: 'POST', headers: { Cookie: cookies[as], 'X-Requested-With': 'XMLHttpRequest' }, body: form });
+  const upload = { status: res.status, json: await res.json() };
+  if (res.status !== 201) return { upload };
+  const batchId = upload.json.batchId;
+  // The sheet with the most recognised columns, as the wizard picks it.
+  const sheet = upload.json.sheets.reduce((x, y) => (y.recognised > x.recognised ? y : x));
+  const analysis = await call('POST', `/imports/${batchId}/analyze`, { as, body: { sheetName: sheet.name, headerRow: sheet.headerRow } });
+  const columns = mapping(analysis.json.columns.map((c) => ({ columnIndex: c.columnIndex, header: c.header, targetField: c.targetField })));
+  const preview = await call('POST', `/imports/${batchId}/preview`, { as, body: { sheetName: analysis.json.sheetName, headerRow: analysis.json.headerRow, strategy, columns } });
+  const rows = await call('GET', `/imports/${batchId}/preview/rows?pageSize=200`, { as });
+  const result = commit ? await call('POST', `/imports/${batchId}/commit`, { as, body: { decisions, saveMapping: false } }) : null;
+  return { batchId, upload, analysis, preview, rows, result };
+}
+
+/** Removes the imports a test made (an unfinished one is cancelled first, so its uploaded file goes too). */
+async function dropImports(ids) {
+  for (const id of ids) await call('POST', `/imports/${id}/cancel`, { as: 'cm.rina' });
+  await prisma.importBatch.deleteMany({ where: { id: { in: ids } } });
+}
+
 beforeAll(async () => {
   recordId = (await prisma.eosRecord.findFirstOrThrow({ orderBy: { id: 'asc' } })).id;
   actionId = (await prisma.eosAction.findFirstOrThrow({ where: { eosRecordId: recordId, isPrimary: true } })).id;
@@ -311,6 +336,9 @@ describe('emptying data (Settings → Empty data)', () => {
       expect(r.json[scope].total, scope).toBe((await call('GET', `/inventory?view=${view}&pageSize=1`, { as: 'admin' })).json.total);
     }
     expect(r.json.patching.total).toBe(await prisma.patchingItem.count());
+    // Emptying Patching or every inventory row also removes its import history (2026-12-10).
+    expect(r.json.patching.imports).toBe(await prisma.importBatch.count({ where: { category: 'PATCHING' } }));
+    expect(r.json.inventory_os.imports).toBe(await prisma.importBatch.count({ where: { category: 'INVENTORY' } }));
     expect(r.json.hw.demoHardwareModels).toBe(await prisma.hardwareModelEos.count({ where: { origin: 'SEED' } }));
   });
   it('is for administrators only', async () => {
@@ -1037,45 +1065,68 @@ describe('inventory', () => {
     }
   });
 
-  it('imports a sheet: preview first, then commit', async () => {
+  it('imports a sheet with the import wizard: mapping, preview, commit and Import history (2026-12-10)', async () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Inventori');
     // The team's own sheet layout: IP_Address, then Hostname holding the full name, and one
-    // OperatingSystem column (split into OS + OS Version on import).
-    ws.addRow(['IP_Address', 'Hostname', ...INVENTORY_COLUMNS.slice(2).flatMap((c) => (c.key === 'osName' ? ['OperatingSystem'] : c.key === 'osVersion' ? [] : [c.header]))]);
-    ws.addRow(['10.250.2.1', `${HOST}-a`, 'Application', 'Production', 'Aplikasi1', 'Database', 'Critical', 'ASP', 'PIC1', 'Red Hat Enterprise Linux 8.10', new Date(Date.UTC(2027, 0, 1)), 10, 20, '3.000', 'RHEL', 'Vendor RHEL1', 'Linux', 'Virtual', 'DC North', 'VPC-OLVM', 'DB1', 'V1']);
+    // OperatingSystem column (split into OS + OS Version on import); a notes column at the end.
+    ws.addRow(['IP_Address', 'Hostname', ...INVENTORY_COLUMNS.slice(2).flatMap((c) => (c.key === 'osName' ? ['OperatingSystem'] : c.key === 'osVersion' ? [] : [c.header])), 'Coretan']);
+    ws.addRow(['10.250.2.1', `${HOST}-a`, 'Application', 'Production', 'Aplikasi1', 'Database', 'Critical', 'ASP', 'PIC1', 'Red Hat Enterprise Linux 8.10', new Date(Date.UTC(2027, 0, 1)), 10, 20, '3.000', 'RHEL', 'Vendor RHEL1', 'Linux', 'Virtual', 'DC North', 'VPC-OLVM', 'DB1', 'V1', 'jangan disimpan']);
     ws.addRow(['10.250.2.2', `${HOST}-b`, 'Application', 'Non Production', 'Aplikasi2', 'Web', 'Moderate', 'ASP', 'PIC2', 'Windows Server 2019', 'TBD', 4, 8, 100, null, null, 'Windows', 'Physic', 'DC South', 'Physic', '(kosong karena bukan DB)', '(kosong karena bukan DB)']);
     ws.addRow([null, null, 'Application']);
     ws.addRow(['10.250.2.1', `${HOST}-a`, 'Application', 'Production', 'Duplicate', null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 'DB1']);
     const buffer = Buffer.from(await wb.xlsx.writeBuffer());
-    const upload = async (as) => {
-      const form = new FormData();
-      form.append('file', new Blob([buffer]), 'inventori-test.xlsx');
-      const res = await fetch(`${base}/api/inventory/import/preview`, { method: 'POST', headers: { Cookie: cookies[as], 'X-Requested-With': 'XMLHttpRequest' }, body: form });
-      return { status: res.status, json: await res.json() };
-    };
-    expect((await upload('viewer.ops')).status).toBe(403);
+    expect((await wizardImport('viewer.ops', 'INVENTORY', buffer)).upload.status).toBe(403);
+    const batchIds = [];
     try {
-      const preview = await upload('cm.rina');
-      expect(preview.status).toBe(200);
-      expect(preview.json.summary).toMatchObject({ rows: 4, NEW: 2, FAILED: 1, DUPLICATE: 1 });
-      expect(preview.json.columns.every((c) => c.key)).toBe(true);
+      const skipNotes = (cols) => cols.map((c) => (c.header === 'Coretan' ? { ...c, targetField: SKIP_COLUMN } : c));
+      const first = await wizardImport('cm.rina', 'INVENTORY', buffer, { fileName: 'inventori-test.xlsx', mapping: skipNotes, commit: false });
+      batchIds.push(first.batchId);
+      expect(first.upload.status).toBe(201);
+      // Every sheet column is recognised, with the team's IP_Address, Hostname and OperatingSystem headers.
+      const cols = first.analysis.json.columns;
+      expect(cols.filter((c) => c.header !== 'Coretan').every((c) => c.targetField)).toBe(true);
+      expect(cols.find((c) => c.header === 'Hostname').targetField).toBe('hostname');
+      expect(cols.find((c) => c.header === 'OperatingSystem').targetField).toBe('operatingSystem');
+      expect(cols.find((c) => c.header === 'Coretan')).toMatchObject({ targetField: null, matchedBy: null });
+      expect(first.analysis.json.fields.map((f) => f.key)).toContain('operatingSystem');
+      expect(first.preview.json.summary).toMatchObject({ totalRows: 4, new: 2, failed: 1, duplicateInFile: 1 });
+      expect(first.preview.json.batchMessages.map((m) => m.code)).toEqual(expect.arrayContaining(['OS_SPLIT', 'COLUMNS_NOT_IMPORTED', 'BLANK_CELLS_KEEP']));
       expect(await prisma.inventoryItem.count({ where: { hostname: { startsWith: HOST } } })).toBe(0);
-      const commit = await call('POST', '/inventory/import/commit', { as: 'cm.rina', body: { token: preview.json.token } });
+      const commit = await call('POST', `/imports/${first.batchId}/commit`, { as: 'cm.rina', body: { saveMapping: false } });
       expect(commit.status).toBe(200);
-      expect(commit.json).toMatchObject({ created: 2, updated: 0, failed: 1, duplicate: 1 });
-      const a = await prisma.inventoryItem.findFirstOrThrow({ where: { hostname: `${HOST}-a` } });
+      expect(commit.json).toMatchObject({ inserted: 2, updated: 0, failed: 1, skipped: 1 });
+      const a = await prisma.inventoryItem.findFirstOrThrow({ where: { hostname: `${HOST}-a` }, include: { sourceValues: true } });
       expect(a).toMatchObject({ totalDisk: 3000, databaseType: 'DB1', origin: 'IMPORT', sourceRowNumber: 2, osName: 'Red Hat Enterprise Linux', osVersion: '8.10', operatingSystem: 'Red Hat Enterprise Linux 8.10' });
       expect(a.eosOsDate?.toISOString().slice(0, 10)).toBe('2027-01-01');
+      // Don't import: the column is not kept as an original value either.
+      expect(a.sourceValues.some((s) => s.sourceColumn === 'Coretan')).toBe(false);
       const b = await prisma.inventoryItem.findFirstOrThrow({ where: { hostname: `${HOST}-b` }, include: { sourceValues: true } });
       expect(b).toMatchObject({ databaseType: null, eosOsDate: null, eosOsDateRaw: 'TBD' });
       expect(b.sourceValues.find((s) => s.sourceColumn === 'Database Type')?.rawValue).toBe('(kosong karena bukan DB)');
-      // The same file again: nothing changes; the token cannot be reused.
-      expect((await call('POST', '/inventory/import/commit', { as: 'cm.rina', body: { token: preview.json.token } })).status).toBe(409);
-      const again = await upload('cm.rina');
-      expect(again.json.summary).toMatchObject({ NEW: 0, UPDATE: 0, UNCHANGED: 2 });
+
+      // Import history: the Inventory tab, with each row outcome linked to its inventory row.
+      const history = await call('GET', '/imports?category=INVENTORY', { as: 'cm.rina' });
+      expect(history.json.kinds).toEqual(['OS', 'DB', 'HW', 'PATCHING', 'INVENTORY']);
+      expect(history.json.items[0]).toMatchObject({ id: first.batchId, category: 'INVENTORY', status: 'COMMITTED', insertedRows: 2, skippedRows: 1, failedRows: 1 });
+      const inserted = await call('GET', `/imports/${first.batchId}/rows?outcome=INSERTED`, { as: 'cm.rina' });
+      expect(inserted.json.items.map((r) => r.inventoryItemId).sort()).toEqual([a.id, b.id].sort());
+      const detail = await call('GET', `/imports/${first.batchId}`, { as: 'cm.rina' });
+      expect(detail.json.columnMappings.find((m) => m.sourceHeader === 'Coretan').targetLabel).toBe("Don't import");
+      const results = await fetch(`${base}/api/imports/${first.batchId}/results.xlsx`, { headers: { Cookie: cookies['cm.rina'] } });
+      const rwb = new ExcelJS.Workbook();
+      await rwb.xlsx.load(await results.arrayBuffer());
+      expect(rwb.getWorksheet('Row outcomes').getRow(1).values.slice(1)).toEqual(['Row', 'Outcome', 'Inventory row ID', 'Message']);
+
+      // The same file again: nothing changes, and the first import cannot be committed twice.
+      expect((await call('POST', `/imports/${first.batchId}/commit`, { as: 'cm.rina', body: {} })).status).toBe(409);
+      const again = await wizardImport('cm.rina', 'INVENTORY', buffer, { mapping: skipNotes, commit: false });
+      batchIds.push(again.batchId);
+      expect(again.upload.json.previousImport?.id).toBe(first.batchId);
+      expect(again.preview.json.summary).toMatchObject({ new: 0, update: 0, unchanged: 2 });
     } finally {
       await prisma.inventoryItem.deleteMany({ where: { hostname: { startsWith: HOST } } });
+      await dropImports(batchIds);
     }
   });
 
@@ -1333,7 +1384,7 @@ describe('patching', () => {
     }
   });
 
-  it('imports a sheet: preview first, then commit; a re-import updates by ip + pluginName', async () => {
+  it('imports with the import wizard; a re-import updates by ip + pluginName (2026-12-10)', async () => {
     // The team's file headers for columns A–O (2026-12-10), then the follow-up columns; the app's own
     // files use the tidied headers. A column the app does not know (the old sla_ciso) is kept only as an original value.
     const ORIGINAL_SPELLING = {
@@ -1347,29 +1398,31 @@ describe('patching', () => {
       for (const r of rows) ws.addRow(r);
       return Buffer.from(await wb.xlsx.writeBuffer());
     };
-    const upload = async (as, buffer) => {
-      const form = new FormData();
-      form.append('file', new Blob([buffer]), 'patching-test.xlsx');
-      const res = await fetch(`${base}/api/patching/import/preview`, { method: 'POST', headers: { Cookie: cookies[as], 'X-Requested-With': 'XMLHttpRequest' }, body: form });
-      return { status: res.status, json: await res.json() };
-    };
     const first = await sheet([
       ['10.251.2.1', 'App A', `${PLUGIN} a`, 'Plugin output a', 'Apply update', 'pic.a@example.local', 'INFRA', 'OPEN', 'Oct 29, 2026 @ 05:20:17.000', 42, 'CVE-2025-29824', 'true', 'Dijadwalkan', 'Rencana patch', 'Belum divalidasi', 'Patch', '22-Oct-26', 29, 'Not Done', 90],
       ['10.251.2.1', 'App A', `${PLUGIN} b`, null, 'Terminate', 'pic.a@example.local', 'INFRA', 'OPEN', 'May 28, 2024 @ 10:53:46.000', 926, null, 'false', null, 'Dokumen security control', null, 'Terminate', null, null, 'Done Patch'],
       [null, 'No ip and no plugin'],
       ['10.251.2.1', 'App A', `${PLUGIN} a`, 'Duplicate row'],
     ], true);
-    expect((await upload('viewer.ops', first)).status).toBe(403);
+    expect((await wizardImport('viewer.ops', 'PATCHING', first)).upload.status).toBe(403);
+    const batchIds = [];
     try {
-      const preview = await upload('cm.rina', first);
-      expect(preview.status).toBe(200);
-      expect(preview.json.summary).toMatchObject({ rows: 4, NEW: 2, FAILED: 1, DUPLICATE: 1 });
-      expect(preview.json.columns.filter((c) => !c.key).map((c) => c.header)).toEqual(['sla_ciso']);
+      const run = await wizardImport('cm.rina', 'PATCHING', first, { fileName: 'patching-test.xlsx', commit: false });
+      batchIds.push(run.batchId);
+      const cols = run.analysis.json.columns;
+      // Count Days is computed by the app and sla_ciso is unknown: both are kept as original values only.
+      expect(cols.filter((c) => !c.targetField).map((c) => c.header)).toEqual(['Count Days', 'sla_ciso']);
+      expect(cols.find((c) => c.header === 'Count Days').matchedBy).toBe('computed');
+      expect(cols.find((c) => c.header === 'firstSeen').targetField).toBe('firstSeen');
+      expect(run.analysis.json.fields.map((f) => f.key)).not.toContain('countDays');
+      expect(run.preview.json.summary).toMatchObject({ totalRows: 4, new: 2, failed: 1, duplicateInFile: 1 });
       // Done follows the Tindak Lanjut (2026-12-10): "Done Patch" with Terminate is saved as "Done Terminate", with a warning.
-      expect(preview.json.rows.find((r) => r.rowNumber === 3).messages).toContainEqual({ level: 'warning', text: 'Status: "Done Patch" does not match Tindak Lanjut "Terminate"; saved as "Done Terminate".' });
+      expect(run.rows.json.items.find((r) => r.rowNumber === 3).messages).toContainEqual(
+        expect.objectContaining({ level: 'WARNING', code: 'DONE_TINDAK_LANJUT_MISMATCH', message: '"Done Patch" does not match Tindak Lanjut "Terminate"; saved as "Done Terminate".' }),
+      );
       expect(await prisma.patchingItem.count({ where: { pluginName: { startsWith: PLUGIN } } })).toBe(0);
-      const commit = await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: preview.json.token } });
-      expect(commit.json).toMatchObject({ created: 2, updated: 0, failed: 1, duplicate: 1 });
+      const commit = await call('POST', `/imports/${run.batchId}/commit`, { as: 'cm.rina', body: { saveMapping: false } });
+      expect(commit.json).toMatchObject({ inserted: 2, updated: 0, failed: 1, skipped: 1 });
       const a = await prisma.patchingItem.findFirstOrThrow({ where: { pluginName: `${PLUGIN} a` }, include: { sourceValues: true } });
       expect(a).toMatchObject({
         slaCiso: 180, pluginText: 'Plugin output a', groupName: 'INFRA', agingDays: 42, cve: 'CVE-2025-29824', exploitAvailable: 'true', responseSme: 'Dijadwalkan',
@@ -1388,22 +1441,68 @@ describe('patching', () => {
       expect(a.timeline?.toISOString().slice(0, 10)).toBe('2026-10-22');
       expect(a.sourceValues.find((s) => s.sourceColumn === 'firstSeen')?.rawValue).toBe('Oct 29, 2026 @ 05:20:17.000');
 
-      // Second file: a changed Tindak Lanjut updates the finding; blank cells keep stored values.
+      // Import history: the Patching tab, with each row outcome linked to its finding.
+      const detail = await call('GET', `/imports/${run.batchId}`, { as: 'cm.rina' });
+      expect(detail.json).toMatchObject({ category: 'PATCHING', status: 'COMMITTED', insertedRows: 2, skippedRows: 1, failedRows: 1 });
+      expect(detail.json.columnMappings.find((m) => m.sourceHeader === 'sla_ciso').targetLabel).toBe('Keep as original value only');
+      expect(detail.json.columnMappings.find((m) => m.sourceHeader === 'ip').targetLabel).toBe('IP Address');
+      const outcomes = await call('GET', `/imports/${run.batchId}/rows`, { as: 'cm.rina' });
+      expect(outcomes.json.items.find((r) => r.rowNumber === 2)).toMatchObject({ outcome: 'INSERTED', patchingItemId: a.id });
+      expect(outcomes.json.items.find((r) => r.rowNumber === 4)).toMatchObject({ outcome: 'FAILED', patchingItemId: null });
+      expect((await call('GET', '/imports?category=PATCHING', { as: 'cm.rina' })).json.items[0].id).toBe(run.batchId);
+
+      // Second file: "add new only" leaves the finding as it is; "add and update" applies the new
+      // Tindak Lanjut, and blank cells keep the stored values.
       const second = await sheet([['10.251.2.1', null, `${PLUGIN} a`, null, null, null, null, null, null, null, null, null, null, null, null, 'Assessment']]);
-      const again = await upload('cm.rina', second);
-      expect(again.json.summary).toMatchObject({ UPDATE: 1, NEW: 0 });
-      await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: again.json.token } });
+      const insertOnly = await wizardImport('cm.rina', 'PATCHING', second, { strategy: 'INSERT_ONLY' });
+      batchIds.push(insertOnly.batchId);
+      expect(insertOnly.preview.json.summary).toMatchObject({ update: 1, new: 0 });
+      expect(insertOnly.result.json).toMatchObject({ inserted: 0, updated: 0, skipped: 1 });
+      expect((await prisma.patchingItem.findUniqueOrThrow({ where: { id: a.id } })).tindakLanjut).toBe('Patch');
+      const again = await wizardImport('cm.rina', 'PATCHING', second);
+      batchIds.push(again.batchId);
+      expect(again.rows.json.items[0].diffs).toEqual([{ field: 'tindakLanjut', oldValue: 'Patch', newValue: 'Assessment', label: 'Tindak Lanjut' }]);
+      expect(again.result.json).toMatchObject({ updated: 1 });
       const a2 = await prisma.patchingItem.findUniqueOrThrow({ where: { id: a.id } });
       expect(a2).toMatchObject({ tindakLanjut: 'Assessment', appName: 'App A', slaCiso: 180 });
 
       // Third file: the same First Seen written another way (as the app's export does) is not a
       // change, and the sheet's original text is kept (2026-11-30).
       const third = await sheet([['10.251.2.1', null, `${PLUGIN} a`, null, null, null, null, null, '2026-10-29 05:20:17']]);
-      const same = await upload('cm.rina', third);
-      expect(same.json.summary).toMatchObject({ UPDATE: 0, UNCHANGED: 1 });
+      const same = await wizardImport('cm.rina', 'PATCHING', third, { commit: false });
+      batchIds.push(same.batchId);
+      expect(same.preview.json.summary).toMatchObject({ update: 0, unchanged: 1 });
       expect((await prisma.patchingItem.findUniqueOrThrow({ where: { id: a.id } })).firstSeenRaw).toBe(a.firstSeenRaw);
     } finally {
       await prisma.patchingItem.deleteMany({ where: { pluginName: { startsWith: PLUGIN } } });
+      await dropImports(batchIds);
+    }
+  });
+
+  it("remembers a column set to Don't import for the next Patching import (2026-12-10)", async () => {
+    const header = `Coretan Tim ${Date.now()}`;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Patching');
+    ws.addRow(['ip', 'pluginName', header]);
+    ws.addRow(['10.251.3.1', `${PLUGIN} skip`, 'jangan disimpan']);
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    const batchIds = [];
+    try {
+      const first = await wizardImport('cm.rina', 'PATCHING', buffer, { commit: false, mapping: (cols) => cols.map((c) => (c.header === header ? { ...c, targetField: SKIP_COLUMN } : c)) });
+      batchIds.push(first.batchId);
+      expect(first.preview.json.batchMessages).toContainEqual(expect.objectContaining({ code: 'FIRST_SEEN_NOT_MAPPED' }));
+      expect((await call('POST', `/imports/${first.batchId}/commit`, { as: 'cm.rina', body: { saveMapping: true } })).status).toBe(200);
+      const item = await prisma.patchingItem.findFirstOrThrow({ where: { pluginName: `${PLUGIN} skip` }, include: { sourceValues: true } });
+      expect(item.sourceValues.map((s) => s.sourceColumn).sort()).toEqual(['ip', 'pluginName']);
+      const saved = await call('GET', '/settings/column-mappings?category=PATCHING', { as: 'admin' });
+      expect(saved.json.find((m) => m.sourceHeader === header)).toMatchObject({ category: 'PATCHING', targetField: SKIP_COLUMN, targetLabel: "Don't import" });
+      const next = await wizardImport('cm.rina', 'PATCHING', buffer, { commit: false });
+      batchIds.push(next.batchId);
+      expect(next.analysis.json.columns.find((c) => c.header === header)).toMatchObject({ targetField: SKIP_COLUMN, matchedBy: 'saved' });
+    } finally {
+      await prisma.patchingItem.deleteMany({ where: { pluginName: `${PLUGIN} skip` } });
+      await prisma.sourceColumnMapping.deleteMany({ where: { category: 'PATCHING', sourceHeader: header } });
+      await dropImports(batchIds);
     }
   });
 

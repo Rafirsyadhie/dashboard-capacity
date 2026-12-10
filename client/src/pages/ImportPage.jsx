@@ -8,7 +8,9 @@ import { DefinitionList, EmptyState, ErrorState, PageHeader, Panel } from '@/com
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
-import { CATEGORY_PAGE, CATEGORY_PATH, formatDateTime } from '@/lib/format';
+import { useAuth } from '@/lib/auth';
+import { formatDateTime } from '@/lib/format';
+import { IMPORT_KIND, IMPORT_KINDS } from '@/lib/imports';
 import { cn } from '@/lib/utils';
 
 const STATUS_STYLE = {
@@ -38,7 +40,7 @@ function History({ category }) {
         minWidth={900}
         columns={[
           { key: 'date', header: 'Uploaded', cell: (b) => <span className="num whitespace-nowrap">{formatDateTime(b.createdAt)}</span> },
-          { key: 'file', header: 'File', cell: (b) => <div className="max-w-64"><div className="truncate font-medium">{b.fileName}</div><div className="truncate text-xs text-muted-foreground">{b.category}{b.sheetName ? ` · ${b.sheetName}` : ''}</div></div> },
+          { key: 'file', header: 'File', cell: (b) => <div className="max-w-64"><div className="truncate font-medium">{b.fileName}</div><div className="truncate text-xs text-muted-foreground">{IMPORT_KIND[b.category]?.label ?? b.category}{b.sheetName ? ` · ${b.sheetName}` : ''}</div></div> },
           { key: 'status', header: 'Status', cell: (b) => <BatchStatus s={b.status} /> },
           { key: 'by', header: 'Imported by', cell: (b) => b.importedBy },
           {
@@ -60,7 +62,7 @@ function History({ category }) {
         error={q.error}
         onRetry={() => q.refetch()}
         onRowClick={(b) => navigate(`/import/${b.id}`)}
-        empty={<EmptyState icon={FileUp} title="No imports yet" description="Imports appear here with their results once a file has been uploaded with the Import button of an EOS page." />}
+        empty={<EmptyState icon={FileUp} title="No imports yet" description="Imports appear here with their results once a file is uploaded with the Import button of its page." />}
       />
       {q.data && q.data.total > 0 && <Pagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={setPageSize} noun="imports" />}
     </div>
@@ -76,6 +78,7 @@ function Detail({ id }) {
   if (b.error) return <ErrorState error={b.error} onRetry={() => b.refetch()} />;
   if (!b.data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const d = b.data;
+  const cfg = IMPORT_KIND[d.category];
   return (
     <>
       <Link to={`/import?category=${d.category}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -125,11 +128,11 @@ function Detail({ id }) {
                 { key: 'outcome', header: 'Outcome', cell: (r) => <span className="text-xs font-medium">{r.outcome}</span> },
                 {
                   key: 'record',
-                  header: 'Record',
+                  header: `${cfg.noun.one[0].toUpperCase()}${cfg.noun.one.slice(1)}`,
                   cell: (r) =>
-                    r.eosRecordId ? (
-                      <Link to={`/records/${r.eosRecordId}`} className="underline underline-offset-2">
-                        #{r.eosRecordId}
+                    r[cfg.rowIdField] ? (
+                      <Link to={cfg.recordPath(r[cfg.rowIdField])} className="underline underline-offset-2">
+                        #{r[cfg.rowIdField]}
                       </Link>
                     ) : (
                       '—'
@@ -165,7 +168,7 @@ function Detail({ id }) {
             <DefinitionList
               items={[
                 { label: 'Status', value: <BatchStatus s={d.status} /> },
-                { label: 'Category', value: d.category },
+                { label: 'Import', value: cfg.label },
                 { label: 'Worksheet', value: d.sheetName ? `${d.sheetName} (header row ${d.headerRow})` : null },
                 { label: 'Strategy', value: { UPSERT: 'Add new and update existing', INSERT_ONLY: 'Add new records only', REVIEW: 'Review each update' }[d.strategy ?? ''] ?? d.strategy },
                 { label: 'Imported by', value: d.importedBy },
@@ -210,35 +213,40 @@ function Detail({ id }) {
   );
 }
 
-const CATEGORIES = ['OS', 'DB', 'HW'];
-
-/** Import history (all EOS categories or one) and the details of each import. New imports start from each EOS page. */
+/**
+ * Import history and the details of each import: one tab per EOS sheet, Patching and Inventory
+ * (2026-12-10), for the areas the user can view. New imports start from each page's Import button.
+ */
 export function ImportPage() {
   const params = useParams();
   const navigate = useNavigate();
   const [sp] = useSearchParams();
+  const { can } = useAuth();
   const sub = params['*'] ?? '';
   const id = Number(sub);
   if (sub && Number.isInteger(id) && id > 0) return <Detail id={id} />;
-  const category = CATEGORIES.find((c) => c === sp.get('category')) ?? null;
+  const kinds = IMPORT_KINDS.filter((k) => can(IMPORT_KIND[k].permission));
+  const category = kinds.find((c) => c === sp.get('category')) ?? null;
   return (
     <>
       {category && (
-        <Link to={CATEGORY_PATH[category]} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <Link to={IMPORT_KIND[category].path} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
-          {CATEGORY_PAGE[category]}
+          {IMPORT_KIND[category].page}
         </Link>
       )}
-      <PageHeader title="Import history" description="Every EOS import with its results. To import a file, use the Import button on the EOS page of that sheet." />
+      <PageHeader title="Import history" description="Every import with its results. To import a file, use the Import button on its page." />
       <Tabs value={category ?? 'all'} onValueChange={(v) => navigate(v === 'all' ? '/import' : `/import?category=${v}`, { replace: true })}>
-        <TabsList className="mb-4">
-          <TabsTrigger value="all">All</TabsTrigger>
-          {CATEGORIES.map((c) => (
-            <TabsTrigger key={c} value={c}>
-              {CATEGORY_PAGE[c]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="mb-4 overflow-x-auto scrollbar-thin">
+          <TabsList>
+            <TabsTrigger value="all">All</TabsTrigger>
+            {kinds.map((c) => (
+              <TabsTrigger key={c} value={c}>
+                {IMPORT_KIND[c].tab}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
       </Tabs>
       <History key={category ?? 'all'} category={category} />
     </>

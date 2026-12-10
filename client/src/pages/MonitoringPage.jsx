@@ -11,7 +11,7 @@ import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, NoDataYet, PageHeader } from '@/components/common/states';
 import { TableLayoutToggle, useTableLayout } from '@/components/common/TableLayoutToggle';
 import { useUrlTab, ViewTabs } from '@/components/common/ViewTabs';
-import { EosImportDialog } from '@/components/import/EosImportDialog';
+import { ImportDialog } from '@/components/import/ImportDialog';
 import { compactRecordColumns } from '@/components/records/compactColumns';
 import { EosSummaryCharts } from '@/components/records/EosSummaryCharts';
 import { RecordFollowUpDialog } from '@/components/records/RecordFollowUpDialog';
@@ -336,7 +336,7 @@ export function MonitoringPage({ category }) {
       </div>
       {updating !== null && <RecordFollowUpDialog recordId={updating} onClose={closeUpdate} />}
       {reporting && <EosReportDialog category={category} params={{ ...filters.apiParams, ...tabParam }} activeFilters={filters.activeCount} open onOpenChange={setReporting} />}
-      {importing && <EosImportDialog category={category} open onOpenChange={setImporting} />}
+      {importing && <ImportDialog kind={category} open onOpenChange={setImporting} />}
       {creating && <RecordFormDialog category={category} open onOpenChange={setCreating} onSaved={(id) => navigate(`/records/${id}`, { state: { from } })} />}
     </>
   );

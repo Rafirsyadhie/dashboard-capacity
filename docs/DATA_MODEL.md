@@ -10,7 +10,8 @@ Column-by-column mapping from the workbook: [DATA_DICTIONARY.md](DATA_DICTIONARY
 
 The source is one workbook with the sheets `OS-Isi Disini`, `DB-Isi Disini` and `HW-Isi Disini` (plus `Follow up`, `Monitoring`, `Detail2` and others that are reports, not source data). Only screenshots were available during design, so:
 
-* Headers were taken from the screenshots and the project brief. Where they differ, the import wizard lets the user map the real header, and the choice is saved in `source_column_mappings`.
+* Headers were taken from the screenshots and the project brief. Where they differ, the import wizard lets the user map the real header, and the choice is saved in `source_column_mappings` (`__skip` = Don't import, empty = kept as an original value only).
+* Since 2026-12-10 the EOS sheets, Patching and Inventory share the import tables: `import_batches.category` and `source_column_mappings.category` are an `ImportKind` (OS, DB, HW, PATCHING, INVENTORY), and `import_row_results` links each row outcome to its EOS record, finding (`patching_item_id`) or inventory row (`inventory_item_id`), cleared when that is deleted.
 * The OS sheet shows columns that are not in the brief: **Lokasi Server**, **Jenis Jaringan** and six Ya/Tidak decision columns between *Timeline* and *Remark* (*Ada ESU/Eksepsi?*, *Terminate?*, *Menunggu Proyek?*, *Upgrade?*, *Manage?*, *Tidak ada kejelasan?*). Those decision columns, *OS Januari '26*, *Cek OS M vs Jan26*, *LKTI OJK* and *XX* are notes for the people filling in the sheet, not data: they are not modelled, and the import skips them (`isWorkbookNoteHeader` in `server/src/domain/fields.js`).
 * The monitoring tables, filtered exports and import templates show each sheet's **visible columns in the workbook's order and with its header text** (OS 31 columns: A–AO without the note columns, with *Name* shown as Fullname + Hostname and one IP Address; DB 13, Hardware 19), defined once in [`server/src/domain/sheet-layout.js`](../server/src/domain/sheet-layout.js). An exported sheet can be imported again unchanged (covered by `server/test/layout.test.js`). Two columns computed by the app (Priority, Action status) follow the workbook columns, marked "app".
 * Hidden columns that could not be read (e.g. DB columns A–C, K–N, Q–U) are not guessed. Whatever they contain is preserved in `eos_record_source_values` on import and can be mapped later.
@@ -43,6 +44,8 @@ erDiagram
     import_batches ||--o{ import_logs : "validation messages"
     import_batches ||--o{ import_row_results : "row outcomes"
     import_batches ||--o{ eos_records : "created / last updated"
+    import_row_results }o--o| patching_items : "finding (Patching import)"
+    import_row_results }o--o| inventory_items : "row (Inventory import)"
     users ||--o{ import_batches : imports
     users ||--o{ report_history : generates
     users ||--o{ audit_logs : performs

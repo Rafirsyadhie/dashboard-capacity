@@ -9,11 +9,12 @@
  *                 recommendations and original cells), its import history (with uploaded files of
  *                 unfinished imports) and its report history. hw also removes the demo hardware
  *                 models (origin SEED). Assets and applications go once no record uses them.
- *   inventory_os  every inventory row (with its original cells): the Inventory Operating System page
- *                 lists every server.
+ *   inventory_os  every inventory row (with its original cells) and the Inventory import history: the
+ *                 Inventory Operating System page lists every server.
  *   inventory_db  the rows of the Inventory DB page; inventory_hw the rows of the Inventory Hardware
  *                 page (2026-12-09). A row on both pages goes when either is chosen.
- *   patching      findings (with their notes and original cells), Patching report history.
+ *   patching      findings (with their notes and original cells), the Patching import history (since
+ *                 2026-12-10, when Patching imports joined Import history) and Patching report history.
  *
  * Filtered exports can come from any page, so their history goes only when everything is emptied.
  */
@@ -68,17 +69,19 @@ async function categoryCounts(db, scope) {
 
 /** What each scope would remove right now. */
 export async function dataCounts(db = prisma) {
-  const [os, dbc, hw, assets, applications, inventoryByOrigin, inventoryDb, inventoryHw, patchingByOrigin, patchingNotes, patchingReports, sharedReports] = await Promise.all([
+  const [os, dbc, hw, assets, applications, inventoryByOrigin, inventoryImports, inventoryDb, inventoryHw, patchingByOrigin, patchingNotes, patchingImports, patchingReports, sharedReports] = await Promise.all([
     categoryCounts(db, 'os'),
     categoryCounts(db, 'db'),
     categoryCounts(db, 'hw'),
     db.infrastructureAsset.count(),
     db.application.count(),
     db.inventoryItem.groupBy({ by: ['origin'], _count: true }),
+    db.importBatch.count({ where: { category: 'INVENTORY' } }),
     inventoryViewCount(db, 'db'),
     inventoryViewCount(db, 'hardware'),
     db.patchingItem.groupBy({ by: ['origin'], _count: true }),
     db.patchingItemNote.count(),
+    db.importBatch.count({ where: { category: 'PATCHING' } }),
     db.reportHistory.count({ where: { reportType: 'patching' } }),
     db.reportHistory.count({ where: { reportType: 'filtered-export' } }),
   ]);
@@ -90,10 +93,10 @@ export async function dataCounts(db = prisma) {
     assets,
     applications,
     inventory,
-    inventory_os: { total: inventory.total },
+    inventory_os: { total: inventory.total, imports: inventoryImports },
     inventory_db: { total: inventoryDb },
     inventory_hw: { total: inventoryHw },
-    patching: { ...byOrigin(patchingByOrigin), notes: patchingNotes, reports: patchingReports },
+    patching: { ...byOrigin(patchingByOrigin), notes: patchingNotes, imports: patchingImports, reports: patchingReports },
     sharedReports,
   };
 }
@@ -102,8 +105,8 @@ export async function dataCounts(db = prisma) {
 export function scopeEmpty(counts, scope) {
   const c = counts[scope];
   if (EOS_SCOPES.includes(scope)) return c.total + c.imports + c.reports + (c.demoHardwareModels ?? 0) === 0;
-  if (scope === 'patching') return c.total + c.reports === 0;
-  return c.total === 0;
+  if (scope === 'patching') return c.total + c.imports + c.reports === 0;
+  return c.total + (c.imports ?? 0) === 0;
 }
 
 function describeScope(scope, counts) {
@@ -112,8 +115,9 @@ function describeScope(scope, counts) {
     const hw = scope === 'hw' ? `, ${c.demoHardwareModels} preloaded hardware models` : '';
     return `${c.total} ${scope.toUpperCase()} records, ${c.imports} imports, ${c.reports} report history entries${hw}`;
   }
+  if (scope === 'inventory_os') return `${c.total} ${SCOPE_LABEL[scope]} rows, ${c.imports} imports`;
   if (INVENTORY_SCOPES.includes(scope)) return `${c.total} ${SCOPE_LABEL[scope]} rows`;
-  return `${c.total} patching findings, ${c.reports} Patching report history entries`;
+  return `${c.total} patching findings, ${c.imports} imports, ${c.reports} Patching report history entries`;
 }
 
 /**
@@ -125,6 +129,8 @@ export async function clearData(scopes, auditCtx, extra = '') {
   if (!wanted.length) throw new Error('Choose at least one module to empty.');
   const counts = await dataCounts();
   const categories = EOS_SCOPES.filter((s) => wanted.includes(s)).map((s) => s.toUpperCase());
+  // Import history of the kinds that are emptied (EOS categories, Patching, every inventory row).
+  const importKinds = [...categories, ...(wanted.includes('patching') ? ['PATCHING'] : []), ...(wanted.includes('inventory_os') ? ['INVENTORY'] : [])];
   // "Everything": every scope is chosen or already empty.
   const all = DATA_SCOPES.every((s) => wanted.includes(s) || scopeEmpty(counts, s));
   let storedFiles = [];
@@ -133,12 +139,15 @@ export async function clearData(scopes, auditCtx, extra = '') {
 
   await prisma.$transaction(
     async (tx) => {
+      if (importKinds.length) {
+        storedFiles = (await tx.importBatch.findMany({ where: { category: { in: importKinds }, storedFile: { not: null } }, select: { storedFile: true } })).map((b) => b.storedFile);
+        // Deleting batches cascades to their logs and row results.
+        await tx.importBatch.deleteMany({ where: { category: { in: importKinds } } });
+      }
       if (categories.length) {
-        storedFiles = (await tx.importBatch.findMany({ where: { category: { in: categories }, storedFile: { not: null } }, select: { storedFile: true } })).map((b) => b.storedFile);
         // Deleting records cascades to details, actions, action history, original cells,
-        // recommendations and notes; deleting batches cascades to their logs and row results.
+        // recommendations and notes.
         await tx.eosRecord.deleteMany({ where: { category: { in: categories } } });
-        await tx.importBatch.deleteMany({ where: { category: { in: categories } } });
         await tx.reportHistory.deleteMany({ where: { reportType: { in: categories.map((c) => c.toLowerCase()) } } });
         if (categories.includes('HW')) await tx.hardwareModelEos.deleteMany({ where: { origin: 'SEED' } });
         // An asset or application can be shared by records of several categories.

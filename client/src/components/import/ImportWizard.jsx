@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
-import { CATEGORY_LABEL, CATEGORY_PAGE } from '@/lib/format';
+import { IMPORT_KIND } from '@/lib/imports';
 import { cn } from '@/lib/utils';
 
 const STEPS = ['Upload file', 'Choose sheet', 'Map columns', 'Review', 'Done'];
@@ -24,17 +24,29 @@ const GROUP_LABEL = {
   db: 'DB columns',
   mitigation: 'Mitigation',
   monitoring: 'Monitoring & escalation',
+  patchingFile: 'File columns (A–O)',
+  patchingFollowUp: 'Follow-up',
+  inventory: 'Inventory columns',
 };
 const PRESERVE = '__preserve';
 /** Don't import: the column is not read, and its cells are not kept as original values. */
 const SKIP = '__skip';
-const STATUS_TEXT = {
-  NEW: 'New record',
-  UPDATE: 'Changes an existing record',
+const statusText = (noun) => ({
+  NEW: `New ${noun.one}`,
+  UPDATE: `Changes an existing ${noun.one}`,
   UNCHANGED: 'Already up to date',
-  CONFLICT: 'Matches several records',
+  CONFLICT: `Matches several ${noun.many}`,
   DUPLICATE_IN_FILE: 'Duplicate row in file',
   FAILED: 'Cannot be imported',
+});
+const MATCHED_BY = {
+  alias: 'Recognised header',
+  saved: 'Saved from an earlier import',
+  repeat: 'Second “IP Address” = normalized IP',
+  prefix: 'Recognised question header',
+  note: 'Workbook note column',
+  computed: 'Computed by the app',
+  derived: 'Filled by the app from Fullname',
 };
 const STATUS_TONE = {
   NEW: 'bg-st-progress-soft text-st-progress',
@@ -80,8 +92,10 @@ function MessageLine({ m }) {
   );
 }
 
-/** Import wizard for one EOS category, opened from that category's page. */
-export function ImportWizard({ category, onClose }) {
+/** Import wizard for an EOS sheet, Patching or Inventory (one wizard for all since 2026-12-10). */
+export function ImportWizard({ kind, onClose }) {
+  const cfg = IMPORT_KIND[kind];
+  const STATUS_TEXT = statusText(cfg.noun);
   const qc = useQueryClient();
   const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
@@ -117,13 +131,16 @@ export function ImportWizard({ category, onClose }) {
   const doUpload = useMutation({
     mutationFn: async () => {
       const fd = new FormData();
-      fd.append('category', category);
+      fd.append('category', kind);
       fd.append('file', file);
       return api.post('/imports', fd);
     },
     onSuccess: (r) => {
       setUpload(r);
-      const preferred = r.sheets.find((s) => s.name.toUpperCase().startsWith(category === 'HW' ? 'HW' : category)) ?? r.sheets.find((s) => !s.hidden && s.rowCount > 0) ?? r.sheets[0];
+      // An EOS sheet by its name; otherwise the sheet with the most recognised columns.
+      const byName = cfg.sheetPrefix ? r.sheets.find((s) => s.name.toUpperCase().startsWith(cfg.sheetPrefix)) : null;
+      const best = r.sheets.reduce((a, b) => ((b.recognised ?? 0) > (a?.recognised ?? 0) ? b : a), null);
+      const preferred = byName ?? (best?.recognised ? best : null) ?? r.sheets.find((s) => !s.hidden && s.rowCount > 0) ?? r.sheets[0];
       setSheetName(preferred.name);
       setHeaderRow(preferred.headerRow);
       setStep(1);
@@ -146,7 +163,7 @@ export function ImportWizard({ category, onClose }) {
     for (const v of Object.values(mapping)) if (v && v !== SKIP) seen.set(v, (seen.get(v) ?? 0) + 1);
     return new Set([...seen.entries()].filter(([, n]) => n > 1).map(([k]) => k));
   }, [mapping]);
-  const hasIdentifier = Object.values(mapping).some((v) => v === 'assetName' || v === 'ipAddress' || v === 'ipAddressNormalized' || v === 'serialNumber');
+  const hasIdentifier = Object.values(mapping).some((v) => cfg.identifiers.includes(v));
 
   const doPreview = useMutation({
     mutationFn: () =>
@@ -214,7 +231,7 @@ export function ImportWizard({ category, onClose }) {
       <Stepper step={step} />
 
       {step === 0 && (
-        <Panel title={`Upload the ${CATEGORY_LABEL[category]} sheet`} description="Excel (.xlsx) or CSV. Nothing is saved until you confirm the import in the review step.">
+        <Panel title={cfg.uploadTitle} description="Excel (.xlsx) or CSV. Nothing is saved until you confirm the import in the review step.">
           <div className="space-y-5">
             <div
               onDragOver={(e) => e.preventDefault()}
@@ -239,9 +256,9 @@ export function ImportWizard({ category, onClose }) {
               </Button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button variant="outline" onClick={() => download(`/imports/template${toQuery({ category })}`, `EOS-${category}-import-template.xlsx`).catch((e) => toast.error(errorMessage(e)))}>
+              <Button variant="outline" onClick={() => download(cfg.template.url, cfg.template.file).catch((e) => toast.error(errorMessage(e)))}>
                 <Download />
-                Download an empty {category} template
+                Download an empty {cfg.template.label} template
               </Button>
               <Button disabled={!file || doUpload.isPending} onClick={() => doUpload.mutate()}>
                 {doUpload.isPending ? <Loader2 className="animate-spin" /> : <Upload />}
@@ -253,7 +270,7 @@ export function ImportWizard({ category, onClose }) {
       )}
 
       {step === 1 && upload && (
-        <Panel title="Choose the worksheet" description={`${upload.fileName} contains ${upload.sheets.length} sheet(s). Pick the one with the ${CATEGORY_PAGE[category]} rows.`}>
+        <Panel title="Choose the worksheet" description={`${upload.fileName} contains ${upload.sheets.length} sheet(s). Pick the one with the ${cfg.rowsOf} rows.`}>
           {upload.previousImport && (
             <div className="mb-4 flex gap-2 rounded-md border border-sev-medium/30 bg-sev-medium-soft px-3 py-2 text-sm text-sev-medium">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -333,7 +350,7 @@ export function ImportWizard({ category, onClose }) {
                         <td className="num px-3 py-2 text-xs text-muted-foreground">{c.letter}</td>
                         <td className="px-3 py-2">
                           <div className="max-w-72 break-words">{c.header || <span className="italic text-muted-foreground">(no header)</span>}</div>
-                          {c.matchedBy && <div className="text-[11px] text-muted-foreground">{{ alias: 'Recognised header', saved: 'Saved from an earlier import', repeat: 'Second “IP Address” = normalized IP', prefix: 'Recognised question header', note: 'Workbook note column' }[c.matchedBy] ?? ''}</div>}
+                          {c.matchedBy && <div className="text-[11px] text-muted-foreground">{MATCHED_BY[c.matchedBy] ?? ''}</div>}
                         </td>
                         <td className="px-3 py-2">
                           <div className="max-w-80 space-y-0.5 font-mono text-xs text-muted-foreground">
@@ -392,15 +409,13 @@ export function ImportWizard({ category, onClose }) {
                   </label>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">
-                Records are matched within {CATEGORY_LABEL[category]} by name + IP{category === 'DB' ? ' + DB name' : category === 'HW' ? ' + serial number' : ''}. An IP address alone is never used to match.
-              </p>
+              <p className="text-xs text-muted-foreground">{cfg.matchHint}</p>
             </div>
           </Panel>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm">
-              {!hasIdentifier && <span className="text-sev-critical">Map at least one of Name, IP Address or Serial Number.</span>}
+              {!hasIdentifier && <span className="text-sev-critical">{cfg.identifierHint}</span>}
               {duplicates.size > 0 && <span className="text-sev-critical">Each field can be used by one column only.</span>}
             </div>
             <div className="flex gap-2">
@@ -421,7 +436,7 @@ export function ImportWizard({ category, onClose }) {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
             {
               [
-                ['NEW', 'New records', s.new],
+                ['NEW', `New ${cfg.noun.many}`, s.new],
                 ['UPDATE', 'Updates', s.update],
                 ['UNCHANGED', 'Unchanged', s.unchanged],
                 ['CONFLICT', 'Need review', s.conflict],
@@ -492,8 +507,8 @@ export function ImportWizard({ category, onClose }) {
                         <span className={cn('rounded-sm px-1.5 py-0.5 text-xs font-medium', STATUS_TONE[r.status])}>{STATUS_TEXT[r.status]}</span>
                         <span className="truncate text-sm font-medium">{r.label}</span>
                         {r.matchedRecordIds.map((id) => (
-                          <Link key={id} to={`/records/${id}`} target="_blank" className="text-xs text-muted-foreground underline underline-offset-2">
-                            record #{id}
+                          <Link key={id} to={cfg.recordPath(id)} target="_blank" className="text-xs text-muted-foreground underline underline-offset-2">
+                            {cfg.noun.one} #{id}
                           </Link>
                         ))}
                       </div>
@@ -533,7 +548,7 @@ export function ImportWizard({ category, onClose }) {
                       {r.status === 'CONFLICT' && (
                         <label className="flex items-center gap-2">
                           <Checkbox checked={decision === 'insert'} onCheckedChange={(v) => decide(v ? 'insert' : 'skip')} />
-                          Insert as a new record
+                          Insert as a new {cfg.noun.one}
                         </label>
                       )}
                       {r.status === 'NEW' && (
@@ -568,7 +583,7 @@ export function ImportWizard({ category, onClose }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={saveMapping} onCheckedChange={(v) => setSaveMapping(!!v)} />
-              Remember this column mapping for future {category} imports
+              Remember this column mapping for future {cfg.label} imports
             </label>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => doCancel.mutate()} disabled={doCancel.isPending}>
@@ -578,7 +593,7 @@ export function ImportWizard({ category, onClose }) {
                 Back to mapping
               </Button>
               <Button onClick={() => setConfirm(true)} disabled={plannedInserts + plannedUpdates === 0}>
-                Import {plannedInserts + plannedUpdates} record{plannedInserts + plannedUpdates === 1 ? '' : 's'}
+                Import {plannedInserts + plannedUpdates} {plannedInserts + plannedUpdates === 1 ? cfg.noun.one : cfg.noun.many}
               </Button>
             </div>
           </div>
@@ -586,9 +601,9 @@ export function ImportWizard({ category, onClose }) {
           <Dialog open={confirm} onOpenChange={(o) => !doCommit.isPending && setConfirm(o)}>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Import into the EOS database?</DialogTitle>
+                <DialogTitle>{cfg.confirmTitle}</DialogTitle>
                 <DialogDescription>
-                  {plannedInserts} new record(s) will be added and {Math.max(0, plannedUpdates)} existing record(s) updated in one transaction — if anything fails, nothing is saved. {s.failed + s.duplicateInFile} row(s) will not be imported and remain listed in the results.
+                  {plannedInserts} new {cfg.noun.one}(s) will be added and {Math.max(0, plannedUpdates)} existing {cfg.noun.one}(s) updated in one transaction — if anything fails, nothing is saved. {s.failed + s.duplicateInFile} row(s) will not be imported and remain listed in the results.
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>

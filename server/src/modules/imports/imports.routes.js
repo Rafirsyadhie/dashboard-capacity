@@ -8,15 +8,14 @@ import { z } from 'zod';
 import { currentUser, requirePermission } from '../../auth/middleware.js';
 import { PERMISSIONS } from '../../auth/permissions.js';
 import { env, STORAGE_DIR } from '../../config/env.js';
-import { FIELD_BY_KEY, fieldsForCategory, labelFor, SKIP_COLUMN, sourceHeaderFor, suggestMapping } from '../../domain/fields.js';
 import { resolveLayout } from '../../domain/sheet-layout.js';
-import { afterRecordsChanged } from '../../domain/records/changes.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader } from '../exports/tabular.js';
-import { buildPreview, commitPreview, dropPreview, getPreview, plannedOutcome, storePreview, summarize, validateMapping } from './import.service.js';
-import { columnLetter, guessHeaderRow, headersOf, parseCsv, parseXlsx } from './parser.js';
+import { dropPreview, getPreview, plannedOutcome, storePreview, summarize } from './import.service.js';
+import { EOS_KINDS, IMPORT_KINDS, KIND_LABEL, kindOf, targetLabel, visibleKinds } from './kinds.js';
+import { columnLetter, headersOf, parseCsv, parseXlsx } from './parser.js';
 
 export const importsRouter = Router();
 
@@ -50,7 +49,15 @@ async function removeStoredFile(storedFile) {
   if (storedFile) await fs.rm(path.join(IMPORT_DIR, storedFile), { force: true });
 }
 
-const categoryEnum = z.enum(['OS', 'DB', 'HW']);
+/** What the file is imported into: an EOS sheet, Patching or Inventory (same wizard since 2026-12-10). */
+const categoryEnum = z.enum(IMPORT_KINDS);
+
+/** An import the user may see: its kind must be one of the user's areas. */
+async function visibleBatch(req, id, include) {
+  const batch = await prisma.importBatch.findUnique({ where: { id }, include });
+  if (!batch || !visibleKinds(currentUser(req)).includes(batch.category)) throw notFound('Import not found');
+  return batch;
+}
 
 // ---------------------------------------------------------------------------
 // 1. Upload
@@ -76,21 +83,22 @@ importsRouter.post('/', run, upload.single('file'), async (req, res) => {
   const storedFile = `${randomUUID()}${ext === '.csv' ? '.csv' : '.xlsx'}`;
   await fs.writeFile(path.join(IMPORT_DIR, storedFile), file.buffer);
   const hash = createHash('sha256').update(file.buffer).digest('hex');
-  const previous = await prisma.importBatch.findFirst({ where: { fileHash: hash, status: 'COMMITTED' }, orderBy: { committedAt: 'desc' } });
+  const previous = await prisma.importBatch.findFirst({ where: { category, fileHash: hash, status: 'COMMITTED' }, orderBy: { committedAt: 'desc' } });
 
   const batch = await prisma.importBatch.create({
     data: { category, fileName: file.originalname.slice(0, 255), fileSize: file.size, fileHash: hash, storedFile, importedById: user.id },
   });
   parsedCache.set(batch.id, { at: Date.now(), file: parsed });
-  await writeAudit(prisma, auditContext(req), { action: 'IMPORT_UPLOAD', entityType: 'import_batch', entityId: batch.id, summary: `Uploaded "${file.originalname}" for ${category} import` });
+  await writeAudit(prisma, auditContext(req), { action: 'IMPORT_UPLOAD', entityType: 'import_batch', entityId: batch.id, summary: `Uploaded "${file.originalname}" for ${KIND_LABEL[category]} import` });
 
   res.status(201).json({
     batchId: batch.id,
     fileName: batch.fileName,
     previousImport: previous ? { id: previous.id, committedAt: previous.committedAt } : null,
+    // The header row and how many of its columns the import recognises, to pick the sheet.
     sheets: parsed.sheets.map((s) => {
-      const headerRow = guessHeaderRow(s);
-      return { name: s.name, hidden: s.hidden, rowCount: s.rowCount, columnCount: s.columnCount, headerRow, headers: headersOf(s, headerRow).slice(0, 12).map((h) => h.header) };
+      const { headerRow, recognised } = kindOf(category).sheetGuess(s);
+      return { name: s.name, hidden: s.hidden, rowCount: s.rowCount, columnCount: s.columnCount, headerRow, recognised, headers: headersOf(s, headerRow).slice(0, 12).map((h) => h.header) };
     }),
   });
 });
@@ -106,10 +114,11 @@ importsRouter.post('/:id/analyze', run, async (req, res) => {
   const { batch, file } = await loadParsed(id);
   const sheet = file.sheets.find((s) => s.name === sheetName);
   if (!sheet) throw badRequest(`Sheet "${sheetName}" not found in the file.`);
-  const headerRow = hr ?? guessHeaderRow(sheet);
+  const kind = kindOf(batch.category);
+  const headerRow = hr ?? kind.sheetGuess(sheet).headerRow;
   const headers = headersOf(sheet, headerRow);
   const saved = await prisma.sourceColumnMapping.findMany({ where: { category: batch.category } });
-  const suggestion = suggestMapping(batch.category, headers, saved);
+  const suggestion = kind.suggest(headers, saved);
   const samples = [];
   for (let r = headerRow + 1; r <= sheet.rowCount && samples.length < 5; r++) {
     const cells = sheet.rows.get(r);
@@ -122,7 +131,7 @@ importsRouter.post('/:id/analyze', run, async (req, res) => {
     dataRows: Math.max(0, sheet.rowCount - headerRow),
     columns: suggestion.map((s) => ({ ...s, letter: columnLetter(s.columnIndex) })),
     samples,
-    fields: fieldsForCategory(batch.category).map((f) => ({ key: f.key, label: labelFor(f, batch.category), sourceHeader: sourceHeaderFor(f, batch.category), group: f.group, type: f.type })),
+    fields: kind.fields(),
   });
 });
 
@@ -136,10 +145,6 @@ const previewSchema = z.object({
   columns: z.array(z.object({ columnIndex: z.number().int().min(1), header: z.string(), targetField: z.string().nullable() })).min(1),
 });
 
-function fieldLabel(key, category) {
-  const f = FIELD_BY_KEY.get(key);
-  return f ? labelFor(f, category) : key;
-}
 
 function rowView(p, row, decisions = {}) {
   return {
@@ -149,7 +154,7 @@ function rowView(p, row, decisions = {}) {
     planned: plannedOutcome(row, p.strategy, decisions[row.rowNumber]),
     messages: row.messages,
     matchedRecordIds: row.matchedRecordIds,
-    diffs: row.diffs.map((d) => ({ ...d, label: fieldLabel(d.field, p.category) })),
+    diffs: row.diffs.map((d) => ({ ...d, label: kindOf(p.category).fieldLabel(d.field) })),
   };
 }
 
@@ -157,18 +162,10 @@ importsRouter.post('/:id/preview', run, async (req, res) => {
   const id = Number(req.params.id);
   const body = parse(previewSchema, req.body);
   const { batch, file } = await loadParsed(id);
-  const mappingCheck = validateMapping(batch.category, body.columns);
+  const kind = kindOf(batch.category);
+  const mappingCheck = kind.validateMapping(body.columns);
   if (mappingCheck.errors.length) throw badRequest('The column mapping needs attention', mappingCheck.errors.map((m) => ({ path: 'columns', message: m })));
-  const preview = await buildPreview({
-    batchId: id,
-    category: batch.category,
-    file,
-    sheetName: body.sheetName,
-    headerRow: body.headerRow,
-    columns: body.columns,
-    strategy: body.strategy,
-    sourceSheet: body.sheetName,
-  });
+  const preview = await kind.buildPreview({ batchId: id, file, sheetName: body.sheetName, headerRow: body.headerRow, columns: body.columns, strategy: body.strategy });
   storePreview(preview);
   const summary = summarize(preview);
   await prisma.importBatch.update({
@@ -220,9 +217,10 @@ importsRouter.post('/:id/commit', run, async (req, res) => {
   if (!p) throw conflict('The preview has expired. Run the validation again before importing.');
   const decisions = Object.fromEntries(Object.entries(raw).map(([k, v]) => [Number(k), v]));
 
+  const kind = kindOf(batch.category);
   let result;
   try {
-    result = await commitPreview(p, decisions, user.id);
+    result = await kind.commit(p, decisions, user.id);
   } catch (err) {
     await prisma.importBatch.update({ where: { id }, data: { status: 'FAILED', errorMessage: String(err.message).slice(0, 2000) } });
     await writeAudit(prisma, auditContext(req), { action: 'IMPORT_FAILED', entityType: 'import_batch', entityId: id, summary: `Import #${id} failed and was rolled back: ${err.message}`.slice(0, 500) });
@@ -261,10 +259,10 @@ importsRouter.post('/:id/commit', run, async (req, res) => {
   dropPreview(id);
   parsedCache.delete(id);
   await writeAudit(prisma, auditContext(req), {
-    action: 'IMPORT_COMMIT',
+    action: kind.auditAction,
     entityType: 'import_batch',
     entityId: id,
-    summary: `Imported "${batch.fileName}" (${p.category}, sheet "${p.sheetName}"): ${result.inserted} inserted, ${result.updated} updated, ${result.unchanged} unchanged, ${result.skipped} skipped, ${result.failed} failed`,
+    summary: `Imported "${batch.fileName}" (${KIND_LABEL[p.category]}, sheet "${p.sheetName}"): ${result.inserted} inserted, ${result.updated} updated, ${result.unchanged} unchanged, ${result.skipped} skipped, ${result.failed} failed`.slice(0, 500),
     changes: [
       { field: 'inserted', oldValue: null, newValue: String(result.inserted) },
       { field: 'updated', oldValue: null, newValue: String(result.updated) },
@@ -272,8 +270,8 @@ importsRouter.post('/:id/commit', run, async (req, res) => {
       { field: 'failed', oldValue: null, newValue: String(result.failed) },
     ],
   });
-  if (result.affectedRecordIds.length) await afterRecordsChanged(result.affectedRecordIds);
-  res.json({ batchId: id, ...result, affectedRecordIds: undefined });
+  await kind.afterCommit(result);
+  res.json({ batchId: id, ...result, affectedIds: undefined });
 });
 
 importsRouter.post('/:id/cancel', run, async (req, res) => {
@@ -295,20 +293,23 @@ importsRouter.post('/:id/cancel', run, async (req, res) => {
 importsRouter.get('/', view, async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const pageSize = Math.min(100, Number(req.query.pageSize) || 25);
-  const category = ['OS', 'DB', 'HW'].find((c) => c === req.query.category);
-  const where = category ? { category } : {};
+  // Each tab of Import history is a kind; a user sees the kinds of the areas they can view.
+  const kinds = visibleKinds(currentUser(req));
+  const category = kinds.find((c) => c === req.query.category);
+  const where = { category: category ?? { in: kinds } };
   const [items, total] = await Promise.all([
     prisma.importBatch.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { importedBy: { select: { fullName: true, username: true } } } }),
     prisma.importBatch.count({ where }),
   ]);
-  res.json({ total, page, pageSize, items: items.map(({ storedFile: _s, fileHash: _h, ...b }) => ({ ...b, importedBy: b.importedBy.fullName })) });
+  res.json({ total, page, pageSize, kinds, items: items.map(({ storedFile: _s, fileHash: _h, ...b }) => ({ ...b, importedBy: b.importedBy.fullName })) });
 });
 
 /** The workbook's own EOS date headers, renamed EOS OS/DB/HW Date on 2026-11-30 (still imported). */
 const OLD_EOS_HEADER = { OS: 'EOS_EOES_OS', DB: 'EOES of DB', HW: 'EOS_EOES_HW' };
 
+// The EOS templates; Patching and Inventory have their own (/patching/template, /inventory/template).
 importsRouter.get('/template', view, async (req, res) => {
-  const category = parse(categoryEnum, req.query.category);
+  const category = parse(z.enum(EOS_KINDS), req.query.category);
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(`${category}-Isi Disini`);
   // Same visible columns, order and headers as the workbook sheet.
@@ -335,11 +336,7 @@ importsRouter.get('/template', view, async (req, res) => {
 
 importsRouter.get('/:id', view, async (req, res) => {
   const id = Number(req.params.id);
-  const batch = await prisma.importBatch.findUnique({
-    where: { id },
-    include: { importedBy: { select: { fullName: true } }, columnMappings: { orderBy: { columnIndex: 'asc' } } },
-  });
-  if (!batch) throw notFound('Import not found');
+  const batch = await visibleBatch(req, id, { importedBy: { select: { fullName: true } }, columnMappings: { orderBy: { columnIndex: 'asc' } } });
   const [levels, outcomes, codes] = await Promise.all([
     prisma.importLog.groupBy({ by: ['level'], where: { batchId: id }, _count: true }),
     prisma.importRowResult.groupBy({ by: ['outcome'], where: { batchId: id }, _count: true }),
@@ -349,7 +346,7 @@ importsRouter.get('/:id', view, async (req, res) => {
   res.json({
     ...rest,
     importedBy: batch.importedBy.fullName,
-    columnMappings: batch.columnMappings.map((m) => ({ ...m, targetLabel: m.targetField === SKIP_COLUMN ? 'Not imported' : m.targetField ? fieldLabel(m.targetField, batch.category) : 'Kept as original value only' })),
+    columnMappings: batch.columnMappings.map((m) => ({ ...m, targetLabel: targetLabel(batch.category, m.targetField) })),
     logLevels: Object.fromEntries(levels.map((l) => [l.level, l._count])),
     outcomes: Object.fromEntries(outcomes.map((o) => [o.outcome, o._count])),
     messageCodes: codes.map((c) => ({ code: c.code, level: c.level, count: c._count })),
@@ -358,6 +355,7 @@ importsRouter.get('/:id', view, async (req, res) => {
 
 importsRouter.get('/:id/rows', view, async (req, res) => {
   const id = Number(req.params.id);
+  await visibleBatch(req, id);
   const outcome = ['INSERTED', 'UPDATED', 'UNCHANGED', 'SKIPPED', 'FAILED'].find((o) => o === req.query.outcome);
   const page = Math.max(1, Number(req.query.page) || 1);
   const pageSize = Math.min(200, Number(req.query.pageSize) || 50);
@@ -372,8 +370,8 @@ importsRouter.get('/:id/rows', view, async (req, res) => {
 
 importsRouter.get('/:id/results.xlsx', view, async (req, res) => {
   const id = Number(req.params.id);
-  const batch = await prisma.importBatch.findUnique({ where: { id }, include: { importedBy: { select: { fullName: true } } } });
-  if (!batch) throw notFound('Import not found');
+  const batch = await visibleBatch(req, id, { importedBy: { select: { fullName: true } } });
+  const kind = kindOf(batch.category);
   const [rows, logs] = await Promise.all([
     prisma.importRowResult.findMany({ where: { batchId: id }, orderBy: { rowNumber: 'asc' } }),
     prisma.importLog.findMany({ where: { batchId: id }, orderBy: [{ rowNumber: 'asc' }, { id: 'asc' }] }),
@@ -384,7 +382,7 @@ importsRouter.get('/:id/results.xlsx', view, async (req, res) => {
     columns: [
       { header: 'Row', value: (r) => r.rowNumber, width: 8 },
       { header: 'Outcome', value: (r) => r.outcome, width: 12 },
-      { header: 'EOS record ID', value: (r) => r.eosRecordId, width: 14 },
+      { header: kind.rowIdHeader, value: (r) => r[kind.rowIdField], width: 16 },
       { header: 'Message', value: (r) => r.message, width: 80 },
     ],
     rows,
@@ -403,7 +401,7 @@ importsRouter.get('/:id/results.xlsx', view, async (req, res) => {
   });
   addInfoSheet(wb, `Import #${batch.id} results`, [
     ['File', batch.fileName],
-    ['Category / sheet', `${batch.category} / ${batch.sheetName ?? '—'}`],
+    ['Import / sheet', `${KIND_LABEL[batch.category]} / ${batch.sheetName ?? '—'}`],
     ['Imported by', batch.importedBy.fullName],
     ['Status', batch.status],
     ['Rows', `${batch.totalRows} total — ${batch.insertedRows} inserted, ${batch.updatedRows} updated, ${batch.unchangedRows} unchanged, ${batch.skippedRows} skipped, ${batch.failedRows} failed`],

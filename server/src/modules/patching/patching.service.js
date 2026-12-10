@@ -1,13 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import { parseNumberCell } from '../../domain/inventory.js';
 import { doneConflict, resolveValue, statusOf, statusValue } from '../../domain/dropdowns.js';
-import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_PROGRESS, PATCHING_STORED_COLUMNS, patchingKey, RAW_OF } from '../../domain/patching.js';
+import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_PROGRESS, PATCHING_STORED_COLUMNS, patchingFieldLabel, patchingKey, RAW_OF } from '../../domain/patching.js';
 import { stringifyValue } from '../../lib/audit.js';
 import { isExcelError, parseDateCell } from '../../lib/dates.js';
 import { normalizeIpv4 } from '../../lib/ip.js';
 import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
-import { columnLetter, guessHeaderRow, headersOf } from '../imports/parser.js';
+import { plannedOutcome, saveImportResults, skipReason } from '../imports/import.service.js';
+import { columnLetter, headersOf } from '../imports/parser.js';
+import { BLANK_CELLS_KEEP, cellMessage, changedMessage, chosenColumns, suggestWithSaved, validateSheetMapping } from '../imports/sheet-import.js';
 
 /** Convert one cell / form value into the stored value for a column. */
 export function parsePatchingValue(col, input, text) {
@@ -124,111 +125,119 @@ export function toData(values) {
 }
 
 // ---------------------------------------------------------------------------
-// Import preview
+// Import: the same wizard as the EOS sheets since 2026-12-10 (modules/imports)
 // ---------------------------------------------------------------------------
 
-const TTL = 30 * 60_000;
-const previews = new Map();
+const isImportField = (key) => PATCHING_COLUMN.has(key) && !PATCHING_COLUMN.get(key).computed;
+const columnHeader = (key) => PATCHING_COLUMN.get(key)?.header ?? key;
 
-export function storePreview(p) {
-  for (const [k, v] of previews) if (Date.now() - v.createdAt > TTL || v.userId === p.userId) previews.delete(k);
-  previews.set(p.token, p);
-}
-export function getPreview(token, userId) {
-  const p = previews.get(token);
-  if (!p || p.userId !== userId || Date.now() - p.createdAt > TTL) return null;
-  return p;
-}
-export const dropPreview = (token) => previews.delete(token);
-
-/** The sheet whose header row recognises the most patching columns. */
-export function pickSheet(file, sheetName) {
-  const candidates = file.sheets.filter((s) => s.rowCount > 0 && (!sheetName || s.name === sheetName));
-  let best = null;
-  for (const sheet of candidates) {
-    const rowsToTry = [...new Set([guessHeaderRow(sheet), 1, 2, 3, 4, 5])].filter((r) => r <= sheet.rowCount);
-    for (const headerRow of rowsToTry) {
-      const recognised = mapPatchingHeaders(headersOf(sheet, headerRow)).filter((h) => h.key).length;
-      if (!best || recognised > best.recognised) best = { sheet, headerRow, recognised };
-    }
-  }
-  return best;
+/** Fields offered in the column mapping: the file columns A–O, then the follow-up (Count Days is computed). */
+export function patchingImportFields() {
+  return PATCHING_COLUMNS.filter((c) => !c.computed).map((c) => ({ key: c.key, label: c.header, sourceHeader: c.header, group: c.followUp ? 'patchingFollowUp' : 'patchingFile', type: c.type }));
 }
 
-export async function buildPreview(args) {
-  const picked = pickSheet(args.file, args.sheetName);
-  if (!picked || picked.recognised === 0) {
-    return { error: 'No patching columns were recognised. The header row must contain columns such as IP Address, App Name, Plugin Name, Solution and First Seen (download the template).' };
-  }
-  const { sheet, headerRow } = picked;
-  const mapped = mapPatchingHeaders(headersOf(sheet, headerRow));
-  if (!mapped.some((m) => m.key === 'ipAddress' || m.key === 'pluginName')) {
-    return { error: 'The sheet needs an IP Address or a Plugin Name column to identify each finding.' };
-  }
+/** Name of a value an import changes, as in the change history; the original date text is named after its column. */
+export function patchingImportLabel(key) {
+  const dateKey = Object.keys(RAW_OF).find((k) => RAW_OF[k] === key);
+  return dateKey ? `${patchingFieldLabel(dateKey)} (as written)` : patchingFieldLabel(key);
+}
+
+export const countPatchingHeaders = (headers) => mapPatchingHeaders(headers).filter((h) => h.key).length;
+
+/** Suggested mapping: saved choices, then the patching headers and their aliases. */
+export function suggestPatchingMapping(headers, saved) {
+  return suggestWithSaved(headers, saved, mapPatchingHeaders(headers), {
+    isField: isImportField,
+    // Count Days is computed by the app: its cells are kept as original values only.
+    special: (a) => (a?.key && PATCHING_COLUMN.get(a.key).computed ? { targetField: null, matchedBy: 'computed' } : null),
+  });
+}
+
+export function validatePatchingMapping(columns) {
+  const r = validateSheetMapping(columns, {
+    isField: isImportField,
+    labelOf: columnHeader,
+    identifiers: ['ipAddress', 'pluginName'],
+    identifierError: 'Map at least one identifier column: IP Address or Plugin Name.',
+  });
+  if (!columns.some((c) => c.targetField === 'firstSeen')) r.warnings.unshift({ level: 'WARNING', code: 'FIRST_SEEN_NOT_MAPPED', column: null, message: 'No column is mapped to First Seen. New findings will have no SLA due.' });
+  return r;
+}
+
+/** Reads every row with the chosen mapping and compares it with the stored findings (IP Address + Plugin Name). */
+export async function buildPatchingPreview(args) {
+  const { batchId, file, sheetName, headerRow, columns, strategy } = args;
+  const sheet = file.sheets.find((s) => s.name === sheetName);
+  if (!sheet) throw new Error(`Sheet "${sheetName}" not found`);
+  const mapped = chosenColumns(headersOf(sheet, headerRow), columns, isImportField);
+  const { warnings } = validatePatchingMapping(columns);
 
   const existing = await prisma.patchingItem.findMany({ orderBy: { id: 'asc' } });
   const byKey = new Map();
   for (const e of existing) if (!byKey.has(e.identityKey)) byKey.set(e.identityKey, e);
 
   // Pass 1: parse every row.
-  const parsedRows = [];
+  const rows = [];
+  let emptyRowsIgnored = 0;
   for (let r = headerRow + 1; r <= sheet.rowCount; r++) {
     const cells = sheet.rows.get(r);
-    if (!cells || [...cells.values()].every((c) => !c.text || !c.text.trim())) continue;
+    if (!cells || [...cells.values()].every((c) => !c.text || !c.text.trim())) {
+      emptyRowsIgnored++;
+      continue;
+    }
     const values = {};
     const messages = [];
     const sourceValues = [];
     for (const m of mapped) {
+      // Don't import: no field and no original value.
+      if (m.skip) continue;
       const cell = cells.get(m.columnIndex);
-      if (cell?.text) sourceValues.push({ columnIndex: m.columnIndex, sourceColumn: (m.header || columnLetter(m.columnIndex)).slice(0, 255), rawValue: cell.text });
+      if (cell?.text) sourceValues.push({ columnIndex: m.columnIndex, sourceColumn: (m.header || `Column ${columnLetter(m.columnIndex)}`).slice(0, 255), rawValue: cell.text });
       if (!m.key) continue;
       const col = PATCHING_COLUMN.get(m.key);
-      // Computed by the app (Count Days): the cell is only kept as an original value.
-      if (col.computed) continue;
       const p = cell ? parsePatchingValue(col, cell.error ? cell.text : cell.value, cell.text) : { value: null };
-      if (p.message) messages.push({ level: 'warning', text: p.message });
+      if (p.message) {
+        const msg = cellMessage(col.header, m.label, p, cell?.text);
+        if (p.problem === 'not-in-list') msg.code = m.key === 'status' ? 'UNMAPPED_STATUS' : 'UNKNOWN_TINDAK_LANJUT';
+        messages.push(msg);
+      }
       values[m.key] = p.value;
       if (RAW_OF[m.key]) values[RAW_OF[m.key]] = p.raw ?? null;
       // Blank cells keep existing values (decided on compare).
       if (p.value === null && !p.raw) values[`__blank_${m.key}`] = 1;
     }
     const conflict = doneConflict('PATCHING_STATUS', values.status, values.tindakLanjut);
-    if (conflict) messages.push({ level: 'warning', text: `Status: "${conflict.written}" does not match Tindak Lanjut "${values.tindakLanjut}"; saved as "${conflict.saved}".` });
-    const row = { rowNumber: r, outcome: 'NEW', label: labelOf(values), existingId: null, values: withDerived(values), sourceValues, changes: [], messages };
+    if (conflict) messages.push({ level: 'WARNING', code: 'DONE_TINDAK_LANJUT_MISMATCH', column: 'Status', message: `"${conflict.written}" does not match Tindak Lanjut "${values.tindakLanjut}"; saved as "${conflict.saved}".`, rawValue: conflict.written });
+    const row = { rowNumber: r, status: 'NEW', label: labelOf(values), messages, diffs: [], matchedRecordIds: [], existingId: null, values: withDerived(values), sourceValues };
     if (!values.ipAddress && !values.pluginName) {
-      row.outcome = 'FAILED';
-      row.messages.unshift({ level: 'error', text: 'Missing IP Address and Plugin Name: the finding cannot be identified and was not imported.' });
+      row.status = 'FAILED';
+      row.messages.unshift({ level: 'ERROR', code: 'MISSING_IDENTIFIER', column: null, message: 'Missing IP Address and Plugin Name: the finding cannot be identified and was not imported.' });
     } else if (!values.ipAddress || !values.pluginName) {
-      row.messages.unshift({ level: 'warning', text: values.ipAddress ? 'Plugin Name is empty.' : 'IP Address is empty.' });
+      row.messages.unshift({ level: 'WARNING', code: values.ipAddress ? 'MISSING_PLUGIN_NAME' : 'MISSING_IP', column: null, message: values.ipAddress ? 'Plugin Name is empty.' : 'IP Address is empty.' });
     }
-    parsedRows.push(row);
+    rows.push(row);
   }
 
-  // Pass 2: duplicates within the file and comparison with existing rows.
+  // Pass 2: duplicates within the file and comparison with the stored findings.
   const seen = new Map();
-  for (const row of parsedRows) {
-    if (row.outcome === 'FAILED') continue;
+  for (const row of rows) {
+    if (row.status === 'FAILED') continue;
     const key = String(row.values.identityKey);
     const first = seen.get(key);
     if (first !== undefined) {
-      row.outcome = 'DUPLICATE';
-      row.messages.unshift({ level: 'warning', text: `Same IP Address and Plugin Name as row ${first}; only the first occurrence is imported.` });
+      row.status = 'DUPLICATE_IN_FILE';
+      row.messages.unshift({ level: 'WARNING', code: 'DUPLICATE_IN_FILE', column: null, message: `Same IP Address and Plugin Name as row ${first}; only the first occurrence is imported.` });
       continue;
     }
     seen.set(key, row.rowNumber);
 
     const target = byKey.get(key);
     if (!target) {
-      row.outcome = 'NEW';
       stripBlankMarkers(row.values);
       continue;
     }
     row.existingId = target.id;
-    if (args.options.mode === 'INSERT_ONLY') {
-      row.outcome = 'SKIPPED';
-      stripBlankMarkers(row.values);
-      continue;
-    }
+    row.matchedRecordIds = [target.id];
     // A blank cell never clears a stored value; clearing is done in the edit form.
     for (const k of Object.keys(row.values)) {
       if (!k.startsWith('__blank_')) continue;
@@ -245,66 +254,61 @@ export async function buildPreview(args) {
     for (const [field, rawKey] of Object.entries(RAW_OF)) {
       if (field in row.values && stringifyValue(target [field]) === stringifyValue(row.values[field])) delete row.values[rawKey];
     }
-    row.changes = diffPatching(target, row.values);
+    row.diffs = diffPatching(target, row.values);
     if (row.values.identityKey === target.identityKey) delete row.values.identityKey;
-    row.outcome = row.changes.length ? 'UPDATE' : 'UNCHANGED';
+    row.status = row.diffs.length ? 'UPDATE' : 'UNCHANGED';
   }
 
-  const preview = {
-    token: randomUUID(),
-    userId: args.userId,
-    createdAt: Date.now(),
-    fileName: args.fileName,
-    sheetName: sheet.name,
-    headerRow,
-    options: args.options,
-    columns: mapped.map((m) => ({ columnIndex: m.columnIndex, letter: columnLetter(m.columnIndex), header: m.header, key: m.key, label: m.key ? PATCHING_COLUMN.get(m.key).header : null })),
-    rows: parsedRows,
-  };
-  storePreview(preview);
-  return preview;
+  return { batchId, category: 'PATCHING', sheetName, headerRow, strategy, columns, batchMessages: [...warnings, BLANK_CELLS_KEEP], rows, emptyRowsIgnored, createdAt: Date.now() };
 }
 
 function stripBlankMarkers(values) {
   for (const k of Object.keys(values)) if (k.startsWith('__blank_')) delete values[k];
 }
 
-export function summarizePreview(p) {
-  const counts = { NEW: 0, UPDATE: 0, UNCHANGED: 0, SKIPPED: 0, FAILED: 0, DUPLICATE: 0 };
-  let warnings = 0;
-  for (const r of p.rows) {
-    counts[r.outcome]++;
-    warnings += r.messages.filter((m) => m.level === 'warning').length;
-  }
-  return { rows: p.rows.length, ...counts, warnings };
-}
-
-/** Writes a preview in one transaction. Returns the counts that were applied. */
-export async function commitPreview(p, userId) {
-  const counts = { created: 0, updated: 0 };
+/** Writes the planned rows in one transaction, with each row's outcome and every message. */
+export async function commitPatchingPreview(p, decisions, userId) {
+  const result = { inserted: 0, updated: 0, unchanged: 0, skipped: 0, failed: 0, affectedIds: [] };
+  const rowResults = [];
   await prisma.$transaction(
     async (tx) => {
       const sourceRows = [];
       const replaceSourcesFor = [];
       for (const row of p.rows) {
-        if (row.outcome === 'NEW') {
+        const decision = decisions[row.rowNumber];
+        const plan = plannedOutcome(row, p.strategy, decision);
+        if (plan === 'FAIL') {
+          result.failed++;
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'FAILED', message: row.messages.find((m) => m.level === 'ERROR')?.message ?? null });
+        } else if (plan === 'SKIP') {
+          result.skipped++;
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'SKIPPED', patchingItemId: row.existingId, message: skipReason(row, decision) });
+        } else if (plan === 'UNCHANGED') {
+          result.unchanged++;
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'UNCHANGED', patchingItemId: row.existingId, message: null });
+        } else if (plan === 'INSERT') {
           const created = await tx.patchingItem.create({
             data: { ...toData(row.values), identityKey: String(row.values.identityKey ?? ''), origin: 'IMPORT', sourceRowNumber: row.rowNumber, createdById: userId, updatedById: userId },
             select: { id: true },
           });
-          counts.created++;
+          result.inserted++;
+          result.affectedIds.push(created.id);
           for (const s of row.sourceValues) sourceRows.push({ patchingItemId: created.id, ...s });
-        } else if (row.outcome === 'UPDATE' && row.existingId) {
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'INSERTED', patchingItemId: created.id, message: null });
+        } else {
           await tx.patchingItem.update({ where: { id: row.existingId }, data: { ...toData(row.values), origin: 'IMPORT', sourceRowNumber: row.rowNumber, updatedById: userId } });
-          counts.updated++;
+          result.updated++;
+          result.affectedIds.push(row.existingId);
           replaceSourcesFor.push(row.existingId);
           for (const s of row.sourceValues) sourceRows.push({ patchingItemId: row.existingId, ...s });
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'UPDATED', patchingItemId: row.existingId, message: changedMessage(row.diffs, patchingImportLabel) });
         }
       }
       for (let i = 0; i < replaceSourcesFor.length; i += 1000) await tx.patchingSourceValue.deleteMany({ where: { patchingItemId: { in: replaceSourcesFor.slice(i, i + 1000) } } });
       for (let i = 0; i < sourceRows.length; i += 2000) await tx.patchingSourceValue.createMany({ data: sourceRows.slice(i, i + 2000) });
+      await saveImportResults(tx, p, rowResults);
     },
     { timeout: 15 * 60_000, maxWait: 30_000 },
   );
-  return counts;
+  return result;
 }

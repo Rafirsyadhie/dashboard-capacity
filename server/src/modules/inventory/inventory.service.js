@@ -1,12 +1,14 @@
-import { randomUUID } from 'node:crypto';
-import { INVENTORY_COLUMN, INVENTORY_COLUMNS, inventoryKey, isPlaceholderEmpty, mapInventoryHeaders, parseNumberCell, SHORT_HOSTNAME } from '../../domain/inventory.js';
+import { SKIP_COLUMN } from '../../domain/fields.js';
+import { INVENTORY_COLUMN, INVENTORY_COLUMNS, INVENTORY_OS_COMBINED, inventoryKey, isPlaceholderEmpty, mapInventoryHeaders, parseNumberCell, SHORT_HOSTNAME } from '../../domain/inventory.js';
 import { stringifyValue } from '../../lib/audit.js';
 import { isExcelError, parseDateCell } from '../../lib/dates.js';
 import { normalizeIpv4 } from '../../lib/ip.js';
 import { prisma } from '../../lib/prisma.js';
 import { clean, normKey } from '../../lib/text.js';
 import { joinOs, parseOs } from '../../domain/normalize.js';
-import { columnLetter, guessHeaderRow, headersOf } from '../imports/parser.js';
+import { plannedOutcome, saveImportResults, skipReason } from '../imports/import.service.js';
+import { columnLetter, headersOf } from '../imports/parser.js';
+import { BLANK_CELLS_KEEP, cellMessage, changedMessage, chosenColumns, suggestWithSaved, validateSheetMapping } from '../imports/sheet-import.js';
 
 /** Convert one cell / form value into the stored value for a column. */
 export function parseInventoryValue(col, input, text) {
@@ -119,51 +121,69 @@ export function toData(values) {
 }
 
 // ---------------------------------------------------------------------------
-// Import preview
+// Import: the same wizard as the EOS sheets since 2026-12-10 (modules/imports)
 // ---------------------------------------------------------------------------
 
-const TTL = 30 * 60_000;
-const previews = new Map();
+const isImportField = (key) => INVENTORY_COLUMN.has(key);
+const columnHeader = (key) => INVENTORY_COLUMN.get(key)?.header ?? key;
 
-export function storePreview(p) {
-  for (const [k, v] of previews) if (Date.now() - v.createdAt > TTL || v.userId === p.userId) previews.delete(k);
-  previews.set(p.token, p);
-}
-export function getPreview(token, userId) {
-  const p = previews.get(token);
-  if (!p || p.userId !== userId || Date.now() - p.createdAt > TTL) return null;
-  return p;
-}
-export const dropPreview = (token) => previews.delete(token);
-
-/** The sheet whose header row recognises the most inventory columns. */
-export function pickSheet(file, sheetName) {
-  const candidates = file.sheets.filter((s) => s.rowCount > 0 && (!sheetName || s.name === sheetName));
-  let best = null;
-  for (const sheet of candidates) {
-    // Try the guessed header row and the first five rows.
-    const rowsToTry = [...new Set([guessHeaderRow(sheet), 1, 2, 3, 4, 5])].filter((r) => r <= sheet.rowCount);
-    for (const headerRow of rowsToTry) {
-      const recognised = mapInventoryHeaders(headersOf(sheet, headerRow)).filter((h) => h.key).length;
-      if (!best || recognised > best.recognised) best = { sheet, headerRow, recognised };
-    }
+/** Fields offered in the column mapping, in the sheet's order; the combined Operating System follows OS Version. */
+export function inventoryImportFields() {
+  const out = [];
+  const field = (c, label = c.header) => ({ key: c.key, label, sourceHeader: c.header, group: 'inventory', type: c.type });
+  for (const c of INVENTORY_COLUMNS) {
+    out.push(field(c));
+    if (c.key === 'osVersion') out.push(field(INVENTORY_OS_COMBINED, 'Operating System (split into OS + OS Version)'));
   }
-  return best;
+  return out;
+}
+
+/** Name of a value an import changes. */
+export function inventoryImportLabel(key) {
+  return key === 'eosOsDateRaw' ? `${columnHeader('eosOsDate')} (as written)` : columnHeader(key);
+}
+
+export const countInventoryHeaders = (headers) => mapInventoryHeaders(headers).filter((h) => h.key).length;
+
+/** Suggested mapping: saved choices, then the inventory headers and their aliases. */
+export function suggestInventoryMapping(headers, saved) {
+  return suggestWithSaved(headers, saved, mapInventoryHeaders(headers), {
+    isField: isImportField,
+    // The short Hostname next to Fullname is filled by the app from Fullname: not imported at all.
+    special: (a) => (a?.duplicate && normKey(a.header) === normKey(SHORT_HOSTNAME.header) ? { targetField: SKIP_COLUMN, matchedBy: 'derived' } : null),
+  });
+}
+
+export function validateInventoryMapping(columns) {
+  const r = validateSheetMapping(columns, {
+    isField: isImportField,
+    labelOf: columnHeader,
+    identifiers: ['hostname', 'ipAddress'],
+    identifierError: 'Map at least one identifier column: Fullname or IP Address.',
+  });
+  const has = (key) => columns.some((c) => c.targetField === key);
+  if (has(INVENTORY_OS_COMBINED.key)) {
+    r.warnings.unshift(
+      has('osName') || has('osVersion')
+        ? { level: 'WARNING', code: 'OS_COLUMNS_BOTH', column: null, message: 'The file has both Operating System and OS / OS Version. OS and OS Version are used; Operating System is ignored (its cells are kept as original values).' }
+        : { level: 'INFO', code: 'OS_SPLIT', column: null, message: 'Operating System (e.g. "Red Hat Enterprise Linux 7.9") is split automatically into OS and OS Version. A value equal to the stored one keeps any manual correction.' },
+    );
+  }
+  return r;
 }
 
 const hostKey = (v) =>
   `${String(v.ipAddressNormalized ?? v.ipAddress ?? '').toLowerCase()}|${String(v.hostname ?? '').toLowerCase()}`;
 
-export async function buildPreview(args) {
-  const picked = pickSheet(args.file, args.sheetName);
-  if (!picked || picked.recognised === 0) {
-    return { error: 'No inventory columns were recognised. The header row must contain columns such as Fullname, IP Address, Operating System and EOS OS Date (download the template).' };
-  }
-  const { sheet, headerRow } = picked;
-  const mapped = mapInventoryHeaders(headersOf(sheet, headerRow));
-  if (!mapped.some((m) => m.key === 'ipAddress' || m.key === 'hostname')) {
-    return { error: 'The sheet needs a Fullname (or Hostname) or an IP Address column to identify each server.' };
-  }
+/** Reads every row with the chosen mapping and compares it with the stored rows (Fullname + IP Address + Database Type). */
+export async function buildInventoryPreview(args) {
+  const { batchId, file, sheetName, headerRow, columns, strategy } = args;
+  const sheet = file.sheets.find((s) => s.name === sheetName);
+  if (!sheet) throw new Error(`Sheet "${sheetName}" not found`);
+  const mapped = chosenColumns(headersOf(sheet, headerRow), columns, isImportField);
+  // OS / OS Version win over the combined Operating System, which is then kept as an original value only.
+  if (mapped.some((m) => m.key === 'osName' || m.key === 'osVersion')) for (const m of mapped) if (m.key === INVENTORY_OS_COMBINED.key) m.key = null;
+  const { warnings } = validateInventoryMapping(columns);
 
   const existing = await prisma.inventoryItem.findMany({ orderBy: { id: 'asc' } });
   const byKey = new Map();
@@ -175,22 +195,26 @@ export async function buildPreview(args) {
   }
 
   // Pass 1: parse every row.
-  const parsedRows = [];
+  const rows = [];
+  let emptyRowsIgnored = 0;
   for (let r = headerRow + 1; r <= sheet.rowCount; r++) {
     const cells = sheet.rows.get(r);
-    if (!cells || [...cells.values()].every((c) => !c.text || !c.text.trim())) continue;
+    if (!cells || [...cells.values()].every((c) => !c.text || !c.text.trim())) {
+      emptyRowsIgnored++;
+      continue;
+    }
     const values = {};
     const messages = [];
     const sourceValues = [];
     for (const m of mapped) {
+      // Don't import: no field and no original value.
+      if (m.skip) continue;
       const cell = cells.get(m.columnIndex);
-      // The short Hostname next to Fullname is derived by the app: not kept as an original value.
-      if (m.duplicate && normKey(m.header) === normKey(SHORT_HOSTNAME.header)) continue;
-      if (cell?.text) sourceValues.push({ columnIndex: m.columnIndex, sourceColumn: (m.header || columnLetter(m.columnIndex)).slice(0, 255), rawValue: cell?.text ?? null });
+      if (cell?.text) sourceValues.push({ columnIndex: m.columnIndex, sourceColumn: (m.header || `Column ${columnLetter(m.columnIndex)}`).slice(0, 255), rawValue: cell.text });
       if (!m.key) continue;
       const col = INVENTORY_COLUMN.get(m.key);
       const p = cell ? parseInventoryValue(col, cell.error ? cell.text : cell.value, cell.text) : { value: null };
-      if (p.message) messages.push({ level: 'warning', text: p.message });
+      if (p.message) messages.push(cellMessage(col.header, m.label, p, cell?.text));
       const blank = p.value === null && !p.raw;
       // Blank cells keep existing values (decided on compare).
       values[m.key] = p.value;
@@ -213,29 +237,28 @@ export async function buildPreview(args) {
         values[OS_COMBINED_MARK] = combined;
       }
     }
-    const derived = withDerived(values);
-    const row = { rowNumber: r, outcome: 'NEW', label: labelOf(values), existingId: null, values: derived, sourceValues, changes: [], messages };
+    const row = { rowNumber: r, status: 'NEW', label: labelOf(values), messages, diffs: [], matchedRecordIds: [], existingId: null, values: withDerived(values), sourceValues };
     if (!values.ipAddress && !values.hostname) {
-      row.outcome = 'FAILED';
-      row.messages.unshift({ level: 'error', text: 'Missing Fullname and IP Address: the row cannot be identified and was not imported.' });
+      row.status = 'FAILED';
+      row.messages.unshift({ level: 'ERROR', code: 'MISSING_IDENTIFIER', column: null, message: 'Missing Fullname and IP Address: the row cannot be identified and was not imported.' });
     }
-    parsedRows.push(row);
+    rows.push(row);
   }
 
-  // Pass 2: duplicates within the file and comparison with existing rows.
+  // Pass 2: duplicates within the file and comparison with the stored rows.
   const seen = new Map();
   const fileHostCount = new Map();
-  for (const row of parsedRows) if (row.outcome !== 'FAILED') fileHostCount.set(hostKey(row.values), (fileHostCount.get(hostKey(row.values)) ?? 0) + 1);
+  for (const row of rows) if (row.status !== 'FAILED') fileHostCount.set(hostKey(row.values), (fileHostCount.get(hostKey(row.values)) ?? 0) + 1);
   const matched = new Set();
-  const exactKeys = new Set(parsedRows.filter((r) => r.outcome !== 'FAILED').map((r) => String(r.values.identityKey)));
+  const exactKeys = new Set(rows.filter((r) => r.status !== 'FAILED').map((r) => String(r.values.identityKey)));
 
-  for (const row of parsedRows) {
-    if (row.outcome === 'FAILED') continue;
+  for (const row of rows) {
+    if (row.status === 'FAILED') continue;
     const key = String(row.values.identityKey);
     const first = seen.get(key);
     if (first !== undefined) {
-      row.outcome = 'DUPLICATE';
-      row.messages.unshift({ level: 'warning', text: `Same Fullname, IP Address and Database Type as row ${first}; only the first occurrence is imported.` });
+      row.status = 'DUPLICATE_IN_FILE';
+      row.messages.unshift({ level: 'WARNING', code: 'DUPLICATE_IN_FILE', column: null, message: `Same Fullname, IP Address and Database Type as row ${first}; only the first occurrence is imported.` });
       continue;
     }
     seen.set(key, row.rowNumber);
@@ -250,17 +273,12 @@ export async function buildPreview(args) {
     if (target && matched.has(target.id)) target = undefined;
 
     if (!target) {
-      row.outcome = 'NEW';
       stripBlankMarkers(row.values);
       continue;
     }
     matched.add(target.id);
     row.existingId = target.id;
-    if (args.options.mode === 'INSERT_ONLY') {
-      row.outcome = 'SKIPPED';
-      stripBlankMarkers(row.values);
-      continue;
-    }
+    row.matchedRecordIds = [target.id];
     // A blank cell never clears a stored value; clearing is done in the edit form.
     for (const k of Object.keys(row.values)) {
       if (!k.startsWith('__blank_')) continue;
@@ -282,24 +300,12 @@ export async function buildPreview(args) {
     // Same EOS OS Date as stored: keep the stored original text, so a file exported from the
     // app (its own date format) does not count as a change (as for Patching, 2026-11-30).
     if ('eosOsDate' in row.values && stringifyValue(target.eosOsDate) === stringifyValue(row.values.eosOsDate)) delete row.values.eosOsDateRaw;
-    row.changes = diffInventory(target, row.values);
+    row.diffs = diffInventory(target, row.values);
     if (row.values.identityKey === target.identityKey) delete row.values.identityKey;
-    row.outcome = row.changes.length ? 'UPDATE' : 'UNCHANGED';
+    row.status = row.diffs.length ? 'UPDATE' : 'UNCHANGED';
   }
 
-  const preview = {
-    token: randomUUID(),
-    userId: args.userId,
-    createdAt: Date.now(),
-    fileName: args.fileName,
-    sheetName: sheet.name,
-    headerRow,
-    options: args.options,
-    columns: mapped.map((m) => ({ columnIndex: m.columnIndex, letter: columnLetter(m.columnIndex), header: m.header, key: m.key, label: m.key ? INVENTORY_COLUMN.get(m.key).header : null })),
-    rows: parsedRows,
-  };
-  storePreview(preview);
-  return preview;
+  return { batchId, category: 'INVENTORY', sheetName, headerRow, strategy, columns, batchMessages: [...warnings, BLANK_CELLS_KEEP], rows, emptyRowsIgnored, createdAt: Date.now() };
 }
 
 /** Marker of the original combined Operating System of an imported row (compared with the stored one). */
@@ -309,42 +315,49 @@ function stripBlankMarkers(values) {
   for (const k of Object.keys(values)) if (k.startsWith('__blank_') || k === OS_COMBINED_MARK) delete values[k];
 }
 
-export function summarizePreview(p) {
-  const counts = { NEW: 0, UPDATE: 0, UNCHANGED: 0, SKIPPED: 0, FAILED: 0, DUPLICATE: 0 };
-  let warnings = 0;
-  for (const r of p.rows) {
-    counts[r.outcome]++;
-    warnings += r.messages.filter((m) => m.level === 'warning').length;
-  }
-  return { rows: p.rows.length, ...counts, warnings };
-}
-
-/** Writes a preview in one transaction. Returns the counts that were applied. */
-export async function commitPreview(p, userId) {
-  const counts = { created: 0, updated: 0 };
+/** Writes the planned rows in one transaction, with each row's outcome and every message. */
+export async function commitInventoryPreview(p, decisions, userId) {
+  const result = { inserted: 0, updated: 0, unchanged: 0, skipped: 0, failed: 0, affectedIds: [] };
+  const rowResults = [];
   await prisma.$transaction(
     async (tx) => {
       const sourceRows = [];
       const replaceSourcesFor = [];
       for (const row of p.rows) {
-        if (row.outcome === 'NEW') {
+        const decision = decisions[row.rowNumber];
+        const plan = plannedOutcome(row, p.strategy, decision);
+        if (plan === 'FAIL') {
+          result.failed++;
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'FAILED', message: row.messages.find((m) => m.level === 'ERROR')?.message ?? null });
+        } else if (plan === 'SKIP') {
+          result.skipped++;
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'SKIPPED', inventoryItemId: row.existingId, message: skipReason(row, decision) });
+        } else if (plan === 'UNCHANGED') {
+          result.unchanged++;
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'UNCHANGED', inventoryItemId: row.existingId, message: null });
+        } else if (plan === 'INSERT') {
           const created = await tx.inventoryItem.create({
             data: { ...toData(row.values), identityKey: String(row.values.identityKey ?? ''), origin: 'IMPORT', sourceRowNumber: row.rowNumber, createdById: userId, updatedById: userId },
             select: { id: true },
           });
-          counts.created++;
+          result.inserted++;
+          result.affectedIds.push(created.id);
           for (const s of row.sourceValues) sourceRows.push({ inventoryItemId: created.id, ...s });
-        } else if (row.outcome === 'UPDATE' && row.existingId) {
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'INSERTED', inventoryItemId: created.id, message: null });
+        } else {
           await tx.inventoryItem.update({ where: { id: row.existingId }, data: { ...toData(row.values), origin: 'IMPORT', sourceRowNumber: row.rowNumber, updatedById: userId } });
-          counts.updated++;
+          result.updated++;
+          result.affectedIds.push(row.existingId);
           replaceSourcesFor.push(row.existingId);
           for (const s of row.sourceValues) sourceRows.push({ inventoryItemId: row.existingId, ...s });
+          rowResults.push({ rowNumber: row.rowNumber, outcome: 'UPDATED', inventoryItemId: row.existingId, message: changedMessage(row.diffs, inventoryImportLabel) });
         }
       }
       for (let i = 0; i < replaceSourcesFor.length; i += 1000) await tx.inventorySourceValue.deleteMany({ where: { inventoryItemId: { in: replaceSourcesFor.slice(i, i + 1000) } } });
       for (let i = 0; i < sourceRows.length; i += 2000) await tx.inventorySourceValue.createMany({ data: sourceRows.slice(i, i + 2000) });
+      await saveImportResults(tx, p, rowResults);
     },
     { timeout: 15 * 60_000, maxWait: 30_000 },
   );
-  return counts;
+  return result;
 }

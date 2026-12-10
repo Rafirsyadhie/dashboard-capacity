@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ClipboardCheck, FileBarChart, FileUp, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { ClipboardCheck, FileBarChart, FileUp, History, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { BulkDeleteBar, BulkDeleteButton, useRowSelection } from '@/components/common/BulkDelete';
@@ -13,7 +13,7 @@ import { useUrlTab, ViewTabs } from '@/components/common/ViewTabs';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
 import { PatchingSummaryCharts } from '@/components/patching/PatchingSummaryCharts';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
-import { PatchingImportDialog } from '@/components/patching/PatchingImportDialog';
+import { ImportDialog } from '@/components/import/ImportDialog';
 import { ReportDialog } from '@/components/reports/ReportDialog';
 import { SlaDate } from '@/components/patching/SlaDate';
 import { Button } from '@/components/ui/button';
@@ -342,6 +342,14 @@ export function PatchingPage() {
         description="Vulnerability findings per host."
         actions={
           <>
+            {can('import.view') && (
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/import?category=PATCHING">
+                  <History />
+                  Import history
+                </Link>
+              </Button>
+            )}
             {can('import.run') && (
               <Button size="sm" variant="outline" onClick={() => setImporting(true)}>
                 <FileUp />
@@ -418,7 +426,7 @@ export function PatchingPage() {
       </div>
       {creating && <PatchingFormDialog open onOpenChange={setCreating} onSaved={(id) => navigate(`/monitoring/patching/${id}`, { state: { from } })} />}
       {reporting && <ReportDialog title="Patching Report" path="/reports/patching" historyQuery={{ type: 'patching' }} noun="finding" params={{ ...filters.apiParams, ...tabParam }} activeFilters={filters.activeCount + (tab === 'all' ? 0 : 1)} open onOpenChange={setReporting} />}
-      {importing && <PatchingImportDialog open onOpenChange={setImporting} />}
+      {importing && <ImportDialog kind="PATCHING" open onOpenChange={setImporting} />}
       {updating && <PatchingFollowUpDialog row={updating} open onOpenChange={(o) => !o && setUpdating(null)} />}
     </>
   );
