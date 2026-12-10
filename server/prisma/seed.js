@@ -245,16 +245,17 @@ function followUp(eos, crit, category) {
   const past = timeline !== null && timeline < today;
   const eosPast = eos < today;
 
+  // The team's Summary Status words (2026-12-10): In Progress or Done, blank = not started. The app
+  // stores Done as "Done " + Tindak Lanjut.
   let status;
   if (mitigation === 'UNDECIDED') status = weighted([[null, 45], ['#N/A', 20], ['1. In Progress', 25], ['Waiting Vendor', 10]]);
   else if (past || eosPast)
     status = weighted([
-      [mitigation === 'TERMINATE' ? 'Done Terminate' : '2. Done', 50], ['1. In Progress', 20], ['In Progress Completion', 14],
-      ['3. Pending', 6], ['4. On Hold', 4], ['#N/A', 4], ['Done', 2],
+      [mitigation === 'TERMINATE' ? 'Done Terminate' : '2. Done', 52], ['1. In Progress', 26], ['In Progress Completion', 16], ['#N/A', 4], ['Done', 2],
     ]);
   else
     status = weighted([
-      ['1. In Progress', 38], ['In Progress Completion', 20], [null, 16], ['3. Pending', 8], ['4. On Hold', 4], ['2. Done', 8], ['Waiting Vendor', 3], ['#N/A', 3],
+      ['1. In Progress', 46], ['In Progress Completion', 24], [null, 16], ['2. Done', 8], ['Waiting Vendor', 3], ['#N/A', 3],
     ]);
 
   const escalation =
@@ -689,7 +690,8 @@ async function seedPatching() {
         tindakLanjut,
         timeline: planned,
         timelineRaw: null,
-        status: planned ? (done ? 'Done' : 'Not Done') : null,
+        // Done follows the Tindak Lanjut ("Done Patch", 2026-12-10).
+        status: planned ? (done ? `Done ${tindakLanjut}` : 'In Progress') : null,
         dac: planned && r() < 0.5 ? 'Done' : null,
         remark:
           tindakLanjut === 'Terminate'

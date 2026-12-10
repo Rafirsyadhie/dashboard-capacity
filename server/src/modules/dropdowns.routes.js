@@ -14,6 +14,7 @@ import {
   refreshDropdowns,
   resolveValue,
   statusOf,
+  statusValue,
 } from '../domain/dropdowns.js';
 import { invalidateValueMaps } from '../domain/mappings.js';
 import { afterRecordsChanged } from '../domain/records/changes.js';
@@ -28,8 +29,9 @@ import { clean } from '../lib/text.js';
  *
  * Rows store the choice's name, so a change that gives rows a new name (renaming a choice, adding an
  * "also read as" word, fixing a value that is not in the list, deleting a choice for a replacement)
- * rewrites those rows in the same transaction. EOS follow-ups then take the standard status and
- * mitigation path of their new choice, and their recommendations are recomputed.
+ * rewrites those rows in the same transaction. Done rows keep "Done " + their Tindak Lanjut. EOS
+ * follow-ups then take the standard status and mitigation path of their new choice, and their
+ * recommendations are recomputed.
  */
 export const dropdownsRouter = Router();
 
@@ -84,6 +86,8 @@ function describeList(key, state, usage) {
     module: DROPDOWN_LISTS[key].module,
     field: DROPDOWN_LISTS[key].field,
     countsAs: DROPDOWN_LISTS[key].countsAs,
+    required: DROPDOWN_LISTS[key].required,
+    tindakLanjut: DROPDOWN_LISTS[key].tindakLanjut ?? null,
     options: list.options.map((o) => ({ id: o.id, label: o.label, countsAs: o.countsAs, sortOrder: o.sortOrder, aliases: o.aliases, rows: optionRows.get(o.id) ?? 0 })),
     blank: list.blank,
     notInList: [...notInList.values()].map(({ value, rows }) => ({ value, rows })).sort((a, b) => b.rows - a.rows || a.value.localeCompare(b.value)),
@@ -124,19 +128,19 @@ function checkCountsAs(key, countsAs) {
 /** A word may belong to one choice only (its name or an "also read as" word), case and spacing ignored. */
 function checkFree(state, key, words, exceptOptionId = null) {
   for (const w of words) {
-    const r = resolveValue(key, w, state);
+    const r = resolveValue(key, w, state, { exact: true });
     if (r.kind === 'option' && r.option.id !== exceptOptionId) throw badRequest(`"${w}" is already read as ${r.option.label}`, [{ path: 'label', message: `"${w}" is already read as ${r.option.label}` }]);
     if (r.kind === 'blank') throw badRequest(`"${w}" is already read as blank`, [{ path: 'label', message: `"${w}" is already read as blank` }]);
   }
 }
 
-/** Every standard value keeps at least one choice, and a list is never empty. */
+/** The required values (Status: In Progress and Done) keep at least one choice, and a list is never empty. */
 function checkKeepsChoices(state, key, removedId, newCountsAs = undefined) {
   const remaining = state[key].options
     .filter((o) => o.id !== removedId || newCountsAs !== undefined)
     .map((o) => (o.id === removedId ? { ...o, countsAs: newCountsAs } : o));
   if (!remaining.length) throw badRequest('A list needs at least one choice');
-  for (const s of DROPDOWN_LISTS[key].countsAs ?? []) {
+  for (const s of DROPDOWN_LISTS[key].required ?? []) {
     if (!remaining.some((o) => o.countsAs === s)) throw badRequest(`At least one choice must count as ${s.replace(/_/g, ' ').toLowerCase()}`);
   }
 }
@@ -170,6 +174,56 @@ async function rewriteRows(tx, key, words, to, ctx) {
     })),
   });
   return { rows: changed.length, recordIds: changed.map((h) => Number(h.eos_record_id)) };
+}
+
+/**
+ * Status rows keep their text in step with the lists: the choice's name, and "Done " + the Tindak
+ * Lanjut for Done (2026-12-10). Runs after a change to a Status list or its Tindak Lanjut list.
+ * A row read as a choice that was deleted takes `replaced` (choice id → replacement id, or null for blank).
+ */
+async function syncStatusText(tx, key, before, after, replaced, ctx) {
+  const statusKey = DROPDOWN_LISTS[key].tindakLanjut ? key : DROPDOWN_LISTS[key].status;
+  const t = TARGETS[statusKey];
+  const col = Prisma.raw(t.column);
+  const tl = Prisma.raw(TARGETS[DROPDOWN_LISTS[statusKey].tindakLanjut].column);
+  const rows = await tx.$queryRaw`SELECT id, ${col} AS v, ${tl} AS tl ${t.eos ? Prisma.sql`, eos_record_id` : Prisma.empty}
+    FROM ${Prisma.raw(t.table)} WHERE ${Prisma.raw(t.where)} AND ${col} IS NOT NULL AND BTRIM(${col}) <> ''`;
+  const byValue = new Map();
+  for (const r of rows) {
+    let to;
+    const now = resolveValue(statusKey, r.v, after);
+    if (now.kind === 'option') to = statusValue(statusKey, r.v, r.tl, after);
+    else if (now.kind === 'unknown') {
+      // Read as a choice before the change, but not any more (it no longer counts as Done, or was deleted).
+      const was = resolveValue(statusKey, r.v, before);
+      if (was.kind !== 'option') continue;
+      const id = replaced.has(was.option.id) ? replaced.get(was.option.id) : was.option.id;
+      if (id === null) to = null;
+      else {
+        const target = after[statusKey].options.find((o) => o.id === id);
+        if (!target) continue;
+        to = target.countsAs === 'COMPLETED' ? statusValue(statusKey, [target.label, was.suffix].filter(Boolean).join(' '), r.tl, after) : target.label;
+      }
+    } else continue;
+    if (to === r.v) continue;
+    if (!byValue.has(to)) byValue.set(to, []);
+    byValue.get(to).push(r);
+  }
+  let count = 0;
+  const recordIds = [];
+  for (const [to, hits] of byValue) {
+    count += hits.length;
+    await tx[t.model].updateMany({ where: { id: { in: hits.map((h) => Number(h.id)) } }, data: { [t.field]: to } });
+    if (!t.eos) continue;
+    await tx.eosActionHistory.createMany({
+      data: hits.map((h) => ({
+        actionId: Number(h.id), changeSetId: randomUUID(), changeType: 'UPDATED', fieldName: t.field,
+        oldValue: h.v, newValue: to, note: ctx.note, changedById: ctx.userId,
+      })),
+    });
+    recordIds.push(...hits.map((h) => Number(h.eos_record_id)));
+  }
+  return { rows: count, recordIds };
 }
 
 /** EOS follow-ups take the standard status and mitigation path of their (new) choice. */
@@ -206,15 +260,17 @@ async function syncEosActions(tx, state, ctx) {
 }
 
 /**
- * Run one change: `apply(tx, state)` changes the list and returns the rewrites [{ words, to }].
- * Rows are rewritten, EOS follow-ups re-counted and one audit entry written, all in one transaction.
+ * Run one change: `apply(tx, state)` changes the list and returns the rewrites [{ words, to }], or
+ * { rewrites, replaced } when a choice is deleted. Rows are rewritten, Status text kept in step,
+ * EOS follow-ups re-counted and one audit entry written, all in one transaction.
  */
 async function change(req, key, summary, apply) {
   const user = currentUser(req);
   const before = await refreshDropdowns(true);
   const ctx = { userId: user.id, note: `Settings → Dropdown lists: ${summary}` };
   const result = await prisma.$transaction(async (tx) => {
-    const rewrites = (await apply(tx, before)) ?? [];
+    const out = (await apply(tx, before)) ?? [];
+    const { rewrites, replaced } = Array.isArray(out) ? { rewrites: out, replaced: new Map() } : out;
     let rows = 0;
     const recordIds = [];
     for (const r of rewrites) {
@@ -222,7 +278,11 @@ async function change(req, key, summary, apply) {
       rows += done.rows;
       recordIds.push(...done.recordIds);
     }
-    if (TARGETS[key].eos) recordIds.push(...(await syncEosActions(tx, await loadDropdowns(tx), ctx)));
+    const after = await loadDropdowns(tx);
+    const synced = await syncStatusText(tx, key, before, after, replaced, ctx);
+    rows += synced.rows;
+    recordIds.push(...synced.recordIds);
+    if (TARGETS[key].eos) recordIds.push(...(await syncEosActions(tx, after, ctx)));
     await writeAudit(tx, auditContext(req), {
       action: 'DROPDOWN_UPDATE',
       entityType: 'dropdown_list',
@@ -335,7 +395,7 @@ dropdownsRouter.delete('/options/:id', manage, async (req, res) => {
     // Its words stay readable, now as the replacement (or as blank).
     const keep = words.filter((w) => !replacement || normValue(w) !== normValue(replacement.label));
     if (keep.length) await tx.dropdownAlias.createMany({ data: keep.map((value) => ({ list: key, value, optionId: replacement?.id ?? null, updatedById: currentUser(req).id })) });
-    return [{ words, to: replacement?.label ?? null }];
+    return { rewrites: [{ words, to: replacement?.label ?? null }], replaced: new Map([[id, replacement?.id ?? null]]) };
   });
   res.json(out);
 });

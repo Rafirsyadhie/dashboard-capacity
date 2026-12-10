@@ -1,5 +1,5 @@
 import { FIELD_BY_KEY, isWorkbookNoteHeader } from '../../domain/fields.js';
-import { resolveValue } from '../../domain/dropdowns.js';
+import { doneConflict, resolveValue } from '../../domain/dropdowns.js';
 import { getValueMaps } from '../../domain/mappings.js';
 import { createRecord, diffRecord, FULL_RECORD_INCLUDE, prepareOsInput, updateRecord, WriterCache } from '../../domain/records/writer.js';
 import { computeRecordKey } from '../../domain/records/writer.js';
@@ -172,6 +172,11 @@ export async function buildPreview(args) {
     }
     if (typeof values.tindakLanjut === 'string' && resolveValue('EOS_TINDAK_LANJUT', values.tindakLanjut, maps.dropdowns).kind === 'unknown') {
       msgs.push({ level: 'WARNING', code: 'UNKNOWN_TINDAK_LANJUT', column: 'Tindak Lanjut', message: `Tindak Lanjut "${values.tindakLanjut}" is not in the list; it counts as undecided until it is fixed in Settings → Dropdown lists.`, rawValue: values.tindakLanjut });
+    }
+    // Done follows the Tindak Lanjut (2026-12-10): "Done Terminate" with Upgrade is saved as "Done Upgrade".
+    const conflict = typeof values.summaryStatus === 'string' ? doneConflict('EOS_STATUS', values.summaryStatus, values.tindakLanjut, maps.dropdowns) : null;
+    if (conflict) {
+      msgs.push({ level: 'WARNING', code: 'DONE_TINDAK_LANJUT_MISMATCH', column: 'Summary Status', message: `"${conflict.written}" does not match Tindak Lanjut "${values.tindakLanjut}"; saved as "${conflict.saved}".`, rawValue: values.summaryStatus });
     }
 
     const input = {

@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, errorMessage, formErrorMessage } from '@/lib/api';
 import { ChoiceSelect } from '@/components/common/ChoiceSelect';
-import { countsAsLabel, resolveChoice, useDropdowns } from '@/lib/dropdowns';
+import { countsAsLabel, doneText, resolveChoice, useDropdowns } from '@/lib/dropdowns';
 import { sheetQuarterOf } from '@/lib/format';
 
 /*
@@ -58,6 +58,9 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
   const statusText = summaryStatus ?? startStatus;
   const tl = resolveChoice(tlList, tlText);
   const st = resolveChoice(statusList, statusText);
+  // Done is saved with the Tindak Lanjut ("Done Upgrade"), so it needs one first (2026-12-10).
+  const isDone = st.kind === 'option' && st.option.countsAs === 'COMPLETED';
+  const doneNeedsTl = (o) => (o.countsAs === 'COMPLETED' && tl.kind === 'blank' ? 'choose a Tindak Lanjut first' : null);
   const [deleteReason, setDeleteReason] = useState('');
 
   // Only additional actions can be deleted; the follow-up from the workbook stays (2026-11-30).
@@ -166,9 +169,15 @@ export function ActionDialog({ recordId, action, open, onOpenChange }) {
             )}
             <div className="space-y-1">
               <Label htmlFor="a-status">Status</Label>
-              <ChoiceSelect id="a-status" list={statusList} value={statusText} onChange={setSummaryStatus} invalid={!!errors.summaryStatus} />
+              <ChoiceSelect id="a-status" list={statusList} value={statusText} onChange={setSummaryStatus} invalid={!!errors.summaryStatus} unavailable={doneNeedsTl} />
               <p className={st.kind === 'unknown' ? 'text-xs text-st-unmapped' : 'text-xs text-muted-foreground'}>
-                {st.kind === 'blank' ? 'Blank counts as Not started.' : st.kind === 'unknown' ? 'Not in the list, so it shows as Unmapped status.' : `Counts as ${countsAsLabel('EOS_STATUS', st.option.countsAs)}.`}
+                {st.kind === 'blank'
+                  ? 'Blank counts as Not started.'
+                  : st.kind === 'unknown'
+                    ? 'Not in the list, so it shows as Unmapped status.'
+                    : isDone
+                      ? `Saved as “${doneText(statusList, tlList, statusText, tlText)}”.`
+                      : `Counts as ${countsAsLabel('EOS_STATUS', st.option.countsAs)}.`}
               </p>
               {err('summaryStatus')}
               <p className="text-xs text-muted-foreground">Target date missed is shown automatically after the target completion date; it is never set by hand.</p>

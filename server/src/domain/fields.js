@@ -107,7 +107,7 @@ export const FIELDS = [
   { key: 'waktuPelaporanTindakLanjut', label: 'Waktu Pelaporan Tindak Lanjut', source: 'Waktu Pelaporan Tindak Lanjut', categories: ALL, store: 'action', column: 'waktuPelaporanTindakLanjut', type: 'text', maxLength: 150, group: 'monitoring',
     aliases: ['Waktu Pelaporan Tindak Lanjut'] },
   { key: 'summaryStatus', label: 'Summary status', source: 'Summary Status', categories: ALL, store: 'action', column: 'sourceStatus', type: 'text', maxLength: 100, group: 'monitoring',
-    aliases: ['Summary Status'], description: 'Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists); a value not in the list is kept as written.' },
+    aliases: ['Summary Status'], description: 'Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists): In Progress, or Done stored with the Tindak Lanjut ("Done Upgrade"); blank = Not started; a value not in the list is kept as written.' },
 ];
 
 export const FIELD_BY_KEY = new Map(FIELDS.map((f) => [f.key, f]));

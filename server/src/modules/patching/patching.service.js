@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { parseNumberCell } from '../../domain/inventory.js';
-import { resolveValue, statusOf } from '../../domain/dropdowns.js';
+import { doneConflict, resolveValue, statusOf, statusValue } from '../../domain/dropdowns.js';
 import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_PROGRESS, PATCHING_STORED_COLUMNS, patchingKey, RAW_OF } from '../../domain/patching.js';
 import { stringifyValue } from '../../lib/audit.js';
 import { isExcelError, parseDateCell } from '../../lib/dates.js';
@@ -72,13 +72,19 @@ export function parsePatchingValue(col, input, text) {
 const LIST_OF = { status: 'PATCHING_STATUS', tindakLanjut: 'PATCHING_TINDAK_LANJUT' };
 const isDone = (status) => statusOf('PATCHING_STATUS', status) === 'COMPLETED';
 
-/** Derived fields: normalised IP and the duplicate-detection key. */
+/** Derived fields: Done + Tindak Lanjut, normalised IP and the duplicate-detection key. */
 export function withDerived(values, base) {
   const out = { ...values };
   if ('ipAddress' in values) out.ipAddressNormalized = normalizeIpv4(values.ipAddress ?? null).normalized;
+  // Done follows the Tindak Lanjut ("Done Patch", 2026-12-10), so a new Tindak Lanjut also changes a stored Done.
+  if ('status' in values || 'tindakLanjut' in values) {
+    const status = 'status' in values ? values.status : (base?.status ?? null);
+    const composed = statusValue('PATCHING_STATUS', status, 'tindakLanjut' in values ? values.tindakLanjut : (base?.tindakLanjut ?? null));
+    if ('status' in values || composed !== status) out.status = composed;
+  }
   const merged = { ...base, ...out };
   // Status becoming Done sets Progress to 100% (unless a progress is given), like the EOS follow-up.
-  if ('status' in values && isDone(values.status) && !isDone(base?.status) && !(PATCHING_PROGRESS.key in values)) out[PATCHING_PROGRESS.key] = 100;
+  if ('status' in out && isDone(out.status) && !isDone(base?.status) && !(PATCHING_PROGRESS.key in values)) out[PATCHING_PROGRESS.key] = 100;
   out.identityKey =
     patchingKey({
       ipAddress: merged.ipAddress,
@@ -186,6 +192,8 @@ export async function buildPreview(args) {
       // Blank cells keep existing values (decided on compare).
       if (p.value === null && !p.raw) values[`__blank_${m.key}`] = 1;
     }
+    const conflict = doneConflict('PATCHING_STATUS', values.status, values.tindakLanjut);
+    if (conflict) messages.push({ level: 'warning', text: `Status: "${conflict.written}" does not match Tindak Lanjut "${values.tindakLanjut}"; saved as "${conflict.saved}".` });
     const row = { rowNumber: r, outcome: 'NEW', label: labelOf(values), existingId: null, values: withDerived(values), sourceValues, changes: [], messages };
     if (!values.ipAddress && !values.pluginName) {
       row.outcome = 'FAILED';

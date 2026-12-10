@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { currentUser, requirePermission } from '../auth/middleware.js';
 import { PERMISSIONS } from '../auth/permissions.js';
-import { listValue } from '../domain/dropdowns.js';
+import { doneWithoutTindakLanjut, listValue, statusValue } from '../domain/dropdowns.js';
 import { getValueMaps, mapActionStatus, mapMitigation } from '../domain/mappings.js';
 import { afterRecordsChanged } from '../domain/records/changes.js';
 import { auditContext, diffFields, writeAudit } from '../lib/audit.js';
@@ -63,6 +63,14 @@ const updateSchema = z.object({
   note: optText(2000),
 });
 
+/** In the app, Done is chosen only once a Tindak Lanjut is set (2026-12-10). */
+function checkDoneHasTindakLanjut(maps, summaryStatus, tindakLanjut, existing) {
+  const before = existing && { status: existing.sourceStatus, tindakLanjut: existing.tindakLanjutRaw };
+  const flag = doneWithoutTindakLanjut('EOS_STATUS', { status: summaryStatus, tindakLanjut }, before, maps.dropdowns);
+  if (!flag) return;
+  throw badRequest('Done needs a Tindak Lanjut', [flag === 'status' ? { path: 'summaryStatus', message: 'Choose a Tindak Lanjut first' } : { path: 'tindakLanjut', message: 'Done needs a Tindak Lanjut' }]);
+}
+
 const TRACKED = ['title', 'mitigationType', 'tindakLanjutRaw', 'targetDate', 'status', 'sourceStatus', 'progressPercent', 'responsiblePic', 'responsibleTeam', 'remark', 'escalationTrigger', 'waktuPelaporanTindakLanjut'];
 
 actionsRouter.patch('/:id', edit, async (req, res) => {
@@ -76,14 +84,17 @@ actionsRouter.patch('/:id', edit, async (req, res) => {
   delete changes.tindakLanjut;
   delete changes.summaryStatus;
   const maps = await getValueMaps();
-  const tindakLanjut = body.tindakLanjut === undefined ? undefined : listValue('EOS_TINDAK_LANJUT', body.tindakLanjut, maps.dropdowns);
-  const summaryStatus = body.summaryStatus === undefined ? undefined : listValue('EOS_STATUS', body.summaryStatus, maps.dropdowns);
+  const tindakLanjut = body.tindakLanjut === undefined ? existing.tindakLanjutRaw : listValue('EOS_TINDAK_LANJUT', body.tindakLanjut, maps.dropdowns);
+  // Done follows the Tindak Lanjut ("Done Upgrade", 2026-12-10), so either field can change the stored Status.
+  const touched = body.tindakLanjut !== undefined || body.summaryStatus !== undefined;
+  const summaryStatus = touched ? statusValue('EOS_STATUS', body.summaryStatus === undefined ? existing.sourceStatus : body.summaryStatus, tindakLanjut, maps.dropdowns) : existing.sourceStatus;
+  checkDoneHasTindakLanjut(maps, summaryStatus, tindakLanjut, existing);
   const data = { ...changes, updatedById: user.id };
-  if (tindakLanjut !== undefined && tindakLanjut !== existing.tindakLanjutRaw) {
+  if (tindakLanjut !== existing.tindakLanjutRaw) {
     data.tindakLanjutRaw = tindakLanjut;
     data.mitigationType = mapMitigation(maps, tindakLanjut);
   }
-  if (summaryStatus !== undefined && summaryStatus !== existing.sourceStatus) {
+  if (summaryStatus !== existing.sourceStatus) {
     const status = mapActionStatus(maps, summaryStatus);
     data.sourceStatus = summaryStatus;
     data.status = status;
@@ -139,7 +150,8 @@ actionsRouter.post('/', edit, async (req, res) => {
   if (!(await prisma.eosRecord.findUnique({ where: { id: eosRecordId }, select: { id: true } }))) throw badRequest('EOS record not found');
   const maps = await getValueMaps();
   const tindakLanjut = listValue('EOS_TINDAK_LANJUT', tlInput, maps.dropdowns);
-  const summaryStatus = listValue('EOS_STATUS', statusInput, maps.dropdowns);
+  const summaryStatus = statusValue('EOS_STATUS', statusInput, tindakLanjut, maps.dropdowns);
+  checkDoneHasTindakLanjut(maps, summaryStatus, tindakLanjut, null);
   const status = mapActionStatus(maps, summaryStatus);
   const body = { ...rest, tindakLanjutRaw: tindakLanjut ?? null, mitigationType: mapMitigation(maps, tindakLanjut), sourceStatus: summaryStatus ?? null };
   const action = await prisma.$transaction(async (tx) => {

@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, formErrorMessage } from '@/lib/api';
-import { countsAsLabel, resolveChoice, useDropdowns } from '@/lib/dropdowns';
+import { countsAsLabel, doneText, resolveChoice, useDropdowns } from '@/lib/dropdowns';
 import { PATCHING_FOLLOW_UP_KEYS } from '@/lib/patching';
 
 function initialState(row) {
@@ -29,6 +29,9 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
   const statusList = lists.data?.PATCHING_STATUS;
   const tl = resolveChoice(tlList, form.tindakLanjut);
   const st = resolveChoice(statusList, form.status);
+  // Done is saved with the Tindak Lanjut ("Done Patch"), so it needs one first (2026-12-10).
+  const isDone = st.kind === 'option' && st.option.countsAs === 'COMPLETED';
+  const doneNeedsTl = (o) => (o.countsAs === 'COMPLETED' && tl.kind === 'blank' ? 'choose a Tindak Lanjut first' : null);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -97,9 +100,15 @@ export function PatchingFollowUpDialog({ row, open, onOpenChange, onSaved }) {
             </div>
             <div className="space-y-1">
               <Label htmlFor="pf-status">Status</Label>
-              <ChoiceSelect id="pf-status" list={statusList} value={form.status} onChange={(v) => set('status', v)} invalid={!!errors.status} />
+              <ChoiceSelect id="pf-status" list={statusList} value={form.status} onChange={(v) => set('status', v)} invalid={!!errors.status} unavailable={doneNeedsTl} />
               <p className={st.kind === 'unknown' ? 'text-xs text-st-unmapped' : 'text-xs text-muted-foreground'}>
-                {st.kind === 'blank' ? 'Blank counts as Not started.' : st.kind === 'unknown' ? 'Not in the list, so it shows as Unmapped status.' : `Counts as ${countsAsLabel('PATCHING_STATUS', st.option.countsAs)}.`}
+                {st.kind === 'blank'
+                  ? 'Blank counts as Not started.'
+                  : st.kind === 'unknown'
+                    ? 'Not in the list, so it shows as Unmapped status.'
+                    : isDone
+                      ? `Saved as “${doneText(statusList, tlList, form.status, form.tindakLanjut)}”.`
+                      : `Counts as ${countsAsLabel('PATCHING_STATUS', st.option.countsAs)}.`}
               </p>
               {err('status')}
             </div>

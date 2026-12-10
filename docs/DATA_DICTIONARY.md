@@ -37,7 +37,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |
-| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists); a value not in the list is kept as written. |
+| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists): In Progress, or Done stored with the Tindak Lanjut ("Done Upgrade"); blank = Not started; a value not in the list is kept as written. |
 
 ## EOS DB
 
@@ -67,7 +67,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |
-| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists); a value not in the list is kept as written. |
+| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists): In Progress, or Done stored with the Tindak Lanjut ("Done Upgrade"); blank = Not started; a value not in the list is kept as written. |
 
 ## EOS Hardware
 
@@ -96,7 +96,7 @@ Every original cell is also stored verbatim in `eos_record_source_values` (with 
 | Remark | `remark` | eos_actions (primary action) | `remark` | longtext |  |
 | Escalation Trigger | `escalationTrigger` | eos_actions (primary action) | `escalation_trigger` | text |  |
 | Waktu Pelaporan Tindak Lanjut | `waktuPelaporanTindakLanjut` | eos_actions (primary action) | `waktu_pelaporan_tindak_lanjut` | text |  |
-| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists); a value not in the list is kept as written. |
+| Summary Status | `summaryStatus` | eos_actions (primary action) | `source_status` | text | Status text, a choice of the Summary Status dropdown list (Settings → Dropdown lists): In Progress, or Done stored with the Tindak Lanjut ("Done Upgrade"); blank = Not started; a value not in the list is kept as written. |
 
 ## Inventory
 

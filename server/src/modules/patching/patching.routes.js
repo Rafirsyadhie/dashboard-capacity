@@ -18,6 +18,7 @@ import {
   patchingFieldLabel,
   RAW_OF,
 } from '../../domain/patching.js';
+import { doneWithoutTindakLanjut } from '../../domain/dropdowns.js';
 import { patchingScoring } from '../../domain/patching-scoring.js';
 import { auditContext, writeAudit } from '../../lib/audit.js';
 import { cached, invalidateCache } from '../../lib/cache.js';
@@ -489,11 +490,21 @@ function assertIdentifiers(v) {
   if (missing.length) throw badRequest('Validation failed', missing.map((path) => ({ path, message: `${path === 'ipAddress' ? 'IP Address' : path === 'pluginName' ? 'Plugin Name' : path} is required` })));
 }
 
+/** In the app, Done is chosen only once a Tindak Lanjut is set (2026-12-10). */
+function assertDoneHasTindakLanjut(values, existing) {
+  const pick = (k) => (k in values ? values[k] : (existing?.[k] ?? null));
+  const before = existing && { status: existing.status, tindakLanjut: existing.tindakLanjut };
+  const flag = doneWithoutTindakLanjut('PATCHING_STATUS', { status: pick('status'), tindakLanjut: pick('tindakLanjut') }, before);
+  if (!flag) return;
+  throw badRequest('Done needs a Tindak Lanjut', [flag === 'status' ? { path: 'status', message: 'Choose a Tindak Lanjut first' } : { path: 'tindakLanjut', message: 'Done needs a Tindak Lanjut' }]);
+}
+
 patchingRouter.post('/', edit, async (req, res) => {
   const user = currentUser(req);
   const { values: raw } = parse(bodySchema, req.body);
   const values = withDerived(formValues(raw));
   assertIdentifiers(values);
+  assertDoneHasTindakLanjut(values, null);
   await ensureUnique(String(values.identityKey));
   const created = await prisma.$transaction(async (tx) => {
     const item = await tx.patchingItem.create({
@@ -538,6 +549,7 @@ async function updateItem(req, id, raw, kind, changeNote) {
   const existing = await prisma.patchingItem.findUnique({ where: { id } });
   if (!existing) throw notFound('Patching finding not found');
   const values = withDerived(formValues(raw), existing);
+  assertDoneHasTindakLanjut(values, existing);
   const merged = { ...existing, ...values };
   // The follow-up cannot change ip or pluginName, so only the full edit checks them.
   if (kind === 'edit') assertIdentifiers(merged);

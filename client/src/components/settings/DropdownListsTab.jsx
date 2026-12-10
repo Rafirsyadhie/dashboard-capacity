@@ -18,9 +18,9 @@ import { cn } from '@/lib/utils';
 const rowsText = (n) => `${n} row${n === 1 ? '' : 's'}`;
 
 const CAPTION = {
-  EOS_STATUS: 'Choices for Summary Status; each counts as a standard status.',
+  EOS_STATUS: 'Choices for Summary Status; Done is saved with the Tindak Lanjut, as in “Done Upgrade”.',
   EOS_TINDAK_LANJUT: 'Choices for Tindak Lanjut; each counts as Upgrade, Manage or Terminate in the recommendations.',
-  PATCHING_STATUS: 'Choices for Status; each counts as a standard status.',
+  PATCHING_STATUS: 'Choices for Status; Done is saved with the Tindak Lanjut, as in “Done Patch”.',
   PATCHING_TINDAK_LANJUT: 'Choices for Tindak Lanjut.',
 };
 
@@ -137,7 +137,7 @@ const BLANK = '__blank__';
 function DeleteDialog({ list, option, onClose }) {
   const [replacement, setReplacement] = useState('');
   const change = useListChange();
-  const lastOfKind = list.countsAs && list.options.filter((o) => o.countsAs === option.countsAs).length === 1;
+  const lastOfKind = list.required?.includes(option.countsAs) && list.options.filter((o) => o.countsAs === option.countsAs).length === 1;
   const others = list.options.filter((o) => o.id !== option.id);
   const used = option.rows > 0;
   const remove = () =>

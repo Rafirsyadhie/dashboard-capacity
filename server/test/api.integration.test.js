@@ -16,6 +16,9 @@ import { createApp } from '../src/app.js';
 import { INVENTORY_COLUMNS, INVENTORY_SHEET } from '../src/domain/inventory.js';
 import { hashPassword } from '../src/auth/password.js';
 import { PATCHING_COLUMNS } from '../src/domain/patching.js';
+import { prepareOsInput } from '../src/domain/records/writer.js';
+import { buildPreview as buildEosPreview } from '../src/modules/imports/import.service.js';
+import { parseXlsx } from '../src/modules/imports/parser.js';
 import { todayUtc } from '../src/lib/dates.js';
 import { prisma } from '../src/lib/prisma.js';
 
@@ -555,8 +558,8 @@ describe('Tindak Lanjut and Status from the dropdown lists (2026-12-09)', () => 
       return d.actions.find((a) => a.id === id);
     };
     try {
-      // "decommission" is read as Terminate and "2. done" as Done: rows store the choice's name.
-      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Terminate', mitigationType: 'TERMINATE', sourceStatus: 'Done', status: 'COMPLETED' });
+      // "decommission" is read as Terminate and "2. done" as Done: rows store the choice's name, Done with the Tindak Lanjut.
+      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Terminate', mitigationType: 'TERMINATE', sourceStatus: 'Done Terminate', status: 'COMPLETED' });
       expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: 'Upgrade In Place', summaryStatus: 'zz lagi dikerjakan' } })).status).toBe(200);
       expect(await read()).toMatchObject({ tindakLanjutRaw: 'Upgrade', mitigationType: 'UPGRADE', sourceStatus: 'zz lagi dikerjakan', status: 'UNMAPPED' });
       expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: 'zz migrasi', summaryStatus: '' } })).status).toBe(200);
@@ -572,6 +575,100 @@ describe('Tindak Lanjut and Status from the dropdown lists (2026-12-09)', () => 
   });
 });
 
+describe('Done follows the Tindak Lanjut (team rule, 2026-12-10)', () => {
+  it('EOS: Done needs a Tindak Lanjut, is saved as "Done " + it, and follows its changes', async () => {
+    const stamp = Date.now();
+    const title = `zz-test-done-${stamp}`;
+    const noTl = await call('POST', '/actions', { as: 'cm.rina', body: { eosRecordId: recordId, title, summaryStatus: 'Done' } });
+    expect(noTl.status).toBe(400);
+    expect(noTl.json.details).toEqual([{ path: 'summaryStatus', message: 'Choose a Tindak Lanjut first' }]);
+    const created = await call('POST', '/actions', { as: 'cm.rina', body: { eosRecordId: recordId, title, tindakLanjut: 'Upgrade', summaryStatus: 'Done' } });
+    expect(created.status).toBe(201);
+    const id = Number(created.json.id);
+    const read = () => prisma.eosAction.findUnique({ where: { id } });
+    let optionId;
+    try {
+      const first = await read();
+      expect(first).toMatchObject({ sourceStatus: 'Done Upgrade', status: 'COMPLETED' });
+      // A new Tindak Lanjut renames the Done; it stays completed since the same day.
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: 'Terminate' } })).status).toBe(200);
+      const moved = await read();
+      expect(moved).toMatchObject({ sourceStatus: 'Done Terminate', status: 'COMPLETED', mitigationType: 'TERMINATE' });
+      expect(moved.completedAt).toEqual(first.completedAt);
+      const cleared = await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: null } });
+      expect(cleared.status).toBe(400);
+      expect(cleared.json.details).toEqual([{ path: 'tindakLanjut', message: 'Done needs a Tindak Lanjut' }]);
+
+      // Settings: renaming or deleting the Tindak Lanjut choice renames the Done text too.
+      const add = await call('POST', '/settings/dropdowns/EOS_TINDAK_LANJUT/options', { as: 'admin', body: { label: `ZZ Opsi ${stamp}`, countsAs: 'UPGRADE' } });
+      expect(add.status).toBe(201);
+      const lists = Object.fromEntries((await call('GET', '/settings/dropdowns', { as: 'admin' })).json.lists.map((l) => [l.key, l]));
+      optionId = lists.EOS_TINDAK_LANJUT.options.find((o) => o.label === `ZZ Opsi ${stamp}`).id;
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { tindakLanjut: `zz opsi ${stamp}` } })).status).toBe(200);
+      expect((await read()).sourceStatus).toBe(`Done ZZ Opsi ${stamp}`);
+      const renamed = await call('PATCH', `/settings/dropdowns/options/${optionId}`, { as: 'admin', body: { label: `ZZ Option ${stamp}` } });
+      expect(renamed.json.rowsUpdated).toBe(2);
+      expect(await read()).toMatchObject({ tindakLanjutRaw: `ZZ Option ${stamp}`, sourceStatus: `Done ZZ Option ${stamp}`, status: 'COMPLETED' });
+      const manage = lists.EOS_TINDAK_LANJUT.options.find((o) => o.label === 'Manage');
+      expect((await call('DELETE', `/settings/dropdowns/options/${optionId}`, { as: 'admin', body: { replacementId: manage.id } })).json.rowsUpdated).toBe(2);
+      optionId = null;
+      expect(await read()).toMatchObject({ tindakLanjutRaw: 'Manage', sourceStatus: 'Done Manage', status: 'COMPLETED', mitigationType: 'MANAGE' });
+      const history = await prisma.eosActionHistory.findMany({ where: { actionId: id, fieldName: 'sourceStatus' }, orderBy: { id: 'asc' } });
+      expect(history.map((h) => h.newValue)).toEqual(['Done Terminate', `Done ZZ Opsi ${stamp}`, `Done ZZ Option ${stamp}`, 'Done Manage']);
+
+      expect((await call('PATCH', `/actions/${id}`, { as: 'cm.rina', body: { summaryStatus: '1. In Progress' } })).status).toBe(200);
+      expect(await read()).toMatchObject({ sourceStatus: 'In Progress', status: 'IN_PROGRESS', completedAt: null });
+    } finally {
+      if (optionId) await prisma.dropdownOption.delete({ where: { id: optionId } }).catch(() => {});
+      await prisma.dropdownAlias.deleteMany({ where: { value: { contains: String(stamp) } } });
+      await call('DELETE', `/actions/${id}`, { as: 'cm.rina' });
+    }
+  });
+
+  it('EOS import: a Done naming another Tindak Lanjut is saved with the Tindak Lanjut of the row, with a warning', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('OS');
+    ws.addRow(['Fullname', 'IP Address', 'Tindak Lanjut', 'Summary Status']);
+    ws.addRow([`zz-done-import-${Date.now()}`, '10.250.250.253', 'Upgrade', 'Done Terminate']);
+    ws.addRow([`zz-done-import-b-${Date.now()}`, '10.250.250.254', null, '2. Done']);
+    const file = await parseXlsx(Buffer.from(await wb.xlsx.writeBuffer()));
+    const columns = ['assetName', 'ipAddress', 'tindakLanjut', 'summaryStatus'].map((targetField, i) => ({ columnIndex: i + 1, targetField }));
+    const preview = await buildEosPreview({ category: 'OS', file, sheetName: 'OS', headerRow: 1, columns, strategy: 'UPSERT', sourceSheet: 'OS' });
+    const [mismatch, bare] = preview.rows;
+    expect(mismatch.messages).toContainEqual(expect.objectContaining({ level: 'WARNING', code: 'DONE_TINDAK_LANJUT_MISMATCH', message: '"Done Terminate" does not match Tindak Lanjut "Upgrade"; saved as "Done Upgrade".' }));
+    expect(prepareOsInput(mismatch.input, null).values.summaryStatus).toBe('Done Upgrade');
+    // The original cell stays in the source values.
+    expect(mismatch.input.sourceValues.find((v) => v.sourceColumn === 'Summary Status')?.rawValue).toBe('Done Terminate');
+    // A bare Done without a Tindak Lanjut is accepted from a file.
+    expect(bare.messages.some((m) => m.code === 'DONE_TINDAK_LANJUT_MISMATCH')).toBe(false);
+    expect(prepareOsInput(bare.input, null).values.summaryStatus).toBe('Done');
+  });
+
+  it('Patching: the same rule, and "Done …" counts as Completed in the lists', async () => {
+    const plugin = `zz done rule ${Date.now()}`;
+    const noTl = await call('POST', '/patching', { as: 'cm.rina', body: { values: { ipAddress: '10.250.250.252', pluginName: plugin, status: 'Done' } } });
+    expect(noTl.status).toBe(400);
+    expect(noTl.json.details).toEqual([{ path: 'status', message: 'Choose a Tindak Lanjut first' }]);
+    const created = await call('POST', '/patching', { as: 'cm.rina', body: { values: { ipAddress: '10.250.250.252', pluginName: plugin, tindakLanjut: 'patch', status: '2. Done' } } });
+    expect(created.status).toBe(201);
+    const id = Number(created.json.id);
+    try {
+      const q = encodeURIComponent(plugin);
+      expect(await prisma.patchingItem.findUnique({ where: { id } })).toMatchObject({ tindakLanjut: 'Patch', status: 'Done Patch', progressPercent: 100 });
+      expect((await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).json).toMatchObject({ actionStatus: 'COMPLETED', notInList: [] });
+      expect((await call('GET', `/patching?actionStatus=COMPLETED&q=${q}`, { as: PATCH_VIEWER })).json.items.map((r) => r.id)).toEqual([id]);
+      expect((await call('GET', `/patching?notInList=status&q=${q}`, { as: PATCH_VIEWER })).json.total).toBe(0);
+      expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { tindakLanjut: 'Terminate' } } })).status).toBe(200);
+      expect((await prisma.patchingItem.findUnique({ where: { id } })).status).toBe('Done Terminate');
+      const cleared = await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: { tindakLanjut: null } } });
+      expect(cleared.status).toBe(400);
+      expect(cleared.json.details).toEqual([{ path: 'tindakLanjut', message: 'Done needs a Tindak Lanjut' }]);
+    } finally {
+      await prisma.patchingItem.deleteMany({ where: { id } });
+    }
+  });
+});
+
 describe('Settings → Dropdown lists (2026-12-09)', () => {
   const lists = async (as = 'admin') => Object.fromEntries((await call('GET', '/settings/dropdowns', { as })).json.lists.map((l) => [l.key, l]));
 
@@ -579,7 +676,15 @@ describe('Settings → Dropdown lists (2026-12-09)', () => {
     for (const who of ['viewer.ops', PATCH_VIEWER, 'cm.rina', 'admin']) expect((await call('GET', '/settings/dropdowns', { as: who })).status, who).toBe(200);
     const l = await lists();
     expect(l.EOS_TINDAK_LANJUT.options.map((o) => o.label)).toEqual(expect.arrayContaining(['Upgrade', 'Terminate', 'Manage']));
-    expect(l.PATCHING_STATUS.countsAs).toEqual(['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']);
+    expect(l.PATCHING_STATUS.countsAs).toEqual(['IN_PROGRESS', 'COMPLETED']);
+    // Status: In Progress and Done are required; blank means Not started (2026-12-10).
+    for (const key of ['EOS_STATUS', 'PATCHING_STATUS']) {
+      expect(l[key].required).toEqual(['IN_PROGRESS', 'COMPLETED']);
+      expect(l[key].countsAs).toEqual(['IN_PROGRESS', 'COMPLETED']);
+      expect(l[key].options.map((o) => o.countsAs)).toEqual(expect.arrayContaining(['IN_PROGRESS', 'COMPLETED']));
+      expect(l[key].options.some((o) => ['NOT_STARTED', 'PENDING', 'ON_HOLD'].includes(o.countsAs)), key).toBe(false);
+      expect(l[key].blank.map((b) => b.value)).toContain('Not Started');
+    }
     expect((await call('POST', '/settings/dropdowns/PATCHING_TINDAK_LANJUT/options', { as: 'cm.rina', body: { label: 'zz nope' } })).status).toBe(403);
     // A word belongs to one choice; EOS choices need "counts as"; every standard value keeps a choice.
     expect((await call('POST', '/settings/dropdowns/PATCHING_TINDAK_LANJUT/options', { as: 'admin', body: { label: ' patch ' } })).status).toBe(400);
@@ -1102,7 +1207,8 @@ describe('patching', () => {
       // A change note alone is recorded too, as on the EOS follow-up.
       expect((await call('PATCH', `/patching/${id}/follow-up`, { as: 'cm.rina', body: { values: {}, changeNote: 'Sudah dicek ulang' } })).status).toBe(200);
       const afterFu = await call('GET', `/patching/${id}`, { as: PATCH_VIEWER });
-      expect(afterFu.json).toMatchObject({ ...followUp, tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', progressPercent: 100 });
+      // Done is saved with the Tindak Lanjut (2026-12-10).
+      expect(afterFu.json).toMatchObject({ ...followUp, status: 'Done Patch', tindakLanjut: 'Patch', timeline: '2026-10-22', actionStatus: 'COMPLETED', progressPercent: 100 });
       const history = afterFu.json.history;
       // Progress is not shown in the history (2026-11-30): the Progress-only change (40%) is left
       // out, and the Done entry lists its other fields without Progress.
@@ -1163,7 +1269,7 @@ describe('patching', () => {
     };
     const first = await sheet([
       ['10.251.2.1', 'App A', `${PLUGIN} a`, 'Apply update', 'Oct 29, 2026 @ 05:20:17.000', 'pic.a@example.local', 'INFRA', 'On Track', 180, 'OPEN', 'Priority 1 (High)', 'Patch', '22-Oct-26', 29, 'Not Done', 'Done', 'Rencana patch', 'Jadwal diubah'],
-      ['10.251.2.1', 'App A', `${PLUGIN} b`, 'Terminate', 'May 28, 2024 @ 10:53:46.000', 'pic.a@example.local', 'INFRA', 'Overdue', 180, 'OPEN', 'Priority 1 (High)', 'Terminate', null, null, null, null, 'Dokumen security control', null],
+      ['10.251.2.1', 'App A', `${PLUGIN} b`, 'Terminate', 'May 28, 2024 @ 10:53:46.000', 'pic.a@example.local', 'INFRA', 'Overdue', 180, 'OPEN', 'Priority 1 (High)', 'Terminate', null, null, 'Done Patch', null, 'Dokumen security control', null],
       [null, 'No ip and no plugin'],
       ['10.251.2.1', 'App A', `${PLUGIN} a`, 'Duplicate row'],
     ], true);
@@ -1173,11 +1279,16 @@ describe('patching', () => {
       expect(preview.status).toBe(200);
       expect(preview.json.summary).toMatchObject({ rows: 4, NEW: 2, FAILED: 1, DUPLICATE: 1 });
       expect(preview.json.columns.every((c) => c.key)).toBe(true);
+      // Done follows the Tindak Lanjut (2026-12-10): "Done Patch" with Terminate is saved as "Done Terminate", with a warning.
+      expect(preview.json.rows.find((r) => r.rowNumber === 3).messages).toContainEqual({ level: 'warning', text: 'Status: "Done Patch" does not match Tindak Lanjut "Terminate"; saved as "Done Terminate".' });
       expect(await prisma.patchingItem.count({ where: { pluginName: { startsWith: PLUGIN } } })).toBe(0);
       const commit = await call('POST', '/patching/import/commit', { as: 'cm.rina', body: { token: preview.json.token } });
       expect(commit.json).toMatchObject({ created: 2, updated: 0, failed: 1, duplicate: 1 });
       const a = await prisma.patchingItem.findFirstOrThrow({ where: { pluginName: `${PLUGIN} a` }, include: { sourceValues: true } });
-      expect(a).toMatchObject({ slaCiso: 180, priorityCiso: 'Priority 1 (High)', tindakLanjut: 'Patch', note: 'Jadwal diubah', origin: 'IMPORT', sourceRowNumber: 2 });
+      expect(a).toMatchObject({ slaCiso: 180, priorityCiso: 'Priority 1 (High)', tindakLanjut: 'Patch', status: 'In Progress', note: 'Jadwal diubah', origin: 'IMPORT', sourceRowNumber: 2 });
+      const b = await prisma.patchingItem.findFirstOrThrow({ where: { pluginName: `${PLUGIN} b` }, include: { sourceValues: true } });
+      expect(b.status).toBe('Done Terminate');
+      expect(b.sourceValues.find((s) => s.sourceColumn === 'Status')?.rawValue).toBe('Done Patch');
       // The original header is kept with the original cell.
       expect(a.sourceValues.find((s) => s.sourceColumn === 'sla_cisa')?.rawValue).toBe('180');
       // Count Days is computed, not imported: the cell is kept only as an original value.
@@ -1296,8 +1407,8 @@ describe('tabs of the EOS and Patching pages', () => {
       const items = list.json.items;
       if (tab === 'slaPassed') for (const r of items) expect([r.slaStatus, r.actionStatus]).not.toContain('COMPLETED');
       if (tab === 'slaPassed') for (const r of items) expect(r.slaStatus).toBe('PASSED');
-      // Completed = Status Done, whatever vuln_status says (§7, 2026-11-27).
-      if (tab === 'completed') for (const r of items) expect([r.actionStatus, r.slaStatus, ['done', 'completed'].includes(r.status?.trim().toLowerCase() ?? '')]).toEqual(['COMPLETED', 'RESOLVED', true]);
+      // Completed = Status Done, whatever vuln_status says (§7, 2026-11-27); Done is stored with the Tindak Lanjut ("Done Patch", 2026-12-10).
+      if (tab === 'completed') for (const r of items) expect([r.actionStatus, r.slaStatus, /^done( |$)/i.test(r.status?.trim() ?? '')]).toEqual(['COMPLETED', 'RESOLVED', true]);
     }
   });
 

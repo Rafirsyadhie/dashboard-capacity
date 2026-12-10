@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { quarterOf, toIsoDate, toIsoDateTime } from '../../lib/dates.js';
 import { FIELDS } from '../fields.js';
 import { assetIdentityKey, recordKey } from '../keys.js';
-import { listValue } from '../dropdowns.js';
+import { listValue, statusValue } from '../dropdowns.js';
 import { mapActionStatus, mapMitigation } from '../mappings.js';
 import { clean, normKey } from '../../lib/text.js';
 import { joinOs, parseDb, parseOs } from '../normalize.js';
@@ -17,7 +17,7 @@ import { applyHwModelRef, loadHwModelRefs } from '../hardware-models.js';
  * Idempotent: preparing an input twice gives the same result.
  */
 export function prepareOsInput(rawInput, existing) {
-  const input = withListValues(rawInput);
+  const input = withListValues(rawInput, existing);
   if (input.category !== 'OS') return input;
   const v = { ...input.values };
   const stored = existing?.osDetail ?? null;
@@ -40,15 +40,21 @@ export function prepareOsInput(rawInput, existing) {
 }
 
 /**
- * Tindak Lanjut and Summary Status are stored as their dropdown choice's name ("2. Done" → Done,
- * 2026-12-09); a value not in the list is kept as written. Idempotent, like prepareOsInput.
+ * Tindak Lanjut and Summary Status are stored as their dropdown choice's name ("1. In Progress" →
+ * In Progress, 2026-12-09); a value not in the list is kept as written. Done follows the Tindak
+ * Lanjut ("Done Upgrade", 2026-12-10), so a new Tindak Lanjut also changes a stored Done.
+ * Idempotent, like prepareOsInput.
  */
-function withListValues(input) {
+function withListValues(input, existing) {
   const has = (k) => Object.prototype.hasOwnProperty.call(input.values, k);
   if (!has('tindakLanjut') && !has('summaryStatus')) return input;
   const values = { ...input.values };
+  const stored = existing?.actions?.[0];
   if (has('tindakLanjut')) values.tindakLanjut = listValue('EOS_TINDAK_LANJUT', values.tindakLanjut);
-  if (has('summaryStatus')) values.summaryStatus = listValue('EOS_STATUS', values.summaryStatus);
+  const status = has('summaryStatus') ? values.summaryStatus : (stored?.sourceStatus ?? null);
+  const tindakLanjut = has('tindakLanjut') ? values.tindakLanjut : (stored?.tindakLanjutRaw ?? null);
+  const composed = statusValue('EOS_STATUS', status, tindakLanjut);
+  if (has('summaryStatus') || composed !== status) values.summaryStatus = composed;
   return { ...input, values };
 }
 
@@ -335,6 +341,10 @@ export async function updateRecord(tx, existing, rawInput, ctx) {
     if (!changed.has('summaryStatus')) {
       delete data.status;
       delete data.statusOrigin;
+      delete data.completedAt;
+      delete data.progressPercent;
+    } else if (current && data.status === current.status) {
+      // Only the words changed ("Done Upgrade" → "Done Terminate"): keep when it was completed and its progress.
       delete data.completedAt;
       delete data.progressPercent;
     }
