@@ -81,6 +81,7 @@ export function EosSummaryCharts({
   const total = Object.values(states).reduce((a, b) => a + b, 0);
   const stateChosen = STATUS_ORDER.some((st) => st.key === activeTab);
   const maxPriority = Math.max(1, ...PRIORITIES.map((p) => summary?.byPriority[p] ?? 0));
+  const priorityTotal = PRIORITIES.reduce((a, p) => a + (summary?.byPriority[p] ?? 0), 0);
   const due = summary?.byEosDue ?? {};
   const maxDue = Math.max(1, ...Object.values(due));
   const dueTotal = Object.values(due).reduce((a, b) => a + b, 0);
@@ -139,6 +140,7 @@ export function EosSummaryCharts({
                     <span className={cn('block h-full rounded-full', PRIORITY_BAR[p])} style={{ width: `${(v / maxPriority) * 100}%` }} />
                   </span>
                   <span className="num w-7 text-right font-medium">{v.toLocaleString('en-US')}</span>
+                  <span className="num w-9 text-right text-xs text-muted-foreground">{priorityTotal ? Math.round((v / priorityTotal) * 100) : 0}%</span>
                 </button>
               </li>
             );

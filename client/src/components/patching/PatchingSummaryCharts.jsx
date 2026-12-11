@@ -90,7 +90,7 @@ export function PatchingSummaryCharts({
       <Card title="Priority" note={filteredNote([actionName, ...slaNames])} className="hidden md:block">
         <ul className="space-y-1.5">
           {PRIORITIES.map((p) => (
-            <Row key={p} label={PRIORITY_LABEL[p]} value={charts?.priority[p] ?? 0} max={max(charts?.priority)} bar={PRIORITY_BAR[p]} active={is('priority', p)} dimmed={priorities.length > 0 && !is('priority', p)} title={`Show ${PRIORITY_LABEL[p]} findings`} onClick={() => onToggle('priority', p)} />
+            <Row key={p} label={PRIORITY_LABEL[p]} value={charts?.priority[p] ?? 0} max={max(charts?.priority)} total={sum(charts?.priority)} bar={PRIORITY_BAR[p]} active={is('priority', p)} dimmed={priorities.length > 0 && !is('priority', p)} title={`Show ${PRIORITY_LABEL[p]} findings`} onClick={() => onToggle('priority', p)} />
           ))}
         </ul>
       </Card>
