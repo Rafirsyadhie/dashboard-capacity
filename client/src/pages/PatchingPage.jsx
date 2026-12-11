@@ -107,12 +107,13 @@ function tableColumns(layout, from) {
 const PLACEHOLDER = Array.from({ length: 8 }, (_, i) => ({ key: `ph${i}`, header: '', cell: () => null, skeleton: 'w-24' }));
 
 /** Tabs of the Patching page (they replace the summary tiles). */
-const TAB_KEYS = ['all', 'slaPassed', 'overdue', 'dueSoon', 'notStarted', 'completed'];
+const TAB_KEYS = ['all', 'slaPassed', 'overdue', 'dueSoon', 'inProgress', 'notStarted', 'completed'];
 const TABS = [
   { key: 'all', label: 'All findings' },
   { key: 'slaPassed', label: 'SLA overdue', alert: true },
   { key: 'overdue', label: 'Target date missed', alert: true },
   { key: 'dueSoon', label: 'Due in 30 days' },
+  { key: 'inProgress', label: 'In progress' },
   { key: 'notStarted', label: 'Not started' },
   { key: 'completed', label: 'Completed' },
 ];
@@ -121,6 +122,7 @@ const TAB_HELP = {
   overdue: 'Target completion date overdue and Status is not Done, whatever the SLA. Derived from the date — Status is never changed automatically.',
   slaPassed: 'SLA due (First Seen + 180 days) is overdue and Status is not Done.',
   dueSoon: 'SLA due falls in the next 30 days and Status is not Done.',
+  inProgress: 'Status says the work is ongoing and nothing is overdue (SLA due and target completion date).',
   notStarted: 'Status is blank and the target completion date is not overdue yet.',
   completed: 'Status is Done.',
 };

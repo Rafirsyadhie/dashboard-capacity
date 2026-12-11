@@ -57,6 +57,7 @@ async function recordRows(filters, today) {
 // ---------------------------------------------------------------------------
 function recordStats(rows) {
   const count = (pred) => rows.filter(pred).length;
+  const todayIso = todayUtc().toISOString().slice(0, 10);
   const by = (key) => {
     const m = new Map();
     for (const r of rows) {
@@ -68,10 +69,10 @@ function recordStats(rows) {
   return {
     tiles: [
       ['Records', rows.length],
-      ['EOS overdue', count((r) => r.daysToEos !== null && r.daysToEos < 0)],
+      ['EOS overdue', count((r) => r.displayStatus === 'EOS_OVERDUE')],
       ['EOS in 12 months', count((r) => r.daysToEos !== null && r.daysToEos >= 0 && r.daysToEos <= 365)],
       ['Critical / High open', count((r) => (r.priority === 'CRITICAL' || r.priority === 'HIGH') && r.displayStatus !== 'COMPLETED')],
-      ['Target date missed', count((r) => r.displayStatus === 'OVERDUE')],
+      ['Target date missed', count((r) => r.displayStatus !== 'COMPLETED' && r.targetDate && r.targetDate < todayIso)],
       ['Completed', count((r) => r.displayStatus === 'COMPLETED')],
     ],
     byStatus: by((r) => r.displayStatus),
@@ -81,7 +82,7 @@ function recordStats(rows) {
   };
 }
 
-const STATUS_TEXT = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed', OVERDUE: 'Target date missed', REQUIRES_ATTENTION: 'Requires attention' };
+const STATUS_TEXT = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed', EOS_OVERDUE: 'EOS overdue', OVERDUE: 'Target date missed', REQUIRES_ATTENTION: 'Requires attention' };
 const CATEGORY_TEXT = { OS: 'Operating System', DB: 'Database', HW: 'Hardware' };
 const title = (k) => STATUS_TEXT[k] ?? CATEGORY_TEXT[k] ?? (k.charAt(0) + k.slice(1).toLowerCase()).replace(/_/g, ' ');
 

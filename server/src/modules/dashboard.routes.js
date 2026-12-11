@@ -59,15 +59,15 @@ export function topN(map, n, labels, withOther = true) {
   return top;
 }
 
-const KPI_KEYS = ['total', 'eosReached', 'eosReachedOpen', 'approaching', 'noDate', 'immediate', 'critical', 'completed', 'ongoing', 'notStarted', 'overdue', 'attention'];
+const KPI_KEYS = ['total', 'eosOverdue', 'approaching', 'noDate', 'immediate', 'critical', 'completed', 'ongoing', 'notStarted', 'overdue', 'targetMissed', 'attention'];
 
 /** Key figures per category, over the filtered base set (also used by the dashboard PDF report). */
 export async function loadKpis(cte, today, approachEnd) {
   const kpiRows = await prisma.$queryRaw`${cte}
           SELECT category,
             COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE eos_date < ${today}) AS "eosReached",
-            COUNT(*) FILTER (WHERE eos_date < ${today} AND ds <> 'COMPLETED') AS "eosReachedOpen",
+            -- EOS overdue: EOS date passed and not completed, the action state (2026-12-11; was every record with a passed EOS date).
+            COUNT(*) FILTER (WHERE ds = 'EOS_OVERDUE') AS "eosOverdue",
             COUNT(*) FILTER (WHERE eos_date >= ${today} AND eos_date <= ${approachEnd}) AS approaching,
             COUNT(*) FILTER (WHERE eos_date IS NULL) AS "noDate",
             COUNT(*) FILTER (WHERE priority IN ('CRITICAL', 'HIGH') AND ds <> 'COMPLETED') AS immediate,
@@ -76,6 +76,8 @@ export async function loadKpis(cte, today, approachEnd) {
             COUNT(*) FILTER (WHERE ds IN ('IN_PROGRESS', 'PENDING', 'ON_HOLD')) AS ongoing,
             COUNT(*) FILTER (WHERE ds = 'NOT_STARTED') AS "notStarted",
             COUNT(*) FILTER (WHERE ds = 'OVERDUE') AS overdue,
+            -- The Target date missed tile and tab: every open follow-up whose target date has passed.
+            COUNT(*) FILTER (WHERE ds <> 'COMPLETED' AND target_date < ${today}) AS "targetMissed",
             COUNT(*) FILTER (WHERE ds = 'REQUIRES_ATTENTION') AS attention
           FROM base GROUP BY category`;
   const kpis = Object.fromEntries(KPI_KEYS.map((k) => [k, zero()]));
@@ -161,8 +163,8 @@ dashboardRouter.get('/', requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (r
       byApplication: topN(byApplication, 8, new Map((await prisma.application.findMany({ select: { id: true, name: true } })).map((a) => [String(a.id), a.name]))),
       bySupportGroup: topN(bySupportGroup, 8),
       byMitigation: toRows(byMitigation, ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'], { UPGRADE: 'Upgrade', MANAGE: 'Extend / Manage', TERMINATE: 'Terminate', UNDECIDED: 'Undecided' }),
-      byActionStatus: toRows(byStatus, ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'REQUIRES_ATTENTION', 'OVERDUE', 'COMPLETED'], {
-        NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', REQUIRES_ATTENTION: 'Requires attention', OVERDUE: 'Target date missed', COMPLETED: 'Completed',
+      byActionStatus: toRows(byStatus, ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'REQUIRES_ATTENTION', 'OVERDUE', 'EOS_OVERDUE', 'COMPLETED'], {
+        NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', REQUIRES_ATTENTION: 'Requires attention', OVERDUE: 'Target date missed', EOS_OVERDUE: 'EOS overdue', COMPLETED: 'Completed',
       }),
       byPriority: toRows(byPriority, ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'], { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }),
       byPhase: toRows(byPhase, ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE', 'COMPLETED'], {

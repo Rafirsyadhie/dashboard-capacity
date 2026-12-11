@@ -34,7 +34,7 @@ export const SLA_STATUSES = ['PASSED', 'WITHIN_30', 'LATER', 'NO_DATE', 'RESOLVE
  * out Resolved findings (Status Done). Timeline missed (key `overdue`) = Timeline passed, Status
  * not Done. Completed = Status Done, the same findings as Resolved.
  */
-export const PATCHING_TABS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed'];
+export const PATCHING_TABS = ['all', 'overdue', 'slaPassed', 'dueSoon', 'inProgress', 'notStarted', 'completed'];
 /** Status groups of the dashboard heatmap buttons (2026-12-10); a Status not in the list counts as Not started. */
 export const STATUS_GROUPS = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'];
 
@@ -184,6 +184,9 @@ export function tabConditionSql(tab, today) {
       return Prisma.sql`${slaStatusSql(today)} = 'PASSED'`;
     case 'dueSoon':
       return Prisma.sql`${slaStatusSql(today)} = 'WITHIN_30'`;
+    // In progress tab (2026-12-11): Status says the work is ongoing, nothing overdue.
+    case 'inProgress':
+      return Prisma.sql`${action} = 'IN_PROGRESS'`;
     case 'notStarted':
       return Prisma.sql`${action} = 'NOT_STARTED'`;
     case 'completed':

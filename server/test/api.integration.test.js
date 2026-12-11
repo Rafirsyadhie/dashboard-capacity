@@ -1581,14 +1581,20 @@ describe('tabs of the EOS and Patching pages', () => {
       expect(summary.status).toBe(200);
       const all = await call('GET', `/records?category=${category}&pageSize=1`, { as: 'viewer.ops' });
       expect(summary.json.total).toBe(all.json.total);
-      // The four states of the dashboard's Mitigation progress cover every record once.
-      const n = summary.json;
-      expect(n.completed + n.onTrack + n.attention + n.overdue).toBe(n.total);
-      for (const tab of ['overdue', 'attention', 'onTrack', 'dueSoon', 'completed']) {
+      // The five action states (EOS overdue added 2026-12-11) cover every record once.
+      const n = summary.json.states;
+      expect(n.completed + n.onTrack + n.attention + n.overdue + n.eosOverdue).toBe(summary.json.total);
+      expect([n.completed, n.onTrack, n.attention]).toEqual([summary.json.completed, summary.json.onTrack, summary.json.attention]);
+      expect(n.eosOverdue).toBe(summary.json.eosOverdue);
+      // The Target date missed state is the Action status filter's "Target date missed".
+      expect((await call('GET', `/records?category=${category}&actionStatus=OVERDUE&pageSize=1`, { as: 'viewer.ops' })).json.total).toBe(n.overdue);
+      for (const tab of ['eosOverdue', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed']) {
         const list = await call('GET', `/records?category=${category}&tab=${tab}&pageSize=200`, { as: 'viewer.ops' });
         expect(list.json.total).toBe(summary.json[tab]);
         const items = list.json.items;
-        if (tab === 'overdue') for (const r of items) expect(r.displayStatus).toBe('OVERDUE');
+        if (tab === 'eosOverdue') for (const r of items) expect([r.displayStatus, r.daysToEos < 0]).toEqual(['EOS_OVERDUE', true]);
+        // Target date missed also lists records whose EOS is overdue (like Patching's SLA overdue).
+        if (tab === 'overdue') for (const r of items) expect(['OVERDUE', 'EOS_OVERDUE']).toContain(r.displayStatus);
         if (tab === 'attention') for (const r of items) expect(r.displayStatus).toBe('REQUIRES_ATTENTION');
         if (tab === 'completed') for (const r of items) expect(r.displayStatus).toBe('COMPLETED');
         if (tab === 'onTrack') for (const r of items) expect(['IN_PROGRESS', 'PENDING', 'ON_HOLD', 'NOT_STARTED']).toContain(r.displayStatus);
@@ -1602,7 +1608,7 @@ describe('tabs of the EOS and Patching pages', () => {
     const base = await call('GET', '/patching?pageSize=1', { as: PATCH_VIEWER });
     const tabs = base.json.summary.tabs;
     expect(tabs.all).toBe(base.json.total);
-    for (const tab of ['overdue', 'slaPassed', 'dueSoon', 'notStarted', 'completed']) {
+    for (const tab of ['overdue', 'slaPassed', 'dueSoon', 'inProgress', 'notStarted', 'completed']) {
       const list = await call('GET', `/patching?tab=${tab}&pageSize=200`, { as: PATCH_VIEWER });
       expect(list.json.total).toBe(tabs[tab]);
       // The tab counts ignore the selected tab.
@@ -1610,6 +1616,8 @@ describe('tabs of the EOS and Patching pages', () => {
       const items = list.json.items;
       if (tab === 'slaPassed') for (const r of items) expect([r.slaStatus, r.actionStatus]).not.toContain('COMPLETED');
       if (tab === 'slaPassed') for (const r of items) expect(r.slaStatus).toBe('PASSED');
+      // In progress tab (2026-12-11): the same findings as the In progress row of the Action status card.
+      if (tab === 'inProgress') for (const r of items) expect(r.actionStatus).toBe('IN_PROGRESS');
       // Completed = Status Done, whatever vuln_status says (§7, 2026-11-27); Done is stored with the Tindak Lanjut ("Done Patch", 2026-12-10).
       if (tab === 'completed') for (const r of items) expect([r.actionStatus, r.slaStatus, /^done( |$)/i.test(r.status?.trim() ?? '')]).toEqual(['COMPLETED', 'RESOLVED', true]);
     }
@@ -1617,13 +1625,13 @@ describe('tabs of the EOS and Patching pages', () => {
 
   it('EOS dashboard tile counts per category match the EOS page they open', async () => {
     const d = (await call('GET', '/dashboard', { as: 'viewer.ops' })).json;
-    const dayBefore = new Date(Date.parse(`${d.asOf}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-    const open = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'OVERDUE', 'REQUIRES_ATTENTION'].map((s) => `actionStatus=${s}`).join('&');
+    const open = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'EOS_OVERDUE', 'OVERDUE', 'REQUIRES_ATTENTION'].map((s) => `actionStatus=${s}`).join('&');
     const links = [
-      ['eosReached', `eosTo=${dayBefore}`],
+      // EOS overdue counts the open follow-ups only (2026-12-11) and opens the EOS overdue tab.
+      ['eosOverdue', 'tab=eosOverdue'],
       ['approaching', `eosFrom=${d.asOf}&eosTo=${d.approachingUntil}`],
       ['immediate', `priority=CRITICAL&priority=HIGH&${open}`],
-      ['overdue', 'tab=overdue'],
+      ['targetMissed', 'tab=overdue'],
       ['ongoing', 'actionStatus=IN_PROGRESS&actionStatus=PENDING&actionStatus=ON_HOLD'],
       ['completed', 'tab=completed'],
     ];

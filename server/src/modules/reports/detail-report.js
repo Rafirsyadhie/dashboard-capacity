@@ -75,7 +75,7 @@ function safeFilePart(text) {
 const PRIORITY = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
 const STATUS = {
   NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', PENDING: 'Pending', ON_HOLD: 'On hold', COMPLETED: 'Completed',
-  OVERDUE: 'Target date missed', SLA_OVERDUE: 'SLA overdue', REQUIRES_ATTENTION: 'Requires attention', UNMAPPED: 'Unmapped status',
+  EOS_OVERDUE: 'EOS overdue', OVERDUE: 'Target date missed', SLA_OVERDUE: 'SLA overdue', REQUIRES_ATTENTION: 'Requires attention', UNMAPPED: 'Unmapped status',
 };
 const PHASE = { REACHED: 'EOS reached', IMMEDIATE: 'Immediate action', MEDIUM_TERM: 'Medium-term preparation', LONG_TERM: 'Long-term preparation', MONITOR: 'Monitor', NO_DATE: 'No EOS date', COMPLETED: 'Completed' };
 const MITIGATION = { UPGRADE: 'Upgrade', MANAGE: 'Extend / Manage', TERMINATE: 'Terminate', UNDECIDED: 'Undecided' };

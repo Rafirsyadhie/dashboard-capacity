@@ -21,7 +21,7 @@ import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
 import { resolveLayout, SHEET_LAYOUT } from '../../domain/sheet-layout.js';
 import { hwModelKey, listedHwModelKeys } from '../../domain/hardware-models.js';
-import { buildWhere, filterSchema, RECORD_TABS, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, eosDueSql } from './query.js';
+import { buildWhere, filterSchema, RECORD_STATES, RECORD_TABS, stateConditionSql, tabConditionSql, FROM_SQL, listQuerySchema, mapListRow, orderBySql, selectListSql, displayStatusSql, eosDueSql } from './query.js';
 
 export const recordsRouter = Router();
 
@@ -62,21 +62,25 @@ recordsRouter.get('/', view, async (req, res) => {
 });
 
 /**
- * Counts for the tabs of the EOS monitoring pages and their summary charts (priority, EOS due),
- * with every filter except the tab itself.
+ * Counts for the tabs of the EOS monitoring pages and their summary charts (action states, priority,
+ * EOS due), with every filter except the tab itself. The Target date missed tab also counts records
+ * whose EOS is overdue; `states` counts each record once (2026-12-11).
  */
 recordsRouter.get('/summary', view, async (req, res) => {
   const filters = { ...parse(filterSchema, req.query), tab: undefined };
   const today = todayUtc();
   const where = buildWhere(filters, today);
   const parts = RECORD_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`COUNT(*) FILTER (WHERE ${tabConditionSql(t, today)}) AS ${Prisma.raw(`"${t}"`)}`);
-  const [rows, priorities, due] = await Promise.all([
+  const stateParts = RECORD_STATES.map((s) => Prisma.sql`COUNT(*) FILTER (WHERE ${stateConditionSql(s, today)}) AS ${Prisma.raw(`"${s}"`)}`);
+  const [rows, states, priorities, due] = await Promise.all([
     prisma.$queryRaw`SELECT COUNT(*) AS total, ${Prisma.join(parts)} ${FROM_SQL} ${where}`,
+    prisma.$queryRaw`SELECT ${Prisma.join(stateParts)} ${FROM_SQL} ${where}`,
     prisma.$queryRaw`SELECT rec.priority AS p, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY p`,
     prisma.$queryRaw`SELECT ${eosDueSql(today)} AS d, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY d`,
   ]);
   res.json({
     ...Object.fromEntries(Object.entries(rows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])),
+    states: Object.fromEntries(RECORD_STATES.map((s) => [s, Number(states[0]?.[s] ?? 0)])),
     byPriority: Object.fromEntries(priorities.filter((r) => r.p).map((r) => [r.p, Number(r.n)])),
     byEosDue: Object.fromEntries(due.map((r) => [r.d, Number(r.n)])),
   });

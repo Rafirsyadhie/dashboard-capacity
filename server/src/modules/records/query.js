@@ -28,12 +28,14 @@ const isoDate = z
 const text = z.string().trim().max(200).optional();
 
 export const CATEGORIES = ['OS', 'DB', 'HW'];
-export const DISPLAY_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'COMPLETED', 'OVERDUE', 'REQUIRES_ATTENTION'];
+export const DISPLAY_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'COMPLETED', 'EOS_OVERDUE', 'OVERDUE', 'REQUIRES_ATTENTION'];
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 export const PHASES = ['REACHED', 'IMMEDIATE', 'MEDIUM_TERM', 'LONG_TERM', 'MONITOR', 'NO_DATE', 'COMPLETED'];
 export const MITIGATIONS = ['UPGRADE', 'MANAGE', 'TERMINATE', 'UNDECIDED'];
-/** Tabs of the EOS monitoring pages, applied to the primary follow-up. */
-export const RECORD_TABS = ['all', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'];
+/** Tabs of the EOS monitoring pages, applied to the primary follow-up (EOS overdue added 2026-12-11). */
+export const RECORD_TABS = ['all', 'eosOverdue', 'overdue', 'attention', 'onTrack', 'dueSoon', 'completed'];
+/** The five action states of a record (client/src/lib/progress.js): every record is in exactly one. */
+export const RECORD_STATES = ['completed', 'onTrack', 'attention', 'overdue', 'eosOverdue'];
 /** "EOS due" groups of the summary card (decided 2026-12-02, like Patching's SLA due). They never overlap. */
 export const EOS_DUE = ['PASSED', 'WITHIN_6', 'LATER', 'NO_DATE', 'COMPLETED'];
 /**
@@ -102,14 +104,16 @@ export const FROM_SQL = Prisma.sql`
   LEFT JOIN eos_recommendations rec ON rec.eos_record_id = r.id`;
 
 /**
- * Follow-up display status. Target date missed (code OVERDUE, Timeline passed) and "requires attention" are derived here at
- * query time and never written back, so a passed target date cannot change a
- * stored status (and nothing is ever auto-completed).
+ * Follow-up display status. EOS overdue (EOS date passed, added 2026-12-11 like Patching's SLA overdue),
+ * Target date missed (code OVERDUE, Timeline passed) and "requires attention" are derived here at
+ * query time and never written back, so a passed date cannot change a stored status (and nothing
+ * is ever auto-completed). Order: Completed, EOS overdue, Target date missed, Requires attention, the stored status.
  */
 export function displayStatusSql(today, alias = 'pa') {
   const t = Prisma.raw(alias);
   return Prisma.sql`(CASE
     WHEN ${t}.status = 'COMPLETED' THEN 'COMPLETED'
+    WHEN r.eos_date IS NOT NULL AND r.eos_date < ${today} THEN 'EOS_OVERDUE'
     WHEN ${t}.target_date IS NOT NULL AND ${t}.target_date < ${today} THEN 'OVERDUE'
     WHEN ${t}.id IS NULL OR ${t}.status = 'UNMAPPED' OR ${t}.mitigation_type = 'UNDECIDED' OR ${t}.target_date IS NULL THEN 'REQUIRES_ATTENTION'
     ELSE ${t}.status::text END)`;
@@ -119,8 +123,11 @@ export function displayStatusSql(today, alias = 'pa') {
 export function tabConditionSql(tab, today) {
   const status = displayStatusSql(today);
   switch (tab) {
+    case 'eosOverdue':
+      return Prisma.sql`${status} = 'EOS_OVERDUE'`;
+    // Every open follow-up whose target date has passed, also those whose EOS is overdue (like Patching).
     case 'overdue':
-      return Prisma.sql`${status} = 'OVERDUE'`;
+      return Prisma.sql`(pa.status <> 'COMPLETED' AND pa.target_date < ${today})`;
     case 'attention':
       return Prisma.sql`${status} = 'REQUIRES_ATTENTION'`;
     // In progress, pending, on hold or not started, target date not passed (the dashboard's "On track").
@@ -132,6 +139,19 @@ export function tabConditionSql(tab, today) {
       return Prisma.sql`pa.status = 'COMPLETED'`;
     default:
       return null;
+  }
+}
+
+/** Condition of one action state (RECORD_STATES): the Action status card, whose parts add up to 100%. */
+export function stateConditionSql(state, today) {
+  const status = displayStatusSql(today);
+  switch (state) {
+    case 'eosOverdue':
+      return Prisma.sql`${status} = 'EOS_OVERDUE'`;
+    case 'overdue':
+      return Prisma.sql`${status} = 'OVERDUE'`;
+    default:
+      return tabConditionSql(state, today);
   }
 }
 

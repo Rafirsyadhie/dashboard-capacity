@@ -5,7 +5,7 @@ import { PROGRESS_STATES } from '@/lib/progress';
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 export const PRIORITY_BAR = { CRITICAL: 'bg-sev-critical-fill', HIGH: 'bg-sev-high-fill', MEDIUM: 'bg-sev-medium-fill', LOW: 'bg-sev-low-fill' };
 
-/** Action status card: most urgent first (Target date missed → Completed). */
+/** Action status card: most urgent first (EOS overdue → Completed); each record counts once. */
 const STATUS_ORDER = [...PROGRESS_STATES].reverse();
 
 /** EOS due card (replaced Records per EOS year on 2026-12-02), like Patching's SLA due. */
@@ -72,13 +72,13 @@ export function EosSummaryCharts({
       <Card title="Action status">
         <div className="mb-2.5 flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-muted" aria-hidden>
           {STATUS_ORDER.map((st) => {
-            const v = summary?.[st.key] ?? 0;
+            const v = summary?.states?.[st.key] ?? 0;
             return v ? <div key={st.key} style={{ width: `${(v / Math.max(1, total)) * 100}%`, background: st.color }} /> : null;
           })}
         </div>
         <ul className="space-y-0.5">
           {STATUS_ORDER.map((st) => {
-            const v = summary?.[st.key] ?? 0;
+            const v = summary?.states?.[st.key] ?? 0;
             const active = activeTab === st.key;
             return (
               <li key={st.key}>

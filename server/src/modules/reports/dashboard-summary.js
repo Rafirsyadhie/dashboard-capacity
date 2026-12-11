@@ -63,10 +63,10 @@ export async function dashboardSummary(filters, today) {
   const split = (b) => (cats.length > 1 ? cats.map((c) => `${c} ${b[c].toLocaleString('en-US')}`).join('  ·  ') : '');
   const tiles = [
     ['Monitored EOS records', kpis.total, 'All records matching the filters'],
-    ['EOS overdue', kpis.eosReached, 'EOS date is already overdue'],
+    ['EOS overdue', kpis.eosOverdue, 'EOS date overdue, not completed'],
     ['Approaching EOS', kpis.approaching, `Within the next ${config.approachingWindowMonths} months`],
     ['Need immediate attention', kpis.immediate, 'Critical or High priority, not completed'],
-    ['Target date missed', kpis.overdue, 'Target completion date overdue, not completed'],
+    ['Target date missed', kpis.targetMissed, 'Target completion date overdue, not completed'],
     ['Follow-up ongoing', kpis.ongoing, 'In progress, pending or on hold'],
     ['Follow-up completed', kpis.completed, 'Follow-up marked as completed'],
   ];
@@ -98,12 +98,13 @@ export async function dashboardSummary(filters, today) {
   // Continuous axis, like the dashboard: years without records show as zero.
   if (present.length) for (let y = Math.min(...present); y <= Math.max(...present); y++) years.push(y);
   const yearChart = stackedColumnsSvg(years.map((y) => ({ label: String(y), values: { ...(byYear.get(String(y)) ?? {}) } })), cats, 245, 150);
-  // The four follow-up states (client/src/lib/progress.js): every record is in exactly one.
+  // The five follow-up states (client/src/lib/progress.js): every record is in exactly one.
   const progress = [
     { label: 'Completed', value: kpis.completed.total, color: '#2e7d4f' },
     { label: 'On track', value: kpis.ongoing.total + kpis.notStarted.total, color: '#3f6fb5' },
     { label: 'Requires attention', value: kpis.attention.total, color: '#c7860a' },
     { label: 'Target date missed', value: kpis.overdue.total, color: '#c23a2b' },
+    { label: 'EOS overdue', value: kpis.eosOverdue.total, color: '#9f1239' },
   ];
   const critOrder = ['Critical', 'Moderate', 'Non Critical'];
   const critKeys = [...critOrder.filter((k) => byCriticality.has(k)), ...[...byCriticality.keys()].filter((k) => !critOrder.includes(k))];

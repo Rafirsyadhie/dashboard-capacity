@@ -47,6 +47,7 @@ const STATUS_STYLE = {
   COMPLETED: 'bg-st-completed-soft text-st-completed',
   OVERDUE: 'bg-st-overdue-soft text-st-overdue',
   SLA_OVERDUE: 'bg-sev-critical-soft text-sev-critical',
+  EOS_OVERDUE: 'bg-sev-critical-soft text-sev-critical',
   REQUIRES_ATTENTION: 'bg-st-attention-soft text-st-attention',
   UNMAPPED: 'bg-st-unmapped-soft text-st-unmapped',
 };

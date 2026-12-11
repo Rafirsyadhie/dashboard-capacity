@@ -11,6 +11,7 @@ export const STATUS_LABEL = {
   PENDING: 'Pending',
   ON_HOLD: 'On hold',
   COMPLETED: 'Completed',
+  EOS_OVERDUE: 'EOS overdue',
   OVERDUE: 'Target date missed',
   SLA_OVERDUE: 'SLA overdue',
   REQUIRES_ATTENTION: 'Requires attention',

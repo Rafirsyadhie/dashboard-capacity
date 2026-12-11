@@ -166,7 +166,7 @@ export function compactRecordColumns(category, opts) {
       cell: (r) => (
         <div className="whitespace-nowrap">
           <div className="num">{formatDate(r.targetDate)}</div>
-          <div className={cn('num text-xs', r.displayStatus === 'OVERDUE' ? 'text-st-overdue' : 'text-muted-foreground')}>{r.targetDate ? formatRelativeDays(daysUntil(r.targetDate)) : 'Not set'}</div>
+          <div className={cn('num text-xs', r.targetDate && r.displayStatus !== 'COMPLETED' && daysUntil(r.targetDate) < 0 ? 'text-st-overdue' : 'text-muted-foreground')}>{r.targetDate ? formatRelativeDays(daysUntil(r.targetDate)) : 'Not set'}</div>
         </div>
       ),
     },

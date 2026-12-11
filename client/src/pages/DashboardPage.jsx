@@ -15,9 +15,7 @@ import { PROGRESS_STATES } from '@/lib/progress';
 import { cn } from '@/lib/utils';
 
 /** Display statuses that are not Completed (the "still open" of Need immediate attention). */
-const OPEN_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'OVERDUE', 'REQUIRES_ATTENTION'];
-/** "2026-11-26" -> "2026-11-25": EOS overdue = EOS date before today. */
-const dayBefore = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const OPEN_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'EOS_OVERDUE', 'OVERDUE', 'REQUIRES_ATTENTION'];
 
 /** "2027-01" -> first and last day of that month, for the eosFrom / eosTo filters. */
 function monthRange(ym) {
@@ -64,11 +62,11 @@ function Tile({ label, value, sub, b, categories, tone, onOpen }) {
 }
 
 function progressOf(k, c) {
-  return { completed: k.completed[c], onTrack: k.ongoing[c] + k.notStarted[c], attention: k.attention[c], overdue: k.overdue[c] };
+  return { completed: k.completed[c], onTrack: k.ongoing[c] + k.notStarted[c], attention: k.attention[c], overdue: k.overdue[c], eosOverdue: k.eosOverdue[c] };
 }
 
 /**
- * Follow-up progress as four number cards (one per state). Each category count opens the tab of
+ * Follow-up progress as five number cards (one per state; the last, EOS overdue, spans the row). Each category count opens the tab of
  * the same name on that category's EOS page; with one category selected the whole card does.
  */
 function StateCards({ kpis, categories, onOpen }) {
@@ -78,7 +76,8 @@ function StateCards({ kpis, categories, onOpen }) {
   const single = categories.length === 1 ? categories[0] : null;
   return (
     <div className="grid grid-cols-2 gap-2">
-      {PROGRESS_STATES.map((st) => {
+      {PROGRESS_STATES.map((st, i) => {
+        const wide = PROGRESS_STATES.length % 2 === 1 && i === PROGRESS_STATES.length - 1;
         const value = totals[st.key];
         const share = all ? Math.round((value / all) * 100) : 0;
         const body = (
@@ -107,14 +106,14 @@ function StateCards({ kpis, categories, onOpen }) {
               type="button"
               onClick={() => onOpen(single, st.key)}
               title={`${st.description} Select to open them.`}
-              className="group rounded-lg border bg-card px-3 py-2.5 text-left outline-none transition-colors hover:border-primary/30 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/50"
+              className={cn('group rounded-lg border bg-card px-3 py-2.5 text-left outline-none transition-colors hover:border-primary/30 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/50', wide && 'col-span-2')}
             >
               {body}
             </button>
           );
         }
         return (
-          <div key={st.key} className="rounded-lg border bg-card px-3 py-2.5">
+          <div key={st.key} className={cn('rounded-lg border bg-card px-3 py-2.5', wide && 'col-span-2')}>
             {body}
             <div className="mt-2 flex flex-wrap gap-x-2.5 gap-y-0.5 border-t pt-2 text-xs text-muted-foreground">
               {categories.map((c) => (
@@ -275,10 +274,10 @@ export function DashboardPage() {
                 {d.noDate.total > 0 && <p className="mt-3 text-xs text-muted-foreground">{d.noDate.total} without an EOS date</p>}
               </div>
             </div>
-            <Tile label="EOS overdue" value={d.kpis.eosReached.total} sub="EOS date is already overdue" b={d.kpis.eosReached} categories={categories} tone="critical" onOpen={(c) => open(c, { eosTo: dayBefore(d.asOf) })} />
+            <Tile label="EOS overdue" value={d.kpis.eosOverdue.total} sub="EOS date overdue, not completed" b={d.kpis.eosOverdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'eosOverdue' })} />
             <Tile label="Approaching EOS" value={d.kpis.approaching.total} sub={`Within the next ${d.approachingWindowMonths} months`} b={d.kpis.approaching} categories={categories} tone="warning" onOpen={(c) => open(c, { eosFrom: d.asOf, eosTo: d.approachingUntil })} />
             <Tile label="Need immediate attention" value={d.kpis.immediate.total} sub="Critical or High priority, not completed" b={d.kpis.immediate} categories={categories} tone="critical" onOpen={(c) => open(c, { priority: ['CRITICAL', 'HIGH'], actionStatus: OPEN_STATUSES })} />
-            <Tile label="Target date missed" value={d.kpis.overdue.total} sub="Target completion date overdue, not completed" b={d.kpis.overdue} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
+            <Tile label="Target date missed" value={d.kpis.targetMissed.total} sub="Target completion date overdue, not completed" b={d.kpis.targetMissed} categories={categories} tone="critical" onOpen={(c) => open(c, { tab: 'overdue' })} />
             <Tile label="Follow-up ongoing" value={d.kpis.ongoing.total} sub="In progress, pending or on hold" b={d.kpis.ongoing} categories={categories} onOpen={(c) => open(c, { actionStatus: ['IN_PROGRESS', 'PENDING', 'ON_HOLD'] })} />
             <Tile label="Follow-up completed" value={d.kpis.completed.total} sub="Follow-up marked as completed" b={d.kpis.completed} categories={categories} tone="good" onOpen={(c) => open(c, { tab: 'completed' })} />
           </section>
@@ -304,6 +303,7 @@ export function DashboardPage() {
                   ['On track', { OS: d.kpis.ongoing.OS + d.kpis.notStarted.OS, DB: d.kpis.ongoing.DB + d.kpis.notStarted.DB, HW: d.kpis.ongoing.HW + d.kpis.notStarted.HW, total: d.kpis.ongoing.total + d.kpis.notStarted.total }],
                   ['Requires attention', d.kpis.attention],
                   ['Target date missed', d.kpis.overdue],
+                  ['EOS overdue', d.kpis.eosOverdue],
                 ].map(([label, b]) => [label, ...categories.map((c) => b [c]), ...(categories.length > 1 ? [b.total] : [])]),
               }}
             >

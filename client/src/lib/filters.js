@@ -22,7 +22,8 @@ export const FILTERS = [
     key: 'actionStatus',
     label: 'Action status',
     group: 'Follow-up',
-    staticOptions: opts(Object.fromEntries(Object.entries(STATUS_LABEL).filter(([k]) => k !== 'UNMAPPED'))),
+    // The EOS action statuses (SLA overdue and Unmapped are Patching's).
+    staticOptions: opts(Object.fromEntries(Object.entries(STATUS_LABEL).filter(([k]) => k !== 'UNMAPPED' && k !== 'SLA_OVERDUE'))),
   },
   /** From the EOS dashboard heatmap (2026-12-10): In progress also covers Pending and On hold. */
   { key: 'statusGroup', label: 'Status group', group: 'Follow-up', staticOptions: opts(STATUS_GROUP_LABEL) },

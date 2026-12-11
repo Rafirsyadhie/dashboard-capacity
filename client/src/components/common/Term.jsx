@@ -20,6 +20,7 @@ export const GLOSSARY = {
   Phase: 'Time window until EOS, using the thresholds configured in Settings.',
   'Requires attention': 'Open follow-up without a clear plan: no decision, no target completion date, or an unmapped status.',
   'Target date missed': 'The target completion date is overdue and the follow-up is not completed (Patching: Status is not Done). Derived from the date — never stored.',
+  'EOS overdue': 'The EOS date is overdue and the follow-up is not completed. Derived from the date — never stored.',
   'SLA overdue': 'The SLA due date (First Seen + 180 days) is overdue and the finding is not Done.',
   'Start overdue': 'The start date suggested by the app is overdue, but the work has not started yet.',
 };
