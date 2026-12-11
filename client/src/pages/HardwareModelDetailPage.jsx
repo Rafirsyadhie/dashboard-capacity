@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { DefinitionColumns, ErrorState, Panel } from '@/components/common/states';
-import { CategoryField, DateLine, EndOfSupport, ServerList } from '@/components/hardware-models/parts';
+import { CategoryField, DateLine, EndOfSupport, ServerList, TypedTag } from '@/components/hardware-models/parts';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -14,8 +14,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, formErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime } from '@/lib/format';
+import { HW_MODEL_SCOPE, hwScopeQuery } from '@/lib/hardwareModels';
 
-const FIELDS = ['category', 'generation', 'firstAvailable', 'salesStatus', 'endOfSale', 'replacement', 'notes'];
+const FIELDS = ['category', 'generation', 'firstAvailable', 'salesStatus', 'endOfSale', 'replacement', 'notes', 'referenceEosDate'];
+const REFERENCE_HINT = 'Used only for servers without an EOS Hardware record.';
 
 function InformationDialog({ item, onClose }) {
   const qc = useQueryClient();
@@ -25,7 +27,8 @@ function InformationDialog({ item, onClose }) {
   const save = useMutation({
     mutationFn: () => api.put('/hardware-models', { model: item.model, ...Object.fromEntries(FIELDS.map((k) => [k, form[k].trim() || null])) }),
     onSuccess: async (r) => {
-      await qc.invalidateQueries({ queryKey: ['hardware-models'] });
+      // The reference EOS date also shows in Inventory (EOS Hardware of servers without a record).
+      await Promise.all(['hardware-models', 'inventory', 'inventory-item', 'inventory-filter-options'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       toast.success(r.changed.length ? 'Information saved' : 'Nothing changed');
       onClose();
     },
@@ -41,10 +44,15 @@ function InformationDialog({ item, onClose }) {
       {errors[key] && <p className="text-xs text-sev-critical">{errors[key]}</p>}
     </div>
   );
-  const date = (key, label) => (
+  const date = (key, label, hint) => (
     <div className="space-y-1">
       <Label htmlFor={`hm-${key}`}>{label}</Label>
-      <Input id={`hm-${key}`} type="date" value={form[key]} onChange={(e) => set(key, e.target.value)} aria-invalid={!!errors[key] || undefined} />
+      <Input id={`hm-${key}`} type="date" value={form[key]} onChange={(e) => set(key, e.target.value)} aria-invalid={!!errors[key] || undefined} aria-describedby={hint ? `hm-${key}-hint` : undefined} />
+      {hint && !errors[key] && (
+        <p id={`hm-${key}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {errors[key] && <p className="text-xs text-sev-critical">{errors[key]}</p>}
     </div>
   );
@@ -53,7 +61,7 @@ function InformationDialog({ item, onClose }) {
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Edit information · {item.model}</DialogTitle>
-          <DialogDescription>End of Support is not set here: it comes from the EOS Hardware records.</DialogDescription>
+          <DialogDescription>End of Support comes from the EOS Hardware records; the reference EOS date fills in only where a server has none.</DialogDescription>
         </DialogHeader>
         <form
           id="hw-model-info"
@@ -76,6 +84,7 @@ function InformationDialog({ item, onClose }) {
               <CategoryField id="hm-category" value={form.category} options={item.categories} onChange={(v) => set('category', v)} />
               {errors.category && <p className="text-xs text-sev-critical">{errors.category}</p>}
             </div>
+            {date('referenceEosDate', 'EOS date (reference)', REFERENCE_HINT)}
           </div>
           <div className="space-y-1">
             <Label htmlFor="hm-notes">Notes</Label>
@@ -99,13 +108,14 @@ function InformationDialog({ item, onClose }) {
 
 const ORIGIN_LABEL = { SEED: 'Demo data', MANUAL: null, IMPORT: null };
 
-export function HardwareModelDetailPage() {
+/** A model's page; `scope` is the reference it was opened from (EOS Hardware or Inventory → Hardware). */
+export function HardwareModelDetailPage({ scope = 'eos' }) {
   const { modelKey } = useParams();
   const { can } = useAuth();
   const [editing, setEditing] = useState(false);
-  const q = useQuery({ queryKey: ['hardware-models', modelKey], queryFn: () => api.get(`/hardware-models/${encodeURIComponent(modelKey)}`) });
+  const q = useQuery({ queryKey: ['hardware-models', 'model', scope, modelKey], queryFn: () => api.get(`/hardware-models/${encodeURIComponent(modelKey)}${hwScopeQuery(scope)}`) });
   const back = (
-    <Link to="/monitoring/hw/models" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <Link to={HW_MODEL_SCOPE[scope].path} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
       <ArrowLeft className="size-4" />
       Hardware model EOS
     </Link>
@@ -161,7 +171,12 @@ export function HardwareModelDetailPage() {
             { label: 'First available', value: m.firstAvailable && formatDate(m.firstAvailable) },
             { label: 'Sales status', value: m.salesStatus },
             { label: 'End of Sale', value: dated(m.endOfSale) },
-            { label: 'End of Support', value: <EndOfSupport m={m} />, hint: 'The EOS HW Date on the EOS Hardware records of this model’s servers' },
+            {
+              label: 'End of Support',
+              value: m.hasRecord ? <EndOfSupport m={m} /> : <span className="font-normal text-muted-foreground">No EOS Hardware record</span>,
+              hint: 'The EOS HW Date on the EOS Hardware records of this model’s servers',
+            },
+            { label: 'EOS date (reference)', value: m.referenceEosDate && <DateLine iso={m.referenceEosDate} tag={<TypedTag />} />, hint: `Typed for this model. ${REFERENCE_HINT}` },
             { label: 'Replacement', value: m.replacement },
           ]}
           right={[
@@ -181,7 +196,15 @@ export function HardwareModelDetailPage() {
         />
       </Panel>
 
-      <Panel className="mt-4" title={`Servers (${m.servers.length})`} description="Physical inventory servers with this model that have an EOS Hardware record.">
+      <Panel
+        className="mt-4"
+        title={`Servers (${m.servers.length})`}
+        description={
+          scope === 'inventory'
+            ? 'Physical inventory servers with this model; one without an EOS Hardware record uses the reference EOS date.'
+            : 'Physical inventory servers with this model that have an EOS Hardware record.'
+        }
+      >
         <ServerList servers={m.servers} />
       </Panel>
 

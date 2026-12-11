@@ -51,6 +51,8 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | C6 | Halaman detail model | Klik nama `9009-42A` | Halaman model: Generation, First available, Sales status, End of Sale, End of Support (sama dengan EOS HW Date di daftar), Replacement, dan daftar server | |
 | C7 | Isi informasi model | **Edit information** → isi Generation `Demo Gen` dan End of Sale → **Save** | Informasi tampil di halaman model; EOS HW Date dan record EOS Hardware tidak berubah | |
 | C8 | Tanggal berbeda dalam satu model | Buka record EOS Hardware salah satu server `9009-42A` (klik tanggalnya di daftar server) → **Edit** → ganti EOS HW Date → simpan → kembali ke Model EOS reference | `9009-42A` tampil **2 dates** dengan tanda peringatan; tombol **1 model has different EOS dates** muncul dan menyaring daftar. Kembalikan tanggalnya sesudah dicoba | |
+| C9 | Model reference di Inventory | **Inventory → Hardware → Model EOS reference** | Semua model server fisik muncul, juga yang belum punya record EOS Hardware; tombol **All · Has EOS record · No EOS record** menyaring daftar | |
+| C10 | Tanggal referensi | Klik model yang **No EOS record** → **Edit information** → isi **EOS date (reference)** → **Save** → kembali ke Inventory → Hardware | Tanggal tampil dengan tanda **Typed** di halaman model, di daftar model, dan di kolom EOS Hardware server-servernya; record EOS Hardware tidak berubah. Kosongkan lagi sesudah dicoba | |
 
 ## D. Inventory
 

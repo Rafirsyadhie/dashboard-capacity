@@ -174,7 +174,7 @@ It keeps users, roles, recommendation settings, value and column mappings and th
 | Inventory | **Inventory → Import CMDB** |
 | Patching | **Monitoring → Patching → Import** |
 
-Every import shows a review step before anything is saved: new records, updates, unchanged rows, rows that need review and rows that cannot be imported. After the inventory and EOS Hardware imports, open **EOS Hardware → Model EOS reference**: it lists the models of the physical inventory servers that have an EOS Hardware record, with the EOS date from those records. Click a model to see its page and fill in its generation, sales status, end of sale and replacement.
+Every import shows a review step before anything is saved: new records, updates, unchanged rows, rows that need review and rows that cannot be imported. After the inventory and EOS Hardware imports, open **EOS Hardware → Model EOS reference**: it lists the models of the physical inventory servers that have an EOS Hardware record, with the EOS date from those records. Click a model to see its page and fill in its generation, sales status, end of sale and replacement. **Inventory → Hardware → Model EOS reference** lists every model of the physical servers, and takes an EOS date typed per model for servers without an EOS Hardware record.
 
 **3. Replace the demo accounts.**
 

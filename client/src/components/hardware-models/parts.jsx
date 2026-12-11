@@ -9,29 +9,71 @@ import { cn } from '@/lib/utils';
 
 export const plural = (n, word) => `${formatNumber(n)} ${word}${n === 1 ? '' : 's'}`;
 
-/** A date with the time left (or gone) under it; red once the date is reached. */
-export function DateLine({ iso }) {
+/** A date with the time left (or gone) under it; red once the date is reached. `tag` follows the date. */
+export function DateLine({ iso, tag }) {
   const days = daysUntil(iso);
   return (
     <>
-      <div className="num font-medium">{formatDate(iso)}</div>
+      <div className="num font-medium">
+        {formatDate(iso)}
+        {tag}
+      </div>
       <div className={cn('num text-xs', days !== null && days < 0 ? 'text-sev-critical' : 'text-muted-foreground')}>{formatRelativeDays(days)}</div>
     </>
+  );
+}
+
+/** Marks an EOS date typed for the model (2026-12-11), so it is not taken for a record's date. */
+export function TypedTag({ className }) {
+  return (
+    <span className={cn('ml-1.5 inline-flex rounded-sm border px-1 align-middle font-sans text-[10px] font-medium leading-4 text-muted-foreground', className)} title="Typed for the model; used only for servers without an EOS Hardware record">
+      Typed
+    </span>
   );
 }
 
 /**
  * End of Support of a model: the EOS date on the EOS Hardware records of its servers. Several dates
  * are all shown, with a warning, so the team can see that the servers of one model differ.
+ * `typed` (Inventory reference): servers without a record use the date typed for the model.
  */
-export function EndOfSupport({ m }) {
+export function EndOfSupport({ m, typed = false }) {
+  if (typed && !m.hasRecord) {
+    if (!m.referenceEosDate) return <span className="text-muted-foreground">No EOS date</span>;
+    return (
+      <div>
+        <DateLine iso={m.referenceEosDate} tag={<TypedTag />} />
+      </div>
+    );
+  }
+  const noRecord = typed ? (m.serversWithoutRecord ?? 0) : 0;
   const missing = m.serversWithoutDate > 0 && m.eosDates.length > 0 && <div className="text-xs text-muted-foreground">{plural(m.serversWithoutDate, 'server')} without a date</div>;
-  if (m.eosDates.length === 0) return <span className="text-muted-foreground">No date</span>;
+  const unrecorded = noRecord > 0 && (
+    <div className="text-xs text-muted-foreground">
+      {m.referenceEosDate ? (
+        <>
+          {plural(noRecord, 'server')} without a record: <span className="num">{formatDate(m.referenceEosDate)}</span>
+          <TypedTag />
+        </>
+      ) : (
+        <>{plural(noRecord, 'server')} without an EOS record</>
+      )}
+    </div>
+  );
+  if (m.eosDates.length === 0) {
+    return (
+      <div>
+        <span className="text-muted-foreground">No date</span>
+        {unrecorded}
+      </div>
+    );
+  }
   if (m.eosDates.length === 1) {
     return (
       <div>
         <DateLine iso={m.eosDates[0]} />
         {missing}
+        {unrecorded}
       </div>
     );
   }
@@ -43,11 +85,12 @@ export function EndOfSupport({ m }) {
       </div>
       <div className="num text-xs text-muted-foreground">{m.eosDates.map(formatDate).join(' · ')}</div>
       {missing}
+      {unrecorded}
     </div>
   );
 }
 
-const SERVER_COLUMNS = 'sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_7rem]';
+const SERVER_COLUMNS = 'sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_8.5rem]';
 
 /** One value of a server row. On a phone, where there is no header row, its label shows in front of it. */
 function ServerField({ label, title, className, children }) {
@@ -86,9 +129,18 @@ export function ServerList({ servers }) {
                 <span className="text-muted-foreground">{s.application}</span>
               </ServerField>
               <ServerField label="EOS HW Date" className="sm:justify-end">
-                <Link to={`/records/${s.recordId}`} className="num text-primary hover:underline">
-                  {s.eosDate ? formatDate(s.eosDate) : 'No date'}
-                </Link>
+                {s.recordId ? (
+                  <Link to={`/records/${s.recordId}`} className="num text-primary hover:underline">
+                    {s.eosDate ? formatDate(s.eosDate) : 'No date'}
+                  </Link>
+                ) : s.eosDate ? (
+                  <span className="num">
+                    {formatDate(s.eosDate)}
+                    <TypedTag />
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">No EOS record</span>
+                )}
               </ServerField>
             </li>
           ))}

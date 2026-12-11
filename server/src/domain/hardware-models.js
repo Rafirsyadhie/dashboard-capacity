@@ -15,15 +15,17 @@ const HW_RECORD_OF_SERVER = Prisma.sql`
   WHERE ${EOS_MATCH}`;
 
 /**
- * Physical inventory servers that match an EOS Hardware record (decided 2026-12-10): the hardware
- * model reference lists their models. Each server carries its first matching record (earliest EOS
- * date), as the inventory Hardware tab shows it.
+ * Physical inventory servers for the hardware model reference. Scope 'eos' (decided 2026-12-10):
+ * only those that match an EOS Hardware record. Scope 'inventory' (2026-12-11): every physical
+ * server, record_id NULL when none matches. Each server carries its first matching record
+ * (earliest EOS date), as the inventory Hardware tab shows it.
  */
-export async function hwInventoryServers(db) {
+export async function hwInventoryServers(db, scope = 'eos') {
+  const join = scope === 'inventory' ? Prisma.sql`LEFT JOIN LATERAL` : Prisma.sql`JOIN LATERAL`;
   return db.$queryRaw`
     SELECT i.id, i.ip_address, i.hostname, i.application, i.vendor_hardware, i.hardware_model, ehw.id AS record_id, ehw.eos_date
     FROM inventory_items i
-    JOIN LATERAL (SELECT r.id, r.eos_date ${HW_RECORD_OF_SERVER} ORDER BY r.eos_date IS NULL, r.eos_date, r.id LIMIT 1) ehw ON TRUE
+    ${join} (SELECT r.id, r.eos_date ${HW_RECORD_OF_SERVER} ORDER BY r.eos_date IS NULL, r.eos_date, r.id LIMIT 1) ehw ON TRUE
     WHERE ${viewCondition('hardware')}
     ORDER BY i.ip_address_normalized, i.id`;
 }

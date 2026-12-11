@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileUp, Plus, Server } from 'lucide-react';
+import { FileUp, Library, Plus, Server } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { BulkDeleteBar, BulkDeleteButton, useRowSelection } from '@/components/common/BulkDelete';
@@ -7,6 +7,7 @@ import { DataTable, Pagination } from '@/components/common/DataTable';
 import { ExportButton } from '@/components/common/ExportButton';
 import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, PageHeader } from '@/components/common/states';
+import { TypedTag } from '@/components/hardware-models/parts';
 import { EosDate } from '@/components/inventory/EosDate';
 import { InventoryFormDialog } from '@/components/inventory/InventoryFormDialog';
 import { Button } from '@/components/ui/button';
@@ -52,12 +53,19 @@ function eosOsSource(r) {
   return r.eosOsDiffers ? `${from}; the inventory has a different date` : from;
 }
 
+/** Where the EOS Hardware date comes from: the record, or the date typed for the model (2026-12-11). */
+function eosHwSource(r) {
+  if (!r.eosHw) return null;
+  if (r.eosHw.source === 'model') return `No EOS Hardware record: the EOS date typed for ${r.eosHw.label ?? 'the model'}`;
+  return `${r.eosHw.label ?? 'EOS Hardware record'} (record #${r.eosHw.recordId})`;
+}
+
 function cellFor(c, r) {
   if (c.type === 'eos') {
     const column = c.id;
     if (column === 'eosOs') return <EosDate date={r.eosOs?.date ?? null} status={r.status.eosOs} source={eosOsSource(r)} />;
     if (column === 'eosDb') return <EosDate date={r.eosDb?.date ?? null} status={r.status.eosDb} source={r.eosDb ? `${r.eosDb.label ?? 'EOS DB record'} (record #${r.eosDb.recordId})` : null} />;
-    if (column === 'eosHw') return <EosDate date={r.eosHw?.date ?? null} status={r.status.eosHw} source={r.eosHw ? `${r.eosHw.label ?? 'EOS Hardware record'} (record #${r.eosHw.recordId})` : null} />;
+    if (column === 'eosHw') return <EosDate date={r.eosHw?.date ?? null} status={r.status.eosHw} source={eosHwSource(r)} tag={r.eosHw?.source === 'model' ? <TypedTag className="ml-0" /> : undefined} />;
     if (column === 'eosNearest') return <EosDate date={r.eosNearest} status={r.status.eosNearest} />;
     return <EosDate date={r.eosOsDate} status={r.status.eosOsDate} raw={r.eosOsDateRaw} />;
   }
@@ -226,11 +234,23 @@ export function InventoryPage({ view }) {
         description={VIEW_DESCRIPTION[view]}
         actions={
           // Importing is done from Inventory → Import CMDB (2026-12-11).
-          can('records.edit') ? (
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <Plus />
-              Add to inventory
-            </Button>
+          view === 'hardware' || can('records.edit') ? (
+            <>
+              {view === 'hardware' && (
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/inventory/hardware/models">
+                    <Library />
+                    Model EOS reference
+                  </Link>
+                </Button>
+              )}
+              {can('records.edit') && (
+                <Button size="sm" onClick={() => setCreating(true)}>
+                  <Plus />
+                  Add to inventory
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />

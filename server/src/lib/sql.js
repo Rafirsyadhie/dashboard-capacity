@@ -19,3 +19,13 @@ export function fieldOrderSql(expr, values) {
 
 /** A JS Date bound as a calendar date (dates are UTC midnight; the session time zone is UTC). */
 export const dateParam = (d) => Prisma.sql`${d}::date`;
+
+/**
+ * SQL twin of normKey(clean(value)) from lib/text.js: case ignored, runs of spaces made one, no
+ * spaces around ? / ( ) , : ' -. An empty value gives ''. Tests check it against the JS version.
+ */
+export function normKeySql(expr) {
+  const cleaned = Prisma.sql`LOWER(BTRIM(REGEXP_REPLACE((${expr})::text, ${'\\s+'}, ' ', 'g')))`;
+  const tight = Prisma.sql`REGEXP_REPLACE(${cleaned}, ${"\\s*([?/(),:'-])\\s*"}, ${'\\1'}, 'g')`;
+  return Prisma.sql`BTRIM(REGEXP_REPLACE(${tight}, ${'\\s+'}, ' ', 'g'))`;
+}

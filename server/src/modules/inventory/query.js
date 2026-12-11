@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { INVENTORY_COLUMNS, INVENTORY_VIEWS } from '../../domain/inventory.js';
 import { addMonthsUtc, toIsoDate } from '../../lib/dates.js';
-import { escapeLike, fieldOrderSql } from '../../lib/sql.js';
+import { escapeLike, fieldOrderSql, normKeySql } from '../../lib/sql.js';
 import { shortHostname } from '../../lib/text.js';
 
 /**
@@ -17,6 +17,8 @@ import { shortHostname } from '../../lib/text.js';
  * 2026-11-25, §5 Q10); the inventory's date is used only when no EOS OS record matches.
  * EOS DB prefers a record whose DB name contains the row's Database Type (then Version),
  * then the earliest EOS date; EOS Hardware takes the earliest EOS date.
+ * EOS Hardware of a physical server without an EOS Hardware record: the EOS date typed for its
+ * model on the hardware model reference (2026-12-11, choice A); a record always comes first.
  */
 
 const list = z
@@ -100,7 +102,13 @@ export const FROM_SQL = Prisma.sql`
     WHERE ${EOS_MATCH}
     ORDER BY r.eos_date IS NULL, r.eos_date, r.id
     LIMIT 1
-  ) ehw ON TRUE`;
+  ) ehw ON TRUE
+  LEFT JOIN hardware_model_eos hm ON ${viewCondition('hardware')} AND hm.model_key = ${hwModelKeySql(Prisma.sql`i.hardware_model`)}`;
+
+/** The hardware model key (domain/hardware-models.js hwModelKey) of a model column, in SQL. */
+export function hwModelKeySql(expr) {
+  return Prisma.sql`LEFT(${normKeySql(expr)}, 150)`;
+}
 
 /** Rows that belong to a view (decided with the project owner). */
 export function viewCondition(view) {
@@ -118,13 +126,16 @@ export function viewCondition(view) {
 /** EOS OS: the OS sheet's date when an EOS OS record matches, otherwise the row's own EOS OS Date. */
 const EOS_OS_SQL = Prisma.sql`COALESCE(eos_os.eos_date, i.eos_os_date)`;
 
+/** EOS Hardware: the record's date when one matches (even without a date), otherwise the date typed for the model. */
+const EOS_HW_SQL = Prisma.sql`(CASE WHEN ehw.id IS NOT NULL THEN ehw.eos_date ELSE hm.reference_eos_date END)`;
+
 /** Earliest of the OS, DB and Hardware EOS dates (NULL when none is known). */
-const NEAREST_SQL = Prisma.sql`CAST(NULLIF(LEAST(COALESCE(${EOS_OS_SQL}, DATE '9999-12-31'), COALESCE(edb.eos_date, DATE '9999-12-31'), COALESCE(ehw.eos_date, DATE '9999-12-31')), DATE '9999-12-31') AS DATE)`;
+const NEAREST_SQL = Prisma.sql`CAST(NULLIF(LEAST(COALESCE(${EOS_OS_SQL}, DATE '9999-12-31'), COALESCE(edb.eos_date, DATE '9999-12-31'), COALESCE(${EOS_HW_SQL}, DATE '9999-12-31')), DATE '9999-12-31') AS DATE)`;
 
 /** The EOS date a view is about: OS for Server, DB for Database, Hardware for Hardware, nearest for All. */
 export function viewEosSql(view) {
   if (view === 'db') return Prisma.sql`edb.eos_date`;
-  if (view === 'hardware') return Prisma.sql`ehw.eos_date`;
+  if (view === 'hardware') return EOS_HW_SQL;
   if (view === 'server') return EOS_OS_SQL;
   return NEAREST_SQL;
 }
@@ -182,7 +193,7 @@ export const SORTS = {
   criticality: fieldOrderSql(Prisma.sql`i.criticality`, ['Critical', 'Moderate', 'Non Critical']),
   eosOs: EOS_OS_SQL,
   eosDb: Prisma.sql`edb.eos_date`,
-  eosHw: Prisma.sql`ehw.eos_date`,
+  eosHw: EOS_HW_SQL,
   eosNearest: NEAREST_SQL,
   updatedAt: Prisma.sql`i.updated_at`,
 };
@@ -213,11 +224,12 @@ export function selectSql(today) {
     eos_os.id AS eos_os_record_id, eos_os.eos_date AS eos_os_record_date, eos_os.os_normalized AS eos_os_name, ${EOS_OS_SQL} AS eos_os_effective,
     edb.id AS eos_db_record_id, edb.eos_date AS eos_db_date, edb.db_name AS eos_db_name,
     ehw.id AS eos_hw_record_id, ehw.eos_date AS eos_hw_date, ehw.hardware_vendor AS eos_hw_vendor, ehw.hardware_model AS eos_hw_model,
+    hm.reference_eos_date AS eos_hw_typed_date, hm.model_key AS eos_hw_model_key, hm.model AS eos_hw_typed_model,
     ${NEAREST_SQL} AS eos_nearest_date,
     ${eosStatusSql(Prisma.sql`i.eos_os_date`, today)} AS eos_os_status,
     ${eosStatusSql(EOS_OS_SQL, today)} AS eos_os_effective_status,
     ${eosStatusSql(Prisma.sql`edb.eos_date`, today)} AS eos_db_status,
-    ${eosStatusSql(Prisma.sql`ehw.eos_date`, today)} AS eos_hw_status,
+    ${eosStatusSql(EOS_HW_SQL, today)} AS eos_hw_status,
     ${eosStatusSql(NEAREST_SQL, today)} AS eos_nearest_status`;
 }
 
@@ -267,7 +279,13 @@ export function mapRow(r) {
     /** The OS sheet and the inventory both have a date for this server, and they differ. */
     eosOsDiffers: r.eos_os_record_date instanceof Date && r.eos_os_date instanceof Date && date(r.eos_os_record_date) !== date(r.eos_os_date),
     eosDb: r.eos_db_record_id == null ? null : { recordId: Number(r.eos_db_record_id), date: date(r.eos_db_date), label: str(r.eos_db_name) },
-    eosHw: r.eos_hw_record_id == null ? null : { recordId: Number(r.eos_hw_record_id), date: date(r.eos_hw_date), label: [r.eos_hw_vendor, r.eos_hw_model].filter(Boolean).join(' ') || null },
+    // EOS Hardware: the record (source eos-record), else the date typed for the model (source model).
+    eosHw:
+      r.eos_hw_record_id != null
+        ? { recordId: Number(r.eos_hw_record_id), date: date(r.eos_hw_date), label: [r.eos_hw_vendor, r.eos_hw_model].filter(Boolean).join(' ') || null, source: 'eos-record' }
+        : r.eos_hw_typed_date instanceof Date
+          ? { recordId: null, date: date(r.eos_hw_typed_date), label: str(r.eos_hw_typed_model), modelKey: str(r.eos_hw_model_key), source: 'model' }
+          : null,
     eosNearest: date(r.eos_nearest_date),
     status: {
       eosOsDate: str(r.eos_os_status),

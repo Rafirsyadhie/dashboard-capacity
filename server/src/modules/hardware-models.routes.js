@@ -18,6 +18,10 @@ import { addInfoSheet, addTableSheet, fileStamp } from './exports/tabular.js';
  * the EOS Hardware records of its servers and is not changed here (decided 2026-12-10, option B).
  * The page keeps per model only information typed by hand: category, generation, first available,
  * sales status, end of sale, replacement and notes.
+ *
+ * Scope 'inventory' (2026-12-11, opened from Inventory → Hardware) lists every model of the physical
+ * inventory servers, with or without a record. The information is shared by both scopes, plus a
+ * reference EOS date typed per model that is used only for servers without an EOS Hardware record.
  */
 export const hardwareModelsRouter = Router();
 
@@ -43,9 +47,11 @@ async function canonicalCategory(raw) {
   return used.find((u) => u.category !== null && normKey(u.category) === normKey(value))?.category ?? value;
 }
 
-async function listing() {
+const scopeSchema = z.object({ scope: z.enum(['eos', 'inventory']).default('eos') });
+
+async function listing(scope = 'eos') {
   const [servers, records, entries] = await Promise.all([
-    hwInventoryServers(prisma),
+    hwInventoryServers(prisma, scope),
     prisma.eosRecord.findMany({ where: { category: 'HW' }, select: { hardwareModel: true } }),
     prisma.hardwareModelEos.findMany({ include: { updatedBy: { select: { fullName: true } } } }),
   ]);
@@ -64,14 +70,26 @@ async function listing() {
   }
   const items = [...groups.entries()].map(([modelKey, rows]) => {
     const entry = entryByKey.get(modelKey) ?? null;
-    const serverList = rows.map((r) => ({ inventoryId: r.id, ipAddress: r.ip_address, hostname: r.hostname, application: r.application, recordId: r.record_id, eosDate: toIsoDate(r.eos_date) }));
+    const referenceEosDate = toIsoDate(entry?.referenceEosDate ?? null);
+    // A server without an EOS Hardware record takes the date typed for the model (scope inventory only).
+    const serverList = rows.map((r) => {
+      const recordId = r.record_id ?? null;
+      const eosDate = recordId ? toIsoDate(r.eos_date) : referenceEosDate;
+      return { inventoryId: r.id, ipAddress: r.ip_address, hostname: r.hostname, application: r.application, recordId, eosDate, eosSource: recordId ? 'record' : eosDate ? 'typed' : null };
+    });
+    const withRecord = serverList.filter((s) => s.recordId);
     return {
       modelKey,
       model: mostCommon(rows.map((r) => r.hardware_model)),
       vendor: mostCommon(rows.map((r) => r.vendor_hardware)),
       /** End of Support: the distinct EOS dates on the EOS Hardware records of the model's servers. */
-      eosDates: [...new Set(serverList.map((s) => s.eosDate).filter((d) => !!d))].sort(),
-      serversWithoutDate: serverList.filter((s) => !s.eosDate).length,
+      eosDates: [...new Set(withRecord.map((s) => s.eosDate).filter((d) => !!d))].sort(),
+      /** Servers whose record has no EOS date. */
+      serversWithoutDate: withRecord.filter((s) => !s.eosDate).length,
+      /** Servers with no EOS Hardware record (scope inventory); they use referenceEosDate. */
+      serversWithoutRecord: serverList.length - withRecord.length,
+      hasRecord: withRecord.length > 0,
+      referenceEosDate,
       recordCount: recordCount.get(modelKey) ?? 0,
       category: entry?.category ?? null,
       generation: entry?.generation ?? null,
@@ -86,10 +104,12 @@ async function listing() {
       servers: serverList,
     };
   });
-  // Earliest End of Support first, so the model with the most urgent server is on top.
+  // Earliest End of Support first, so the model with the most urgent server is on top; a typed date
+  // counts when some server has no record.
+  const earliest = (m) => [m.eosDates[0], m.serversWithoutRecord > 0 ? m.referenceEosDate : null].filter((d) => !!d).sort()[0] ?? null;
   items.sort((a, b) => {
-    const da = a.eosDates[0] ?? null;
-    const db = b.eosDates[0] ?? null;
+    const da = earliest(a);
+    const db = earliest(b);
     if (da !== db) return da === null ? 1 : db === null ? -1 : da.localeCompare(db);
     return a.model.localeCompare(b.model);
   });
@@ -102,8 +122,8 @@ async function listing() {
   };
 }
 
-hardwareModelsRouter.get('/', view, async (_req, res) => {
-  res.json(await listing());
+hardwareModelsRouter.get('/', view, async (req, res) => {
+  res.json(await listing(parse(scopeSchema, req.query).scope));
 });
 
 const optionalDate = z
@@ -129,21 +149,22 @@ const saveSchema = z.object({
   endOfSale: optionalDate,
   replacement: z.string().max(150).nullish(),
   notes: z.string().max(500).nullish(),
+  referenceEosDate: optionalDate,
 });
 
-const AUDIT_KEYS = ['vendor', 'model', 'category', 'generation', 'firstAvailable', 'salesStatus', 'endOfSale', 'replacement', 'notes'];
+const AUDIT_KEYS = ['vendor', 'model', 'category', 'generation', 'firstAvailable', 'salesStatus', 'endOfSale', 'replacement', 'notes', 'referenceEosDate'];
 
 /**
- * Saves the information typed by hand for a listed model. Vendor and model come from inventory. EOS
- * Hardware records are not touched.
+ * Saves the information typed by hand for a model of a physical inventory server (either scope).
+ * Vendor and model come from inventory. EOS Hardware records are not touched.
  */
 hardwareModelsRouter.put('/', edit, async (req, res) => {
   const user = currentUser(req);
   const body = parse(saveSchema, req.body);
   const modelKey = hwModelKey(body.model);
-  const item = (await listing()).items.find((i) => i.modelKey === modelKey);
+  const item = (await listing('inventory')).items.find((i) => i.modelKey === modelKey);
   if (!item) {
-    const message = 'This model is not on a physical inventory server with an EOS Hardware record';
+    const message = 'This model is not on a physical inventory server';
     throw badRequest(message, [{ path: 'model', message }]);
   }
   const data = {
@@ -157,6 +178,7 @@ hardwareModelsRouter.put('/', edit, async (req, res) => {
     endOfSale: body.endOfSale,
     replacement: clean(body.replacement, 150),
     notes: clean(body.notes, 500),
+    referenceEosDate: body.referenceEosDate,
   };
   const existing = await prisma.hardwareModelEos.findUnique({ where: { modelKey } });
   const changes = diffFields(existing ?? {}, data, AUDIT_KEYS);
@@ -180,11 +202,14 @@ hardwareModelsRouter.put('/', edit, async (req, res) => {
 });
 
 const asDate = (iso) => (iso ? new Date(`${iso}T00:00:00.000Z`) : null);
+const EOS_SOURCE_LABEL = { record: 'EOS Hardware record', typed: 'Typed for the model' };
 /** End of Support in a cell: the date, or every date when the servers' records differ. */
 const endOfSupportCell = (r) => (r.eosDates.length > 1 ? r.eosDates.join(', ') : asDate(r.eosDates[0] ?? null));
 
-hardwareModelsRouter.get('/export', view, exportPerm, async (_req, res) => {
-  const { items, serverCount } = await listing();
+hardwareModelsRouter.get('/export', view, exportPerm, async (req, res) => {
+  const { scope } = parse(scopeSchema, req.query);
+  const inventory = scope === 'inventory';
+  const { items, serverCount } = await listing(scope);
   const wb = new ExcelJS.Workbook();
   wb.creator = 'PAC-MAN Monitoring';
   addTableSheet(wb, {
@@ -198,8 +223,10 @@ hardwareModelsRouter.get('/export', view, exportPerm, async (_req, res) => {
       { header: 'Sales status', value: (r) => r.salesStatus, width: 18 },
       { header: 'End of Sale', value: (r) => asDate(r.endOfSale), numFmt: 'd mmm yyyy', width: 14 },
       { header: 'End of Support', value: endOfSupportCell, numFmt: 'd mmm yyyy', width: 16 },
+      ...(inventory ? [{ header: 'EOS date (reference)', value: (r) => asDate(r.referenceEosDate), numFmt: 'd mmm yyyy', width: 16 }] : []),
       { header: 'Replacement', value: (r) => r.replacement, width: 24 },
       { header: 'Servers', value: (r) => r.servers.length, width: 10 },
+      ...(inventory ? [{ header: 'Servers without an EOS record', value: (r) => r.serversWithoutRecord, width: 14 }] : []),
       { header: 'EOS Hardware records', value: (r) => r.recordCount, width: 12 },
       { header: 'Notes', value: (r) => r.notes, width: 48 },
     ],
@@ -214,26 +241,33 @@ hardwareModelsRouter.get('/export', view, exportPerm, async (_req, res) => {
       { header: 'Fullname', value: (r) => r.hostname, width: 32 },
       { header: 'Application', value: (r) => r.application, width: 28 },
       { header: 'EOS HW Date', value: (r) => asDate(r.eosDate), numFmt: 'd mmm yyyy', width: 14 },
+      ...(inventory ? [{ header: 'Date from', value: (r) => EOS_SOURCE_LABEL[r.eosSource] ?? 'No EOS record', width: 22 }] : []),
     ],
     rows: items.flatMap((m) => m.servers.map((s) => ({ ...s, vendor: m.vendor, model: m.model }))),
   });
   addInfoSheet(wb, 'Hardware model reference', [
     ['Generated', new Date().toISOString().replace('T', ' ').slice(0, 16)],
-    ['Rule', 'Models of the physical inventory servers that match an EOS Hardware record (IP + Application). End of Support is the EOS HW Date on the EOS Hardware records of those servers; several dates are listed when they differ.'],
+    [
+      'Rule',
+      inventory
+        ? 'Every model of the physical inventory servers. End of Support is the EOS HW Date on the EOS Hardware records (IP + Application) of its servers; a server without a record uses the EOS date typed for the model.'
+        : 'Models of the physical inventory servers that match an EOS Hardware record (IP + Application). End of Support is the EOS HW Date on the EOS Hardware records of those servers; several dates are listed when they differ.',
+    ],
     ['Models', String(items.length)],
     ['Servers', String(serverCount)],
   ]);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="hardware-model-eos-${fileStamp()}.xlsx"`);
+  res.setHeader('Content-Disposition', `attachment; filename="hardware-model-eos${inventory ? '-inventory' : ''}-${fileStamp()}.xlsx"`);
   await wb.xlsx.write(res);
   res.end();
 });
 
-/** One listed model, for its detail page. */
+/** One listed model, for its detail page (the scope it was opened from). */
 hardwareModelsRouter.get('/:modelKey', view, async (req, res) => {
-  const { items, categories } = await listing();
+  const { scope } = parse(scopeSchema, req.query);
+  const { items, categories } = await listing(scope);
   const item = items.find((i) => i.modelKey === hwModelKey(req.params.modelKey));
-  if (!item) throw notFound('This model is not on a physical inventory server with an EOS Hardware record');
+  if (!item) throw notFound(scope === 'inventory' ? 'This model is not on a physical inventory server' : 'This model is not on a physical inventory server with an EOS Hardware record');
   res.json({ ...item, categories });
 });
 

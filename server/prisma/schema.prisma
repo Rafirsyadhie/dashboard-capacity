@@ -758,6 +758,9 @@ model HardwareModelEos {
   endOfSale      DateTime?   @map("end_of_sale") @db.Date
   replacement    String?     @db.VarChar(150)
   notes          String?     @db.VarChar(500)
+  /// EOS date typed for the model (2026-12-11): used only for physical inventory servers of the model
+  /// without an EOS Hardware record; a record's own EOS date always comes first.
+  referenceEosDate DateTime? @map("reference_eos_date") @db.Date
   origin         ValueOrigin @default(MANUAL)
   createdById    Int?        @map("created_by")
   updatedById    Int?        @map("updated_by")

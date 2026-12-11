@@ -21,6 +21,9 @@ import { prepareOsInput } from '../src/domain/records/writer.js';
 import { buildPreview as buildEosPreview } from '../src/modules/imports/import.service.js';
 import { parseXlsx } from '../src/modules/imports/parser.js';
 import { prisma } from '../src/lib/prisma.js';
+import { Prisma } from '@prisma/client';
+import { hwModelKey } from '../src/domain/hardware-models.js';
+import { hwModelKeySql } from '../src/modules/inventory/query.js';
 
 /** The text of a pdfmake PDF (standard fonts): inflates each content stream and joins every TJ (pdfmake writes one per word, its trailing space included). */
 function pdfText(pdf) {
@@ -1790,6 +1793,88 @@ describe('hardware model EOS (models from inventory, End of Support from EOS Har
     } finally {
       await prisma.hardwareModelEos.deleteMany({ where: { modelKey: key } });
       for (const id of ids) await call('DELETE', `/records/${id}`, { as: 'cm.rina' });
+      for (const id of inventoryIds) await call('DELETE', `/inventory/${id}`, { as: 'cm.rina' });
+    }
+  });
+
+  it('computes the model key in SQL as in JS, so Inventory finds the typed date of a model', async () => {
+    for (const s of ['  PowerEdge   R740 ', 'ProLiant DL380 Gen10 / Plus', "HP ( ProLiant ) , DL - 380 : x ' y ?", 'a\tb\nc', '   ', 'x'.repeat(200)]) {
+      const [row] = await prisma.$queryRaw`SELECT ${hwModelKeySql(Prisma.sql`${s}::text`)} AS k`;
+      expect(row.k, s).toBe(hwModelKey(s) ?? '');
+    }
+  });
+
+  it('Inventory reference lists every physical model; a typed EOS date fills in only servers without a record (2026-12-11)', async () => {
+    const MODEL = 'Test Model QX-7';
+    const key = MODEL.toLowerCase();
+    const APP = 'zz hw inventory ref test';
+    const recordIds = [];
+    const inventoryIds = [];
+    const list = async (scope) => (await call('GET', `/hardware-models${scope === 'inventory' ? '?scope=inventory' : ''}`, { as: 'viewer.ops' })).json.items.find((i) => i.modelKey === key);
+    const row = async (id) => (await call('GET', `/inventory/${id}`, { as: 'cm.rina' })).json;
+    const addServer = async (ip, isVirtual = 'Physic') => {
+      const inv = await call('POST', '/inventory', { as: 'cm.rina', body: { values: { hostname: `zz-hw-invref-${ip.split('.').pop()}`, ipAddress: ip, application: APP, isVirtual, vendorHardware: 'Test', hardwareModel: MODEL } } });
+      expect(inv.status).toBe(201);
+      inventoryIds.push(inv.json.id);
+      return inv.json.id;
+    };
+    try {
+      // Two physical servers and no EOS Hardware record: only the Inventory reference lists the model.
+      const a = await addServer('10.252.1.1');
+      const b = await addServer('10.252.1.2');
+      const virtual = await addServer('10.252.1.3', 'Virtual');
+      expect(await list('eos')).toBeUndefined();
+      expect(await list('inventory')).toMatchObject({ hasRecord: false, serversWithoutRecord: 2, eosDates: [], referenceEosDate: null, recordCount: 0 });
+      expect((await call('GET', `/hardware-models/${encodeURIComponent(key)}`, { as: 'viewer.ops' })).status).toBe(404);
+      expect((await call('GET', `/hardware-models/${encodeURIComponent(key)}?scope=inventory`, { as: 'viewer.ops' })).status).toBe(200);
+      expect((await call('GET', '/hardware-models?scope=other', { as: 'viewer.ops' })).status).toBe(400);
+      expect((await row(a)).eosHw).toBeNull();
+
+      // A reference EOS date typed for the model: its servers without a record use it, marked as typed.
+      expect((await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, referenceEosDate: 'later' } })).status).toBe(400);
+      const saved = await call('PUT', '/hardware-models', { as: 'cm.rina', body: { model: MODEL, referenceEosDate: '2029-06-30' } });
+      expect(saved.status).toBe(200);
+      expect(saved.json.changed).toContain('referenceEosDate');
+      let m = await list('inventory');
+      expect(m).toMatchObject({ referenceEosDate: '2029-06-30', hasRecord: false });
+      expect(m.servers.map((s) => [s.eosDate, s.eosSource])).toEqual([['2029-06-30', 'typed'], ['2029-06-30', 'typed']]);
+      expect((await row(a)).eosHw).toMatchObject({ recordId: null, date: '2029-06-30', source: 'model', modelKey: key, label: MODEL });
+      // Only physical servers take it.
+      expect((await row(virtual)).eosHw).toBeNull();
+      // The Inventory Hardware tab sorts and filters by it like any EOS date.
+      const tab = await call('GET', '/inventory?view=hardware&q=zz-hw-invref&eosStatus=LATER&pageSize=50', { as: 'viewer.ops' });
+      expect(tab.json.items.map((r) => [r.id, r.eosHw?.date, r.status.eosHw])).toEqual([[a, '2029-06-30', 'LATER'], [b, '2029-06-30', 'LATER']]);
+
+      // A record for one server: its date comes first; the other server keeps the typed date.
+      const rec = await call('POST', '/records', { as: 'cm.rina', body: { category: 'HW', values: { assetName: 'hw-inventory-ref-1', ipAddress: '10.252.1.1', application: APP, serialNumber: 'HWINVREF1', hardwareModel: MODEL, eosDate: '2028-01-31' } } });
+      expect(rec.status).toBe(201);
+      recordIds.push(rec.json.id);
+      m = await list('inventory');
+      expect(m).toMatchObject({ hasRecord: true, serversWithoutRecord: 1, eosDates: ['2028-01-31'], referenceEosDate: '2029-06-30', recordCount: 1 });
+      expect((await row(a)).eosHw).toMatchObject({ recordId: rec.json.id, date: '2028-01-31', source: 'eos-record' });
+      expect((await row(b)).eosHw).toMatchObject({ recordId: null, date: '2029-06-30', source: 'model' });
+      // The EOS reference now lists the model with the record's date only; the typed date rides along for its page.
+      const eos = await list('eos');
+      expect(eos).toMatchObject({ eosDates: ['2028-01-31'], serversWithoutRecord: 0, referenceEosDate: '2029-06-30' });
+      expect(eos.servers.map((s) => s.recordId)).toEqual([rec.json.id]);
+
+      // The Inventory export adds the reference date and where each server's date comes from.
+      const res = await fetch(`${base}/api/hardware-models/export?scope=inventory`, { headers: { Cookie: cookies['viewer.ops'] } });
+      expect(res.status).toBe(200);
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await res.arrayBuffer());
+      expect(wb.worksheets[0].getRow(1).values).toEqual(expect.arrayContaining(['EOS date (reference)', 'Servers without an EOS record']));
+      expect(wb.worksheets[1].getRow(1).values).toContain('Date from');
+      const sources = [];
+      wb.worksheets[1].eachRow((r, i) => i > 1 && r.getCell(2).value === MODEL && sources.push(r.getCell(7).value));
+      expect(sources.sort()).toEqual(['EOS Hardware record', 'Typed for the model']);
+
+      const entry = await prisma.hardwareModelEos.findUniqueOrThrow({ where: { modelKey: key } });
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'hardware_model_eos', entityId: String(entry.id) }, include: { changes: true } });
+      expect(audit.changes.map((c) => c.fieldName)).toContain('referenceEosDate');
+    } finally {
+      await prisma.hardwareModelEos.deleteMany({ where: { modelKey: key } });
+      for (const id of recordIds) await call('DELETE', `/records/${id}`, { as: 'cm.rina' });
       for (const id of inventoryIds) await call('DELETE', `/inventory/${id}`, { as: 'cm.rina' });
     }
   });

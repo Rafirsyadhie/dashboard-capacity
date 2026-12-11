@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
+import { hwModelPath } from '@/lib/hardwareModels';
 import { daysUntil, EOS_STATUS_LABEL, INVENTORY_FIELDS, INVENTORY_SHEET, rowLabel } from '@/lib/inventory';
 import { cn } from '@/lib/utils';
 
@@ -155,10 +156,18 @@ export function InventoryDetailPage() {
             )}
           </EosTile>
           <EosTile label="EOS Hardware · app" date={d.eosHw?.date ?? null} status={d.status.eosHw}>
-            {d.eosHw ? (
+            {d.eosHw?.recordId ? (
               <Link to={`/records/${d.eosHw.recordId}`} className="text-primary underline-offset-2 hover:underline">
                 {d.eosHw.label ?? `EOS Hardware record #${d.eosHw.recordId}`}
               </Link>
+            ) : d.eosHw ? (
+              <span className="text-muted-foreground">
+                No EOS Hardware record: the EOS date typed for{' '}
+                <Link to={hwModelPath(d.eosHw.modelKey, 'inventory')} className="text-primary underline-offset-2 hover:underline">
+                  {d.eosHw.label ?? 'the model'}
+                </Link>{' '}
+                is used
+              </span>
             ) : (
               <span className="text-muted-foreground">No EOS Hardware record for this IP and application</span>
             )}
