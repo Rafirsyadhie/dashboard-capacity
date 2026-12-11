@@ -62,21 +62,23 @@ recordsRouter.get('/', view, async (req, res) => {
 });
 
 /**
- * Counts for the tabs of the EOS monitoring pages and their summary charts (action states, priority,
- * EOS due), with every filter except the tab itself. The Target date missed tab also counts records
- * whose EOS is overdue; `states` counts each record once (2026-12-11).
+ * Counts for the tabs of the EOS monitoring pages and their summary cards. The tab counts use every
+ * filter except the tab. The cards cross-filter (2026-12-11): each follows every choice except its
+ * own, so the Action status card (`states`, each record once) leaves out the tab and the Action status
+ * filter, Priority leaves out Priority and EOS due leaves out EOS due. The Target date missed tab
+ * also counts records whose EOS is overdue.
  */
 recordsRouter.get('/summary', view, async (req, res) => {
-  const filters = { ...parse(filterSchema, req.query), tab: undefined };
+  const filters = parse(filterSchema, req.query);
   const today = todayUtc();
-  const where = buildWhere(filters, today);
+  const where = buildWhere({ ...filters, tab: undefined }, today);
   const parts = RECORD_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`COUNT(*) FILTER (WHERE ${tabConditionSql(t, today)}) AS ${Prisma.raw(`"${t}"`)}`);
   const stateParts = RECORD_STATES.map((s) => Prisma.sql`COUNT(*) FILTER (WHERE ${stateConditionSql(s, today)}) AS ${Prisma.raw(`"${s}"`)}`);
   const [rows, states, priorities, due] = await Promise.all([
     prisma.$queryRaw`SELECT COUNT(*) AS total, ${Prisma.join(parts)} ${FROM_SQL} ${where}`,
-    prisma.$queryRaw`SELECT ${Prisma.join(stateParts)} ${FROM_SQL} ${where}`,
-    prisma.$queryRaw`SELECT rec.priority AS p, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY p`,
-    prisma.$queryRaw`SELECT ${eosDueSql(today)} AS d, COUNT(*) AS n ${FROM_SQL} ${where} GROUP BY d`,
+    prisma.$queryRaw`SELECT ${Prisma.join(stateParts)} ${FROM_SQL} ${buildWhere({ ...filters, tab: undefined, actionStatus: [] }, today)}`,
+    prisma.$queryRaw`SELECT rec.priority AS p, COUNT(*) AS n ${FROM_SQL} ${buildWhere({ ...filters, priority: [] }, today)} GROUP BY p`,
+    prisma.$queryRaw`SELECT ${eosDueSql(today)} AS d, COUNT(*) AS n ${FROM_SQL} ${buildWhere({ ...filters, eosDue: [] }, today)} GROUP BY d`,
   ]);
   res.json({
     ...Object.fromEntries(Object.entries(rows[0] ?? {}).map(([k, v]) => [k, Number(v ?? 0)])),

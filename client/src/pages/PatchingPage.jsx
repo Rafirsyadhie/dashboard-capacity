@@ -377,7 +377,7 @@ export function PatchingPage() {
           </>
         }
       />
-      <PatchingSummaryCharts summary={list.data?.summary} active={filters.multi} onToggle={toggleFilter} activeTab={tab} onPick={pickActionState} />
+      <PatchingSummaryCharts summary={list.data?.summary} active={filters.multi} onToggle={toggleFilter} activeTab={tab} tabLabel={tab === 'all' ? null : TABS.find((t) => t.key === tab)?.label} onPick={pickActionState} />
       <ViewTabs tabs={TABS} active={tab} counts={tabCounts} onChange={setTab} label="Patching views" />
       <p className="mb-4 text-sm text-muted-foreground">{TAB_HELP[tab]}</p>
       <div className="rounded-lg border bg-card">

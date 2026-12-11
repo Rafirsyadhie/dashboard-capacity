@@ -1,4 +1,4 @@
-import { Card, PRIORITIES, PRIORITY_BAR, Row } from '@/components/records/EosSummaryCharts';
+import { Card, filteredNote, PRIORITIES, PRIORITY_BAR, Row } from '@/components/records/EosSummaryCharts';
 import { PRIORITY_LABEL } from '@/lib/format';
 import { SLA_STATUS_HINT } from '@/lib/patching';
 import { cn } from '@/lib/utils';
@@ -37,28 +37,37 @@ export function PatchingSummaryCharts({
   active,
   onToggle,
   activeTab,
+  tabLabel,
   onPick,
 }) {
   const charts = summary?.charts;
-  const tabs = summary?.tabs;
-  const total = tabs?.all ?? 0;
   const max = (rec) => Math.max(1, ...Object.values(rec ?? {}));
+  const sum = (rec) => Object.values(rec ?? {}).reduce((a, b) => a + b, 0);
   const is = (key, value) => (active[key] ?? []).includes(value);
   const byStatus = charts?.actionStatus ?? {};
+  const total = sum(byStatus);
   const statusItems = STATUS_ITEMS.filter((a) => !a.optional || byStatus[a.key] || is('actionStatus', a.key));
+  // Cross-filter (2026-12-11): each card follows the other cards' choices, not its own (it stays whole, other rows dimmed).
+  const isChosen = (a) => (a.tab ? activeTab === a.tab : is('actionStatus', a.key));
+  const statusChosen = statusItems.some(isChosen);
+  const priorities = active.priority ?? [];
+  const slas = active.slaStatus ?? [];
+  const actionName = is('actionStatus', 'UNMAPPED') ? 'Unmapped' : tabLabel;
+  const priorityNames = priorities.map((p) => PRIORITY_LABEL[p]);
+  const slaNames = SLA_ORDER.filter((s) => slas.includes(s.key)).map((s) => s.label);
   return (
     <div className="mb-4 grid gap-3 md:grid-cols-3">
-      <Card title="Action status">
+      <Card title="Action status" note={filteredNote([...priorityNames, ...slaNames])}>
         <div className="mb-2.5 flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-muted" aria-hidden>
           {statusItems.map((a) => {
             const v = byStatus[a.key] ?? 0;
-            return v ? <div key={a.key} className={a.color} style={{ width: `${(v / Math.max(1, total)) * 100}%` }} /> : null;
+            return v ? <div key={a.key} className={cn(a.color, statusChosen && !isChosen(a) && 'opacity-40')} style={{ width: `${(v / Math.max(1, total)) * 100}%` }} /> : null;
           })}
         </div>
         <ul className="space-y-0.5">
           {statusItems.map((a) => {
             const v = byStatus[a.key] ?? 0;
-            const selected = a.tab ? activeTab === a.tab : is('actionStatus', a.key);
+            const selected = isChosen(a);
             return (
               <li key={a.key}>
                 <button
@@ -66,7 +75,7 @@ export function PatchingSummaryCharts({
                   onClick={() => (a.tab ? onPick(selected ? 'all' : a.tab, false) : onPick('all', !selected))}
                   title={a.tab ? `${a.hint} Opens the ${a.label} tab.` : `${a.hint} Shows only these findings.`}
                   aria-pressed={selected}
-                  className={cn('flex w-full items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50', selected && 'bg-accent')}
+                  className={cn('flex w-full items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50', selected && 'bg-accent', statusChosen && !selected && 'opacity-50')}
                 >
                   <span className={cn('size-2 shrink-0 rounded-full', a.color)} aria-hidden />
                   <span className="flex-1 truncate text-muted-foreground">{a.label}</span>
@@ -78,17 +87,17 @@ export function PatchingSummaryCharts({
           })}
         </ul>
       </Card>
-      <Card title="Priority" className="hidden md:block">
+      <Card title="Priority" note={filteredNote([actionName, ...slaNames])} className="hidden md:block">
         <ul className="space-y-1.5">
           {PRIORITIES.map((p) => (
-            <Row key={p} label={PRIORITY_LABEL[p]} value={charts?.priority[p] ?? 0} max={max(charts?.priority)} bar={PRIORITY_BAR[p]} active={is('priority', p)} title={`Show ${PRIORITY_LABEL[p]} findings`} onClick={() => onToggle('priority', p)} />
+            <Row key={p} label={PRIORITY_LABEL[p]} value={charts?.priority[p] ?? 0} max={max(charts?.priority)} bar={PRIORITY_BAR[p]} active={is('priority', p)} dimmed={priorities.length > 0 && !is('priority', p)} title={`Show ${PRIORITY_LABEL[p]} findings`} onClick={() => onToggle('priority', p)} />
           ))}
         </ul>
       </Card>
-      <Card title="SLA due" className="hidden md:block">
+      <Card title="SLA due" note={filteredNote([actionName, ...priorityNames])} className="hidden md:block">
         <ul className="space-y-1.5">
           {SLA_ORDER.map((sl) => (
-            <Row key={sl.key} label={sl.label} value={charts?.sla[sl.key] ?? 0} max={max(charts?.sla)} total={total} bar={sl.bar} active={is('slaStatus', sl.key)} title={SLA_STATUS_HINT[sl.key]} onClick={() => onToggle('slaStatus', sl.key)} />
+            <Row key={sl.key} label={sl.label} value={charts?.sla[sl.key] ?? 0} max={max(charts?.sla)} total={sum(charts?.sla)} bar={sl.bar} active={is('slaStatus', sl.key)} dimmed={slas.length > 0 && !is('slaStatus', sl.key)} title={SLA_STATUS_HINT[sl.key]} onClick={() => onToggle('slaStatus', sl.key)} />
           ))}
         </ul>
       </Card>

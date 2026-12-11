@@ -60,13 +60,18 @@ async function summaryFor(filters, today) {
     return rows.filter((r) => r.v !== null && r.v !== '').map((r) => ({ value: String(r.v), count: Number(r.n) }));
   };
   const tabParts = PATCHING_TABS.filter((t) => t !== 'all').map((t) => Prisma.sql`COUNT(*) FILTER (WHERE ${tabConditionSql(t, today)}) AS ${Prisma.raw(`"${t}"`)}`);
-  // Summary charts (action status, priority, SLA due): every filter except the tab, like the tab counts.
-  const chartWhere = buildWhere(filters, today, { skip: 'tab' });
-  const countBy = async (expr) => {
-    const rows = await prisma.$queryRaw`SELECT ${expr} AS s, COUNT(*) AS n ${FROM_SQL} ${chartWhere} GROUP BY s`;
+  // Summary cards (action status, priority, SLA due) cross-filter (2026-12-11): each follows every choice
+  // except its own. Action status leaves out the tab and the Action status filter (its Unmapped row),
+  // Priority leaves out Priority, SLA due leaves out SLA due.
+  const countBy = async (expr, f) => {
+    const rows = await prisma.$queryRaw`SELECT ${expr} AS s, COUNT(*) AS n ${FROM_SQL} ${buildWhere(f, today)} GROUP BY s`;
     return Object.fromEntries(rows.filter((r) => r.s).map((r) => [r.s, Number(r.n)]));
   };
-  const chartsPromise = Promise.all([countBy(actionStatusSql(today)), countBy(prioritySql(today)), countBy(slaStatusSql(today))]);
+  const chartsPromise = Promise.all([
+    countBy(actionStatusSql(today), { ...filters, tab: undefined, actionStatus: [] }),
+    countBy(prioritySql(today), { ...filters, priority: [] }),
+    countBy(slaStatusSql(today), { ...filters, slaStatus: [] }),
+  ]);
   const [totals, vulnStatus, sla, tabRows] = await Promise.all([
     prisma.$queryRaw`SELECT COUNT(*) AS n, COUNT(DISTINCT COALESCE(p.ip_address_normalized, p.ip_address)) AS hosts ${FROM_SQL} ${buildWhere(filters, today)}`,
     by('vuln_status', 'vulnStatus'),

@@ -1604,6 +1604,41 @@ describe('tabs of the EOS and Patching pages', () => {
     expect((await call('GET', '/records?category=OS&tab=escalated&pageSize=1', { as: 'viewer.ops' })).status).toBe(200);
   });
 
+  it('cross-filters the EOS summary cards: each follows every choice except its own (2026-12-11)', async () => {
+    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    const get = async (q) => (await call('GET', `/records/summary?category=OS${q}`, { as: 'viewer.ops' })).json;
+    const count = async (q) => (await call('GET', `/records?category=OS${q}&pageSize=1`, { as: 'viewer.ops' })).json.total;
+    const base = await get('');
+    // A tab: the Action status card and the tab counts leave it out; EOS due and Priority follow it.
+    const tab = await get('&tab=onTrack');
+    expect(tab.states).toEqual(base.states);
+    expect(tab.onTrack).toBe(base.onTrack);
+    expect(sum(tab.byEosDue)).toBe(await count('&tab=onTrack'));
+    // A priority: the Priority card stays whole; Action status and EOS due follow it.
+    const high = await get('&priority=HIGH');
+    expect(high.byPriority).toEqual(base.byPriority);
+    expect(sum(high.states)).toBe(await count('&priority=HIGH'));
+    expect(sum(high.byEosDue)).toBe(await count('&priority=HIGH'));
+    // An EOS due choice: the EOS due card stays whole.
+    expect((await get('&eosDue=PASSED')).byEosDue).toEqual(base.byEosDue);
+  });
+
+  it('cross-filters the Patching summary cards, Unmapped included (2026-12-11)', async () => {
+    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    const get = async (q) => (await call('GET', `/patching?pageSize=1${q}`, { as: PATCH_VIEWER })).json;
+    const base = await get('');
+    const tab = await get('&tab=notStarted');
+    expect(tab.summary.charts.actionStatus).toEqual(base.summary.charts.actionStatus);
+    expect(sum(tab.summary.charts.priority)).toBe(tab.total);
+    expect(sum(tab.summary.charts.sla)).toBe(tab.total);
+    // Unmapped (the Action status filter) leaves the Action status card whole.
+    expect((await get('&actionStatus=UNMAPPED')).summary.charts.actionStatus).toEqual(base.summary.charts.actionStatus);
+    const high = await get('&priority=HIGH');
+    expect(high.summary.charts.priority).toEqual(base.summary.charts.priority);
+    expect(sum(high.summary.charts.actionStatus)).toBe(high.total);
+    expect((await get('&slaStatus=PASSED')).summary.charts.sla).toEqual(base.summary.charts.sla);
+  });
+
   it('counts each Patching tab like the list filtered by that tab', async () => {
     const base = await call('GET', '/patching?pageSize=1', { as: PATCH_VIEWER });
     const tabs = base.json.summary.tabs;

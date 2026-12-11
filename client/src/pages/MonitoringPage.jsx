@@ -211,8 +211,9 @@ export function MonitoringPage({ category }) {
     placeholderData: keepPreviousData,
   });
   const summary = useQuery({
-    queryKey: ['records-summary', category, filters.apiParams],
-    queryFn: () => api.get(`/records/summary${toQuery({ ...filters.apiParams, category })}`),
+    // With the tab: the Priority and EOS due cards follow it (cross-filter, 2026-12-11); the tab counts leave it out.
+    queryKey: ['records-summary', category, filters.apiParams, tab],
+    queryFn: () => api.get(`/records/summary${toQuery({ ...filters.apiParams, ...tabParam, category })}`),
     placeholderData: keepPreviousData,
   });
   const tabCounts = summary.data
@@ -271,6 +272,7 @@ export function MonitoringPage({ category }) {
       <EosSummaryCharts
         summary={summary.data}
         activeTab={tab}
+        tabLabel={tab === 'all' ? null : TABS.find((t) => t.key === tab)?.label}
         activePriority={filters.multi.priority ?? []}
         activeEosDue={filters.multi.eosDue ?? []}
         onTab={setTab}
