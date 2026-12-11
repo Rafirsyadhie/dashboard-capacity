@@ -31,7 +31,8 @@ import { bestHeaderRow } from './sheet-import.js';
  */
 export const IMPORT_KINDS = ['OS', 'DB', 'HW', 'PATCHING', 'INVENTORY'];
 export const EOS_KINDS = ['OS', 'DB', 'HW'];
-export const KIND_LABEL = { OS: 'EOS OS', DB: 'EOS DB', HW: 'EOS Hardware', PATCHING: 'Patching', INVENTORY: 'Inventory' };
+/** The inventory import is called CMDB since 2026-12-11 (its menu is Inventory → Import CMDB). */
+export const KIND_LABEL = { OS: 'EOS OS', DB: 'EOS DB', HW: 'EOS Hardware', PATCHING: 'Patching', INVENTORY: 'CMDB' };
 
 function eosKind(category) {
   return {

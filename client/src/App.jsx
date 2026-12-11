@@ -43,6 +43,7 @@ const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage');
 const AuditPage = page(() => import('@/pages/AuditPage'), 'AuditPage');
 const InventoryPage = page(() => import('@/pages/InventoryPage'), 'InventoryPage');
 const InventoryDetailPage = page(() => import('@/pages/InventoryDetailPage'), 'InventoryDetailPage');
+const CmdbImportPage = page(() => import('@/pages/CmdbImportPage'), 'CmdbImportPage');
 const PatchingPage = page(() => import('@/pages/PatchingPage'), 'PatchingPage');
 const PatchingDetailPage = page(() => import('@/pages/PatchingDetailPage'), 'PatchingDetailPage');
 const HardwareModelsPage = page(() => import('@/pages/HardwareModelsPage'), 'HardwareModelsPage');
@@ -163,6 +164,7 @@ const router = createBrowserRouter([
               { path: 'inventory/server', element: <Navigate to="/inventory/os" replace /> },
               { path: 'inventory/db', element: <Guard permission="records.view"><InventoryPage key="db" view="db" /></Guard> },
               { path: 'inventory/hardware', element: <Guard permission="records.view"><InventoryPage key="hardware" view="hardware" /></Guard> },
+              { path: 'inventory/import', element: <Guard permission={['records.view', 'import.view']}><CmdbImportPage /></Guard> },
               { path: 'inventory/:id', element: <Guard permission="records.view"><InventoryDetailPage /></Guard> },
               { path: 'recommendations', element: <Guard permission={['records.view', 'recommendations.view']}><RecommendationsPage key="eos" /></Guard> },
               { path: 'recommendations/patching', element: <Guard permission={['patching.view', 'recommendations.view']}><RecommendationsPage key="patching" tab="patching" /></Guard> },

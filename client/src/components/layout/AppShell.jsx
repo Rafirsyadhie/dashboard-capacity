@@ -3,6 +3,7 @@ import {
   Cpu,
   Database,
   DatabaseZap,
+  FileUp,
   HardDrive,
   KeyRound,
   LayoutDashboard,
@@ -48,6 +49,8 @@ const NAV = [
       { to: '/inventory/os', label: 'Operating System', icon: ServerCog, permission: 'records.view' },
       { to: '/inventory/db', label: 'DB', icon: DatabaseZap, permission: 'records.view' },
       { to: '/inventory/hardware', label: 'Hardware', icon: HardDrive, permission: 'records.view' },
+      // The one place to import the inventory (2026-12-11).
+      { to: '/inventory/import', label: 'Import CMDB', icon: FileUp, permission: ['records.view', 'import.view'] },
     ],
   },
   {

@@ -85,8 +85,8 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | F4 | Import ulang file sama | Ulangi F1–F3 dengan file yang sama | Baris dilaporkan unchanged, tidak dobel | |
 | F5 | Batal import | **Import** → upload → batalkan sebelum commit | Tidak ada data yang berubah | |
 | F6 | Import CSV | EOS DB → **Import** → `EOS-DB-sample.csv` | CSV bisa diimpor | |
-| F7 | Import history | **Import history** | Import F3 & F6 tercatat; ada tab EOS Operating System, EOS DB, EOS Hardware, Patching dan Inventory | |
-| F8 | Import Inventory & Patching | Di halaman Inventory dan Patching: **Export** → ubah satu sel (mis. Application / Remark) → **Import** file itu → pilih sheet → **Read columns** → **Validate rows** → **Import N** | Wizard sama dengan EOS; review menunjukkan baris yang berubah, lalu tersimpan dan tercatat di Import history (tab Patching / Inventory). File export yang tidak diubah: semua baris "Already up to date" | |
+| F7 | Import history | **Import history** | Import F3 & F6 tercatat; ada tab EOS Operating System, EOS DB, EOS Hardware, Patching dan CMDB | |
+| F8 | Import CMDB & Patching | Inventory: **Export** → ubah satu sel (mis. Application) → menu **Inventory → Import CMDB** → **Import** file itu; Patching: **Export** → ubah Remark → **Import** di halaman Patching. Lalu pilih sheet → **Read columns** → **Validate rows** → **Import N** | Wizard sama dengan EOS; review menunjukkan baris yang berubah, lalu tersimpan dan tercatat di Import history (tab Patching / CMDB); import CMDB juga tampil di halaman Import CMDB. Halaman Inventory Operating System, DB dan Hardware tidak punya tombol Import. File export yang tidak diubah: semua baris "Already up to date" | |
 | F9 | Don't import | Di langkah **Map columns**, ubah **Store as** satu kolom menjadi **Don't import** → lanjutkan import | Review menyebut kolom itu tidak diimpor; di detail data, kolom itu tidak muncul di Original cells | |
 
 ## G. Filter, report, export

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileUp, History, Plus, Server } from 'lucide-react';
+import { FileUp, Plus, Server } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { BulkDeleteBar, BulkDeleteButton, useRowSelection } from '@/components/common/BulkDelete';
@@ -9,7 +9,6 @@ import { FilterBar } from '@/components/common/FilterBar';
 import { EmptyState, PageHeader } from '@/components/common/states';
 import { EosDate } from '@/components/inventory/EosDate';
 import { InventoryFormDialog } from '@/components/inventory/InventoryFormDialog';
-import { ImportDialog } from '@/components/import/ImportDialog';
 import { Button } from '@/components/ui/button';
 import { api, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -166,7 +165,6 @@ export function InventoryPage({ view }) {
   const from = `${location.pathname}${location.search}`;
   const filters = useUrlFilters(`inventory:${view}`, { sort: DEFAULT_SORT[view] }, INVENTORY_FILTER_KEYS);
   const [creating, setCreating] = useState(false);
-  const [importing, setImporting] = useState(false);
 
   const params = { ...filters.apiParams, view, page: filters.page, pageSize: filters.pageSize, sort: filters.sort ?? undefined, dir: filters.dir ?? undefined };
   // Bulk delete (2026-12-09): ticks are kept while paging and cleared when the filters or the tab change.
@@ -201,17 +199,19 @@ export function InventoryPage({ view }) {
         description={
           view === 'server'
             ? can('import.run')
-              ? 'Import the inventory sheet (IP Address … Version). Every row is checked before anything is saved.'
-              : 'The Capacity Management team has not imported the inventory yet.'
+              ? 'Import the CMDB file (IP Address … Version) from Import CMDB.'
+              : 'The Capacity Management team has not imported the CMDB yet.'
             : view === 'db'
               ? 'A server appears here when its Function is "Database" or its Database Type is filled.'
               : 'A server appears here when Is Virtual is "Physic".'
         }
         action={
-          view === 'server' && can('import.run') ? (
-            <Button onClick={() => setImporting(true)}>
-              <FileUp />
-              Import inventory
+          view === 'server' && can('import.view') ? (
+            <Button asChild>
+              <Link to="/inventory/import">
+                <FileUp />
+                Import CMDB
+              </Link>
             </Button>
           ) : undefined
         }
@@ -225,28 +225,13 @@ export function InventoryPage({ view }) {
         title={VIEW_TITLE[view]}
         description={VIEW_DESCRIPTION[view]}
         actions={
-          <>
-            {can('import.view') && (
-              <Button size="sm" variant="outline" asChild>
-                <Link to="/import?category=INVENTORY">
-                  <History />
-                  Import history
-                </Link>
-              </Button>
-            )}
-            {can('import.run') && (
-              <Button size="sm" variant="outline" onClick={() => setImporting(true)}>
-                <FileUp />
-                Import
-              </Button>
-            )}
-            {can('records.edit') && (
-              <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus />
-                Add to inventory
-              </Button>
-            )}
-          </>
+          // Importing is done from Inventory → Import CMDB (2026-12-11).
+          can('records.edit') ? (
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <Plus />
+              Add to inventory
+            </Button>
+          ) : undefined
         }
       />
       <nav aria-label="Inventory views" className="-mt-1 mb-4 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-border)] scrollbar-thin">
@@ -314,7 +299,6 @@ export function InventoryPage({ view }) {
         )}
       </div>
       {creating && <InventoryFormDialog open onOpenChange={setCreating} defaults={ADD_DEFAULTS[view]} fromView={VIEW_NAV[view]} onSaved={(id) => navigate(`/inventory/${id}`, { state: { from } })} />}
-      {importing && <ImportDialog kind="INVENTORY" open onOpenChange={setImporting} />}
     </>
   );
 }

@@ -9,7 +9,7 @@
  *                 recommendations and original cells), its import history (with uploaded files of
  *                 unfinished imports) and its report history. hw also removes the demo hardware
  *                 models (origin SEED). Assets and applications go once no record uses them.
- *   inventory_os  every inventory row (with its original cells) and the Inventory import history: the
+ *   inventory_os  every inventory row (with its original cells) and the CMDB import history: the
  *                 Inventory Operating System page lists every server.
  *   inventory_db  the rows of the Inventory DB page; inventory_hw the rows of the Inventory Hardware
  *                 page (2026-12-09). A row on both pages goes when either is chosen.
@@ -115,7 +115,7 @@ function describeScope(scope, counts) {
     const hw = scope === 'hw' ? `, ${c.demoHardwareModels} preloaded hardware models` : '';
     return `${c.total} ${scope.toUpperCase()} records, ${c.imports} imports, ${c.reports} report history entries${hw}`;
   }
-  if (scope === 'inventory_os') return `${c.total} ${SCOPE_LABEL[scope]} rows, ${c.imports} imports`;
+  if (scope === 'inventory_os') return `${c.total} ${SCOPE_LABEL[scope]} rows, ${c.imports} CMDB imports`;
   if (INVENTORY_SCOPES.includes(scope)) return `${c.total} ${SCOPE_LABEL[scope]} rows`;
   return `${c.total} patching findings, ${c.imports} imports, ${c.reports} Patching report history entries`;
 }

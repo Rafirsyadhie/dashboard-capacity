@@ -121,7 +121,7 @@ inventoryRouter.get('/template', view, async (_req, res) => {
   for (const c of INVENTORY_SHEET) notes.addRow([c.header, TEMPLATE_HINTS[c.key] ?? 'Text']);
   notes.addRow([]);
   notes.addRow(['Rows', 'One row per server. A row needs a Fullname or an IP Address. A server with several databases has one row per Database Type.']);
-  res.setHeader('Content-Disposition', 'attachment; filename="Inventory-template.xlsx"');
+  res.setHeader('Content-Disposition', 'attachment; filename="CMDB-template.xlsx"');
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   await wb.xlsx.write(res);
   res.end();

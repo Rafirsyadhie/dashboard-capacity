@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Download, FileUp } from 'lucide-react';
+import { ArrowLeft, Download } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { DataTable, Pagination } from '@/components/common/DataTable';
 import { DefinitionList, EmptyState, ErrorState, PageHeader, Panel } from '@/components/common/states';
+import { BatchStatus, ImportHistoryTable } from '@/components/import/ImportHistoryTable';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
@@ -13,63 +14,8 @@ import { formatDateTime } from '@/lib/format';
 import { IMPORT_KIND, IMPORT_KINDS } from '@/lib/imports';
 import { cn } from '@/lib/utils';
 
-const STATUS_STYLE = {
-  UPLOADED: 'bg-st-notstarted-soft text-st-notstarted',
-  PREVIEWED: 'bg-st-pending-soft text-st-pending',
-  COMMITTED: 'bg-st-completed-soft text-st-completed',
-  CANCELLED: 'bg-st-hold-soft text-st-hold',
-  FAILED: 'bg-st-overdue-soft text-st-overdue',
-};
-const STATUS_TEXT = { UPLOADED: 'Uploaded', PREVIEWED: 'Validated, not imported', COMMITTED: 'Imported', CANCELLED: 'Cancelled', FAILED: 'Failed (rolled back)' };
-
-function BatchStatus({ s }) {
-  return <span className={cn('rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap', STATUS_STYLE[s])}>{STATUS_TEXT[s]}</span>;
-}
-
-function History({ category }) {
-  const navigate = useNavigate();
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const q = useQuery({
-    queryKey: ['imports', category, page, pageSize],
-    queryFn: () => api.get(`/imports${toQuery({ category: category ?? undefined, page, pageSize })}`),
-  });
-  return (
-    <div className="rounded-lg border bg-card">
-      <DataTable
-        minWidth={900}
-        columns={[
-          { key: 'date', header: 'Uploaded', cell: (b) => <span className="num whitespace-nowrap">{formatDateTime(b.createdAt)}</span> },
-          { key: 'file', header: 'File', cell: (b) => <div className="max-w-64"><div className="truncate font-medium">{b.fileName}</div><div className="truncate text-xs text-muted-foreground">{IMPORT_KIND[b.category]?.label ?? b.category}{b.sheetName ? ` · ${b.sheetName}` : ''}</div></div> },
-          { key: 'status', header: 'Status', cell: (b) => <BatchStatus s={b.status} /> },
-          { key: 'by', header: 'Imported by', cell: (b) => b.importedBy },
-          {
-            key: 'counts',
-            header: 'Rows',
-            cell: (b) =>
-              b.status === 'COMMITTED' ? (
-                <span className="num text-xs">
-                  {b.totalRows} rows · <span className="text-st-completed">{b.insertedRows} new</span> · {b.updatedRows} updated · {b.unchangedRows} unchanged · {b.skippedRows} skipped · <span className={b.failedRows ? 'text-sev-critical' : ''}>{b.failedRows} failed</span>
-                </span>
-              ) : (
-                <span className="text-xs text-muted-foreground">{b.totalRows ? `${b.totalRows} rows validated` : '—'}</span>
-              ),
-          },
-        ]}
-        rows={q.data?.items}
-        rowKey={(b) => b.id}
-        loading={q.isLoading}
-        error={q.error}
-        onRetry={() => q.refetch()}
-        onRowClick={(b) => navigate(`/import/${b.id}`)}
-        empty={<EmptyState icon={FileUp} title="No imports yet" description="Imports appear here with their results once a file is uploaded with the Import button of its page." />}
-      />
-      {q.data && q.data.total > 0 && <Pagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={setPageSize} noun="imports" />}
-    </div>
-  );
-}
-
 function Detail({ id }) {
+  const location = useLocation();
   const [outcome, setOutcome] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
@@ -79,11 +25,13 @@ function Detail({ id }) {
   if (!b.data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const d = b.data;
   const cfg = IMPORT_KIND[d.category];
+  // Back to the list it was opened from (Import history or Import CMDB); Import history by default.
+  const back = location.state?.back ?? { to: `/import?category=${d.category}`, label: 'Import history' };
   return (
     <>
-      <Link to={`/import?category=${d.category}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link to={back.to} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" />
-        Import history
+        {back.label}
       </Link>
       <PageHeader
         title={`Import #${d.id}`}
@@ -214,8 +162,9 @@ function Detail({ id }) {
 }
 
 /**
- * Import history and the details of each import: one tab per EOS sheet, Patching and Inventory
- * (2026-12-10), for the areas the user can view. New imports start from each page's Import button.
+ * Import history and the details of each import: one tab per EOS sheet, Patching and CMDB
+ * (2026-12-10), for the areas the user can view. New imports start from each page's Import button
+ * (the CMDB from Inventory → Import CMDB since 2026-12-11).
  */
 export function ImportPage() {
   const params = useParams();
@@ -248,7 +197,7 @@ export function ImportPage() {
           </TabsList>
         </div>
       </Tabs>
-      <History key={category ?? 'all'} category={category} />
+      <ImportHistoryTable key={category ?? 'all'} category={category} back={{ to: category ? `/import?category=${category}` : '/import', label: 'Import history' }} />
     </>
   );
 }

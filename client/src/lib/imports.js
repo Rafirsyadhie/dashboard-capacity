@@ -3,6 +3,7 @@ import { CATEGORY_LABEL, CATEGORY_PAGE, CATEGORY_PATH } from '@/lib/format';
 /**
  * What a file is imported into. The EOS sheets, Patching and Inventory share the import wizard,
  * Import history and downloadable results since 2026-12-10; this is what differs per kind.
+ * The inventory import is called "CMDB" and has its own menu, Inventory → Import CMDB (2026-12-11).
  */
 export const IMPORT_KINDS = ['OS', 'DB', 'HW', 'PATCHING', 'INVENTORY'];
 
@@ -51,14 +52,14 @@ export const IMPORT_KIND = {
     permission: 'patching.view',
   },
   INVENTORY: {
-    label: 'Inventory',
-    tab: 'Inventory',
-    dialogTitle: 'Import inventory',
-    uploadTitle: 'Upload the inventory sheet',
-    rowsOf: 'inventory',
-    page: 'Inventory',
-    path: '/inventory/os',
-    template: { url: '/inventory/template', file: 'Inventory-template.xlsx', label: 'Inventory' },
+    label: 'CMDB',
+    tab: 'CMDB',
+    dialogTitle: 'Import CMDB',
+    uploadTitle: 'Upload the CMDB file',
+    rowsOf: 'CMDB',
+    page: 'Import CMDB',
+    path: '/inventory/import',
+    template: { url: '/inventory/template', file: 'CMDB-template.xlsx', label: 'CMDB' },
     identifiers: ['hostname', 'ipAddress'],
     identifierHint: 'Map at least one of Fullname or IP Address.',
     matchHint: 'A server is matched by Fullname + IP Address + Database Type.',
