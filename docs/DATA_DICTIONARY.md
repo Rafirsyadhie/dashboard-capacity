@@ -151,7 +151,6 @@ File columns A–O, then the follow-up columns filled in the app (Tindak Lanjut,
 | Validasi Tim VA | `validasiTimVa` | `validasi_tim_va` | longtext (≤ 10000) | validasiTimVa, validasi_tim_va, Validasi VA |
 | Tindak Lanjut | `tindakLanjut` | `tindak_lanjut` | text (≤ 100) | TindakLanjut, Follow Up, Follow-up |
 | Timeline | `timeline` | `timeline` | date | Target Date |
-| Count Days | `countDays` | — (computed, not stored) | int | CountDays, count_days |
 | Status | `status` | `status` | text (≤ 100) |  |
 
 ## Derived columns (computed, never typed in by users)
@@ -175,7 +174,6 @@ File columns A–O, then the follow-up columns filled in the app (Tindak Lanjut,
 | `patching_items.first_seen_raw`, `timeline_raw` | First Seen / Timeline cell text | Keeps a value that is not a valid date |
 | Q EOES (not stored) | quarter of `eos_records.eos_date`, written `YY-Qn` | OS sheet column K, a workbook formula |
 | Q Penyelesaian (not stored) | quarter of the primary `eos_actions.target_date` (Timeline), written `YY-Qn` | OS sheet column L, a workbook formula |
-| Count Days (not stored) | \|Timeline − today\| days, the sheet formula `=IF(ISBLANK(M),"",ABS(M-TODAY()))` | Patching column N; empty without a Timeline date |
 | SLA due (not stored) | First Seen + 180 days (SLA CISO, stored automatically) | SLA column, filter and summary on the Patching page |
 | Priority (not stored) | Score from SLA due, Tindak Lanjut, Timeline and Status (BUSINESS_RULES §7); Completed (Status Done) = Low | Priority column and filter on the Patching page, detail page, exports |
 | Action status (not stored) | Status by what its dropdown choice counts as (blank → Not started, not in the list → Unmapped), SLA overdue when the SLA due is overdue, else Target date missed when Timeline is overdue | Action status column and filter on the Patching page, detail page, exports |

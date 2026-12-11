@@ -296,7 +296,7 @@ export function PatchingDetailPage() {
           <Tile label="SLA due · app" sub={d.slaDue ? `${SLA_STATUS_LABEL[d.slaStatus]} · ${formatRelativeDays(daysUntil(d.slaDue))}` : 'First Seen is empty'}>
             {d.slaDue && <SlaDate date={d.slaDue} status={d.slaStatus} />}
           </Tile>
-          <Tile label="Tindak Lanjut" sub={[d.timeline ? `Target completion date ${formatDateShort(d.timeline)}` : null, d.countDays !== null ? `Count Days ${d.countDays}` : null].filter(Boolean).join(' · ') || undefined}>
+          <Tile label="Tindak Lanjut" sub={d.timeline ? `Target completion date ${formatDateShort(d.timeline)}` : undefined}>
             {d.tindakLanjut}
             {d.notInList?.includes('tindakLanjut') && <NotInListMark className="ml-1.5" />}
           </Tile>

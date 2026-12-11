@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, formErrorMessage } from '@/lib/api';
-import { countDaysFrom, PATCHING_FIELDS, toDateTimeInput } from '@/lib/patching';
+import { PATCHING_FIELDS, toDateTimeInput } from '@/lib/patching';
 import { cn } from '@/lib/utils';
 
 // Plain inputs only, no suggestion lists (2026-12-01, the project owner's request).
@@ -32,7 +32,6 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }) {
     mutationFn: async () => {
       const changed = {};
       for (const f of PATCHING_FIELDS) {
-        if (f.computed) continue;
         const now = (values[f.key] ?? '').trim();
         if (now !== (initial[f.key] ?? '').trim()) changed[f.key] = now === '' ? null : now;
       }
@@ -95,12 +94,7 @@ export function PatchingFormDialog({ open, onOpenChange, row, onSaved }) {
                   <Label htmlFor={id} className="gap-1.5 text-[13px]" required={REQUIRED.has(f.key)}>
                     {f.formLabel ?? f.header}
                   </Label>
-                  {f.computed ? (
-                    <>
-                      <Input id={id} value={countDaysFrom(values.timeline) ?? ''} readOnly disabled className="num" />
-                      <p className="text-xs text-muted-foreground">Computed: days between the target completion date and today.</p>
-                    </>
-                  ) : f.type === 'longtext' ? (
+                  {f.type === 'longtext' ? (
                     <Textarea {...common} rows={f.key === 'solution' || f.key === 'remark' ? 3 : 2} onChange={(e) => set(f.key, e.target.value)} />
                   ) : (
                     <Input

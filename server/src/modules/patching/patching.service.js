@@ -1,11 +1,12 @@
 import { parseNumberCell } from '../../domain/inventory.js';
 import { doneConflict, resolveValue, statusOf, statusValue } from '../../domain/dropdowns.js';
-import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_PROGRESS, PATCHING_STORED_COLUMNS, patchingFieldLabel, patchingKey, RAW_OF } from '../../domain/patching.js';
+import { SKIP_COLUMN } from '../../domain/fields.js';
+import { mapPatchingHeaders, PATCHING_COLUMN, PATCHING_COLUMNS, PATCHING_PROGRESS, PATCHING_STORED_COLUMNS, patchingFieldLabel, patchingKey, RAW_OF, REMOVED_PATCHING_HEADERS } from '../../domain/patching.js';
 import { stringifyValue } from '../../lib/audit.js';
 import { isExcelError, parseDateCell } from '../../lib/dates.js';
 import { normalizeIpv4 } from '../../lib/ip.js';
 import { prisma } from '../../lib/prisma.js';
-import { clean, cleanMultiline } from '../../lib/text.js';
+import { clean, cleanMultiline, normKey } from '../../lib/text.js';
 import { plannedOutcome, saveImportResults, skipReason } from '../imports/import.service.js';
 import { columnLetter, headersOf } from '../imports/parser.js';
 import { BLANK_CELLS_KEEP, cellMessage, changedMessage, chosenColumns, suggestWithSaved, validateSheetMapping } from '../imports/sheet-import.js';
@@ -128,12 +129,12 @@ export function toData(values) {
 // Import: the same wizard as the EOS sheets since 2026-12-10 (modules/imports)
 // ---------------------------------------------------------------------------
 
-const isImportField = (key) => PATCHING_COLUMN.has(key) && !PATCHING_COLUMN.get(key).computed;
+const isImportField = (key) => PATCHING_COLUMN.has(key);
 const columnHeader = (key) => PATCHING_COLUMN.get(key)?.header ?? key;
 
-/** Fields offered in the column mapping: the file columns A–O, then the follow-up (Count Days is computed). */
+/** Fields offered in the column mapping: the file columns A–O, then the follow-up. */
 export function patchingImportFields() {
-  return PATCHING_COLUMNS.filter((c) => !c.computed).map((c) => ({ key: c.key, label: c.header, sourceHeader: c.header, group: c.followUp ? 'patchingFollowUp' : 'patchingFile', type: c.type }));
+  return PATCHING_COLUMNS.map((c) => ({ key: c.key, label: c.header, sourceHeader: c.header, group: c.followUp ? 'patchingFollowUp' : 'patchingFile', type: c.type }));
 }
 
 /** Name of a value an import changes, as in the change history; the original date text is named after its column. */
@@ -148,8 +149,8 @@ export const countPatchingHeaders = (headers) => mapPatchingHeaders(headers).fil
 export function suggestPatchingMapping(headers, saved) {
   return suggestWithSaved(headers, saved, mapPatchingHeaders(headers), {
     isField: isImportField,
-    // Count Days is computed by the app: its cells are kept as original values only.
-    special: (a) => (a?.key && PATCHING_COLUMN.get(a.key).computed ? { targetField: null, matchedBy: 'computed' } : null),
+    // Count Days was removed on 2026-12-11: its column is suggested as Don't import.
+    special: (a) => (a && REMOVED_PATCHING_HEADERS.has(normKey(a.header)) ? { targetField: SKIP_COLUMN, matchedBy: 'removed' } : null),
   });
 }
 

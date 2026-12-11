@@ -389,7 +389,7 @@ function patchingReport(d, req) {
   const tiles = [
     { label: 'Aging Days', value: d.agingDays !== null ? d.agingDays.toLocaleString('en-US') : null, sub: d.exploitAvailable ? `Exploit Available ${d.exploitAvailable}` : null },
     { label: 'SLA due · app', value: slaDueText, sub: d.slaDue ? `${SLA_STATUS[d.slaStatus] ?? d.slaStatus} · ${relDays(slaDays)}` : 'First Seen is empty', danger: d.slaStatus === 'PASSED' },
-    { label: 'Tindak Lanjut', value: d.tindakLanjut, sub: joinParts(d.timeline && `Target completion date ${fmtShort(d.timeline)}`, d.countDays !== null && `Count Days ${d.countDays}`) },
+    { label: 'Tindak Lanjut', value: d.tindakLanjut, sub: joinParts(d.timeline && `Target completion date ${fmtShort(d.timeline)}`) },
     { label: 'Priority · app', value: PATCHING_PRIORITY_LABEL[d.priority] ?? d.priority, sub: `Score ${d.priorityScore}` },
     { label: 'Action status · app', value: actionStatusText, sub: `Status ${d.status || DASH}`, danger: d.actionStatus === 'SLA_OVERDUE' || d.actionStatus === 'OVERDUE' },
   ];

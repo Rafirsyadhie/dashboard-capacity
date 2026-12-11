@@ -20,7 +20,6 @@ import { PATCHING_COLUMNS, PATCHING_FILE_COLUMNS } from '../src/domain/patching.
 import { prepareOsInput } from '../src/domain/records/writer.js';
 import { buildPreview as buildEosPreview } from '../src/modules/imports/import.service.js';
 import { parseXlsx } from '../src/modules/imports/parser.js';
-import { todayUtc } from '../src/lib/dates.js';
 import { prisma } from '../src/lib/prisma.js';
 
 /** The text of a pdfmake PDF (standard fonts): inflates each content stream and joins every TJ (pdfmake writes one per word, its trailing space included). */
@@ -1295,9 +1294,9 @@ describe('patching', () => {
       expect(patched.status).toBe(200);
       expect(patched.json.changed.map((c) => c.field).sort()).toEqual(['status', 'timeline', 'timelineRaw']);
       const detail = await call('GET', `/patching/${id}`, { as: PATCH_VIEWER });
-      // Count Days is the sheet formula ABS(Timeline - TODAY()), computed on the day.
-      const countDays = Math.abs(Math.round((Date.UTC(2026, 9, 22) - todayUtc().getTime()) / 86_400_000));
-      expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaDue: '2027-04-27', timeline: '2026-10-22', countDays, remark: 'Baris 1\nBaris 2', groupName: 'INFRA', agingDays: 42, cve: 'CVE-2025-29824', ipAddressNormalized: '10.251.1.1' });
+      expect(detail.json).toMatchObject({ pluginName: PLUGIN, firstSeen: '2026-10-29T05:20:17', slaDue: '2027-04-27', timeline: '2026-10-22', remark: 'Baris 1\nBaris 2', groupName: 'INFRA', agingDays: 42, cve: 'CVE-2025-29824', ipAddressNormalized: '10.251.1.1' });
+      // Count Days was removed on 2026-12-11.
+      expect(detail.json).not.toHaveProperty('countDays');
       // "Not Done" with a passed Timeline: Timeline missed (code OVERDUE), and the passed Timeline adds 20 points.
       expect(detail.json).toMatchObject({ actionStatus: 'OVERDUE', priorityScore: fresh.priorityScore + 20 });
       const overdueList = await call('GET', `/patching?actionStatus=OVERDUE&priority=${detail.json.priority}&q=${encodeURIComponent(PLUGIN)}`, { as: PATCH_VIEWER });
@@ -1315,11 +1314,13 @@ describe('patching', () => {
       expect((await call('GET', `/patching?tab=slaPassed&q=${q}`, { as: PATCH_VIEWER })).json.items.map((r) => r.id)).toContain(id);
       expect((await call('GET', `/patching?actionStatus=SLA_OVERDUE&q=${q}`, { as: PATCH_VIEWER })).json.items.map((r) => r.id)).toEqual([id]);
       expect((await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { firstSeen: 'Oct 29, 2026 @ 05:20:17.000' } } })).status).toBe(200);
-      const computed = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { countDays: '3' } } });
-      expect(computed.status).toBe(400);
-      expect(computed.json.details.map((e) => e.path)).toEqual(['countDays']);
+      const removed = await call('PATCH', `/patching/${id}`, { as: 'cm.rina', body: { values: { countDays: '3' } } });
+      expect(removed.status).toBe(400);
+      expect(removed.json.details).toEqual([expect.objectContaining({ path: 'countDays', message: 'Unknown field' })]);
+      // A saved sort on the removed column falls back to the default order.
       const sorted = await call('GET', `/patching?sort=countDays&dir=desc&q=${encodeURIComponent(PLUGIN)}`, { as: PATCH_VIEWER });
-      expect(sorted.json.items.find((r) => r.id === id)?.countDays).toBe(countDays);
+      expect(sorted.status).toBe(200);
+      expect(sorted.json.items.map((r) => r.id)).toContain(id);
       expect(detail.json.history.map((h) => h.action)).toEqual(['PATCHING_UPDATE', 'PATCHING_CREATE']);
 
       // Update follow-up: only the follow-up columns, audited separately.
@@ -1394,7 +1395,10 @@ describe('patching', () => {
     const sheet = async (rows, original = false) => {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('Patching');
-      ws.addRow([...PATCHING_COLUMNS.map((c) => (original ? (ORIGINAL_SPELLING[c.header] ?? c.header) : c.header)), ...(original ? ['sla_ciso'] : [])]);
+      const headers = PATCHING_COLUMNS.map((c) => (original ? (ORIGINAL_SPELLING[c.header] ?? c.header) : c.header));
+      // The team's older file still has Count Days (removed from the app on 2026-12-11) before Status.
+      if (original) headers.splice(headers.indexOf('Status'), 0, 'Count Days');
+      ws.addRow([...headers, ...(original ? ['sla_ciso'] : [])]);
       for (const r of rows) ws.addRow(r);
       return Buffer.from(await wb.xlsx.writeBuffer());
     };
@@ -1410,9 +1414,9 @@ describe('patching', () => {
       const run = await wizardImport('cm.rina', 'PATCHING', first, { fileName: 'patching-test.xlsx', commit: false });
       batchIds.push(run.batchId);
       const cols = run.analysis.json.columns;
-      // Count Days is computed by the app and sla_ciso is unknown: both are kept as original values only.
-      expect(cols.filter((c) => !c.targetField).map((c) => c.header)).toEqual(['Count Days', 'sla_ciso']);
-      expect(cols.find((c) => c.header === 'Count Days').matchedBy).toBe('computed');
+      // Count Days was removed (2026-12-11): suggested as Don't import. sla_ciso is unknown: kept as an original value only.
+      expect(cols.filter((c) => !c.targetField).map((c) => c.header)).toEqual(['sla_ciso']);
+      expect(cols.find((c) => c.header === 'Count Days')).toMatchObject({ targetField: '__skip', matchedBy: 'removed' });
       expect(cols.find((c) => c.header === 'firstSeen').targetField).toBe('firstSeen');
       expect(run.analysis.json.fields.map((f) => f.key)).not.toContain('countDays');
       expect(run.preview.json.summary).toMatchObject({ totalRows: 4, new: 2, failed: 1, duplicateInFile: 1 });
@@ -1434,9 +1438,9 @@ describe('patching', () => {
       // The original header is kept with the original cell; the old sla_ciso column changes nothing.
       expect(a.sourceValues.find((s) => s.sourceColumn === 'agingDays')?.rawValue).toBe('42');
       expect(a.sourceValues.find((s) => s.sourceColumn === 'sla_ciso')?.rawValue).toBe('90');
-      // Count Days is computed, not imported: the cell is kept only as an original value.
+      // Count Days (Don't import) is neither imported nor kept as an original value.
       expect(a).not.toHaveProperty('countDays');
-      expect(a.sourceValues.find((s) => s.sourceColumn === 'Count Days')?.rawValue).toBe('29');
+      expect(a.sourceValues.find((s) => s.sourceColumn === 'Count Days')).toBeUndefined();
       expect(a.firstSeen?.toISOString()).toBe('2026-10-29T05:20:17.000Z');
       expect(a.timeline?.toISOString().slice(0, 10)).toBe('2026-10-22');
       expect(a.sourceValues.find((s) => s.sourceColumn === 'firstSeen')?.rawValue).toBe('Oct 29, 2026 @ 05:20:17.000');
@@ -1511,7 +1515,7 @@ describe('patching', () => {
     expect(res.status).toBe(200);
     const header = (await res.text()).replace(/^﻿/, '').split('\r\n')[0];
     expect(header.startsWith('IP Address,App Name,Plugin Name,Plugin Text,Solution,PIC,Group')).toBe(true);
-    expect(header.endsWith('Tindak Lanjut,Timeline,Count Days,Status,SLA due (app),Priority (app),Action status (app)')).toBe(true);
+    expect(header.endsWith('Tindak Lanjut,Timeline,Status,SLA due (app),Priority (app),Action status (app)')).toBe(true);
     const tpl = await fetch(`${base}/api/patching/template`, { headers: { Cookie: cookies[PATCH_VIEWER] } });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await tpl.arrayBuffer());

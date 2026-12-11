@@ -45,7 +45,7 @@ const MATCHED_BY = {
   repeat: 'Second “IP Address” = normalized IP',
   prefix: 'Recognised question header',
   note: 'Workbook note column',
-  computed: 'Computed by the app',
+  removed: 'Column no longer used by the app',
   derived: 'Filled by the app from Fullname',
 };
 const STATUS_TONE = {

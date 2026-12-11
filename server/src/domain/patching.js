@@ -9,8 +9,7 @@ import { normKey } from '../lib/text.js';
  * Any other column of a file is only kept as an original value.
  * A finding is a vulnerability (pluginName) found on a host (ip).
  *
- * Computed on the day and never stored:
- *   Count Days  =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (decided 2026-11-25, §5 Q13).
+ * Computed on the day and never stored (Count Days was removed on 2026-12-11):
  *   SLA due     First Seen + 180 days (SLA CISO, always 180, stored automatically; far right, "app").
  *   Priority and Action status (far right, marked "app"), see the Status list below and
  *               DEFAULT_PATCHING_POINTS below.
@@ -41,22 +40,23 @@ export const PATCHING_COLUMNS = [
   { key: 'validasiTimVa', header: 'Validasi Tim VA', type: 'longtext', maxLength: LONG, aliases: ['validasiTimVa', 'validasi_tim_va', 'Validasi VA'] },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100, aliases: ['TindakLanjut', 'Follow Up', 'Follow-up'], followUp: true },
   { key: 'timeline', header: 'Timeline', type: 'date', aliases: ['Target Date'], followUp: true },
-  { key: 'countDays', header: 'Count Days', type: 'int', aliases: ['CountDays', 'count_days'], computed: true },
   { key: 'status', header: 'Status', type: 'text', maxLength: 100, followUp: true },
 ];
 
 export const PATCHING_COLUMN = new Map(PATCHING_COLUMNS.map((c) => [c.key, c]));
-/** The columns stored in patching_items (everything except the computed ones). */
-export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.computed);
-/** The file's columns A–O: the import template (follow-up and computed columns left out). */
-export const PATCHING_FILE_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.computed && !c.followUp);
+/** The columns stored in patching_items: all of them since Count Days, the one computed column, was removed (2026-12-11). */
+export const PATCHING_STORED_COLUMNS = PATCHING_COLUMNS;
+/** The file's columns A–O: the import template (follow-up columns left out). */
+export const PATCHING_FILE_COLUMNS = PATCHING_COLUMNS.filter((c) => !c.followUp);
+/** Count Days was removed on 2026-12-11: a file that still has it gets the column suggested as Don't import. */
+export const REMOVED_PATCHING_HEADERS = new Set(['Count Days', 'CountDays', 'count_days'].map(normKey));
 /** SLA CISO: always 180 days, stored automatically (not a file column since 2026-12-10). */
 export const PATCHING_SLA_DAYS = 180;
 
 /**
  * Columns the "Update follow-up" dialog may change: the follow-up, Vuln Status (kept as written, it
  * does not decide Completed), PIC, Remarks, Response SME and Validasi Tim VA (2026-12-10). The other
- * file columns are left to the full Edit form; Count Days is computed.
+ * file columns are left to the full Edit form.
  */
 export const PATCHING_FOLLOW_UP_KEYS = ['tindakLanjut', 'timeline', 'status', 'vulnStatus', 'pic', 'remark', 'responseSme', 'validasiTimVa', 'progressPercent'];
 

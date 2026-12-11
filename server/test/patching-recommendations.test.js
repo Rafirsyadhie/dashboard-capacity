@@ -27,7 +27,6 @@ function finding(p) {
     tindakLanjut: 'Patch',
     timeline: null,
     timelineRaw: null,
-    countDays: null,
     status: 'Not Done',
     progressPercent: 0,
     origin: 'IMPORT',

@@ -220,7 +220,7 @@ export async function patchingReport(req, res) {
       addTableSheet(wb, { name: 'Findings', columns, rows });
       addInfoSheet(wb, 'About this report', [
         ['Source', 'PostgreSQL database of the EOS Monitoring System.'],
-        ['Computed values', 'SLA due (First Seen + 180 days), SLA status, Priority (app), Action status (app) and Count Days are computed on the generation date, as on the Patching page and dashboard.'],
+        ['Computed values', 'SLA due (First Seen + 180 days), SLA status, Priority (app), and Action status (app) are computed on the generation date, as on the Patching page and dashboard.'],
         ['Original values', 'The file columns (IP Address … Validasi Tim VA) are exported as written.'],
         ['Team notes (app)', 'Every note the team wrote on the finding in the app, newest first ("date · name: note"), next to Status.'],
       ]);

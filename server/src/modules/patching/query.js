@@ -12,8 +12,7 @@ import { escapeLike, fieldOrderSql } from '../../lib/sql.js';
 
 /**
  * Patching list queries. Filters are bound parameters (Prisma.sql), never concatenated.
- * Computed on the day: Count Days = |Timeline − today| (the sheet formula) and the SLA due
- * date = First Seen (calendar date) + SLA CISO days (always 180), and the finding's action status and priority
+ * Computed on the day: the SLA due date = First Seen (calendar date) + SLA CISO days (always 180), and the finding's action status and priority
  * (BUSINESS_RULES §7).
  */
 
@@ -73,11 +72,6 @@ export const FROM_SQL = Prisma.sql`FROM patching_items p`;
 
 /** date + integer = that many days later (PostgreSQL). */
 export const SLA_DUE_SQL = Prisma.sql`(CASE WHEN p.first_seen IS NULL THEN NULL ELSE p.first_seen::date + p.sla_ciso END)`;
-
-/** The sheet formula =IF(ISBLANK(Timeline),"",ABS(Timeline-TODAY())) (§5 Q13, decided 2026-11-25). */
-export function countDaysSql(today) {
-  return Prisma.sql`(CASE WHEN p.timeline IS NULL THEN NULL ELSE ABS(p.timeline - ${today}::date) END)`;
-}
 
 
 /** Status (column O) read through the Patching Status list: blank = NOT_STARTED, a choice = what it counts as, otherwise UNMAPPED. */
@@ -248,7 +242,6 @@ for (const c of PATCHING_STORED_COLUMNS) if (c.type === 'longtext') COLUMN_SQL[c
 /** Sort expressions; some depend on the day. */
 export const SORTS = {
   ...Object.fromEntries(Object.entries(COLUMN_SQL).map(([k, v]) => [k, () => Prisma.raw(v)])),
-  countDays: countDaysSql,
   slaDue: () => SLA_DUE_SQL,
   priority: priorityScoreSql,
   // Most urgent first when ascending.
@@ -280,7 +273,7 @@ export function orderBySql(sort, dir, today) {
 // ---------------------------------------------------------------------------
 
 export function selectSql(today) {
-  return Prisma.sql`SELECT p.*, ${countDaysSql(today)} AS count_days, ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla_status,
+  return Prisma.sql`SELECT p.*, ${SLA_DUE_SQL} AS sla_due, ${slaStatusSql(today)} AS sla_status,
     ${slaPhaseSql(today)} AS sla_phase, ${suggestedStartSql()} AS suggested_start, ${recommendedFinishSql()} AS recommended_finish,
     ${priorityScoreSql(today)} AS priority_score, ${prioritySql(today)} AS priority, ${actionStatusSql(today)} AS action_status`;
 }
@@ -314,7 +307,6 @@ export function mapRow(r) {
     tindakLanjut: str(r.tindak_lanjut),
     timeline: date(r.timeline),
     timelineRaw: str(r.timeline_raw),
-    countDays: num(r.count_days),
     status: str(r.status),
     progressPercent: num(r.progress_percent) ?? 0,
     origin: str(r.origin),

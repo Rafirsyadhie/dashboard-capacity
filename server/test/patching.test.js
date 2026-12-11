@@ -8,8 +8,8 @@ const FILE_HEADERS = [
   'IP Address', 'App Name', 'Plugin Name', 'Plugin Text', 'Solution', 'PIC', 'Group', 'Vuln Status', 'First Seen', 'Aging Days',
   'CVE', 'Exploit Available', 'Response SME', 'Remarks', 'Validasi Tim VA',
 ];
-/** The follow-up columns filled in the app, and Count Days. */
-const FOLLOW_UP_HEADERS = ['Tindak Lanjut', 'Timeline', 'Count Days', 'Status'];
+/** The follow-up columns filled in the app. */
+const FOLLOW_UP_HEADERS = ['Tindak Lanjut', 'Timeline', 'Status'];
 /** The headers as written in the team's file. */
 const TEAM_FILE = [
   'ip', 'appname', 'pluginName', 'pluginText', 'solution', 'pic', 'group', 'vuln_status', 'firstSeen', 'agingDays',
@@ -26,9 +26,9 @@ describe('patching sheet layout', () => {
   it('has no SLA CISO, Aging Status, Priority CISO, DAC or Note column', () => {
     for (const key of ['slaCiso', 'agingStatus', 'priorityCiso', 'dac', 'note', 'department']) expect(PATCHING_COLUMN.has(key)).toBe(false);
   });
-  it('computes Count Days (the sheet formula) instead of storing it', () => {
-    expect(PATCHING_COLUMNS.filter((c) => c.computed).map((c) => c.key)).toEqual(['countDays']);
-    expect(PATCHING_STORED_COLUMNS.map((c) => c.key)).not.toContain('countDays');
+  it('has no Count Days column (removed 2026-12-11); every column is stored', () => {
+    expect(PATCHING_COLUMN.has('countDays')).toBe(false);
+    expect(PATCHING_STORED_COLUMNS.map((c) => c.key)).toEqual(PATCHING_COLUMNS.map((c) => c.key));
   });
   it('reads the app headers and a template round-trips', () => {
     const mapped = mapPatchingHeaders([...FILE_HEADERS, ...FOLLOW_UP_HEADERS].map((header, i) => ({ columnIndex: i + 1, header })));

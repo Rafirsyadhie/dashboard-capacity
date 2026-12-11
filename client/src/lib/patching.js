@@ -2,7 +2,7 @@ import { PATCHING_STATUS_LABEL, PRIORITY_LABEL, STATUS_GROUP_LABEL } from './for
 
 /**
  * The patching file's columns A–O (structure of 2026-12-10), then the follow-up columns filled in the
- * app (`followUp`) and Count Days (computed). SLA CISO is always 180 days and is not shown.
+ * app (`followUp`). SLA CISO is always 180 days and is not shown; Count Days was removed on 2026-12-11.
  */
 export const PATCHING_FIELDS = [
   { key: 'ipAddress', header: 'IP Address', type: 'ip', maxLength: 100 },
@@ -22,7 +22,6 @@ export const PATCHING_FIELDS = [
   { key: 'validasiTimVa', header: 'Validasi Tim VA', type: 'longtext', maxLength: 10_000 },
   { key: 'tindakLanjut', header: 'Tindak Lanjut', type: 'text', maxLength: 100, followUp: true },
   { key: 'timeline', header: 'Timeline', formLabel: 'Target completion date', type: 'date', followUp: true },
-  { key: 'countDays', header: 'Count Days', type: 'int', computed: true },
   { key: 'status', header: 'Status', type: 'text', maxLength: 100, followUp: true },
 ];
 
@@ -115,14 +114,6 @@ export function formatFirstSeen(iso) {
   return `${MONTHS[m - 1]} ${d}, ${y} @ ${time.slice(0, 8)}`;
 }
 
-/** Count Days for a Timeline date ("2026-10-22"): |Timeline − today| in days, null without a date. */
-export function countDaysFrom(timeline, now = new Date()) {
-  const m = timeline ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(timeline) : null;
-  if (!m) return null;
-  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.abs(Math.round((t - today) / 86_400_000));
-}
 
 /** Value for a datetime-local input. */
 export const toDateTimeInput = (iso) => (iso ? iso.slice(0, 19) : '');
