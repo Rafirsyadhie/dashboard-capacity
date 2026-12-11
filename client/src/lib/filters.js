@@ -146,6 +146,8 @@ export function useUrlFilters(storageKey, defaults = {}, multiKeys = MULTI_KEYS)
             p.set('dir', key === 'priority' || key === 'updatedAt' ? 'desc' : 'asc');
           }
         }, false),
+      /** Several URL changes at once (one update, so none of them is lost). */
+      edit: (mutate) => update(mutate),
       clearAll: () =>
         update((p) => {
           [...multiKeys, ...SCALAR_KEYS].forEach((k) => p.delete(k));

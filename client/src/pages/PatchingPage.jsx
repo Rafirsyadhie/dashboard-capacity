@@ -312,6 +312,16 @@ export function PatchingPage() {
     return layout.data ? tableColumns(layout.data.columns, from) : PLACEHOLDER;
   }, [tableLayout, layout.data, from, canUpdate]);
   const tabCounts = list.data?.summary.tabs;
+  // The Action status card picks one state (2026-12-11): a tab, or Unmapped (no tab), which shows only
+  // the Unmapped findings on the All tab. One URL update, so the tab and the filter change together.
+  const pickActionState = (tabKey, unmapped) =>
+    filters.edit((p) => {
+      const others = p.getAll('actionStatus').filter((v) => v !== 'UNMAPPED');
+      p.delete('actionStatus');
+      for (const v of unmapped ? ['UNMAPPED'] : others) p.append('actionStatus', v);
+      if (tabKey === 'all') p.delete('tab');
+      else p.set('tab', tabKey);
+    });
   const toggleFilter = (key, value) => {
     const current = filters.multi[key] ?? [];
     filters.setMulti(key, current.includes(value) ? current.filter((v) => v !== value) : [...current, value]);
@@ -367,7 +377,7 @@ export function PatchingPage() {
           </>
         }
       />
-      <PatchingSummaryCharts summary={list.data?.summary} active={filters.multi} onToggle={toggleFilter} activeTab={tab} onTab={setTab} />
+      <PatchingSummaryCharts summary={list.data?.summary} active={filters.multi} onToggle={toggleFilter} activeTab={tab} onPick={pickActionState} />
       <ViewTabs tabs={TABS} active={tab} counts={tabCounts} onChange={setTab} label="Patching views" />
       <p className="mb-4 text-sm text-muted-foreground">{TAB_HELP[tab]}</p>
       <div className="rounded-lg border bg-card">

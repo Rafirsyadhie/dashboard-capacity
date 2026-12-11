@@ -6,8 +6,9 @@ import { cn } from '@/lib/utils';
 /**
  * The Action status card, laid out like the EOS one (2026-12-09): one stacked bar and a row per
  * Action status · app, most urgent first, with count and share. Each finding has one action status,
- * so the parts add up to 100%. A row opens its tab (again: back to All); Unmapped has no tab, so it
- * toggles the Action status filter and shows only when there are any (In progress has a tab since 2026-12-11).
+ * so the parts add up to 100%. One row is chosen at a time, like the EOS card (2026-12-11): a row opens
+ * its tab (again: back to All); Unmapped has no tab, so it shows only the Unmapped findings on the All
+ * tab, and shows only when there are any (In progress has a tab since 2026-12-11).
  */
 const STATUS_ITEMS = [
   { key: 'SLA_OVERDUE', tab: 'slaPassed', label: 'SLA overdue', color: 'bg-sev-critical-fill', hint: 'SLA due (First Seen + 180 days) is overdue and Status is not Done.' },
@@ -36,7 +37,7 @@ export function PatchingSummaryCharts({
   active,
   onToggle,
   activeTab,
-  onTab,
+  onPick,
 }) {
   const charts = summary?.charts;
   const tabs = summary?.tabs;
@@ -62,8 +63,8 @@ export function PatchingSummaryCharts({
               <li key={a.key}>
                 <button
                   type="button"
-                  onClick={() => (a.tab ? onTab(selected ? 'all' : a.tab) : onToggle('actionStatus', a.key))}
-                  title={a.tab ? `${a.hint} Opens the ${a.label} tab.` : a.hint}
+                  onClick={() => (a.tab ? onPick(selected ? 'all' : a.tab, false) : onPick('all', !selected))}
+                  title={a.tab ? `${a.hint} Opens the ${a.label} tab.` : `${a.hint} Shows only these findings.`}
                   aria-pressed={selected}
                   className={cn('flex w-full items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50', selected && 'bg-accent')}
                 >
