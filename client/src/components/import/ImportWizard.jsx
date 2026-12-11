@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, ChevronRight, Download, FileSpreadsheet, Loader2, Upload, XCircle } from 'lucide-react';
+import { AlertTriangle, Archive, Ban, CheckCircle2, ChevronRight, Download, FileSpreadsheet, Loader2, Upload, XCircle } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
 import { IMPORT_KIND } from '@/lib/imports';
 import { cn } from '@/lib/utils';
@@ -364,12 +364,23 @@ export function ImportWizard({ kind, onClose }) {
                         </td>
                         <td className="px-3 py-2">
                           <Select value={value} onValueChange={(v) => setMapping((m) => ({ ...m, [c.columnIndex]: v === PRESERVE ? null : v }))}>
-                            <SelectTrigger size="sm" className={cn('h-8 w-full bg-card', (value === PRESERVE || value === SKIP) && 'text-muted-foreground', dup && 'border-sev-critical')} aria-label={`Field for column ${c.letter}`}>
+                            <SelectTrigger size="sm" className={cn('h-8 w-full bg-card', (value === PRESERVE || value === SKIP) && 'italic text-muted-foreground', dup && 'border-sev-critical')} aria-label={`Field for column ${c.letter}`}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent className="max-h-80">
-                              <SelectItem value={SKIP}>Don't import</SelectItem>
-                              <SelectItem value={PRESERVE}>Keep as original value only</SelectItem>
+                              {/* Set apart from the field names (2026-12-11), so they are not taken for columns. */}
+                              <SelectGroup>
+                                <SelectLabel>Not mapped to a field</SelectLabel>
+                                <SelectItem value={SKIP} className="italic text-muted-foreground">
+                                  <Ban />
+                                  Don't import
+                                </SelectItem>
+                                <SelectItem value={PRESERVE} className="italic text-muted-foreground">
+                                  <Archive />
+                                  Keep as original value only
+                                </SelectItem>
+                              </SelectGroup>
+                              <SelectSeparator />
                               {Object.entries(GROUP_LABEL).map(([g, gl]) => {
                                 const fs = analysis.fields.filter((f) => f.group === g);
                                 if (!fs.length) return null;
