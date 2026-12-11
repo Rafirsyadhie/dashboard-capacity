@@ -294,9 +294,11 @@ importsRouter.get('/', view, async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const pageSize = Math.min(100, Number(req.query.pageSize) || 25);
   // Each tab of Import history is a kind; a user sees the kinds of the areas they can view.
+  // category=EOS lists the three EOS sheets: Import history opened from an EOS page (2026-12-11).
   const kinds = visibleKinds(currentUser(req));
   const category = kinds.find((c) => c === req.query.category);
-  const where = { category: category ?? { in: kinds } };
+  const group = req.query.category === 'EOS' ? kinds.filter((k) => EOS_KINDS.includes(k)) : kinds;
+  const where = { category: category ?? { in: group } };
   const [items, total] = await Promise.all([
     prisma.importBatch.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { importedBy: { select: { fullName: true, username: true } } } }),
     prisma.importBatch.count({ where }),

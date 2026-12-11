@@ -11,7 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, download, errorMessage, toQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
-import { IMPORT_KIND, IMPORT_KINDS } from '@/lib/imports';
+import { IMPORT_AREAS, IMPORT_KIND } from '@/lib/imports';
 import { cn } from '@/lib/utils';
 
 function Detail({ id }) {
@@ -162,42 +162,53 @@ function Detail({ id }) {
 }
 
 /**
- * Import history and the details of each import: one tab per EOS sheet, Patching and CMDB
- * (2026-12-10), for the areas the user can view. New imports start from each page's Import button
- * (the CMDB from Inventory → Import CMDB since 2026-12-11).
+ * Import history and the details of each import. It follows the page it is opened from (2026-12-11):
+ * the EOS pages show the EOS sheets (All, Operating System, DB, Hardware), Patching only Patching, the
+ * CMDB only the CMDB; opened without a page, the first area the user can view. New imports start from
+ * each page's Import button (the CMDB from Inventory → Import CMDB).
  */
 export function ImportPage() {
   const params = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sp] = useSearchParams();
   const { can } = useAuth();
   const sub = params['*'] ?? '';
   const id = Number(sub);
   if (sub && Number.isInteger(id) && id > 0) return <Detail id={id} />;
-  const kinds = IMPORT_KINDS.filter((k) => can(IMPORT_KIND[k].permission));
-  const category = kinds.find((c) => c === sp.get('category')) ?? null;
+  const requested = sp.get('category');
+  const areas = IMPORT_AREAS.map((a) => ({ ...a, kinds: a.kinds.filter((k) => can(IMPORT_KIND[k].permission)) })).filter((a) => a.kinds.length > 0);
+  const area = areas.find((a) => a.id === requested || a.kinds.includes(requested)) ?? areas[0];
+  if (!area) return <EmptyState title="No imports to show" description="Your role does not include an area with imports." />;
+  // One kind of the area, or null for all of them (the EOS All tab).
+  const category = area.kinds.includes(requested) ? requested : area.kinds.length === 1 ? area.kinds[0] : null;
+  // The page Import history was opened from, kept while switching tabs, for the back link.
+  const origin = location.state?.origin ?? category;
+  const listed = category ?? area.id;
   return (
     <>
-      {category && (
-        <Link to={IMPORT_KIND[category].path} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      {origin && (
+        <Link to={IMPORT_KIND[origin].path} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
-          {IMPORT_KIND[category].page}
+          {IMPORT_KIND[origin].page}
         </Link>
       )}
-      <PageHeader title="Import history" description="Every import with its results. To import a file, use the Import button on its page." />
-      <Tabs value={category ?? 'all'} onValueChange={(v) => navigate(v === 'all' ? '/import' : `/import?category=${v}`, { replace: true })}>
-        <div className="mb-4 overflow-x-auto scrollbar-thin">
-          <TabsList>
-            <TabsTrigger value="all">All</TabsTrigger>
-            {kinds.map((c) => (
-              <TabsTrigger key={c} value={c}>
-                {IMPORT_KIND[c].tab}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-      </Tabs>
-      <ImportHistoryTable key={category ?? 'all'} category={category} back={{ to: category ? `/import?category=${category}` : '/import', label: 'Import history' }} />
+      <PageHeader eyebrow={area.label} title="Import history" description="Every import with its results. To import a file, use the Import button on its page." />
+      {area.kinds.length > 1 && (
+        <Tabs value={category ?? 'all'} onValueChange={(v) => navigate(`/import?category=${v === 'all' ? area.id : v}`, { replace: true, state: { origin } })}>
+          <div className="mb-4 overflow-x-auto scrollbar-thin">
+            <TabsList>
+              <TabsTrigger value="all">All</TabsTrigger>
+              {area.kinds.map((c) => (
+                <TabsTrigger key={c} value={c}>
+                  {IMPORT_KIND[c].tab}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </Tabs>
+      )}
+      <ImportHistoryTable key={listed} category={listed} back={{ to: `/import?category=${listed}`, label: 'Import history' }} />
     </>
   );
 }

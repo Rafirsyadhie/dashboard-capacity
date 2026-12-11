@@ -1458,6 +1458,10 @@ describe('patching', () => {
       expect(outcomes.json.items.find((r) => r.rowNumber === 2)).toMatchObject({ outcome: 'INSERTED', patchingItemId: a.id });
       expect(outcomes.json.items.find((r) => r.rowNumber === 4)).toMatchObject({ outcome: 'FAILED', patchingItemId: null });
       expect((await call('GET', '/imports?category=PATCHING', { as: 'cm.rina' })).json.items[0].id).toBe(run.batchId);
+      // Import history opened from an EOS page lists only the EOS sheets (2026-12-11).
+      const eosHistory = await call('GET', '/imports?category=EOS&pageSize=100', { as: 'cm.rina' });
+      expect(eosHistory.json.items.map((b) => b.id)).not.toContain(run.batchId);
+      expect(eosHistory.json.items.every((b) => ['OS', 'DB', 'HW'].includes(b.category))).toBe(true);
 
       // Second file: "add new only" leaves the finding as it is; "add and update" applies the new
       // Tindak Lanjut, and blank cells keep the stored values.

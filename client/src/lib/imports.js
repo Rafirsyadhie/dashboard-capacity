@@ -29,6 +29,17 @@ const eos = (c) => ({
   permission: 'records.view',
 });
 
+/**
+ * Import history follows the page it is opened from (2026-12-11): the EOS pages show the three EOS
+ * sheets (with an All tab), the Patching page Patching only, the CMDB the CMDB only.
+ * `id` is also the list's category for all kinds of the area.
+ */
+export const IMPORT_AREAS = [
+  { id: 'EOS', label: 'EOS', kinds: ['OS', 'DB', 'HW'] },
+  { id: 'PATCHING', label: 'Patching', kinds: ['PATCHING'] },
+  { id: 'CMDB', label: 'CMDB', kinds: ['INVENTORY'] },
+];
+
 export const IMPORT_KIND = {
   OS: eos('OS'),
   DB: eos('DB'),
