@@ -1420,6 +1420,10 @@ describe('patching', () => {
       expect(cols.find((c) => c.header === 'firstSeen').targetField).toBe('firstSeen');
       expect(run.analysis.json.fields.map((f) => f.key)).not.toContain('countDays');
       expect(run.preview.json.summary).toMatchObject({ totalRows: 4, new: 2, failed: 1, duplicateInFile: 1 });
+      // The count behind the review step's "Rows with warnings or errors" (2026-12-11) matches that view.
+      const withIssues = await call('GET', `/imports/${run.batchId}/preview/rows?status=WARNING&pageSize=200`, { as: 'cm.rina' });
+      expect(run.preview.json.summary.rowsWithIssues).toBe(withIssues.json.total);
+      expect(withIssues.json.total).toBeGreaterThan(0);
       // Done follows the Tindak Lanjut (2026-12-10): "Done Patch" with Terminate is saved as "Done Terminate", with a warning.
       expect(run.rows.json.items.find((r) => r.rowNumber === 3).messages).toContainEqual(
         expect.objectContaining({ level: 'WARNING', code: 'DONE_TINDAK_LANJUT_MISMATCH', message: '"Done Patch" does not match Tindak Lanjut "Terminate"; saved as "Done Terminate".' }),

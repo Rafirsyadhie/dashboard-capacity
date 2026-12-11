@@ -255,6 +255,9 @@ export async function buildPreview(args) {
   };
 }
 
+/** A row with a warning or an error: the review step's "Rows with warnings or errors". */
+export const hasIssue = (r) => r.messages.some((m) => m.level !== 'INFO');
+
 export function summarize(p) {
   const count = (s) => p.rows.filter((r) => r.status === s).length;
   return {
@@ -267,6 +270,7 @@ export function summarize(p) {
     duplicateInFile: count('DUPLICATE_IN_FILE'),
     failed: count('FAILED'),
     rowsWithWarnings: p.rows.filter((r) => r.messages.some((m) => m.level === 'WARNING')).length,
+    rowsWithIssues: p.rows.filter(hasIssue).length,
     errors: p.rows.reduce((n, r) => n + r.messages.filter((m) => m.level === 'ERROR').length, 0),
     warnings: p.rows.reduce((n, r) => n + r.messages.filter((m) => m.level === 'WARNING').length, 0),
   };

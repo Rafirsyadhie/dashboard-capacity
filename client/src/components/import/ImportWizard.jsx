@@ -225,6 +225,11 @@ export function ImportWizard({ kind, onClose }) {
   const n = (status, d) => ds.filter((x) => x.status === status && x.d === d).length;
   const plannedUpdates = !s || strategy === 'INSERT_ONLY' ? 0 : strategy === 'UPSERT' ? s.update - n('UPDATE', 'skip') : n('UPDATE', 'apply');
   const plannedInserts = s ? s.new - n('NEW', 'skip') + n('CONFLICT', 'insert') : 0;
+  // The Rows filter lists only the views that have rows (2026-12-11); the one chosen stays listed.
+  const statusCount = s ? { NEW: s.new, UPDATE: s.update, UNCHANGED: s.unchanged, CONFLICT: s.conflict, DUPLICATE_IN_FILE: s.duplicateInFile, FAILED: s.failed } : {};
+  const rowFilters = s
+    ? [['WARNING', 'Rows with warnings or errors', s.rowsWithIssues], ...Object.entries(STATUS_TEXT).map(([k, label]) => [k, label, statusCount[k]])].filter(([k, , count]) => count > 0 || k === rowFilter)
+    : [];
 
   return (
     <div>
@@ -483,10 +488,9 @@ export function ImportWizard({ kind, onClose }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All rows</SelectItem>
-                  <SelectItem value="WARNING">Rows with warnings or errors</SelectItem>
-                  {Object.entries(STATUS_TEXT).map(([k, v]) => (
+                  {rowFilters.map(([k, label]) => (
                     <SelectItem key={k} value={k}>
-                      {v}
+                      {label}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -13,7 +13,7 @@ import { auditContext, writeAudit } from '../../lib/audit.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader } from '../exports/tabular.js';
-import { dropPreview, getPreview, plannedOutcome, storePreview, summarize } from './import.service.js';
+import { dropPreview, getPreview, hasIssue, plannedOutcome, storePreview, summarize } from './import.service.js';
 import { EOS_KINDS, IMPORT_KINDS, KIND_LABEL, kindOf, targetLabel, visibleKinds } from './kinds.js';
 import { columnLetter, headersOf, parseCsv, parseXlsx } from './parser.js';
 
@@ -194,7 +194,7 @@ importsRouter.get('/:id/preview/rows', run, async (req, res) => {
   const { status, page, pageSize } = parse(rowsQuery, req.query);
   const p = getPreview(id);
   if (!p) throw conflict('The preview has expired. Run the validation again.');
-  const rows = p.rows.filter((r) => (status === 'ALL' ? true : status === 'WARNING' ? r.messages.some((m) => m.level !== 'INFO') : r.status === status));
+  const rows = p.rows.filter((r) => (status === 'ALL' ? true : status === 'WARNING' ? hasIssue(r) : r.status === status));
   res.json({ total: rows.length, page, pageSize, items: rows.slice((page - 1) * pageSize, page * pageSize).map((r) => rowView(p, r)) });
 });
 
