@@ -188,6 +188,7 @@ function MappingsTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['value-mappings'], queryFn: () => api.get('/settings/value-mappings') });
   const [draft, setDraft] = useState({});
+  const [removing, setRemoving] = useState(null);
   const save = useMutation({
     mutationFn: (b) => api.put('/settings/value-mappings', b),
     onSuccess: async (r) => {
@@ -200,6 +201,7 @@ function MappingsTab() {
     mutationFn: (id) => api.delete(`/settings/value-mappings/${id}`),
     onSuccess: async () => {
       await qc.invalidateQueries();
+      setRemoving(null);
       toast.success('Mapping removed');
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -274,7 +276,7 @@ function MappingsTab() {
                     </td>
                     <td className="num px-4 py-1.5 text-right text-muted-foreground">{observed.find((o) => o.sourceValue.toLowerCase() === m.sourceValue.toLowerCase())?.count ?? 0}</td>
                     <td className="px-2 py-1.5 text-right">
-                      <Button variant="ghost" size="icon-sm" aria-label={`Remove mapping for ${m.sourceValue}`} onClick={() => del.mutate(m.id)}>
+                      <Button variant="ghost" size="icon-sm" aria-label={`Remove mapping for ${m.sourceValue}`} onClick={() => setRemoving(m)}>
                         <Trash2 className="text-muted-foreground" />
                       </Button>
                     </td>
@@ -285,16 +287,52 @@ function MappingsTab() {
           </Panel>
         );
       })}
+      <ConfirmRemove
+        item={removing}
+        text={(m) => ({ title: `Remove the mapping for "${m.sourceValue}"?`, description: `Records with the value "${m.sourceValue}" go back to unmapped.` })}
+        pending={del.isPending}
+        onConfirm={() => del.mutate(removing.id)}
+        onCancel={() => setRemoving(null)}
+      />
     </div>
+  );
+}
+
+/** Asks before a saved mapping is removed (2026-12-11, after one was removed by mistake). */
+function ConfirmRemove({ item, text, pending, onConfirm, onCancel }) {
+  const last = useRef(null);
+  if (item) last.current = item;
+  const t = last.current ? text(last.current) : {};
+  return (
+    <AlertDialog open={!!item} onOpenChange={(o) => !o && !pending && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t.title}</AlertDialogTitle>
+          <AlertDialogDescription>{t.description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <Button variant="destructive" onClick={onConfirm} disabled={pending}>
+            {pending && <Loader2 className="animate-spin" />}
+            Remove
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
 function ColumnMappingsTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['column-mappings'], queryFn: () => api.get('/settings/column-mappings') });
+  const [removing, setRemoving] = useState(null);
   const del = useMutation({
     mutationFn: (id) => api.delete(`/settings/column-mappings/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['column-mappings'] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['column-mappings'] });
+      setRemoving(null);
+      toast.success('Saved mapping removed');
+    },
     onError: (e) => toast.error(errorMessage(e)),
   });
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
@@ -324,7 +362,7 @@ function ColumnMappingsTab() {
                 <td className="px-4 py-1.5">{m.targetLabel}</td>
                 <td className="px-4 py-1.5 text-muted-foreground">{formatDateTime(m.updatedAt)}</td>
                 <td className="px-2 py-1.5 text-right">
-                  <Button variant="ghost" size="icon-sm" aria-label="Remove saved mapping" onClick={() => del.mutate(m.id)}>
+                  <Button variant="ghost" size="icon-sm" aria-label={`Remove saved mapping for ${m.sourceHeader}`} onClick={() => setRemoving(m)}>
                     <Trash2 className="text-muted-foreground" />
                   </Button>
                 </td>
@@ -333,6 +371,13 @@ function ColumnMappingsTab() {
           </tbody>
         </table>
       )}
+      <ConfirmRemove
+        item={removing}
+        text={(m) => ({ title: `Remove the saved mapping for "${m.sourceHeader}"?`, description: `${IMPORT_KIND[m.category]?.label ?? m.category} imports will no longer remember "${m.sourceHeader}" → ${m.targetLabel}.` })}
+        pending={del.isPending}
+        onConfirm={() => del.mutate(removing.id)}
+        onCancel={() => setRemoving(null)}
+      />
     </Panel>
   );
 }
