@@ -5,11 +5,11 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { CategoryTag, MitigationLabel, PhaseLabel, PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { FollowUpCard, targetFact } from '@/components/common/FollowUpCard';
-import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline } from '@/components/common/DateTimeline';
 import { DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { NotInListMark } from '@/components/common/ChoiceSelect';
 import { StickyDetailHeader } from '@/components/common/StickyDetailHeader';
+import { TeamNoteForm, TeamNoteList } from '@/components/common/TeamNotes';
 import { Term } from '@/components/common/Term';
 import { ActionDialog } from '@/components/records/ActionDialog';
 import { DetailReportButton } from '@/components/reports/DetailReportButton';
@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { resolveChoice, useDropdowns } from '@/lib/dropdowns';
@@ -163,17 +162,6 @@ function HistoryList({ entries }) {
 const SEVERITY_DOT = { high: 'bg-sev-critical-fill', medium: 'bg-sev-medium-fill', low: 'bg-sev-low-fill', info: 'bg-muted-foreground' };
 
 function NotesPanel({ detail, canEdit }) {
-  const qc = useQueryClient();
-  const [body, setBody] = useState('');
-  const add = useMutation({
-    mutationFn: () => api.post(`/records/${detail.id}/notes`, { body }),
-    onSuccess: async () => {
-      setBody('');
-      await qc.invalidateQueries({ queryKey: ['record', detail.id] });
-      toast.success('Note added');
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
   const primary = detail.actions.find((a) => a.isPrimary);
   return (
     <Panel id="notes" title="Remarks and notes">
@@ -184,34 +172,8 @@ function NotesPanel({ detail, canEdit }) {
         </div>
         <div className="border-t pt-4">
           <div className="mb-2 text-xs font-medium text-muted-foreground">Team notes</div>
-          {detail.notes.length === 0 && <p className="text-sm text-muted-foreground">No notes yet.</p>}
-          <ul className="space-y-3">
-            {detail.notes.map((n) => (
-              <li key={n.id} className="text-sm">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <span>
-                    <span className="font-medium text-foreground">{n.author}</span> · {formatDateTime(n.createdAt)}
-                  </span>
-                  <NoteSnapshot priority={n.priority} status={n.status} />
-                </div>
-                <p className="mt-0.5 whitespace-pre-line">{n.body}</p>
-              </li>
-            ))}
-          </ul>
-          {canEdit && (
-            <form
-              className="mt-3 space-y-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (body.trim()) add.mutate();
-              }}
-            >
-              <Textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add a note for the team…" aria-label="New note" />
-              <Button type="submit" size="sm" variant="outline" disabled={!body.trim() || add.isPending}>
-                Add note
-              </Button>
-            </form>
-          )}
+          <TeamNoteList notes={detail.notes} />
+          {canEdit && <TeamNoteForm path={`/records/${detail.id}/notes`} queryKey={['record', detail.id]} />}
         </div>
       </div>
     </Panel>

@@ -5,10 +5,10 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { PriorityBadge, StatusBadge } from '@/components/common/badges';
 import { FollowUpCard as FollowUpCardView, targetFact } from '@/components/common/FollowUpCard';
-import { NoteSnapshot } from '@/components/common/NoteSnapshot';
 import { DateTimeline } from '@/components/common/DateTimeline';
 import { NotInListMark } from '@/components/common/ChoiceSelect';
 import { StickyDetailHeader } from '@/components/common/StickyDetailHeader';
+import { TeamNoteForm, TeamNoteList } from '@/components/common/TeamNotes';
 import { DefinitionColumns, DefinitionList, ErrorState, Panel } from '@/components/common/states';
 import { PatchingFollowUpDialog } from '@/components/patching/PatchingFollowUpDialog';
 import { PatchingFormDialog } from '@/components/patching/PatchingFormDialog';
@@ -27,7 +27,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateShort, formatDateTime, formatNumber, formatRelativeDays } from '@/lib/format';
@@ -89,17 +88,6 @@ function Tile({ label, children, sub, hint }) {
  * Remarks, Response SME and Validasi Tim VA on top (2026-12-10), then the Team notes.
  */
 function RemarksNotesPanel({ d, canEdit }) {
-  const qc = useQueryClient();
-  const [body, setBody] = useState('');
-  const add = useMutation({
-    mutationFn: () => api.post(`/patching/${d.id}/notes`, { body }),
-    onSuccess: async () => {
-      setBody('');
-      await qc.invalidateQueries({ queryKey: ['patching-item', d.id] });
-      toast.success('Note added');
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
   return (
     <Panel title="Remarks and notes">
       <div className="space-y-4">
@@ -117,34 +105,8 @@ function RemarksNotesPanel({ d, canEdit }) {
         </div>
         <div className="border-t pt-4">
           <div className="mb-2 text-xs font-medium text-muted-foreground">Team notes</div>
-          {d.notes.length === 0 && <p className="text-sm text-muted-foreground">No notes yet.</p>}
-          <ul className="space-y-3">
-            {d.notes.map((n) => (
-              <li key={n.id} className="text-sm">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <span>
-                    <span className="font-medium text-foreground">{n.author}</span> · {formatDateTime(n.createdAt)}
-                  </span>
-                  <NoteSnapshot priority={n.priority} status={n.status} patching />
-                </div>
-                <p className="mt-0.5 whitespace-pre-line break-words">{n.body}</p>
-              </li>
-            ))}
-          </ul>
-          {canEdit && (
-            <form
-              className="mt-3 space-y-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (body.trim()) add.mutate();
-              }}
-            >
-              <Textarea rows={2} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add a note for the team…" aria-label="New note" />
-              <Button type="submit" size="sm" variant="outline" disabled={!body.trim() || add.isPending}>
-                Add note
-              </Button>
-            </form>
-          )}
+          <TeamNoteList notes={d.notes} patching />
+          {canEdit && <TeamNoteForm path={`/patching/${d.id}/notes`} queryKey={['patching-item', d.id]} />}
         </div>
       </div>
     </Panel>

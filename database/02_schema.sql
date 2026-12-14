@@ -297,6 +297,20 @@ CREATE TABLE "eos_record_notes" (
     CONSTRAINT "eos_record_notes_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable (images on team notes, 2026-12-14)
+CREATE TABLE "eos_record_note_images" (
+    "id" SERIAL NOT NULL,
+    "note_id" INTEGER NOT NULL,
+    "position" SMALLINT NOT NULL,
+    "file_name" VARCHAR(255) NOT NULL,
+    "content_type" VARCHAR(50) NOT NULL,
+    "size_bytes" INTEGER NOT NULL,
+    "data" BYTEA NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "eos_record_note_images_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateTable
 CREATE TABLE "recommendation_thresholds" (
     "category" "EosCategory" NOT NULL,
@@ -602,6 +616,20 @@ CREATE TABLE "patching_item_notes" (
     CONSTRAINT "patching_item_notes_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable (images on team notes, 2026-12-14)
+CREATE TABLE "patching_item_note_images" (
+    "id" SERIAL NOT NULL,
+    "note_id" INTEGER NOT NULL,
+    "position" SMALLINT NOT NULL,
+    "file_name" VARCHAR(255) NOT NULL,
+    "content_type" VARCHAR(50) NOT NULL,
+    "size_bytes" INTEGER NOT NULL,
+    "data" BYTEA NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "patching_item_note_images_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateTable
 CREATE TABLE "patching_source_values" (
     "id" SERIAL NOT NULL,
@@ -755,6 +783,9 @@ CREATE INDEX "eos_recommendations_is_overdue_idx" ON "eos_recommendations"("is_o
 CREATE INDEX "eos_record_notes_eos_record_id_created_at_idx" ON "eos_record_notes"("eos_record_id", "created_at");
 
 -- CreateIndex
+CREATE INDEX "eos_record_note_images_note_id_position_idx" ON "eos_record_note_images"("note_id", "position");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "value_mappings_mapping_type_source_value_key" ON "value_mappings"("mapping_type", "source_value");
 
 -- CreateIndex
@@ -887,6 +918,9 @@ CREATE INDEX "patching_items_pic_idx" ON "patching_items"("pic");
 CREATE INDEX "patching_item_notes_patching_item_id_created_at_idx" ON "patching_item_notes"("patching_item_id", "created_at");
 
 -- CreateIndex
+CREATE INDEX "patching_item_note_images_note_id_position_idx" ON "patching_item_note_images"("note_id", "position");
+
+-- CreateIndex
 CREATE INDEX "patching_source_values_patching_item_id_column_index_idx" ON "patching_source_values"("patching_item_id", "column_index");
 
 -- AddForeignKey
@@ -956,6 +990,9 @@ ALTER TABLE "eos_record_notes" ADD CONSTRAINT "eos_record_notes_eos_record_id_fk
 ALTER TABLE "eos_record_notes" ADD CONSTRAINT "eos_record_notes_author_id_fkey" FOREIGN KEY ("author_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "eos_record_note_images" ADD CONSTRAINT "eos_record_note_images_note_id_fkey" FOREIGN KEY ("note_id") REFERENCES "eos_record_notes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "import_batches" ADD CONSTRAINT "import_batches_imported_by_fkey" FOREIGN KEY ("imported_by") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -1005,6 +1042,9 @@ ALTER TABLE "patching_item_notes" ADD CONSTRAINT "patching_item_notes_patching_i
 
 -- AddForeignKey
 ALTER TABLE "patching_item_notes" ADD CONSTRAINT "patching_item_notes_author_id_fkey" FOREIGN KEY ("author_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "patching_item_note_images" ADD CONSTRAINT "patching_item_note_images_note_id_fkey" FOREIGN KEY ("note_id") REFERENCES "patching_item_notes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "patching_source_values" ADD CONSTRAINT "patching_source_values_patching_item_id_fkey" FOREIGN KEY ("patching_item_id") REFERENCES "patching_items"("id") ON DELETE CASCADE ON UPDATE CASCADE;

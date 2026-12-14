@@ -35,9 +35,12 @@ erDiagram
     eos_records ||--o| eos_recommendations : "engine output"
     eos_records ||--o{ eos_record_source_values : "original cells"
     eos_records ||--o{ eos_record_notes : notes
+    eos_record_notes ||--o{ eos_record_note_images : images
     inventory_items ||--o{ inventory_source_values : "original cells"
     inventory_items }o..o{ infrastructure_assets : "same IP (lookup, no FK)"
     patching_items ||--o{ patching_source_values : "original cells"
+    patching_items ||--o{ patching_item_notes : notes
+    patching_item_notes ||--o{ patching_item_note_images : images
     hardware_model_eos |o..o{ eos_records : "same model (HW, lookup, no FK)"
 
     import_batches ||--o{ import_column_mappings : "mapping used"
@@ -156,6 +159,7 @@ Configuration tables (no foreign keys to records): `recommendation_thresholds`, 
 | **Follow-up columns live on the primary `eos_actions` row** (Tindak Lanjut, Timeline, Remark, Escalation Trigger, Waktu Pelaporan, Summary Status) | Follow-up has its own history (`eos_action_history`) and additional actions can be added per record. |
 | **Original values are always kept next to standardised ones** (`source_status` → `status`, `tindak_lanjut_raw` → `mitigation_type`, `criticality` → level) | Status and Tindak Lanjut hold a dropdown choice's name, or the text as written when it is not in the list; what a choice counts as is set in `dropdown_options`, Criticality in `value_mappings`. Each original cell stays in the source values, so nothing is lost when a list changes. |
 | **"Target date missed" (code `OVERDUE`) is never stored** | It is derived from `target_date < today` at query time, so a passed date never changes a stored status by itself. |
+| **Images on team notes are stored in the database** (`eos_record_note_images`, `patching_item_note_images`, added 2026-12-14; the bytes in a `bytea` column with the file name, type and order) | The database backups hold them, and they go with their note, record or finding through the foreign keys, so no file on disk is left behind. A note has at most 10 images of at most 5 MB each; the API sends an image without its bytes in the lists and serves each one on its own (`/records/:id/note-images/:imageId`, `/patching/:id/note-images/:imageId`). Patching keeps its own table, as for the notes. |
 | **Every original cell in `eos_record_source_values`** (header text + raw value) | Unknown, hidden or unmapped columns are never silently discarded. |
 | **Recommendations materialised in `eos_recommendations`** with `rules_version` and `computed_at` | Priority can be filtered and aggregated in SQL; each result is traceable to the rule configuration that produced it. |
 | **Inventory is its own table, linked by IP at query time** (`inventory_items`, one row per server and database type; every original cell in `inventory_source_values`) | The inventory sheet and the EOS sheets are maintained separately and do not share keys. EOS DB / EOS Hardware dates are looked up when listing (normalised IP + Application, both filled; decided 2026-12-01), so re-importing either side never breaks a link. |

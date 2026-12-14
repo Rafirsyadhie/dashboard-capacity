@@ -498,9 +498,27 @@ model EosRecordNote {
   createdAt   DateTime  @default(now()) @map("created_at")
   record      EosRecord @relation(fields: [eosRecordId], references: [id], onDelete: Cascade)
   author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  images      EosRecordNoteImage[]
 
   @@index([eosRecordId, createdAt])
   @@map("eos_record_notes")
+}
+
+/// Images on an EOS team note (added 2026-12-14): PNG, JPEG, GIF or WebP, in the order attached.
+/// The bytes are kept here, so the database backups hold them; they go with their note.
+model EosRecordNoteImage {
+  id          Int           @id @default(autoincrement())
+  noteId      Int           @map("note_id")
+  position    Int           @db.SmallInt
+  fileName    String        @map("file_name") @db.VarChar(255)
+  contentType String        @map("content_type") @db.VarChar(50)
+  sizeBytes   Int           @map("size_bytes")
+  data        Bytes
+  createdAt   DateTime      @default(now()) @map("created_at")
+  note        EosRecordNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([noteId, position])
+  @@map("eos_record_note_images")
 }
 
 // ---------------------------------------------------------------------------
@@ -943,9 +961,26 @@ model PatchingItemNote {
   createdAt      DateTime     @default(now()) @map("created_at")
   item           PatchingItem @relation(fields: [patchingItemId], references: [id], onDelete: Cascade)
   author         User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  images         PatchingItemNoteImage[]
 
   @@index([patchingItemId, createdAt])
   @@map("patching_item_notes")
+}
+
+/// Images on a patching team note (added 2026-12-14), as on the EOS notes; Patching keeps its own table.
+model PatchingItemNoteImage {
+  id          Int              @id @default(autoincrement())
+  noteId      Int              @map("note_id")
+  position    Int              @db.SmallInt
+  fileName    String           @map("file_name") @db.VarChar(255)
+  contentType String           @map("content_type") @db.VarChar(50)
+  sizeBytes   Int              @map("size_bytes")
+  data        Bytes
+  createdAt   DateTime         @default(now()) @map("created_at")
+  note        PatchingItemNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([noteId, position])
+  @@map("patching_item_note_images")
 }
 
 /// Every original cell of an imported patching row, with its original header.

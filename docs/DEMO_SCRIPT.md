@@ -35,6 +35,7 @@ Akun: `admin` (Administrator) · `cm.rina`, `cm.bayu` (Capacity Management) · `
 | B6 | Jadi Target date missed | **Update follow-up** → Timeline kemarin → simpan | Record pindah ke tab **Target date missed** | |
 | B7 | Completed | **Update follow-up** → Status `Completed` → simpan | Record pindah ke tab **Completed** | |
 | B8 | Tambah catatan | Di **Team notes**, tulis catatan → **Add note** | Catatan muncul dengan priority & status saat itu | |
+| B8a | Catatan dengan gambar | Di **Team notes**, paste screenshot (Ctrl+V) di kotak catatan, lalu **Attach images** → pilih 2 gambar lagi → **Add note** | Catatan muncul dengan 3 thumbnail; klik thumbnail membuka gambar besar, panah kiri/kanan pindah gambar | |
 | B9 | Cek history | Scroll ke Monitoring history | Semua perubahan B4–B7 tercatat (nilai lama → baru, user, waktu); edit record B4 bertanda "Record edited" | |
 | B10 | Batal hapus | **Delete** → Cancel | Record tetap ada | |
 | B11 | Hapus record | **Delete** → **Delete record** | Record hilang dari tabel | |

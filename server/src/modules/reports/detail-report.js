@@ -4,6 +4,7 @@ import { PATCHING_ACTION_STATUS_LABEL, PATCHING_PRIORITY_LABEL, PATCHING_SLA_PHA
 import { auditContext, writeAudit } from '../../lib/audit.js';
 import { formatDisplayDate, todayUtc } from '../../lib/dates.js';
 import { parse } from '../../lib/http.js';
+import { noteTextWithImages } from '../../lib/note-images.js';
 import { prisma } from '../../lib/prisma.js';
 import { fileStamp } from '../exports/tabular.js';
 import { loadPatchingDetail } from '../patching/patching.routes.js';
@@ -126,7 +127,7 @@ function teamNotesTable(notes, statusLabels) {
     label: 'Team notes',
     headers: ['Written', 'By', 'Priority · status', 'Note'],
     widths: [72, 72, 78, '*'],
-    rows: notes.map((n) => [fmtDateTime(n.createdAt), n.author, joinParts(label(PRIORITY, n.priority), label(statusLabels, n.status)), n.body]),
+    rows: notes.map((n) => [fmtDateTime(n.createdAt), n.author, joinParts(label(PRIORITY, n.priority), label(statusLabels, n.status)), noteTextWithImages(n.body, n.images?.length)]),
     empty: 'No notes yet.',
   };
 }

@@ -17,6 +17,7 @@ import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
 import { parseDateCell, quarterLabelOf, todayUtc, toIsoDate } from '../../lib/dates.js';
 import { badRequest, notFound, parse } from '../../lib/http.js';
 import { normalizeIpv4 } from '../../lib/ip.js';
+import { NOTE_IMAGES_INCLUDE, NOTE_TX, noteAuditChanges, noteImagesJson, noteImageUpload, readNote, sendNoteImage, withImagesSuffix } from '../../lib/note-images.js';
 import { prisma } from '../../lib/prisma.js';
 import { clean, cleanMultiline } from '../../lib/text.js';
 import { resolveLayout, SHEET_LAYOUT } from '../../domain/sheet-layout.js';
@@ -197,7 +198,7 @@ export async function loadRecordDetail(id, seeAdvice) {
         include: { updatedBy: { select: { fullName: true, username: true } }, _count: { select: { history: { where: SHOWN_HISTORY } } } },
       },
       sourceValues: { orderBy: { columnIndex: 'asc' } },
-      notes: { orderBy: { createdAt: 'desc' }, include: { author: { select: { fullName: true, username: true } } } },
+      notes: { orderBy: { createdAt: 'desc' }, include: { author: { select: { fullName: true, username: true } }, ...NOTE_IMAGES_INCLUDE } },
       createdBy: { select: { fullName: true } },
       updatedBy: { select: { fullName: true } },
       importBatch: { select: { id: true, fileName: true, createdAt: true } },
@@ -307,7 +308,7 @@ export async function loadRecordDetail(id, seeAdvice) {
       : { ...classification, criticalityLevel: recInput.criticalityLevel },
     risk,
     sourceValues: record.sourceValues,
-    notes: record.notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status })),
+    notes: record.notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status, images: noteImagesJson(n.images, `/records/${record.id}/note-images`) })),
     history: [
       ...history.map((h) => ({
         id: h.id, changeSetId: h.changeSetId, changeType: h.changeType, fieldName: h.fieldName, fieldLabel: null, oldValue: h.oldValue, newValue: h.newValue,
@@ -519,12 +520,11 @@ recordsRouter.post('/bulk-delete', edit, async (req, res) => {
   res.json({ deleted: rows.length, backupFile });
 });
 
-const noteSchema = z.object({ body: z.string().trim().min(1).max(4000) });
-
-recordsRouter.post('/:id/notes', edit, async (req, res) => {
+// A team note can carry images (2026-12-14): sent as multipart (text "body", files "images").
+recordsRouter.post('/:id/notes', edit, noteImageUpload, async (req, res) => {
   const user = currentUser(req);
   const { id } = parse(idParam, req.params);
-  const { body } = parse(noteSchema, req.body);
+  const { body, images } = readNote(req.body, req.files);
   const record = await prisma.eosRecord.findUnique({ where: { id }, include: recordForRecommendationInclude });
   if (!record) throw notFound('EOS record not found');
   // The note keeps the priority and follow-up status shown on the page right now (2026-11-27).
@@ -535,7 +535,21 @@ recordsRouter.post('/:id/notes', edit, async (req, res) => {
     prisma.$queryRaw`SELECT ${displayStatusSql(today)} AS s ${FROM_SQL} WHERE r.id = ${id}`,
   ]);
   const { priority } = computeRecommendation(buildRecommendationInput(record, maps), config, today);
-  const note = await prisma.eosRecordNote.create({ data: { eosRecordId: id, authorId: user.id, body, priority, status: displayRows[0]?.s ?? null } });
-  await writeAudit(prisma, auditContext(req), { action: 'NOTE_ADD', entityType: 'eos_record', entityId: id, summary: `Added a note to record #${id}`, changes: [{ field: 'note', oldValue: null, newValue: body }] });
+  const note = await prisma.$transaction(async (tx) => {
+    const created = await tx.eosRecordNote.create({ data: { eosRecordId: id, authorId: user.id, body, priority, status: displayRows[0]?.s ?? null } });
+    if (images.length) await tx.eosRecordNoteImage.createMany({ data: images.map((i) => ({ ...i, noteId: created.id })) });
+    await writeAudit(tx, auditContext(req), { action: 'NOTE_ADD', entityType: 'eos_record', entityId: id, summary: `Added a note to record #${id}${withImagesSuffix(images)}`, changes: noteAuditChanges(body, images) });
+    return created;
+  }, NOTE_TX);
   res.status(201).json({ id: note.id });
+});
+
+/** One image of a team note on this record (2026-12-14), for anyone who can open the record. */
+const noteImageParams = z.object({ id: z.coerce.number().int().positive(), imageId: z.coerce.number().int().positive() });
+
+recordsRouter.get('/:id/note-images/:imageId', view, async (req, res) => {
+  const { id, imageId } = parse(noteImageParams, req.params);
+  const image = await prisma.eosRecordNoteImage.findFirst({ where: { id: imageId, note: { eosRecordId: id } } });
+  if (!image) throw notFound('Image not found');
+  sendNoteImage(res, image);
 });

@@ -73,6 +73,25 @@ async function call(method, path, opts = {}) {
   return { status: res.status, json: json, headers: res.headers };
 }
 
+/** A 1×1 PNG and a 1×1 GIF for the images on team notes (2026-12-14). */
+const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const GIF_1PX = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+
+/** Posts a team note as the page does: multipart, text "body" and files "images" ([name, bytes, type]). */
+async function postNote(as, path, body, files = []) {
+  const form = new FormData();
+  form.append('body', body);
+  for (const [name, bytes, type] of files) form.append('images', new Blob([bytes], { type }), name);
+  const res = await fetch(`${base}/api${path}`, { method: 'POST', headers: { Cookie: cookies[as], 'X-Requested-With': 'XMLHttpRequest' }, body: form });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+
+/** A GET as an <img> tag makes it (no X-Requested-With), returning the bytes. */
+async function getImage(as, path) {
+  const res = await fetch(`${base}/api${path}`, { headers: { Cookie: cookies[as] } });
+  return { status: res.status, type: res.headers.get('content-type'), bytes: Buffer.from(await res.arrayBuffer()) };
+}
+
 /** Runs a file through the import wizard's steps: upload, analyze, preview, then commit unless told not to. */
 async function wizardImport(as, kind, buffer, { fileName = 'import-test.xlsx', strategy = 'UPSERT', mapping = (cols) => cols, decisions = {}, commit = true } = {}) {
   const form = new FormData();
@@ -560,12 +579,39 @@ describe('deleting an EOS record', () => {
       const withNote = (await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json;
       expect(withNote.notes[0]).toMatchObject({ priority: withNote.recommendation.priority, status: withNote.displayStatus });
       expect(withNote.notes[0].priority).toBeTruthy();
+      // Images on a note (2026-12-14): several per note, or an image-only note; the type is read from the bytes.
+      expect((await postNote('cm.rina', `/records/${id}/notes`, 'Screenshot dari vendor', [['bukti 1.png', PNG_1PX, 'image/png'], ['bukti-é.gif', GIF_1PX, 'image/gif']])).status).toBe(201);
+      expect((await postNote('cm.rina', `/records/${id}/notes`, '', [['only.png', PNG_1PX, 'image/png']])).status).toBe(201);
+      expect((await postNote('cm.rina', `/records/${id}/notes`, '   ')).status).toBe(400);
+      const fake = await postNote('cm.rina', `/records/${id}/notes`, 'x', [['script.png', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'), 'image/png']]);
+      expect(fake.status).toBe(400);
+      expect(fake.json.error).toContain('script.png');
+      expect((await postNote('cm.rina', `/records/${id}/notes`, 'x', Array.from({ length: 11 }, (_, i) => [`p${i}.png`, PNG_1PX, 'image/png']))).status).toBe(400);
+      expect((await postNote('cm.rina', `/records/${id}/notes`, 'x', [['big.png', Buffer.concat([PNG_1PX, Buffer.alloc(5 * 1024 * 1024)]), 'image/png']])).status).toBe(413);
+      expect((await postNote('viewer.ops', `/records/${id}/notes`, 'x', [['a.png', PNG_1PX, 'image/png']])).status).toBe(403);
+      const imaged = (await call('GET', `/records/${id}`, { as: 'viewer.ops' })).json;
+      expect(imaged.notes[0]).toMatchObject({ body: '', images: [expect.objectContaining({ fileName: 'only.png' })] });
+      expect(imaged.notes[1].body).toBe('Screenshot dari vendor');
+      expect(imaged.notes[1].images.map((i) => i.fileName)).toEqual(['bukti 1.png', 'bukti-é.gif']);
+      const [png, gif] = imaged.notes[1].images;
+      expect(png.url).toBe(`/records/${id}/note-images/${png.id}`);
+      const shown = await getImage('viewer.ops', png.url);
+      expect(shown).toMatchObject({ status: 200, type: 'image/png' });
+      expect(shown.bytes.equals(PNG_1PX)).toBe(true);
+      expect((await getImage('viewer.ops', gif.url)).type).toBe('image/gif');
+      // Only through its own record, and only for users who can open EOS records.
+      expect((await getImage('viewer.ops', `/records/${recordId}/note-images/${png.id}`)).status).toBe(404);
+      expect((await getImage(PATCH_VIEWER, png.url)).status).toBe(403);
+      const imageAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'NOTE_ADD', entityId: String(id), summary: { contains: '2 images' } }, include: { changes: true } });
+      expect(imageAudit.changes.find((c) => c.fieldName === 'images')?.newValue).toBe('bukti 1.png, bukti-é.gif');
+      const eosImageIds = [...imaged.notes[0].images, png, gif].map((i) => i.id);
       expect((await call('DELETE', `/records/${id}`, { as: 'viewer.ops' })).status).toBe(403);
       expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina', csrf: false })).status).toBe(403);
       expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina' })).status).toBe(204);
       expect((await call('GET', `/records/${id}`, { as: 'viewer.ops' })).status).toBe(404);
       expect((await call('DELETE', `/records/${id}`, { as: 'cm.rina' })).status).toBe(404);
       expect(await prisma.eosRecordNote.count({ where: { eosRecordId: id } })).toBe(0);
+      expect(await prisma.eosRecordNoteImage.count({ where: { id: { in: eosImageIds } } })).toBe(0);
       expect(await prisma.eosAction.count({ where: { eosRecordId: id } })).toBe(0);
       expect(await prisma.infrastructureAsset.count({ where: { assetName: name } })).toBe(0);
       const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'RECORD_DELETE', entityId: String(id) }, include: { changes: true } });
@@ -1378,10 +1424,17 @@ describe('patching', () => {
       expect(nowState.notes[0]).toMatchObject({ priority: nowState.priority, status: nowState.actionStatus });
       expect(withNotes.history.some((h) => h.action === 'PATCHING_NOTE_ADD')).toBe(false);
       expect(await prisma.auditLog.count({ where: { action: 'PATCHING_NOTE_ADD', entityType: 'patching_item', entityId: String(id) } })).toBe(2);
+      // Images on patching notes too (2026-12-14), served only through the finding.
+      expect((await postNote('cm.rina', `/patching/${id}/notes`, 'Bukti scan ulang', [['scan.png', PNG_1PX, 'image/png']])).status).toBe(201);
+      const patchImage = (await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).json.notes[0].images[0];
+      expect(patchImage).toMatchObject({ fileName: 'scan.png', url: `/patching/${id}/note-images/${patchImage.id}` });
+      expect((await getImage(PATCH_VIEWER, patchImage.url)).bytes.equals(PNG_1PX)).toBe(true);
+      expect((await getImage(PATCH_VIEWER, `/patching/999999999/note-images/${patchImage.id}`)).status).toBe(404);
 
       expect((await call('DELETE', `/patching/${id}`, { as: PATCH_VIEWER })).status).toBe(403);
       expect((await call('DELETE', `/patching/${id}`, { as: 'cm.rina' })).status).toBe(204);
       expect(await prisma.patchingItemNote.count({ where: { patchingItemId: id } })).toBe(0);
+      expect(await prisma.patchingItemNoteImage.count({ where: { id: patchImage.id } })).toBe(0);
       expect((await call('GET', `/patching/${id}`, { as: PATCH_VIEWER })).status).toBe(404);
     } finally {
       await prisma.patchingItem.deleteMany({ where: { pluginName: { startsWith: PLUGIN } } });

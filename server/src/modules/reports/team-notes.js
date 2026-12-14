@@ -1,4 +1,5 @@
 import { formatDisplayDate, todayUtc } from '../../lib/dates.js';
+import { noteTextWithImages } from '../../lib/note-images.js';
 import { prisma } from '../../lib/prisma.js';
 import { pdfTable } from './pdf.js';
 
@@ -6,6 +7,7 @@ import { pdfTable } from './pdf.js';
  * Team notes in the reports (added 2026-12-01 at the project owner's request): the notes users
  * wrote on an EOS record or a patching finding, next to the sheet's own note columns (Remark, and
  * Note on Patching). Excel and CSV get a "Team notes (app)" column; the PDF a "Team notes" section.
+ * A note's images stay in the app; the reports say how many it has (2026-12-14).
  */
 
 const CHUNK = 5000;
@@ -17,7 +19,7 @@ function group(rows) {
   for (const n of rows) {
     const list = map.get(n.parentId) ?? [];
     // The date the note was written in the app's time zone.
-    list.push({ date: formatDisplayDate(todayUtc(undefined, n.createdAt)), author: n.author?.fullName ?? 'Deleted user', body: n.body });
+    list.push({ date: formatDisplayDate(todayUtc(undefined, n.createdAt)), author: n.author?.fullName ?? 'Deleted user', body: noteTextWithImages(n.body, n._count?.images) });
     map.set(n.parentId, list);
   }
   return map;
@@ -30,7 +32,7 @@ async function inChunks(ids, load) {
 }
 
 const ORDER = [{ createdAt: 'desc' }, { id: 'desc' }];
-const AUTHOR = { author: { select: { fullName: true } } };
+const AUTHOR = { author: { select: { fullName: true } }, _count: { select: { images: true } } };
 
 /** Team notes per EOS record id, newest first. */
 export async function eosTeamNotes(ids) {

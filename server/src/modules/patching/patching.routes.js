@@ -24,6 +24,7 @@ import { byNumber, facetOptions, filterKey } from '../../lib/facets.js';
 import { todayUtc, toIsoDate } from '../../lib/dates.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
 import { bulkIdsSchema, runBulkDelete } from '../../lib/bulk-delete.js';
+import { NOTE_IMAGES_INCLUDE, NOTE_TX, noteAuditChanges, noteImagesJson, noteImageUpload, readNote, sendNoteImage, withImagesSuffix } from '../../lib/note-images.js';
 import { prisma } from '../../lib/prisma.js';
 import { describeFilters, MAX_EXPORT_ROWS } from '../exports/exports.routes.js';
 import { addInfoSheet, addTableSheet, fileStamp, styleHeader, toCsv } from '../exports/tabular.js';
@@ -318,7 +319,7 @@ export async function loadPatchingDetail(id, seeAdvice) {
       take: 50,
       include: { changes: true },
     }),
-    prisma.patchingItemNote.findMany({ where: { patchingItemId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { author: { select: { fullName: true } } } }),
+    prisma.patchingItemNote.findMany({ where: { patchingItemId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { author: { select: { fullName: true } }, ...NOTE_IMAGES_INCLUDE } }),
   ]);
 
   return {
@@ -340,7 +341,7 @@ export async function loadPatchingDetail(id, seeAdvice) {
       if (h.changes.length > 0 && shown.length === 0) return [];
       return [{ id: h.id, action: h.action, summary: h.summary, username: h.username, createdAt: h.createdAt, changes: shown.map((c) => ({ field: c.fieldName, oldValue: c.oldValue, newValue: c.newValue })) }];
     }),
-    notes: notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status })),
+    notes: notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt, author: n.author?.fullName ?? 'System', priority: n.priority, status: n.status, images: noteImagesJson(n.images, `/patching/${id}/note-images`) })),
   };
 }
 
@@ -348,12 +349,12 @@ export async function loadPatchingDetail(id, seeAdvice) {
 // Team notes (2026-11-27): same as the notes on an EOS record, same permission (records.edit).
 // ---------------------------------------------------------------------------
 const NOTE_ACTION = 'PATCHING_NOTE_ADD';
-const noteSchema = z.object({ body: z.string().trim().min(1).max(4000) });
 
-patchingRouter.post('/:id/notes', edit, async (req, res) => {
+// A team note can carry images (2026-12-14): sent as multipart (text "body", files "images").
+patchingRouter.post('/:id/notes', edit, noteImageUpload, async (req, res) => {
   const user = currentUser(req);
   const { id } = parse(idParam, req.params);
-  const { body } = parse(noteSchema, req.body);
+  const { body, images } = readNote(req.body, req.files);
   const item = await prisma.patchingItem.findUnique({ where: { id } });
   if (!item) throw notFound('Patching finding not found');
   // The note keeps the Priority · app and Action status · app shown on the page right now (2026-11-27).
@@ -361,16 +362,27 @@ patchingRouter.post('/:id/notes', edit, async (req, res) => {
   const now = rows.length ? mapRow(rows[0]) : null;
   const note = await prisma.$transaction(async (tx) => {
     const created = await tx.patchingItemNote.create({ data: { patchingItemId: id, authorId: user.id, body, priority: now?.priority ?? null, status: now?.actionStatus ?? null } });
+    if (images.length) await tx.patchingItemNoteImage.createMany({ data: images.map((i) => ({ ...i, noteId: created.id })) });
     await writeAudit(tx, auditContext(req), {
       action: NOTE_ACTION,
       entityType: 'patching_item',
       entityId: id,
-      summary: `Added a note to patching finding "${labelOf(item)}"`.slice(0, 500),
-      changes: [{ field: 'note', oldValue: null, newValue: body }],
+      summary: `Added a note${withImagesSuffix(images)} to patching finding "${labelOf(item)}"`.slice(0, 500),
+      changes: noteAuditChanges(body, images),
     });
     return created;
-  });
+  }, NOTE_TX);
   res.status(201).json({ id: note.id });
+});
+
+/** One image of a team note on this finding (2026-12-14), for anyone who can open the finding. */
+const noteImageParams = z.object({ id: z.coerce.number().int().positive(), imageId: z.coerce.number().int().positive() });
+
+patchingRouter.get('/:id/note-images/:imageId', view, async (req, res) => {
+  const { id, imageId } = parse(noteImageParams, req.params);
+  const image = await prisma.patchingItemNoteImage.findFirst({ where: { id: imageId, note: { patchingItemId: id } } });
+  if (!image) throw notFound('Image not found');
+  sendNoteImage(res, image);
 });
 
 // ---------------------------------------------------------------------------
